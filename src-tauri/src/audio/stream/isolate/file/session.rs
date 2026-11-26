@@ -16,6 +16,7 @@ use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 // -- Local Imports --
+use super::super::bounded::run_within;
 use super::FILE_OPEN_MS;
 
 /// How long opened files decode in-process after a helper could not be set up.
@@ -68,6 +69,9 @@ pub struct FileSession {
     pub(crate) fail_setup: AtomicBool,
     #[cfg(test)]
     launches: std::sync::atomic::AtomicUsize,
+    /// Makes every bounded filesystem call wait until this channel's sender is dropped.
+    #[cfg(test)]
+    pub(crate) stall_fs: Mutex<Option<crossbeam_channel::Receiver<()>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -85,6 +89,8 @@ impl FileSession {
             fail_setup: AtomicBool::new(false),
             #[cfg(test)]
             launches: Default::default(),
+            #[cfg(test)]
+            stall_fs: Mutex::default(),
         }
     }
 
@@ -116,6 +122,35 @@ impl FileSession {
         if !self.warned.swap(true, Ordering::AcqRel) {
             eprintln!("{}", unavailable_line(error));
         }
+    }
+
+    /// Runs the filesystem call `f` for up to `wait`. None when the storage did not answer; the
+    /// call is left to finish on its own.
+    pub(in crate::audio::stream::isolate) fn fs_within<T: Send + 'static>(
+        &self,
+        wait: Duration,
+        f: impl FnOnce() -> T + Send + 'static,
+    ) -> Option<T> {
+        #[cfg(test)]
+        let stall = lock(&self.stall_fs).clone();
+        run_within(wait, move || {
+            #[cfg(test)]
+            if let Some(stall) = stall {
+                let _ = stall.recv();
+            }
+            f()
+        })
+    }
+
+    /// `file_key` of `path`, None when the storage did not answer within `wait`. A key spelled
+    /// as given would not match the record of a faulted file, so the caller refuses the file.
+    pub(in crate::audio::stream::isolate) fn key_within(
+        &self,
+        path: &Path,
+        wait: Duration,
+    ) -> Option<PathBuf> {
+        let path = path.to_path_buf();
+        self.fs_within(wait, move || file_key(&path))
     }
 
     /// Counts one helper launch.

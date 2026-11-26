@@ -15,7 +15,7 @@ use lofty::mp4::{Atom, AtomData, AtomIdent, Ilst};
 use lofty::prelude::{Accessor, TagExt};
 
 use super::*;
-use crate::audio::stream::isolate::file::use_test_session;
+use crate::audio::stream::isolate::file::{file_key, use_test_session};
 use crate::audio::stream::isolate::test_faults::{InspectFault, MARKED_TITLE};
 use crate::covers::scale_thumb;
 use crate::covers::test_support::{minimal_mp4, png_picture};

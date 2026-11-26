@@ -12,11 +12,15 @@
 use std::collections::HashMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 // -- Local Imports --
 use super::{ad_hoc_display, ad_hoc_gain, read_in_process};
 use crate::adhoc::AdHocTrack;
-use crate::audio::stream::isolate::inspect::{InspectBurst, InspectedFile, Inspection};
+use crate::audio::stream::isolate::bounded::run_within;
+use crate::audio::stream::isolate::inspect::{
+    InspectBurst, InspectedFile, Inspection, TAG_WALL_MS,
+};
 use crate::commands::covers::{cache_inspected_cover, AD_HOC_EDGES};
 use crate::covers::{discover_adjacent_images, InFlightGuard};
 use crate::model::RawTags;
@@ -28,12 +32,29 @@ thread_local! {
 }
 
 /// The image beside each folder's files, found at most once per burst.
-#[derive(Default)]
 pub(super) struct Folders {
     first_image: HashMap<PathBuf, Option<PathBuf>>,
+    /// How long a folder's listing may take; a folder that does not answer has no image.
+    wait: Duration,
     /// Folders listed.
     #[cfg(test)]
     listed: usize,
+    /// Makes every listing wait until this channel's sender is dropped.
+    #[cfg(test)]
+    stall: Option<crossbeam_channel::Receiver<()>>,
+}
+
+impl Default for Folders {
+    fn default() -> Folders {
+        Folders {
+            first_image: HashMap::new(),
+            wait: Duration::from_millis(TAG_WALL_MS),
+            #[cfg(test)]
+            listed: 0,
+            #[cfg(test)]
+            stall: None,
+        }
+    }
 }
 
 impl Folders {
@@ -47,7 +68,17 @@ impl Folders {
         {
             self.listed += 1;
         }
-        let image = discover_adjacent_images(path).into_iter().next();
+        let beside = path.to_path_buf();
+        #[cfg(test)]
+        let stall = self.stall.clone();
+        let image = run_within(self.wait, move || {
+            #[cfg(test)]
+            if let Some(stall) = stall {
+                let _ = stall.recv();
+            }
+            discover_adjacent_images(&beside).into_iter().next()
+        })
+        .flatten();
         self.first_image.insert(folder, image.clone());
         image
     }

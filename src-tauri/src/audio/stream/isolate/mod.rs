@@ -8,6 +8,7 @@
 
 // -- Module Declarations --
 pub mod alloc;
+pub mod bounded;
 pub mod bridge;
 pub mod file;
 pub mod helper;

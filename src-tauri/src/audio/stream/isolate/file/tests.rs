@@ -169,3 +169,17 @@ fn the_faulted_record_matches_a_path_spelled_another_way_and_stays_bounded() {
     );
     assert!(session.is_faulted(&dir.path.join("gone299.wav")));
 }
+
+#[test]
+fn a_file_whose_storage_never_answers_is_refused_within_the_open_wait() {
+    let session = use_test_session(Duration::from_millis(300));
+    let dir = TempDir::new("open_stall");
+    let path = tone(&dir, "tone.wav");
+    let (release, stall) = crossbeam_channel::bounded::<()>(0);
+    *session.stall_fs.lock().unwrap() = Some(stall);
+    let started = std::time::Instant::now();
+    assert!(matches!(open_file(&path, None), Opening::Refused));
+    assert!(started.elapsed() < WAIT, "the stuck open is abandoned");
+    assert_eq!(session.launches(), 0, "no helper was started");
+    drop(release);
+}

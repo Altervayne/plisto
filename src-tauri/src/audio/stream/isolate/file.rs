@@ -212,7 +212,10 @@ pub fn open_file(path: &Path, start_secs: Option<f64>) -> Opening {
 // `open_file`, reporting the helper to `state`.
 fn open_with(path: &Path, start_secs: Option<f64>, state: Arc<FileState>) -> Opening {
     let session = session();
-    let key = file_key(path);
+    // Storage that does not answer refuses the file: it cannot be matched to a faulted record.
+    let Some(key) = session.key_within(path, session.open_wait) else {
+        return Opening::Refused;
+    };
     // A faulted file is never decoded in-process, whatever keeps its helper from running.
     let in_process = || {
         if session.is_faulted(&key) {
@@ -224,7 +227,11 @@ fn open_with(path: &Path, start_secs: Option<f64>, state: Arc<FileState>) -> Ope
     if session.setup_down() {
         return in_process();
     }
-    let Ok(file) = File::open(path) else {
+    let opened = {
+        let path = path.to_path_buf();
+        session.fs_within(session.open_wait, move || File::open(path))
+    };
+    let Some(Ok(file)) = opened else {
         return Opening::Refused;
     };
     let hint = path

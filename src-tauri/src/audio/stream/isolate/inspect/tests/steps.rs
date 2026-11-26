@@ -193,3 +193,27 @@ fn a_file_a_reused_helper_died_on_is_dropped_when_no_fresh_helper_can_be_had() {
     // No helper died on the next file: it may be read in-process.
     assert!(matches!(burst.read_tags(&after), Inspection::InProcess));
 }
+
+#[test]
+fn an_open_that_never_answers_drops_the_file_and_counts_a_stall() {
+    let session = use_test_session(WAIT);
+    let dir = TempDir::new("open_stall");
+    let paths: Vec<_> = (0..3).map(|n| dir.path.join(format!("{n}.m4a"))).collect();
+    for path in &paths {
+        tagged_m4a(path, "T", "A", None);
+    }
+
+    let mut burst = InspectBurst::new(EDGES);
+    burst.limits.tags.wall = Duration::from_millis(300);
+    let (release, stall) = crossbeam_channel::bounded::<()>(0);
+    *session.stall_fs.lock().unwrap() = Some(stall);
+    let started = Instant::now();
+    assert!(matches!(burst.read_tags(&paths[0]), Inspection::Slow));
+    assert!(matches!(burst.read_tags(&paths[1]), Inspection::Slow));
+    assert!(started.elapsed() < WAIT, "the stuck calls are abandoned");
+    // The storage is answering again, but the burst already gave up on it.
+    drop(release);
+    *session.stall_fs.lock().unwrap() = None;
+    assert!(matches!(burst.read_tags(&paths[2]), Inspection::Slow));
+    assert_eq!(session.launches(), 0, "no helper was started for them");
+}

@@ -237,3 +237,32 @@ fn the_folder_is_listed_once_per_burst_and_not_for_a_file_with_its_own_picture()
         "the folder's image for the bare files, the file's own picture otherwise"
     );
 }
+
+#[test]
+fn a_folder_that_never_lists_has_no_image_beside_and_the_file_still_stages() {
+    let session = use_test_session(WAIT);
+    let covers = TempDir::new("stall_covers");
+    let music = TempDir::new("stall_music");
+    let path = music.path.join("song.m4a");
+    tagged_m4a(&path, "Song", "A", None);
+    std::fs::write(music.path.join("cover.png"), png(16, 16)).unwrap();
+
+    let (release, stall) = crossbeam_channel::bounded::<()>(0);
+    let mut folders = Folders::default();
+    folders.wait = Duration::from_millis(300);
+    folders.stall = Some(stall);
+    let started = std::time::Instant::now();
+    let staged = read_with(
+        &covers.path,
+        &InFlightGuard::default(),
+        strings(&[&path]),
+        &mut InspectBurst::new(AD_HOC_EDGES),
+        &mut folders,
+    );
+    assert!(started.elapsed() < WAIT, "the stuck listing is abandoned");
+    assert_eq!(titles(&staged), vec!["Song"]);
+    assert!(staged[0].1.cover.is_none(), "no image was found beside it");
+    assert_eq!(folders.listed, 1);
+    assert_eq!(session.launches(), 1);
+    drop(release);
+}

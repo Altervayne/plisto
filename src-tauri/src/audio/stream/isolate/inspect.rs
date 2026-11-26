@@ -25,7 +25,7 @@ use std::time::Duration;
 
 // -- Local Imports --
 use super::bridge::inspect::{InspectHelper, InspectLaunch, Served, StepError, StepLimits};
-use super::file::{file_key, session, FileSession, FILE_OPEN_MS};
+use super::file::{session, FileSession, FILE_OPEN_MS};
 use super::wire::{check_edges, Inspected, HINT_MAX};
 use crate::audio::stream::SPIN_CPU_MS;
 
@@ -157,19 +157,27 @@ impl InspectBurst {
         if self.storage_stalls >= STORAGE_STALLS_MAX {
             return Inspection::Slow;
         }
-        let key = file_key(path);
+        let limits = self.limits.tags;
+        let Some(key) = self.session.key_within(path, limits.wall) else {
+            self.storage_stalls += 1;
+            return Inspection::Slow;
+        };
         let hint = path
             .extension()
             .and_then(|e| e.to_str())
             .filter(|e| e.len() <= HINT_MAX)
             .map(str::to_ascii_lowercase);
-        let limits = self.limits.tags;
         let mut retried = false;
         // A helper died or hung on this file in this call: it is never read in-process after.
         let mut struck = false;
         loop {
-            let Some(audio) = self.open(path) else {
-                return Inspection::Unreadable;
+            let audio = match self.open(path, limits.wall) {
+                Opened::Served(audio) => audio,
+                Opened::Failed => return Inspection::Unreadable,
+                Opened::Stalled => {
+                    self.storage_stalls += 1;
+                    return Inspection::Slow;
+                }
             };
             let Some(helper) = self.helper() else {
                 return if self.session.is_faulted(&key) {
@@ -222,7 +230,13 @@ impl InspectBurst {
         if !std::mem::take(&mut self.covering) {
             return None;
         }
-        let image = image.and_then(|image| self.open(image)).and_then(offered);
+        let wait = self.limits.tags.wall;
+        let image = image
+            .and_then(|image| match self.open(image, wait) {
+                Opened::Served(image) => Some(image),
+                Opened::Failed | Opened::Stalled => None,
+            })
+            .and_then(offered);
         let (edges, limits) = (self.edges, self.limits.cover);
         // The picture lives in the helper that read the tags.
         let helper = self.helper.as_mut()?;
@@ -287,16 +301,34 @@ impl InspectBurst {
         InspectLaunch::default()
     }
 
-    // The file at `path` opened to be served, with its length.
-    fn open(&self, path: &Path) -> Option<Served> {
-        let file = File::open(path).ok()?;
-        let len = file.metadata().ok()?.len();
+    // The file at `path` opened to be served, with its length, within `wait`.
+    fn open(&self, path: &Path, wait: Duration) -> Opened {
+        let path = path.to_path_buf();
+        let opened = self.session.fs_within(wait, move || {
+            let file = File::open(path).ok()?;
+            let len = file.metadata().ok()?.len();
+            Some((file, len))
+        });
+        let Some(opened) = opened else {
+            return Opened::Stalled;
+        };
+        let Some((file, len)) = opened else {
+            return Opened::Failed;
+        };
         #[cfg(test)]
         if let Some(stall) = &self.stall_reads {
-            return Some(Served::new(tests::Stalled(stall.clone()), len));
+            return Opened::Served(Served::new(tests::Stalled(stall.clone()), len));
         }
-        Some(Served::new(file, len))
+        Opened::Served(Served::new(file, len))
     }
+}
+
+// How opening a file to serve ended.
+enum Opened {
+    Served(Served),
+    Failed,
+    // The storage did not answer in time.
+    Stalled,
 }
 
 // The image beside a file, when it is small enough to offer the helper.

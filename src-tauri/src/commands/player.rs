@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use rodio::cpal;
 use rodio::cpal::traits::{DeviceTrait, HostTrait};
@@ -16,6 +17,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 // -- Local Imports --
 use crate::adhoc::{next_ad_hoc_id, AdHocTrack};
+use crate::audio::stream::isolate::bounded::run_within;
+use crate::audio::stream::isolate::inspect::TAG_WALL_MS;
 use crate::audio::{
     index_of_id, track_gain_db, GainInputs, OutputDeviceInfo, PlayerCmd, PlayerNotice,
     PlayerStatus, QueueMirror, QueueTrack, RepeatMode,
@@ -313,7 +316,16 @@ fn read_in_process(
     guard: &InFlightGuard,
     source_path: &str,
 ) -> Result<(AdHocTrack, f32), String> {
-    let (raw, unreadable) = crate::scan::read_tags(Path::new(source_path));
+    // Storage that does not answer in time leaves the file unreadable.
+    let tagged = {
+        let path = PathBuf::from(source_path);
+        run_within(Duration::from_millis(TAG_WALL_MS), move || {
+            crate::scan::read_tags(&path)
+        })
+    };
+    let Some((raw, unreadable)) = tagged else {
+        return Err("couldn't read this file".to_string());
+    };
     if unreadable {
         return Err("couldn't read this file".to_string());
     }
