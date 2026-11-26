@@ -118,6 +118,7 @@ pub(crate) fn forward_progress(channel: &Channel<ScanProgress>, emit: ScanEmit) 
 /// and the summary reports the run as cancelled. A running background sync session stops too.
 #[tauri::command]
 pub fn cancel_scan(state: State<'_, AppState>) -> Result<(), String> {
+    state.cancel_count.fetch_add(1, Ordering::SeqCst);
     state.cancel.store(true, Ordering::SeqCst);
     if state.bg_active.load(Ordering::SeqCst) {
         state.bg_cancel.store(true, Ordering::SeqCst);

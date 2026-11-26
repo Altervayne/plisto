@@ -175,6 +175,7 @@ const READY: LocateFolderPreview = {
   relinked: 90,
   merged: 10,
   stays: 20,
+  nested: 0,
   albums_replaced: 1,
   partial: true,
 };
@@ -215,7 +216,7 @@ describe("locate folder flow", () => {
     await flow.pick("Rock");
     expect(steps[1]).toMatchObject({
       kind: "confirm",
-      plan: { kind: "folder", relinked: 90, merged: 10, stays: 20, total: 120, partial: true, albums_replaced: 1 },
+      plan: { kind: "folder", relinked: 90, merged: 10, stays: 20, nested: 0, total: 120, partial: true, albums_replaced: 1 },
     });
   });
 

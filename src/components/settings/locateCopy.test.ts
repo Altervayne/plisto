@@ -54,6 +54,7 @@ const FOLDER_PLAN = {
   relinked: 90,
   merged: 10,
   stays: 20,
+  nested: 0,
   albums_replaced: 2,
   partial: true,
 } as const;
@@ -116,6 +117,15 @@ describe("locate copy", () => {
     const plain = stepLine(t, FOLDER_STEPS[1])!;
     expect(plain).not.toContain("merged");
     expect(plain).not.toContain("stay marked gone");
+  });
+
+  it("says the total includes subfolder tracks only when some are nested", () => {
+    const nested = { ...FOLDER_PLAN, nested: 4 };
+    const en = stepLine(createT("en"), { kind: "confirm", ...base, plan: nested })!;
+    expect(en).toContain("The total includes 4 tracks in subfolders.");
+    const fr = stepLine(createT("fr"), { kind: "confirm", ...base, plan: { ...FOLDER_PLAN, nested: 1 } })!;
+    expect(fr).toContain("Le total inclut 1 piste d'un sous-r\u00e9pertoire.");
+    expect(stepLine(createT("en"), { kind: "confirm", ...base, plan: FOLDER_PLAN })).not.toContain("subfolder");
   });
 
   it("words a single found track in the singular in French", () => {

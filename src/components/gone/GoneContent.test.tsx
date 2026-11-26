@@ -201,6 +201,7 @@ describe("GoneContent subfolder Locate", () => {
       relinked: 23,
       merged: 0,
       stays: 0,
+      nested: 0,
       albums_replaced: 0,
       partial: false,
     };

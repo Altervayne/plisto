@@ -8,7 +8,7 @@
 // -- Library Imports --
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
@@ -33,6 +33,9 @@ pub struct AppState {
     // Each long job owns a cancel flag and an overlap guard, kept as separate pairs so cancelling or
     // running one never touches another: scan, export, splice, playlist export, discovery sweep.
     pub cancel: Arc<AtomicBool>,
+    /// Bumped by every `cancel_scan`, so a job that clears `cancel` on start can tell a cancel that
+    /// landed after it was called from a stale one.
+    pub cancel_count: AtomicU64,
     /// Who holds the scan lock; taken and released only through `scan_lock`.
     pub scan_holder: Mutex<Option<Holder>>,
     /// Mirrors of `scan_holder` for readers that only peek: any holder, and a background holder.
@@ -133,6 +136,7 @@ impl AppState {
             db: Mutex::new(db),
             db_path: PathBuf::new(),
             cancel: Arc::new(AtomicBool::new(false)),
+            cancel_count: AtomicU64::new(0),
             scan_holder: Mutex::new(None),
             scan_running: AtomicBool::new(false),
             bg_active: AtomicBool::new(false),

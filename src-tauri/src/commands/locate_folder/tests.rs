@@ -184,10 +184,34 @@ fn a_preview_counts_relinks_merges_and_stays() {
             relinked: 1,
             merged: 1,
             stays: 1,
+            nested: 0,
             albums_replaced: 0,
             partial: true,
         }
     );
+}
+
+#[test]
+fn a_preview_counts_the_gone_tracks_in_subfolders_as_nested() {
+    let lib = Lib::new();
+    lib.gone("top.mp3");
+    lib.gone("sub/deep.mp3");
+    lib.file("top.mp3", 3);
+    fs::create_dir_all(lib.music.join("New").join("sub")).unwrap();
+    lib.file("sub/deep.mp3", 3);
+    match lib.preview(&lib.old(), &lib.new_path()) {
+        LocateFolderPreview::Ready { total, nested, .. } => assert_eq!((total, nested), (2, 1)),
+        other => panic!("expected a ready preview, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_cancel_after_the_apply_was_called_is_not_erased() {
+    let lib = Lib::new();
+    let seen = lib.state.cancel_count.load(Ordering::SeqCst);
+    assert!(!cancelled_since(&lib.state, seen));
+    lib.state.cancel_count.fetch_add(1, Ordering::SeqCst);
+    assert!(cancelled_since(&lib.state, seen));
 }
 
 #[test]
@@ -309,6 +333,7 @@ fn the_wire_shapes_are_tagged_and_snake_case() {
         relinked: 3,
         merged: 1,
         stays: 1,
+        nested: 2,
         albums_replaced: 0,
         partial: true,
     };
@@ -316,7 +341,7 @@ fn the_wire_shapes_are_tagged_and_snake_case() {
         serde_json::to_value(&ready).unwrap(),
         serde_json::json!({
             "kind": "ready", "target_root_id": 2, "total": 5, "relinked": 3, "merged": 1,
-            "stays": 1, "albums_replaced": 0, "partial": true
+            "stays": 1, "nested": 2, "albums_replaced": 0, "partial": true
         })
     );
     let preview = LocateFolderPreview::Refused {

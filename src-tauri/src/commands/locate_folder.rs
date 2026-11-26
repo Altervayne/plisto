@@ -89,9 +89,13 @@ async fn apply(
     new_path: &str,
     point: impl FnOnce() -> bool,
 ) -> Result<LocateFolderOutcome, String> {
+    let seen = state.cancel_count.load(Ordering::SeqCst);
     let _lock = acquire_scan_lock(state, Holder::User)?;
     refuse_while_writing(state)?;
     state.cancel.store(false, Ordering::SeqCst);
+    if cancelled_since(state, seen) {
+        return Ok(cancelled());
+    }
     if writes_under(state, root_id, folder)? {
         return Ok(LocateFolderOutcome::Refused {
             reason: LocateFolderRefusal::Failed {
@@ -109,7 +113,22 @@ async fn apply(
         Ok(found) => found,
         Err(reason) => return Ok(LocateFolderOutcome::Refused { reason }),
     };
+    // A cancel is honoured up to the write; the write itself is one short transaction and finishes.
+    if state.cancel.load(Ordering::SeqCst) {
+        return Ok(cancelled());
+    }
     write(state, root_id, folder, new_path, &found, point)
+}
+
+/// Whether a cancel arrived after `seen` was read, even if this apply cleared the flag since.
+fn cancelled_since(state: &AppState, seen: u64) -> bool {
+    state.cancel_count.load(Ordering::SeqCst) != seen
+}
+
+fn cancelled() -> LocateFolderOutcome {
+    LocateFolderOutcome::Refused {
+        reason: LocateFolderRefusal::Cancelled,
+    }
 }
 
 /// Whether a write to a music file is in flight at or under `folder` of root `root_id`. The folder is
@@ -208,6 +227,7 @@ fn ready(plan: &LocateFolderPlan) -> LocateFolderPreview {
         relinked,
         merged,
         stays,
+        nested: plan.nested,
         albums_replaced: plan.albums_replaced,
         partial: stays > 0,
     }

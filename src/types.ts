@@ -246,6 +246,8 @@ export type LocateFolderPreview =
       relinked: number;
       merged: number;
       stays: number;
+      /** Of `total`, the gone tracks in a subfolder of the folder rather than directly in it. */
+      nested: number;
       albums_replaced: number;
       partial: boolean;
     }

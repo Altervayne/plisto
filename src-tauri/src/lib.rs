@@ -328,6 +328,7 @@ pub fn run() {
                 db: Mutex::new(conn),
                 db_path,
                 cancel: Arc::new(AtomicBool::new(false)),
+                cancel_count: std::sync::atomic::AtomicU64::new(0),
                 scan_holder: Mutex::new(None),
                 scan_running: AtomicBool::new(false),
                 bg_active: AtomicBool::new(false),

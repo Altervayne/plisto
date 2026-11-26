@@ -460,6 +460,12 @@ mod tests {
         let live = [live_track(5, Some(3), &joined("/A", "b.mp3"))];
         let map = match_tracks(&point_roots, &point, &live_roots, &live, &record, &[]);
         assert_eq!(map.unmatched, BTreeSet::from([5]));
+
+        // The reused id is a different root: a track the keeper holds at the rebased path is not it.
+        let live_roots = [live_root(1, "/Elsewhere"), live_root(3, "/Z")];
+        let live = [live_track(5, Some(3), &joined("/Z", "a.mp3"))];
+        let map = match_tracks(&point_roots, &point, &live_roots, &live, &record, &[]);
+        assert_eq!(map.unmatched, BTreeSet::from([5]));
     }
 
     #[test]

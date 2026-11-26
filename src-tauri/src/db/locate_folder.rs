@@ -112,6 +112,8 @@ pub struct LocateFolderPlan {
     pub merged: Vec<(i64, i64)>,
     /// Gone tracks whose file was not found, or found at another size. They stay gone.
     pub stays: Vec<i64>,
+    /// How many of the gone tracks sit in a subfolder of `folder`, not directly in it.
+    pub nested: i64,
     /// Albums every member of which leaves for a filed gone twin.
     pub albums_replaced: i64,
     // The found files the plan rests on, folded key to size.
@@ -160,6 +162,11 @@ pub fn plan_locate_folder(
 ) -> Result<LocateFolderPlan, LocateFolderError> {
     let batch = read_batch(conn, root_id, folder, new_path)?;
     let sorted = sort_batch(conn, &batch, found)?;
+    let nested = batch
+        .gone
+        .iter()
+        .filter(|g| g.row.rel_key.components().count() > 1)
+        .count() as i64;
     Ok(LocateFolderPlan {
         root_id,
         folder: folder.to_string(),
@@ -169,6 +176,7 @@ pub fn plan_locate_folder(
         relinked: sorted.relinked,
         merged: sorted.merged,
         stays: sorted.stays,
+        nested,
         found: sorted.found,
     })
 }

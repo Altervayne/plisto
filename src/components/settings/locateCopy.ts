@@ -87,6 +87,10 @@ export function stepLine(t: Translate, step: LocateStep): string | null {
           : plan.kind === "folder"
             ? t((d) => d.settings.locateFolderConfirm, { n: plan.relinked + plan.merged, total: plan.total, folder })
             : t((d) => d.settings.locateConfirm, { n: plan.matched, total: plan.sampled, folder });
+      const nested =
+        plan.kind === "folder" && plan.nested > 0
+          ? t((d) => d.settings.locateFolderNested, { n: plan.nested })
+          : null;
       const folded =
         plan.kind === "folder" && plan.merged > 0
           ? t((d) => d.settings.locateFolderMerged, { n: plan.merged })
@@ -96,7 +100,7 @@ export function stepLine(t: Translate, step: LocateStep): string | null {
           ? t((d) => d.settings.locateMergeReplaced, { n: plan.albums_replaced })
           : null;
       const partial = plan.partial ? t((d) => d.settings.locatePartial) : null;
-      return [lead, folded, replaced, partial].filter(Boolean).join(" ");
+      return [lead, nested, folded, replaced, partial].filter(Boolean).join(" ");
     }
   }
 }

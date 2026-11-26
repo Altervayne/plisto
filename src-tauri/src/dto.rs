@@ -168,6 +168,7 @@ pub enum LocateFolderPreview {
         relinked: i64,
         merged: i64,
         stays: i64,
+        nested: i64,
         albums_replaced: i64,
         partial: bool,
     },
