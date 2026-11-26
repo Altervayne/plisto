@@ -65,16 +65,20 @@ export function resolveRecents(
   return entries;
 }
 
-/** The list with `entry` moved to the front, stale refs dropped, capped at the limit. */
+/**
+ * The list with `entry` moved to the front, stale refs dropped, capped at the limit. A ref of a kind
+ * whose source has not loaded yet is kept, since its absence from the lookup proves nothing.
+ */
 export function pushRecent(
   refs: RecentRef[],
   entry: FinderEntry,
   lookup: (key: string) => FinderEntry | undefined,
+  loaded: (kind: FinderKind) => boolean = () => true,
 ): RecentRef[] {
   const key = entryKey(entry.kind, entry.id);
   const rest = refs.filter((ref) => {
     const refKey = entryKey(ref.kind, ref.id);
-    return refKey !== key && lookup(refKey) != null;
+    return refKey !== key && (!loaded(ref.kind) || lookup(refKey) != null);
   });
   return [{ kind: entry.kind, id: entry.id }, ...rest].slice(0, RECENT_LIMIT);
 }

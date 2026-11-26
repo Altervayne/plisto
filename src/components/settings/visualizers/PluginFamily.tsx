@@ -14,6 +14,7 @@ import { TextLink, WithLink } from "../../plugins/TextLink";
 import { DevRowTools } from "../plugins/DevRowTools";
 import { PluginLogPanel } from "../plugins/PluginLogPanel";
 import { PluginRowPanel } from "../plugins/PluginRowPanel";
+import { RowMessageLine } from "../plugins/RowMessageLine";
 import { PluginKindTile } from "./PluginKindTile";
 
 // -- State Imports --
@@ -36,6 +37,7 @@ import { familyStatusText } from "./familyText";
 import { useT } from "../../../i18n";
 
 // -- Type Imports --
+import type { PluginErrorKey } from "../../../state/plugins/errors";
 import type { Catalog, CatalogState } from "../../../state/player/visualizerCatalog";
 import type { FamilySwitchAction } from "../../../state/plugins/pluginFamily";
 import type { CatalogFamily } from "./useCatalogRows";
@@ -85,6 +87,7 @@ export function PluginFamily({
   const openSettings = useOpenSettings();
   const [open, setOpen] = useState(focus === info.pluginId);
   const [logOpen, setLogOpen] = useState(false);
+  const [restartError, setRestartError] = useState<PluginErrorKey | null>(null);
 
   useEffect(() => {
     if (focus !== info.pluginId) return;
@@ -144,7 +147,7 @@ export function PluginFamily({
         </div>
         <div className={styles.acts}>
           {view.inline === "restart" ? (
-            <QuietButton onClick={() => void restartPlugin(row)} disabled={ops.busy}>
+            <QuietButton onClick={() => void restartPlugin(row).then(setRestartError)} disabled={ops.busy}>
               {t((d) => d.plugins.frame.restart)}
             </QuietButton>
           ) : null}
@@ -185,6 +188,12 @@ export function PluginFamily({
           ) : null}
         </div>
       </div>
+      {restartError ? (
+        <RowMessageLine
+          message={{ kind: "error", name: info.name, error: restartError }}
+          onDismiss={() => setRestartError(null)}
+        />
+      ) : null}
       {unfolded && info.mixed ? (
         <div className={styles.fromPanel}>
           <p className={styles.from}>{t((d) => d.plugins.vis.fromPlugin, { name: info.name })}</p>

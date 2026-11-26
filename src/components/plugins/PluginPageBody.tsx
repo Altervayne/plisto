@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 
 // -- Component Imports --
+import { RowMessageLine } from "../settings/plugins/RowMessageLine";
 import { CrashCard } from "./CrashCard";
 import { NotRespondingOverlay } from "./frames/NotRespondingOverlay";
 import { StaffSpinner } from "../scan/StaffSpinner";
@@ -12,6 +13,7 @@ import { usePluginStatusOf } from "../../state/plugins/pluginStatus";
 import { restartFromPage } from "../../state/plugins/restartPlugin";
 
 // -- Type Imports --
+import type { PluginErrorKey } from "../../state/plugins/errors";
 import type { CrashDetail, PageBody } from "../../state/plugins/statusModel";
 import type { PluginRow } from "../../types";
 
@@ -43,6 +45,7 @@ export function PluginPageBody({
   const status = usePluginStatusOf(plugin.id);
   const name = plugin.manifest?.name ?? plugin.id;
   const [waited, setWaited] = useState(false);
+  const [restartError, setRestartError] = useState<PluginErrorKey | null>(null);
 
   // Wait lasts until the plugin leaves the not-responding state.
   useEffect(() => {
@@ -65,13 +68,21 @@ export function PluginPageBody({
     case "stopped":
     case "restarting":
       return (
-        <CrashCard
-          name={name}
-          variant={body.kind}
-          detail={detail}
-          onRestart={() => restartFromPage(plugin, status)}
-          onDisable={() => disablePlugin(plugin.id)}
-        />
+        <>
+          <CrashCard
+            name={name}
+            variant={body.kind}
+            detail={detail}
+            onRestart={() => void restartFromPage(plugin, status).then(setRestartError)}
+            onDisable={() => disablePlugin(plugin.id)}
+          />
+          {restartError ? (
+            <RowMessageLine
+              message={{ kind: "error", name, error: restartError }}
+              onDismiss={() => setRestartError(null)}
+            />
+          ) : null}
+        </>
       );
     case "failed": {
       const reason = body.reason;

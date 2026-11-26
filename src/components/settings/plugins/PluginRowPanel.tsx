@@ -1,10 +1,12 @@
 // -- Framework Imports --
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 // -- Component Imports --
 import { HomepageLink } from "../../plugins/HomepageLink";
 import { QuietButton } from "../../common/QuietButton";
 import { TextLink, WithLink } from "../../plugins/TextLink";
+import { RowMessageLine } from "./RowMessageLine";
 
 // -- State Imports --
 import { restartPlugin } from "../../../state/plugins/restartPlugin";
@@ -27,6 +29,7 @@ import { useDataSize } from "./useDataSize";
 import { useT } from "../../../i18n";
 
 // -- Type Imports --
+import type { PluginErrorKey } from "../../../state/plugins/errors";
 import type { PluginRow } from "../../../types";
 
 // -- Style Imports --
@@ -61,6 +64,7 @@ export function PluginRowPanel({
   const canRestart = usePluginStatusView(row).restart;
   const boot = usePluginsBoot();
   const hasPage = hubOpensPage(boot, row, rows, appMode);
+  const [restartError, setRestartError] = useState<PluginErrorKey | null>(null);
   const proxy = useNetEnvironment(row.state === "ready" && granted.includes("network"));
 
   return (
@@ -139,7 +143,7 @@ export function PluginRowPanel({
           </QuietButton>
         ) : null}
         {canRestart && !family ? (
-          <QuietButton onClick={() => restartPlugin(row)} disabled={busy}>
+          <QuietButton onClick={() => void restartPlugin(row).then(setRestartError)} disabled={busy}>
             {t((d) => d.plugins.frame.restart)}
           </QuietButton>
         ) : null}
@@ -152,6 +156,12 @@ export function PluginRowPanel({
           {t((d) => d.plugins.uninstall)}
         </QuietButton>
       </div>
+      {restartError ? (
+        <RowMessageLine
+          message={{ kind: "error", name: m?.name ?? row.id, error: restartError }}
+          onDismiss={() => setRestartError(null)}
+        />
+      ) : null}
       {family?.below}
     </div>
   );

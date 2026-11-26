@@ -89,10 +89,14 @@ export function PluginSection({
   const name = plugin.manifest.name;
   const activeId = onPage ? activeNavItemId(items, route) : null;
   const status = usePluginStatusView(plugin);
+  const headActive = collapsed && activeId != null;
 
   return (
     <div className={shellStyles.navgroup}>
-      <div className={styles.head}>
+      <div
+        className={headActive ? `${styles.head} ${styles.active}` : styles.head}
+        aria-current={headActive ? "page" : undefined}
+      >
         <span className={styles.title}>
           <PluginIcon source={{ kind: "installed", id: plugin.id, hash: plugin.manifest_hash }} size={16} />
           <TruncatedText text={name} className={styles.name} />

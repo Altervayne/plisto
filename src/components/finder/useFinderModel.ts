@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 
 // -- State Imports --
 import { useT } from "../../i18n";
+import { usePluginsListed } from "../../state/plugins/store";
 import { PREF_KEYS, usePreference, useSetPreference } from "../../state/preferences/store";
 
 // -- Hook Imports --
@@ -75,6 +76,7 @@ export function useFinderModel(query: string, scope: FinderScope | null = null):
   const lastPlayed = usePlayRecency();
   const storedRecents = usePreference(PREF_KEYS.finderRecent);
   const setPreference = useSetPreference();
+  const pluginsListed = usePluginsListed();
 
   const lookup = useMemo(() => {
     const outsideByKey = new Map<string, FinderEntry>(
@@ -87,10 +89,10 @@ export function useFinderModel(query: string, scope: FinderScope | null = null):
 
   const remember = useCallback(
     (entry: FinderEntry) => {
-      const next = pushRecent(recentRefs, entry, lookup);
+      const next = pushRecent(recentRefs, entry, lookup, (kind) => kind !== "plugin" || pluginsListed);
       setPreference(PREF_KEYS.finderRecent, JSON.stringify(next));
     },
-    [recentRefs, lookup, setPreference],
+    [recentRefs, lookup, pluginsListed, setPreference],
   );
 
   const blank = query.trim() === "";

@@ -68,3 +68,23 @@
   flex-direction: column;
   gap: 3px;
 }
+
+/* A collapsed section whose page is open: the heading takes the active accent and bar of a nav row. */
+.active {
+  position: relative;
+}
+
+.active .title {
+  color: var(--accent-text);
+}
+
+.active::before {
+  content: "";
+  position: absolute;
+  left: -20px;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}

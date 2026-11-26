@@ -53,9 +53,24 @@ describe("restartFromPage", () => {
 });
 
 describe("hub restart", () => {
-  it("restarts the process of a running native plugin", () => {
-    restartPlugin({ id: "p" });
+  it("restarts the process of a running native plugin", async () => {
+    await expect(restartPlugin({ id: "p" })).resolves.toBeNull();
     expect(pluginRestart).toHaveBeenCalledWith("p");
+  });
+
+  it("returns the message key of a refusal", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    pluginRestart.mockRejectedValue({ code: "busy", detail: "another operation is running" });
+    await expect(restartPlugin({ id: "p" })).resolves.toBe("busy");
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("returns the refusal from a page restart that goes through the process", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    pluginRestart.mockRejectedValue({ code: "busy", detail: "" });
+    await expect(restartFromPage({ id: "p", tier: "ui" }, status("running"))).resolves.toBe("busy");
+    warn.mockRestore();
   });
 });
 

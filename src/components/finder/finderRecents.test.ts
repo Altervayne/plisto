@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
 import { RECENT_LIMIT, parseRecents, pushRecent, resolveRecents } from "./finderRecents";
-import { entryKey } from "./finderIndex";
+import { destinationEntries, entryKey } from "./finderIndex";
 
 // -- Type Imports --
 import type { FinderEntry } from "./finderIndex";
@@ -75,5 +75,37 @@ describe("pushRecent", () => {
     expect(next).toHaveLength(RECENT_LIMIT);
     expect(next[0]).toEqual({ kind: "track", id: 10 });
     expect(next.some((ref) => ref.id === 99)).toBe(false);
+  });
+
+  it("keeps refs of a kind that has not loaded, and prunes the loaded ones", () => {
+    const live = [trackEntry(1), trackEntry(2)];
+    const refs = [
+      { kind: "plugin" as const, id: "radio" },
+      { kind: "track" as const, id: 99 },
+      { kind: "track" as const, id: 1 },
+    ];
+    const next = pushRecent(refs, live[1], lookupOf(live), (kind) => kind !== "plugin");
+    expect(next).toEqual([
+      { kind: "track", id: 2 },
+      { kind: "plugin", id: "radio" },
+      { kind: "track", id: 1 },
+    ]);
+  });
+
+  it("prunes an unresolved plugin ref once plugins have loaded", () => {
+    const live = [trackEntry(1)];
+    const refs = [{ kind: "plugin" as const, id: "radio" }];
+    expect(pushRecent(refs, live[0], lookupOf(live), () => true)).toEqual([{ kind: "track", id: 1 }]);
+  });
+});
+
+describe("destination recents", () => {
+  it("drops a retired destination id on read and keeps a live one", () => {
+    const live = destinationEntries([{ mode: "duplicates", label: "Duplicates" }]);
+    const refs = [
+      { kind: "destination" as const, id: "retired-mode" },
+      { kind: "destination" as const, id: "duplicates" },
+    ];
+    expect(resolveRecents(refs, lookupOf(live)).map((e) => e.id)).toEqual(["duplicates"]);
   });
 });
