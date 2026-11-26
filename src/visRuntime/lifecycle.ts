@@ -81,6 +81,7 @@ export interface LifecycleEnv {
 // How often a still waiting on a compile retries when no tick comes.
 const STILL_POLL_MS = 50;
 const STILL_REFUSED = "a still is only drawn before the first tick";
+const STILL_UNREAD = "the still could not be read";
 
 const stageOf = (e: unknown, fallback: VisErrorStage): VisErrorStage =>
   e instanceof MountError ? e.stage : fallback;
@@ -210,7 +211,7 @@ export function startMount(
       // Read in this task: the drawing buffer is cleared once the task ends.
       env.snapshot(shot).then(
         (bitmap) => port.post({ type: "still", id, bitmap }, [bitmap]),
-        () => port.post({ type: "still", id, bitmap: null }),
+        () => port.post({ type: "still", id, bitmap: null, error: STILL_UNREAD }),
       );
     }
   };

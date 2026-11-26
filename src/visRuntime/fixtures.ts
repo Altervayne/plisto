@@ -150,7 +150,7 @@ export function harness(
   mount: Mount,
   canvasFor: () => HTMLCanvasElement,
   log: string[] = [],
-  opts: { meter?: boolean } = {},
+  opts: { meter?: boolean; snapshotFails?: boolean } = {},
 ) {
   const sent: FrameMessage[] = [];
   const transfers: Transferable[][] = [];
@@ -182,7 +182,7 @@ export function harness(
     createCanvas: canvasFor,
     snapshot: (canvas) => {
       snapshots.push(canvas);
-      return Promise.resolve({} as ImageBitmap);
+      return opts.snapshotFails ? Promise.reject(new Error("read failed")) : Promise.resolve({} as ImageBitmap);
     },
     createRenderer,
   };

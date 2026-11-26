@@ -1851,6 +1851,7 @@ ${settings}
   }
   const STILL_POLL_MS = 50;
   const STILL_REFUSED = "a still is only drawn before the first tick";
+  const STILL_UNREAD = "the still could not be read";
   const stageOf = (e, fallback) => e instanceof MountError ? e.stage : fallback;
   const isCanvas = (shot) => typeof shot.getContext === "function";
   function startMount(init, port, mount, env, meters = createMeterHub(
@@ -1951,7 +1952,7 @@ ${settings}
         }
         env.snapshot(shot).then(
           (bitmap) => port.post({ type: "still", id, bitmap }, [bitmap]),
-          () => port.post({ type: "still", id, bitmap: null })
+          () => port.post({ type: "still", id, bitmap: null, error: STILL_UNREAD })
         );
       }
     };

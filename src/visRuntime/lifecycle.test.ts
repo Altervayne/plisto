@@ -215,6 +215,24 @@ describe("a raw mount", () => {
     expect(h.sent[h.sent.length - 1]).toEqual({ type: "error", stage: "draw", message: "boom" });
   });
 
+  it("posts an error with an empty still when the canvas snapshot fails", async () => {
+    const h = harness(
+      rawForm({ frame: () => {}, still: () => ({ getContext: () => null }) as unknown as ImageBitmap })(testInit()),
+      noCanvas,
+      [],
+      { snapshotFails: true },
+    );
+    h.send({ type: "still", id: 2 });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(h.sent.find((m) => m.type === "still")).toEqual({
+      type: "still",
+      id: 2,
+      bitmap: null,
+      error: "the still could not be read",
+    });
+  });
+
   it("posts a still returned as a bitmap, transferred to the first request", () => {
     const bitmap = { width: 4 } as unknown as ImageBitmap;
     const h = harness(rawForm({ frame: () => {}, still: () => bitmap })(testInit()), noCanvas);
