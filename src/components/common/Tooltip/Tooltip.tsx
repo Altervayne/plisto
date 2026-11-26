@@ -10,6 +10,7 @@ import { schemeStamp, usePanelScheme } from "../../../theme/scheme";
 // -- Utils Imports --
 import { placeTooltip } from "./tooltipGeometry";
 import type { TooltipPlacement } from "./tooltipGeometry";
+import { isTriggerShown } from "./tooltipVisibility";
 
 // -- Style Imports --
 import styles from "./Tooltip.module.css";
@@ -50,10 +51,13 @@ function compose<E>(theirs: ((event: E) => void) | undefined, ours: (event: E) =
 export function Tooltip({
   label,
   placement = "top",
+  focusHost = null,
   children,
 }: {
   label: ReactNode;
   placement?: TooltipPlacement;
+  /** A focusable ancestor of the trigger whose keyboard focus also shows the bubble. */
+  focusHost?: HTMLElement | null;
   children: ReactElement<TriggerProps>;
 }) {
   const id = useId();
@@ -122,7 +126,9 @@ export function Tooltip({
     // and never re-runs - leaving the bubble unpositioned and stuck at visibility:hidden.
   }, [open, bubble.mounted, placement, label]);
 
-  // While open, any scroll, resize, or Escape dismisses it; the bubble is anchored, not tracked.
+  // While open, any scroll, resize, or Escape dismisses it; the bubble is anchored, not tracked. It also
+  // closes when the trigger stops being visible: a stationary pointer fires no pointerleave when an
+  // ancestor is hidden.
   useEffect(() => {
     if (!open) return;
     const dismiss = () => hide();
@@ -132,12 +138,37 @@ export function Tooltip({
     window.addEventListener("scroll", dismiss, true);
     window.addEventListener("resize", dismiss);
     window.addEventListener("keydown", onKey);
+    let observer: IntersectionObserver | null = null;
+    const trigger = triggerRef.current;
+    if (trigger && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver((entries) => {
+        const last = entries[entries.length - 1];
+        if (last && !isTriggerShown(last)) hide();
+      });
+      observer.observe(trigger);
+    }
     return () => {
       window.removeEventListener("scroll", dismiss, true);
       window.removeEventListener("resize", dismiss);
       window.removeEventListener("keydown", onKey);
+      observer?.disconnect();
     };
   }, [open]);
+
+  // A focusable host around the trigger (a text span inside a button) drives the bubble on its keyboard
+  // focus, so the trigger itself needs no tab stop.
+  useEffect(() => {
+    if (!focusHost) return;
+    const onFocusIn = () => {
+      if (focusHost.matches(":focus-visible")) showNow();
+    };
+    focusHost.addEventListener("focusin", onFocusIn);
+    focusHost.addEventListener("focusout", hide);
+    return () => {
+      focusHost.removeEventListener("focusin", onFocusIn);
+      focusHost.removeEventListener("focusout", hide);
+    };
+  }, [focusHost]);
 
   useEffect(() => () => clearTimer(), []);
 
