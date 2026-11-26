@@ -24,7 +24,7 @@ use super::protocol::HostMessage;
 use super::pump::bump;
 use super::{lock, NativeHost, Run};
 use crate::plugins::api::error::{ApiError, CallReply};
-use crate::plugins::api::events::Side;
+use crate::plugins::api::events::{Seat, Side};
 use crate::plugins::api::{self, Caller, HostContext};
 
 /// The seqs of a run's host calls that have no answer yet.
@@ -121,7 +121,7 @@ pub(super) fn begin(
                 args.len(),
                 now,
             )
-            .map(|admitted| (admitted, api))
+            .map(|admitted| (admitted.from_run(run.number), api))
         })
         .unwrap_or_else(|| Err(ApiError::unavailable()));
     let (admitted, api) = match admitted {
@@ -154,16 +154,17 @@ pub(super) fn begin(
 
 /// Undoes the child side a subscribe of `run` set, once that run has ended. The run's end may have
 /// cleared the side before the subscribe set it; the side is left alone when a later subscribe has
-/// replaced it, which its own mark shows.
+/// replaced it, which its own mark shows. A subscribe of an older run than the side's own never set
+/// anything and has no mark.
 fn drop_if_ended(host: &NativeHost, id: &str, run: &Arc<Run>, mark: u64) {
     if host.current_child(id, run).is_some() {
         return;
     }
     host.with_plugins(|plugins| {
-        let events = plugins.api().events();
-        if events.mark_of(id, Side::Child) == mark {
-            events.drop_side(id, Side::Child);
-        }
+        plugins
+            .api()
+            .events()
+            .drop_seat(id, Seat::of(Side::Child), mark);
     });
 }
 

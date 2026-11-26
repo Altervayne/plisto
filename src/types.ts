@@ -1330,6 +1330,8 @@ export interface PluginPageEvent {
 /** An app event topic for one plugin, pushed on "plugins:event". Mirrors TopicEvent in plugins/api/host_event.rs. */
 export interface PluginTopicEvent {
   id: string;
+  /** The token of the frame whose subscription this is; empty when the subscribe carried none. */
+  frame: string;
   topic: string;
   data: unknown;
   /** Strictly rises across the events produced for the plugin; gaps are normal. */
@@ -1387,7 +1389,7 @@ export interface SandboxCheckCounts {
 }
 
 /** What a plugin frame reports to Rust. Mirrors the kinds `plugin_frame_event` accepts. */
-export type PluginFrameEventKind = "live" | "not_responding" | "crashed" | "detached";
+export type PluginFrameEventKind = "live" | "not_responding" | "crashed" | "detached" | "closed";
 
 /** A fault that switches a plugin visualizer off until the user turns it back on. */
 export type PluginVisMark = "flashing" | "graphics_reset";

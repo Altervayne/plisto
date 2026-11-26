@@ -18,7 +18,8 @@ use super::protocol::HostMessage;
 use super::status::HostState;
 use super::test_child::{CALLS_FILE, RESUME_FILE};
 use super::tests::{eventually, Supervised};
-use crate::plugins::api::events::{ChildDelivery, Side, Topic};
+use super::Run;
+use crate::plugins::api::events::{ChildDelivery, Seat, Side, Topic};
 use crate::plugins::paths::data_dir;
 use crate::plugins::test_kit::ID;
 
@@ -230,6 +231,28 @@ fn the_hold_ends_with_the_run() {
     // a restarted program hears nothing it did not ask for.
     assert!(eventually(|| s.child_topics().is_empty()), "{:?}", s.child_topics());
     assert_eq!(s.plugins.api().events().mask(), 0);
+}
+
+#[test]
+fn a_stalled_subscribe_of_an_ended_run_leaves_the_new_runs_side() {
+    let (s, open) = subscribe_held(json!({ "topics": ["theme"] }));
+    let (run, child) = s.host.ready_run(ID).unwrap();
+    child.kill();
+    assert!(s.reaches(HostState::Restarting { retry_in_ms: 1000 }));
+    // The restarted run has set its own side by the time the old run's subscribe goes through.
+    let newer = Seat {
+        side: Side::Child,
+        frame: "",
+        run: Some(Run::new().number),
+        order: None,
+    };
+    let events = s.plugins.api().events();
+    let topics = BTreeSet::from([Topic::Locale]);
+    let mark = events.replace_at(ID, newer, &topics, &[], None).unwrap();
+    open.send(()).unwrap();
+    assert!(eventually(|| run.event_gate_state().0 == 0));
+    assert_eq!(s.child_topics(), [Topic::Locale]);
+    assert_eq!(events.mark_of(ID, Side::Child), mark);
 }
 
 #[test]

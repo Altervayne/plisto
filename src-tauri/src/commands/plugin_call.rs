@@ -47,12 +47,16 @@ pub(super) fn call_from(
     api::admit(enabled, api, id, method, args_len, now)
 }
 
-/// Runs one plugin API call for plugin `id`. `args` is the JSON text of an object.
+/// Runs one plugin API call for plugin `id`. `args` is the JSON text of an object. `frame` is the
+/// token the window gave the calling frame and `frame_seq` the order of the call among that frame's, for
+/// the calls that keep state per frame.
 #[tauri::command]
 pub async fn plugin_call(
     id: String,
     method: String,
     args: String,
+    frame: Option<String>,
+    frame_seq: Option<u64>,
     webview: Webview,
     app: AppHandle,
 ) -> CallReply {
@@ -68,7 +72,8 @@ pub async fn plugin_call(
             &method,
             args.len(),
             Instant::now(),
-        );
+        )
+        .map(|admitted| admitted.from_frame(frame, frame_seq));
         (admitted, plugins.api().clone())
     };
     let admitted = match admitted {

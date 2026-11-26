@@ -1,17 +1,19 @@
 // -- Library Imports --
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
 // -- Local Imports --
 use super::compose::LibraryChange;
-use super::subs::EventSubs;
+use super::subs::{EventSubs, Seat};
 use super::tests_hub::{reader, Bench};
 use super::{Input, Side, Topic};
 use crate::audio::{StreamPhase, StreamStatus};
 use crate::plugins::api::app::SETTING_THEME;
-use crate::plugins::api::test_rig::{insert_track, ID};
+use crate::plugins::api::test_rig::{insert_track, Rig, ID};
+use crate::plugins::api::{admit_from, run, Caller};
 
 fn now_playing_sent(sent: &[(String, Value)]) -> Vec<Value> {
     sent.iter()
@@ -199,4 +201,126 @@ fn a_first_subscribe_seeds_and_sends_nothing_equal_to_current() {
 
 fn theme(name: &str) -> Value {
     json!({ "theme": name })
+}
+
+/// `events.subscribe` from the frame with token `frame`, `at` seconds past now.
+fn frame_subscribe(frame: &str, rig: &Rig, topics: Value, at: u64) -> Value {
+    let args = json!({ "topics": topics }).to_string();
+    let now = Instant::now() + Duration::from_secs(at);
+    let enabled = rig.plugins.enabled_set();
+    let api = rig.plugins.api();
+    let admitted = admit_from(
+        Caller::Frame,
+        &enabled,
+        api,
+        ID,
+        "events.subscribe",
+        args.len(),
+        now,
+    )
+    .unwrap()
+    .from_frame(Some(frame.to_string()), None);
+    run(&admitted, &args, Path::new("unused"), &rig.host, api).unwrap()
+}
+
+#[test]
+fn a_late_subscribe_of_an_older_frame_leaves_the_newer_frames_set() {
+    let rig = Rig::new(&[]);
+    let events = rig.plugins.api().events();
+    frame_subscribe("newer", &rig, json!(["theme", "locale"]), 1);
+    // The older page's subscribe lands after the newer one's.
+    frame_subscribe("older", &rig, json!(["app_mode"]), 2);
+    assert_eq!(
+        events.topics_of_frame(ID, "newer"),
+        [Topic::Theme, Topic::Locale]
+    );
+    assert_eq!(events.topics_of_frame(ID, "older"), [Topic::AppMode]);
+
+    // Each frame hears only its own topics.
+    let t0 = Instant::now();
+    let sent = events.offer(Topic::Theme, t0, &|_| json!({ "theme": "dark" }));
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].frame, "newer");
+    let sent = events.offer(Topic::AppMode, t0, &|_| json!({ "app_mode": "player" }));
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].frame, "older");
+
+    // A frame's own repeat replaces its own set.
+    frame_subscribe("newer", &rig, json!(["theme"]), 3);
+    assert_eq!(events.topics_of_frame(ID, "newer"), [Topic::Theme]);
+    assert_eq!(events.topics_of_frame(ID, "older"), [Topic::AppMode]);
+}
+
+#[test]
+fn an_unmounted_frame_drops_only_its_own_entry() {
+    let rig = Rig::new(&[]);
+    let events = rig.plugins.api().events();
+    frame_subscribe("a", &rig, json!(["theme"]), 1);
+    frame_subscribe("b", &rig, json!(["locale"]), 2);
+    events.drop_frame(ID, "a");
+    assert!(events.topics_of_frame(ID, "a").is_empty());
+    assert_eq!(events.topics_of_frame(ID, "b"), [Topic::Locale]);
+    assert_eq!(events.mask(), Topic::Locale.bit());
+    events.drop_frame(ID, "b");
+    assert_eq!(events.mask(), 0);
+}
+
+#[test]
+fn a_child_subscribe_of_an_older_run_changes_nothing() {
+    let events = EventSubs::default();
+    let topics = |names: &[Topic]| names.iter().copied().collect::<BTreeSet<Topic>>();
+    let seat = |run| Seat {
+        side: Side::Child,
+        frame: "",
+        run: Some(run),
+        order: None,
+    };
+    let new = events.replace_at(ID, seat(2), &topics(&[Topic::Theme]), &[], None);
+    assert!(new.is_some());
+    // The earlier run's stalled subscribe lands after the restart.
+    let old = events.replace_at(ID, seat(1), &topics(&[Topic::Locale]), &[], None);
+    assert_eq!(old, None);
+    assert_eq!(events.topics_of(ID, Side::Child), [Topic::Theme]);
+    assert_eq!(events.mark_of(ID, Side::Child), new.unwrap());
+    // Undoing the old run's (absent) mark leaves the new side alone too.
+    events.drop_seat(ID, seat(1), 0);
+    assert_eq!(events.topics_of(ID, Side::Child), [Topic::Theme]);
+    // The same and later runs still replace.
+    assert!(events
+        .replace_at(ID, seat(2), &topics(&[Topic::Locale]), &[], None)
+        .is_some());
+    assert!(events
+        .replace_at(ID, seat(3), &topics(&[Topic::AppMode]), &[], None)
+        .is_some());
+    assert_eq!(events.topics_of(ID, Side::Child), [Topic::AppMode]);
+}
+
+#[test]
+fn a_late_older_subscribe_of_a_frame_leaves_its_newer_set() {
+    let events = EventSubs::default();
+    let topics = |names: &[Topic]| names.iter().copied().collect::<BTreeSet<Topic>>();
+    let seat = |order| Seat {
+        side: Side::Frame,
+        frame: "page",
+        run: None,
+        order: Some(order),
+    };
+    assert!(events
+        .replace_at(ID, seat(2), &topics(&[Topic::Theme]), &[], None)
+        .is_some());
+    // The first subscribe timed out in the window and lands after the second.
+    assert_eq!(
+        events.replace_at(ID, seat(1), &topics(&[Topic::Locale]), &[], None),
+        None
+    );
+    assert_eq!(events.topics_of_frame(ID, "page"), [Topic::Theme]);
+    // Even an emptied set keeps its order.
+    assert!(events
+        .replace_at(ID, seat(3), &topics(&[]), &[], None)
+        .is_some());
+    assert_eq!(
+        events.replace_at(ID, seat(1), &topics(&[Topic::Locale]), &[], None),
+        None
+    );
+    assert!(events.topics_of_frame(ID, "page").is_empty());
 }

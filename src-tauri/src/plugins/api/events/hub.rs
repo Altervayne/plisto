@@ -279,6 +279,7 @@ fn deliver(env: &Env<'_>, deliveries: Vec<Delivery>, now: Instant) {
         match delivery.side {
             Side::Frame => env.host.emit(HostEvent::Topic(TopicEvent {
                 id: delivery.id,
+                frame: delivery.frame,
                 topic: delivery.topic.name().to_string(),
                 data: delivery.data,
                 seq: delivery.seq,

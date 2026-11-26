@@ -130,20 +130,27 @@ fn deliver_native(
     }
 }
 
-/// Frees what plugin `id` holds once its frame is gone. Both kinds end its open requests, network work,
-/// a stream its frames pushed and its frames' event subscriptions, and drop its gestures; a crash also
-/// drops its sidebar state. Any other label, kind or id has no effect.
-fn frame_event_from(label: &str, api: &ApiState, id: &str, kind: &str) {
+/// Frees what plugin `id` holds once its frame is gone. Both kinds end its open requests, network work
+/// and a stream its frames pushed, and drop its gestures; a crash also drops its sidebar state and
+/// every frame's event subscription. A detach leaves the subscriptions to the `"closed"` report each
+/// unmapped frame sends, so a frame still live keeps its own. `"closed"` is one frame going while
+/// others stay: it drops only that frame's event subscription. Any other label, kind or id has no
+/// effect.
+fn frame_event_from(label: &str, api: &ApiState, id: &str, kind: &str, frame: Option<&str>) {
     if label != MAIN_LABEL || validate_id(id).is_err() {
         return;
     }
     match kind {
+        "closed" => {
+            if let Some(frame) = frame {
+                api.events().drop_frame(id, frame);
+            }
+        }
         "detached" => {
             api.ui().release(id);
             api.ui().drop_gestures(id);
             api.net().frame_gone(id);
             api.streams().forget(id, Gone::Off, Producer::Frame);
-            api.events().drop_side(id, Side::Frame);
         }
         "crashed" => {
             api.ui().release(id);
@@ -265,17 +272,19 @@ fn frame_status_from(
 }
 
 /// Reports how plugin `id`'s frame stands: `kind` is `"live"`, `"not_responding"`, `"crashed"` with a
-/// `reason`, or `"detached"`. A crash or detach also frees what the plugin holds.
+/// `reason`, `"detached"`, or `"closed"` with the frame's token. A crash or detach also frees what
+/// the plugin holds.
 #[tauri::command]
 pub fn plugin_frame_event(
     id: String,
     kind: String,
     reason: Option<String>,
+    frame: Option<String>,
     webview: Webview,
     app: AppHandle,
 ) {
     let state = app.state::<AppState>();
-    frame_event_from(webview.label(), state.plugins.api(), &id, &kind);
+    frame_event_from(webview.label(), state.plugins.api(), &id, &kind, frame.as_deref());
     #[cfg(windows)]
     if let Some(native) = app.try_state::<Arc<NativeHost>>() {
         frame_status_from(
@@ -449,7 +458,7 @@ mod tests {
             assert!(sidebar_state_from(label, Runtime::Running, api, &enabled).is_empty());
             let reply = click(label, Runtime::Running, &plugins, &data, "go", None);
             assert!(!reply.accepted && reply.frame.is_none());
-            frame_event_from(label, api, ID, "crashed");
+            frame_event_from(label, api, ID, "crashed", None);
         }
         // Nothing above changed anything.
         assert_eq!(api.ui().pending_events().len(), 1);
@@ -630,7 +639,7 @@ mod tests {
             let (api, enabled) = (plugins.api(), plugins.enabled_set());
             let token = api.ui().mint(ID, Instant::now());
 
-            frame_event_from(MAIN_LABEL, api, ID, kind);
+            frame_event_from(MAIN_LABEL, api, ID, kind, None);
 
             assert_eq!(
                 waiting.join().unwrap(),
@@ -670,14 +679,14 @@ mod tests {
             let (_socket, socket) = open_net(api, ID, Kind::Socket);
             let (_other, other) = open_net(api, OTHER, Kind::Stream);
 
-            frame_event_from(MAIN_LABEL, api, ID, "unmounted");
-            frame_event_from(MAIN_LABEL, api, ID, "");
-            frame_event_from("tray", api, ID, kind);
-            frame_event_from(MAIN_LABEL, api, "com.example.third", kind);
+            frame_event_from(MAIN_LABEL, api, ID, "unmounted", None);
+            frame_event_from(MAIN_LABEL, api, ID, "", None);
+            frame_event_from("tray", api, ID, kind, None);
+            frame_event_from(MAIN_LABEL, api, "com.example.third", kind, None);
             assert!(fetch.lock().unwrap().is_empty(), "{kind}");
             assert_eq!(api.net().running(ID, Kind::Fetch), 1);
 
-            frame_event_from(MAIN_LABEL, api, ID, kind);
+            frame_event_from(MAIN_LABEL, api, ID, kind, None);
             assert_eq!(*fetch.lock().unwrap(), [EndReason::FrameGone], "{kind}");
             assert_eq!(*socket.lock().unwrap(), [EndReason::FrameGone], "{kind}");
             assert_eq!(api.net().running(ID, Kind::Fetch), 0);
@@ -694,22 +703,67 @@ mod tests {
 
         const OTHER: &str = "com.example.other";
         let topics: BTreeSet<Topic> = [Topic::Theme, Topic::Locale].into();
-        for kind in ["detached", "crashed"] {
+        for kind in ["crashed"] {
             let plugins = plugins_of(Tier::Native);
             let events = plugins.api().events();
             events.replace(ID, Side::Frame, &topics, &[]);
             events.replace(ID, Side::Child, &topics, &[]);
             events.replace(OTHER, Side::Frame, &topics, &[]);
 
-            frame_event_from("tray", plugins.api(), ID, kind);
-            frame_event_from(MAIN_LABEL, plugins.api(), ID, "unmounted");
+            frame_event_from("tray", plugins.api(), ID, kind, None);
+            frame_event_from(MAIN_LABEL, plugins.api(), ID, "unmounted", None);
             assert_eq!(events.topics_of(ID, Side::Frame).len(), 2, "{kind}");
 
-            frame_event_from(MAIN_LABEL, plugins.api(), ID, kind);
+            frame_event_from(MAIN_LABEL, plugins.api(), ID, kind, None);
             assert!(events.topics_of(ID, Side::Frame).is_empty(), "{kind}");
             assert_eq!(events.topics_of(ID, Side::Child).len(), 2, "{kind}");
             assert_eq!(events.topics_of(OTHER, Side::Frame).len(), 2, "{kind}");
         }
+    }
+
+    #[test]
+    fn a_detach_keeps_the_subscription_of_a_frame_still_live() {
+        use crate::plugins::api::events::{Seat, Topic};
+        use std::collections::BTreeSet;
+
+        let plugins = plugins_of(Tier::Ui);
+        let events = plugins.api().events();
+        let seat = Seat {
+            side: Side::Frame,
+            frame: "visualizer",
+            run: None,
+            order: None,
+        };
+        let theme: BTreeSet<Topic> = [Topic::Theme].into();
+        events.replace_at(ID, seat, &theme, &[], None);
+        frame_event_from(MAIN_LABEL, plugins.api(), ID, "detached", None);
+        assert_eq!(events.topics_of_frame(ID, "visualizer"), [Topic::Theme]);
+    }
+
+    #[test]
+    fn a_closed_frame_drops_only_its_own_subscription() {
+        use crate::plugins::api::events::{Seat, Topic};
+        use std::collections::BTreeSet;
+
+        let plugins = plugins_of(Tier::Ui);
+        let events = plugins.api().events();
+        let at = |frame| Seat {
+            side: Side::Frame,
+            frame,
+            run: None,
+            order: None,
+        };
+        let theme: BTreeSet<Topic> = [Topic::Theme].into();
+        events.replace_at(ID, at("older"), &theme, &[], None);
+        events.replace_at(ID, at("newer"), &theme, &[], None);
+
+        frame_event_from("tray", plugins.api(), ID, "closed", Some("older"));
+        frame_event_from(MAIN_LABEL, plugins.api(), ID, "closed", None);
+        assert_eq!(events.topics_of_frame(ID, "older"), [Topic::Theme]);
+
+        frame_event_from(MAIN_LABEL, plugins.api(), ID, "closed", Some("older"));
+        assert!(events.topics_of_frame(ID, "older").is_empty());
+        assert_eq!(events.topics_of_frame(ID, "newer"), [Topic::Theme]);
     }
 
     #[test]
@@ -722,10 +776,10 @@ mod tests {
         let (api, enabled) = (plugins.api(), plugins.enabled_set());
         let token = api.ui().mint(ID, Instant::now());
 
-        frame_event_from(MAIN_LABEL, api, ID, "unmounted");
-        frame_event_from(MAIN_LABEL, api, ID, "");
-        frame_event_from(MAIN_LABEL, api, "com.example.other", "crashed");
-        frame_event_from(MAIN_LABEL, api, "../x", "crashed");
+        frame_event_from(MAIN_LABEL, api, ID, "unmounted", None);
+        frame_event_from(MAIN_LABEL, api, ID, "", None);
+        frame_event_from(MAIN_LABEL, api, "com.example.other", "crashed", None);
+        frame_event_from(MAIN_LABEL, api, "../x", "crashed", None);
 
         assert_eq!(api.ui().pending_events().len(), 1);
         assert_eq!(

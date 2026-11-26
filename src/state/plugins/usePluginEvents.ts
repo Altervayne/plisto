@@ -1,6 +1,6 @@
 /*
- * Carries app event topics from Rust to plugin frames. Rust emits `plugins:event` for a plugin; the host
- * posts it only to that plugin's newest live, initialised frame, and only when the frame's own subscribe
+ * Carries app event topics from Rust to plugin frames. Rust emits `plugins:event` for one frame of a plugin, named by
+ * its token; the host posts it only to that live, initialised frame, and only when the frame's own subscribe
  * accepted the topic. Each event carries a `seq`, which the frame's router orders against subscribe replies;
  * an event without one is dropped. Nothing is queued for a frame that opens later.
  */
@@ -28,8 +28,8 @@ export const EVENT_TOPIC = "plugins:event";
 export interface TopicEventDeps {
   /** Subscribes to a Tauri event and resolves its removal. */
   listen: (name: string, handler: (event: { payload: unknown }) => void) => Promise<() => void>;
-  /** Posts to the plugin's newest accepting frame; false when it has none. */
-  send: (id: string, topic: string, data: unknown, seq: number) => boolean;
+  /** Posts to the named frame, or the plugin's newest accepting one when none is named; false when it has none. */
+  send: (id: string, topic: string, data: unknown, seq: number, frame?: string) => boolean;
 }
 
 /** Whether a payload has the shape Rust emits. Anything else is dropped. */
@@ -49,8 +49,8 @@ export function createTopicEventSync(deps: TopicEventDeps): () => void {
   withRetry(() =>
     deps.listen(EVENT_TOPIC, (event) => {
       if (alive && isTopicEvent(event.payload)) {
-        const { id, topic, data, seq } = event.payload;
-        deps.send(id, topic, data, seq);
+        const { id, topic, data, seq, frame } = event.payload;
+        deps.send(id, topic, data, seq, typeof frame === "string" ? frame : undefined);
       }
     }),
   )

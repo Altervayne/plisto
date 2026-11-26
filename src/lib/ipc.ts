@@ -1525,9 +1525,18 @@ export function pluginLogTail(id: string): Promise<PluginLogTail> {
   return invoke<PluginLogTail>("plugin_log_tail", { id });
 }
 
-/** Runs one plugin API call. Always resolves a reply; a rejection means the call never reached Rust. */
-export function pluginCall(id: string, method: string, args: string): Promise<PluginCallReply> {
-  return invoke<PluginCallReply>("plugin_call", { id, method, args });
+/**
+ * Runs one plugin API call. Always resolves a reply; a rejection means the call never reached Rust. `frame`
+ * names the calling frame and `seq` the call's order among that frame's, for the calls that keep state per frame.
+ */
+export function pluginCall(
+  id: string,
+  method: string,
+  args: string,
+  frame?: string,
+  seq?: number,
+): Promise<PluginCallReply> {
+  return invoke<PluginCallReply>("plugin_call", { id, method, args, frame: frame ?? null, frameSeq: seq ?? null });
 }
 
 /**
@@ -1595,8 +1604,9 @@ export function pluginFrameEvent(
   id: string,
   kind: PluginFrameEventKind,
   reason?: PluginFrameCrashReason,
+  frame?: string,
 ): Promise<void> {
-  return invoke<void>("plugin_frame_event", { id, kind, reason: reason ?? null });
+  return invoke<void>("plugin_frame_event", { id, kind, reason: reason ?? null, frame: frame ?? null });
 }
 
 /** Reports a library change to the plugin event hub. A rejection means it never reached Rust. */

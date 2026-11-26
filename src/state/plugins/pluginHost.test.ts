@@ -44,6 +44,8 @@ interface Pending {
   id: string;
   method: string;
   args: string;
+  frame?: string;
+  seq?: number;
   resolve: (reply: PluginCallReply) => void;
   reject: (err: unknown) => void;
 }
@@ -79,14 +81,17 @@ function setup(
   sleep?: (ms: number) => Promise<void>,
   frameGone?: (pluginId: string) => void,
   now?: () => number,
+  frameClosed?: (pluginId: string, frame: string) => void,
 ) {
   let listener: ((event: HostMessage) => void) | null = null;
   let themeListener: (() => void) | null = null;
   let theme: FrameTheme = "light";
   const calls: Pending[] = [];
   const invoke = vi.fn(
-    (id: string, method: string, args: string) =>
-      new Promise<PluginCallReply>((resolve, reject) => calls.push({ id, method, args, resolve, reject })),
+    (id: string, method: string, args: string, frame?: string, seq?: number) =>
+      new Promise<PluginCallReply>((resolve, reject) =>
+        calls.push({ id, method, args, frame, seq, resolve, reject }),
+      ),
   );
   const fetches: PendingFetch[] = [];
   const fetch = vi.fn(
@@ -104,6 +109,7 @@ function setup(
     fetch,
     sleep,
     frameGone,
+    frameClosed,
     now,
     theme: () => theme,
     subscribeTheme: (fn) => {
@@ -1072,6 +1078,122 @@ describe("topic events", () => {
     await flush();
     expect(emit("plug-a", "theme", 1)).toBe(false);
     expect(second.types()).toEqual(["plisto:init"]);
+  });
+});
+
+describe("per-frame subscriptions", () => {
+  const SUBSCRIBE = { method: "events.subscribe", args: '{"topics":["theme"]}' };
+  const ok = (topics: string[]): PluginCallReply => ({ ok: true, result: { topics, current: {}, mark: 0 } });
+
+  it("name each frame to Rust on its subscribe, never on another call", async () => {
+    const h = setup();
+    const older = await liveFrame(h.calls, "k-a1", "plug-a");
+    const newer = await liveFrame(h.calls, "k-a2", "plug-a");
+    const at = h.calls.length;
+    h.call(older, 1, SUBSCRIBE);
+    h.call(newer, 1, SUBSCRIBE);
+    h.call(newer, 2);
+    await flush();
+    const [first, second, other] = h.calls.slice(at);
+    expect(first.frame).toBeTruthy();
+    expect(second.frame).toBeTruthy();
+    expect(first.frame).not.toBe(second.frame);
+    expect(other.frame).toBeUndefined();
+  });
+
+  it("give a remounted frame of the same key a token of its own", async () => {
+    const h = setup();
+    const first = await liveFrame(h.calls, "k-a", "plug-a");
+    const at = h.calls.length;
+    h.call(first, 1, SUBSCRIBE);
+    const second = await liveFrame(h.calls, "k-a", "plug-a");
+    h.call(second, 1, SUBSCRIBE);
+    await flush();
+    const tokens = h.calls.filter((c) => c.method === "events.subscribe").map((c) => c.frame);
+    expect(h.calls.length).toBeGreaterThan(at);
+    expect(new Set(tokens).size).toBe(2);
+  });
+
+  it("number a frame's subscribes so Rust can refuse a late older one", async () => {
+    const h = setup();
+    const win = await liveFrame(h.calls, "k-a", "plug-a");
+    const at = h.calls.length;
+    h.call(win, 1, SUBSCRIBE);
+    h.calls[at].resolve(ok(["theme"]));
+    await flush();
+    h.call(win, 2, SUBSCRIBE);
+    await flush();
+    expect([h.calls[at].seq, h.calls[at + 1].seq]).toEqual([1, 2]);
+    const other = await liveFrame(h.calls, "k-b", "plug-a");
+    const from = h.calls.length;
+    h.call(other, 1, SUBSCRIBE);
+    expect(h.calls[from].seq).toBe(1);
+  });
+
+  it("post an event only to the frame its token names", async () => {
+    const h = setup();
+    const older = await liveFrame(h.calls, "k-a1", "plug-a");
+    const newer = await liveFrame(h.calls, "k-a2", "plug-a");
+    const at = h.calls.length;
+    h.call(older, 1, SUBSCRIBE);
+    h.call(newer, 1, SUBSCRIBE);
+    const [first, second] = h.calls.slice(at);
+    first.resolve(ok(["theme"]));
+    second.resolve(ok(["locale"]));
+    await flush();
+    // The older frame keeps its own set although the newer one subscribed last.
+    expect(sendTopicEvent("plug-a", "theme", 1, 2, first.frame)).toBe(true);
+    expect(sendTopicEvent("plug-a", "theme", 1, 4, second.frame)).toBe(false);
+    expect(sendTopicEvent("plug-a", "locale", 1, 6, second.frame)).toBe(true);
+    expect(sendTopicEvent("plug-a", "locale", 1, 8, first.frame)).toBe(false);
+    expect(older.types()).toEqual(["plisto:init", "plisto:result", "plisto:event"]);
+    expect(newer.types()).toEqual(["plisto:init", "plisto:result", "plisto:event"]);
+    // A token no frame holds reaches nobody.
+    expect(sendTopicEvent("plug-a", "theme", 1, 10, "gone#9")).toBe(false);
+  });
+
+  it("report each unmapped frame with its token, and a late subscribe of a gone one again", async () => {
+    const closed = vi.fn();
+    const h = setup(undefined, undefined, undefined, closed);
+    const older = await liveFrame(h.calls, "k-a1", "plug-a");
+    await liveFrame(h.calls, "k-a2", "plug-a");
+    const at = h.calls.length;
+    h.call(older, 1, SUBSCRIBE);
+    const token = h.calls[at].frame;
+    detachFrame("k-a1");
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(closed).toHaveBeenCalledWith("plug-a", token);
+    h.calls[at].resolve(ok(["theme"]));
+    await flush();
+    expect(closed).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenLastCalledWith("plug-a", token);
+  });
+
+  it("settle a subscribe that never answers as unreachable, release held events and keep the set", async () => {
+    let wake: () => void = () => {};
+    const sleep = vi.fn((_ms: number) => new Promise<void>((resolve) => (wake = resolve)));
+    const h = setup(sleep);
+    const win = await liveFrame(h.calls, "k-a", "plug-a");
+    const at = h.calls.length;
+    h.call(win, 1, SUBSCRIBE);
+    h.calls[at].resolve(ok(["theme"]));
+    await flush();
+    h.call(win, 2, { method: "events.subscribe", args: '{"topics":["locale"]}' });
+    await flush();
+    // Held while the second subscribe is open.
+    expect(sendTopicEvent("plug-a", "theme", "held", 2)).toBe(true);
+    expect(win.types()).toEqual(["plisto:init", "plisto:result"]);
+    wake();
+    await flush();
+    expect(win.posted[2].msg).toMatchObject({ type: "plisto:result", ok: false, error: { code: "unavailable" } });
+    expect(win.posted[3].msg).toMatchObject({ type: "plisto:event", topic: "theme", data: "held" });
+    // The refusal changed no set.
+    expect(sendTopicEvent("plug-a", "theme", 1, 4)).toBe(true);
+    expect(sendTopicEvent("plug-a", "locale", 1, 6)).toBe(false);
+    // A subscribe queued behind the stuck one goes ahead.
+    h.call(win, 3, SUBSCRIBE);
+    await flush();
+    expect(h.calls.filter((c) => c.method === "events.subscribe")).toHaveLength(3);
   });
 });
 

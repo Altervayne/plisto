@@ -33,11 +33,13 @@ pub enum HostEvent {
     Topic(TopicEvent),
 }
 
-/// An app event topic for plugin `id`, which the window hands to that plugin's newest frame when the
+/// An app event topic for plugin `id`, which the window hands to the frame named by `frame` when that
 /// frame subscribed to it. Mirrors `PluginTopicEvent` in the frontend's types.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct TopicEvent {
     pub id: String,
+    /// The token of the frame whose subscription this is; empty for a subscribe that carried none.
+    pub frame: String,
     pub topic: String,
     pub data: Value,
     /// The delivery's sequence number. The window drops it when at or under the frame's mark: it was
@@ -203,14 +205,15 @@ mod tests {
     fn topic_events_have_their_wire_shape() {
         let event = TopicEvent {
             id: "com.example.demo".into(),
+            frame: "frame-1".into(),
             topic: "theme".into(),
             data: json!({ "theme": "dark" }),
             seq: 7,
         };
         assert_eq!(
             serde_json::to_value(event).unwrap(),
-            json!({ "id": "com.example.demo", "topic": "theme", "data": { "theme": "dark" },
-                    "seq": 7 })
+            json!({ "id": "com.example.demo", "frame": "frame-1", "topic": "theme",
+                    "data": { "theme": "dark" }, "seq": 7 })
         );
     }
 }

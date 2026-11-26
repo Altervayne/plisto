@@ -214,6 +214,12 @@ pub struct CallCtx<'a> {
     pub api: &'a ApiState,
     /// The network ticket taken with `serving`, which network work registers under.
     pub ticket: Ticket,
+    /// The token of the frame that called; none for a child, and for a frame call that carries none.
+    pub frame: Option<&'a str>,
+    /// The number of the child run that called; none for a frame.
+    pub run: Option<u64>,
+    /// The order of the frame's call among those it names, for a subscribe.
+    pub frame_seq: Option<u64>,
 }
 
 /// A call that passed every check, holding its in-flight slot until dropped.
@@ -221,6 +227,9 @@ pub struct Admitted {
     id: String,
     method: String,
     caller: Caller,
+    frame: Option<String>,
+    frame_seq: Option<u64>,
+    run: Option<u64>,
     serving: Serving,
     enabled: EnabledSet,
     ticket: Ticket,
@@ -371,12 +380,30 @@ fn admit_as(
         id: id.to_string(),
         method: method.to_string(),
         caller,
+        frame: None,
+        frame_seq: None,
+        run: None,
         serving,
         enabled: enabled.clone(),
         ticket,
         spec,
         _in_flight: in_flight,
     })
+}
+
+impl Admitted {
+    /// Names the frame the call came from and the call's order among that frame's.
+    pub fn from_frame(mut self, frame: Option<String>, seq: Option<u64>) -> Admitted {
+        self.frame = frame;
+        self.frame_seq = seq;
+        self
+    }
+
+    /// Names the child run the call came from.
+    pub fn from_run(mut self, run: u64) -> Admitted {
+        self.run = Some(run);
+        self
+    }
 }
 
 /// Parses the arguments of an admitted call and runs its handler on the calling thread. A pending
@@ -403,6 +430,9 @@ pub fn start(
         host,
         api,
         ticket: admitted.ticket,
+        frame: admitted.frame.as_deref(),
+        run: admitted.run,
+        frame_seq: admitted.frame_seq,
     };
     match (admitted.spec.run)(&ctx, &args) {
         Outcome::Done(result) => Started::Done(result),

@@ -1,8 +1,9 @@
 /*
  * App event topics: what is playing, the transport, the queue, library changes and the theme, locale
- * and app mode, pushed to the plugins that subscribed. `events.subscribe` replaces the frame side of
- * the calling plugin and answers the current value of every state topic it accepts and could read.
- * Subscriptions keep a native child's side apart from the frame side; the caller picks the side.
+ * and app mode, pushed to the plugins that subscribed. `events.subscribe` replaces the set of the
+ * calling frame and answers the current value of every state topic it accepts and could read.
+ * Subscriptions keep a native child's side apart from the frames' sets, and each frame's set apart
+ * from the others'; the caller picks the side and, for a frame, brings its token.
  * Rust composes every value once (`compose`), the hub thread gates and paces it per plugin, side and
  * topic (`hub`, `coalesce`), and the grant is checked again before every delivery (`hub`).
  */
@@ -27,7 +28,7 @@ use super::{CallCtx, MethodSpec, Need, Outcome};
 use crate::plugins::manifest::Capability;
 
 pub(crate) use self::hub::spawn;
-pub(crate) use self::subs::{EventSubs, Side};
+pub(crate) use self::subs::{EventSubs, Seat, Side};
 
 /// The most topic names one subscribe takes.
 pub const MAX_TOPICS: usize = 16;
@@ -223,12 +224,21 @@ fn run_subscribe(ctx: &CallCtx<'_>, args: &Map<String, Value>) -> Result<Value, 
     };
     let hub::Current { values, item } = hub::current(&env, ctx.id, &state, hub::unix_ms());
     let events = ctx.api.events();
-    let side = Side::from(ctx.caller);
-    let mark = events.replace_seated(ctx.id, side, &topics, &values, item);
+    let seat = Seat {
+        side: Side::from(ctx.caller),
+        frame: ctx.frame.unwrap_or(""),
+        run: ctx.run,
+        order: ctx.frame_seq,
+    };
+    // A child run that has been replaced since it asked, or a frame subscribe older than one the frame
+    // already made, changes nothing.
+    let Some(mark) = events.replace_at(ctx.id, seat, &topics, &values, item) else {
+        return Err(ApiError::unavailable());
+    };
     // A plugin that stopped serving, or was updated or reinstalled, during the call keeps nothing
     // from it.
     if !serves_as_admitted(ctx) {
-        events.drop_side(ctx.id, side);
+        events.drop_seat(ctx.id, seat, mark);
         return Err(ApiError::unavailable());
     }
     events.feed(Input::Refresh(bits(&state)));

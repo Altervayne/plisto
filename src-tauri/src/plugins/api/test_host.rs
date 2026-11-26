@@ -159,6 +159,9 @@ impl TestCall<'_> {
             host: self.host,
             api: &self.api,
             ticket: self.api.net().ticket("com.example.demo"),
+            frame: None,
+            run: None,
+            frame_seq: None,
         }
     }
 }

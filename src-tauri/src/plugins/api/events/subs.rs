@@ -1,6 +1,9 @@
 /*
- * Who listens to which topic: per plugin, the topics its frames subscribed to and the ones its child
- * did, each with its delivery lane. The mask of every subscribed topic is mirrored in an atomic, so
+ * Who listens to which topic: per plugin, the topics each of its frames subscribed to and the ones its
+ * child did, each with its delivery lane. A frame is told apart by the token the window gave it, so a
+ * late subscribe of an older page never replaces the set of a newer one; the child is told apart by
+ * the number of its run, so a subscribe of a run that has since been replaced never replaces the new
+ * run's set. The mask of every subscribed topic is mirrored in an atomic, so
  * an app event nobody listens to costs its listener one load and nothing else. The queue's revision
  * lives here too: it counts every `player:queue_state` while anyone listens to `queue`, and moves once
  * when the last listener leaves, so a value read after a quiet stretch never equals one read before it.
@@ -44,11 +47,39 @@ impl From<Caller> for Side {
     }
 }
 
+/// The receiver a subscription is for: a frame by its token, or the child by the number of its run.
+#[derive(Clone, Copy, Debug)]
+pub struct Seat<'a> {
+    pub side: Side,
+    /// The frame token; empty for a call that carries none.
+    pub frame: &'a str,
+    /// The child run that asked, when it is known. A run older than the one the child side holds is
+    /// refused.
+    pub run: Option<u64>,
+    /// The order of the frame's subscribe among its own, when it is known. One older than the last
+    /// the frame's entry took is refused.
+    pub order: Option<u64>,
+}
+
+impl Seat<'static> {
+    /// `side` with no frame token and no run.
+    pub fn of(side: Side) -> Seat<'static> {
+        Seat {
+            side,
+            frame: "",
+            run: None,
+            order: None,
+        }
+    }
+}
+
 /// A value leaving a lane for one receiver.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Delivery {
     pub id: String,
     pub side: Side,
+    /// The frame token of a frame delivery; empty for the child.
+    pub frame: String,
     pub topic: Topic,
     pub data: Value,
     /// What the lane compared the value by, kept for a retry.
@@ -57,40 +88,51 @@ pub struct Delivery {
     pub seq: u64,
 }
 
+/// One receiver's topics, with the sequence mark of its last subscribe: what was produced at or under
+/// it is superseded by that subscribe's answer.
+#[derive(Default)]
+struct Sub {
+    lanes: BTreeMap<Topic, Lane>,
+    mark: u64,
+    /// The run of the child's last subscribe, or the order of a frame's; 0 when none was named.
+    run: u64,
+}
+
 #[derive(Default)]
 struct PluginSubs {
-    frame: BTreeMap<Topic, Lane>,
-    child: BTreeMap<Topic, Lane>,
-    // The sequence mark of each side's last subscribe: what was produced at or under it is
-    // superseded by that subscribe's answer.
-    frame_mark: u64,
-    child_mark: u64,
+    frames: BTreeMap<String, Sub>,
+    child: Sub,
 }
 
 impl PluginSubs {
-    fn side(&mut self, side: Side) -> &mut BTreeMap<Topic, Lane> {
-        match side {
-            Side::Frame => &mut self.frame,
-            Side::Child => &mut self.child,
-        }
+    fn subs(&mut self) -> impl Iterator<Item = (Side, &str, &mut Sub)> {
+        let frames = self
+            .frames
+            .iter_mut()
+            .map(|(frame, sub)| (Side::Frame, frame.as_str(), sub));
+        frames.chain(std::iter::once((Side::Child, "", &mut self.child)))
     }
 
-    fn mark(&mut self, side: Side) -> &mut u64 {
-        match side {
-            Side::Frame => &mut self.frame_mark,
-            Side::Child => &mut self.child_mark,
-        }
+    fn lanes(&self) -> impl Iterator<Item = &Lane> {
+        let frames = self.frames.values().flat_map(|sub| sub.lanes.values());
+        frames.chain(self.child.lanes.values())
     }
 
-    fn sides(&mut self) -> [(Side, &mut BTreeMap<Topic, Lane>); 2] {
-        [
-            (Side::Frame, &mut self.frame),
-            (Side::Child, &mut self.child),
-        ]
+    fn topics(&self) -> impl Iterator<Item = &Topic> {
+        let frames = self.frames.values().flat_map(|sub| sub.lanes.keys());
+        frames.chain(self.child.lanes.keys())
+    }
+
+    /// The receiver `delivery` was made for, when it still exists.
+    fn sub_of(&mut self, side: Side, frame: &str) -> Option<&mut Sub> {
+        match side {
+            Side::Frame => self.frames.get_mut(frame),
+            Side::Child => Some(&mut self.child),
+        }
     }
 
     fn is_empty(&self) -> bool {
-        self.frame.is_empty() && self.child.is_empty()
+        self.frames.is_empty() && self.child.lanes.is_empty()
     }
 }
 
@@ -165,13 +207,7 @@ impl EventSubs {
         self.replace_seated(id, side, topics, current, None)
     }
 
-    /// Replaces one side's topics. A kept topic keeps its lane; `current`, what the caller was
-    /// answered with `item` the seated item it was read with, seeds the lanes of state topics. A
-    /// state topic left out of `current`, its read having failed, forgets what it sent, so its next
-    /// value goes out whatever it was before.
-    ///
-    /// Returns the side's new mark, a sequence number of its own: every delivery numbered under it
-    /// was produced before the seed and its receiver drops it.
+    /// `replace_at` for the unscoped receiver of `side`, with 0 for a refusal.
     pub fn replace_seated(
         &self,
         id: &str,
@@ -180,16 +216,58 @@ impl EventSubs {
         current: &[(Topic, Value)],
         item: Option<i64>,
     ) -> u64 {
+        let seat = Seat::of(side);
+        self.replace_at(id, seat, topics, current, item)
+            .unwrap_or(0)
+    }
+
+    /// Replaces one receiver's topics. A kept topic keeps its lane; `current`, what the caller was
+    /// answered with `item` the seated item it was read with, seeds the lanes of state topics. A
+    /// state topic left out of `current`, its read having failed, forgets what it sent, so its next
+    /// value goes out whatever it was before.
+    ///
+    /// Returns the receiver's new mark, a sequence number of its own: every delivery numbered under
+    /// it was produced before the seed and its receiver drops it. None, with nothing changed, when
+    /// the child's run is older than the one its side already holds.
+    pub fn replace_at(
+        &self,
+        id: &str,
+        seat: Seat<'_>,
+        topics: &BTreeSet<Topic>,
+        current: &[(Topic, Value)],
+        item: Option<i64>,
+    ) -> Option<u64> {
         let mut plugins = lock(&self.plugins);
+        let held = plugins.get(id).map_or(0, |subs| match seat.side {
+            Side::Child => subs.child.run,
+            Side::Frame => subs.frames.get(seat.frame).map_or(0, |sub| sub.run),
+        });
+        let asked = match seat.side {
+            Side::Child => seat.run,
+            Side::Frame => seat.order,
+        };
+        if asked.is_some_and(|asked| asked < held) {
+            return None;
+        }
         let mark = self.next_seq();
         let subs = plugins.entry(id.to_string()).or_default();
-        *subs.mark(side) = mark;
-        let lanes = subs.side(side);
-        lanes.retain(|topic, _| topics.contains(topic));
+        let sub = match seat.side {
+            Side::Frame => {
+                let sub = subs.frames.entry(seat.frame.to_string()).or_default();
+                sub.run = asked.unwrap_or(held);
+                sub
+            }
+            Side::Child => {
+                subs.child.run = seat.run.unwrap_or(held);
+                &mut subs.child
+            }
+        };
+        sub.mark = mark;
+        sub.lanes.retain(|topic, _| topics.contains(topic));
         for &topic in topics {
-            lanes.entry(topic).or_default();
+            sub.lanes.entry(topic).or_default();
         }
-        for (&topic, lane) in lanes.iter_mut() {
+        for (&topic, lane) in sub.lanes.iter_mut() {
             match current.iter().find(|(answered, _)| *answered == topic) {
                 Some((_, value)) => lane.seed(rule(topic, value, item)),
                 None if topic.is_state() => lane.forget_sent(),
@@ -200,7 +278,7 @@ impl EventSubs {
             plugins.remove(id);
         }
         self.refresh_mask(&plugins);
-        mark
+        Some(mark)
     }
 
     /// The next sequence number. Called only with the `plugins` lock held.
@@ -208,23 +286,61 @@ impl EventSubs {
         self.seq.fetch_add(1, Ordering::AcqRel) + 1
     }
 
-    /// Drops one side of plugin `id`.
+    /// Drops one side of plugin `id`: every frame, or the child.
     pub fn drop_side(&self, id: &str, side: Side) {
-        let mut plugins = lock(&self.plugins);
-        if let Some(subs) = plugins.get_mut(id) {
-            subs.side(side).clear();
-            if subs.is_empty() {
-                plugins.remove(id);
-            }
-        }
-        self.refresh_mask(&plugins);
+        self.trim(id, |subs| match side {
+            Side::Frame => subs.frames.clear(),
+            Side::Child => subs.child.lanes.clear(),
+        });
     }
 
-    /// Drops one topic of one side, as a lost grant does.
+    /// Drops the receiver of `seat` while its last subscribe is the one numbered `mark`; a later
+    /// subscribe has replaced it and is left alone.
+    pub fn drop_seat(&self, id: &str, seat: Seat<'_>, mark: u64) {
+        self.trim(id, |subs| match seat.side {
+            Side::Frame => {
+                if subs
+                    .frames
+                    .get(seat.frame)
+                    .is_some_and(|sub| sub.mark == mark)
+                {
+                    subs.frames.remove(seat.frame);
+                }
+            }
+            Side::Child => {
+                if subs.child.mark == mark {
+                    subs.child.lanes.clear();
+                }
+            }
+        });
+    }
+
+    /// Drops one frame of plugin `id`, as its unmount does.
+    pub fn drop_frame(&self, id: &str, frame: &str) {
+        self.trim(id, |subs| {
+            subs.frames.remove(frame);
+        });
+    }
+
+    /// Drops one topic of one side, as a lost grant does: from every frame, or from the child.
     pub fn drop_topic(&self, id: &str, side: Side, topic: Topic) {
+        self.trim(id, |subs| match side {
+            Side::Frame => {
+                subs.frames.values_mut().for_each(|sub| {
+                    sub.lanes.remove(&topic);
+                });
+            }
+            Side::Child => {
+                subs.child.lanes.remove(&topic);
+            }
+        });
+    }
+
+    /// Applies `change` to plugin `id`'s subscriptions, if it has any, and tidies up after it.
+    fn trim(&self, id: &str, change: impl FnOnce(&mut PluginSubs)) {
         let mut plugins = lock(&self.plugins);
         if let Some(subs) = plugins.get_mut(id) {
-            subs.side(side).remove(&topic);
+            change(subs);
             if subs.is_empty() {
                 plugins.remove(id);
             }
@@ -242,7 +358,7 @@ impl EventSubs {
     fn refresh_mask(&self, plugins: &HashMap<String, PluginSubs>) {
         let mask = plugins
             .values()
-            .flat_map(|subs| subs.frame.keys().chain(subs.child.keys()))
+            .flat_map(|subs| subs.topics())
             .fold(0, |mask, topic| mask | topic.bit());
         let queue = Topic::Queue.bit();
         let was = self.mask.swap(mask, Ordering::AcqRel);
@@ -272,8 +388,8 @@ impl EventSubs {
     ) -> Vec<Delivery> {
         let mut out = Vec::new();
         for (id, subs) in lock(&self.plugins).iter_mut() {
-            for (side, lanes) in subs.sides() {
-                let Some(lane) = lanes.get_mut(&topic) else {
+            for (side, frame, sub) in subs.subs() {
+                let Some(lane) = sub.lanes.get_mut(&topic) else {
                     continue;
                 };
                 let data = value_for(id);
@@ -283,6 +399,7 @@ impl EventSubs {
                     out.push(Delivery {
                         id: id.clone(),
                         side,
+                        frame: frame.to_string(),
                         topic,
                         data,
                         key,
@@ -298,12 +415,13 @@ impl EventSubs {
     pub fn due(&self, now: Instant) -> Vec<Delivery> {
         let mut out = Vec::new();
         for (id, subs) in lock(&self.plugins).iter_mut() {
-            for (side, lanes) in subs.sides() {
-                for (&topic, lane) in lanes.iter_mut() {
+            for (side, frame, sub) in subs.subs() {
+                for (&topic, lane) in sub.lanes.iter_mut() {
                     if let Some((data, key)) = lane.due(now) {
                         out.push(Delivery {
                             id: id.clone(),
                             side,
+                            frame: frame.to_string(),
                             topic,
                             data,
                             key,
@@ -320,7 +438,7 @@ impl EventSubs {
     pub fn next_due(&self) -> Option<Instant> {
         lock(&self.plugins)
             .values()
-            .flat_map(|subs| subs.frame.values().chain(subs.child.values()))
+            .flat_map(|subs| subs.lanes())
             .filter_map(Lane::next_due)
             .min()
     }
@@ -333,10 +451,13 @@ impl EventSubs {
         let Some(subs) = plugins.get_mut(&delivery.id) else {
             return;
         };
-        if delivery.seq <= *subs.mark(delivery.side) {
+        let Some(sub) = subs.sub_of(delivery.side, &delivery.frame) else {
+            return;
+        };
+        if delivery.seq <= sub.mark {
             return;
         }
-        if let Some(lane) = subs.side(delivery.side).get_mut(&delivery.topic) {
+        if let Some(lane) = sub.lanes.get_mut(&delivery.topic) {
             let rule = Rule {
                 key: delivery.key,
                 ..rule(delivery.topic, &delivery.data, None)
@@ -345,19 +466,42 @@ impl EventSubs {
         }
     }
 
-    /// The topics of one side, in topic order.
+    /// The topics of one side, in topic order; for the frames, those of all of them.
     pub fn topics_of(&self, id: &str, side: Side) -> Vec<Topic> {
+        let plugins = lock(&self.plugins);
+        let Some(subs) = plugins.get(id) else {
+            return Vec::new();
+        };
+        let topics: BTreeSet<Topic> = match side {
+            Side::Frame => subs
+                .frames
+                .values()
+                .flat_map(|sub| sub.lanes.keys().copied())
+                .collect(),
+            Side::Child => subs.child.lanes.keys().copied().collect(),
+        };
+        topics.into_iter().collect()
+    }
+
+    /// The topics of one frame, in topic order.
+    pub fn topics_of_frame(&self, id: &str, frame: &str) -> Vec<Topic> {
         lock(&self.plugins)
-            .get_mut(id)
-            .map(|subs| subs.side(side).keys().copied().collect())
+            .get(id)
+            .and_then(|subs| subs.frames.get(frame))
+            .map(|sub| sub.lanes.keys().copied().collect())
             .unwrap_or_default()
     }
 
-    /// The mark of one side; 0 for a plugin with no subscription.
+    /// The mark of one side, the latest of any frame; 0 for a plugin with no subscription.
     pub fn mark_of(&self, id: &str, side: Side) -> u64 {
-        lock(&self.plugins)
-            .get_mut(id)
-            .map_or(0, |subs| *subs.mark(side))
+        let plugins = lock(&self.plugins);
+        let Some(subs) = plugins.get(id) else {
+            return 0;
+        };
+        match side {
+            Side::Frame => subs.frames.values().map(|sub| sub.mark).max().unwrap_or(0),
+            Side::Child => subs.child.mark,
+        }
     }
 }
 

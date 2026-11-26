@@ -26,8 +26,8 @@ describe("createTopicEventSync", () => {
     const { send, emit, name } = setup();
     await flush();
     expect(name()).toBe(EVENT_TOPIC);
-    emit({ id: "dev.tandem", topic: "theme", data: { theme: "dark" }, seq: 7 });
-    expect(send).toHaveBeenCalledWith("dev.tandem", "theme", { theme: "dark" }, 7);
+    emit({ id: "dev.tandem", frame: "k#3", topic: "theme", data: { theme: "dark" }, seq: 7 });
+    expect(send).toHaveBeenCalledWith("dev.tandem", "theme", { theme: "dark" }, 7, "k#3");
   });
 
   it("drops a malformed payload", async () => {

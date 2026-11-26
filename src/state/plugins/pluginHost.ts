@@ -60,7 +60,8 @@ export interface HostMessage {
 export interface HostDeps {
   /** Installs the message listener and returns its removal. */
   addListener: (onMessage: (event: HostMessage) => void) => () => void;
-  invoke: (id: string, method: string, args: string) => Promise<PluginCallReply>;
+  /** Runs one call. A subscribe also carries its frame's token and its order among that frame's subscribes. */
+  invoke: (id: string, method: string, args: string, frame?: string, seq?: number) => Promise<PluginCallReply>;
   /** Sends one framed `net.fetch` request and resolves the framed reply. */
   fetch: (payload: Uint8Array) => Promise<ArrayBuffer>;
   /** The main window's effective theme. */
@@ -70,6 +71,8 @@ export interface HostDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Called once a plugin's last mapped frame is detached. */
   frameGone?: (pluginId: string) => void;
+  /** Called when one frame is unmapped, with its token, so Rust drops that frame's event subscription. */
+  frameClosed?: (pluginId: string, frame: string) => void;
   /** The clock for each frame's message budget, in milliseconds. */
   now?: () => number;
   /** The plugin's granted capabilities, read for a visualizer frame's calls. Absent reads as none. */
@@ -84,6 +87,10 @@ type PongListener = (mountKey: string, seq: number) => void;
 
 /** What the shim tracks per record beyond the frame map's own fields. */
 interface FrameExtra {
+  /** Names this frame to Rust: unique per attach, so a remount never shares one with the frame it replaces. */
+  token: string;
+  /** The order of the frame's last subscribe, so Rust can refuse one that lands after a newer one. */
+  subscribeSeq: number;
   /** Call ids forwarded and not yet answered. */
   calls: Set<number>;
   pageOpen: boolean;
@@ -102,6 +109,19 @@ interface FrameExtra {
   pongBudget: FrameBudget;
 }
 
+/** How long a subscribe may stay unanswered. Reading the values takes milliseconds, so past this it is stuck. */
+const SUBSCRIBE_TIMEOUT_MS = 10_000;
+
+/** A promise that resolves after `ms`. Without an injected `sleep` it is a real timer, which `cancel` clears. */
+function timeoutAfter(sleep: HostDeps["sleep"], ms: number) {
+  if (sleep) return { expired: sleep(ms), cancel: () => {} };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  return { expired, cancel: () => clearTimeout(timer) };
+}
+
 const UNREACHABLE: PluginCallReply = {
   ok: false,
   error: { code: "unavailable", message: "The call could not reach Plisto." },
@@ -118,7 +138,7 @@ interface Host {
   sendRoute: (mountKey: string, routePath: string | null) => void;
   sendSidebar: (pluginId: string, delivery: PluginSidebarDelivery) => boolean;
   sendPluginEvent: (pluginId: string, topic: string, data: unknown) => boolean;
-  sendTopicEvent: (pluginId: string, topic: string, data: unknown, seq: unknown) => boolean;
+  sendTopicEvent: (pluginId: string, topic: string, data: unknown, seq: unknown, frame?: string) => boolean;
   sendStream: (pluginId: string, delivery: StreamDelivery) => boolean;
   sendSocket: (pluginId: string, delivery: SocketDelivery) => boolean;
   hasLiveFrame: (pluginId: string) => boolean;
@@ -127,6 +147,9 @@ interface Host {
 
 // Pong listeners outlive any one host, so a subscriber need not start after the host does.
 const pongs = new Set<PongListener>();
+
+// Frame tokens never repeat, even across hosts.
+let frameSerial = 0;
 
 function createHost(deps: HostDeps): Host {
   const map = new FrameMap<FrameWindow>();
@@ -186,6 +209,7 @@ function createHost(deps: HostDeps): Host {
     rec.pending += 1;
     const subscribing = method === SUBSCRIBE_METHOD;
     if (subscribing) extra.router.begin();
+    const order = subscribing ? (extra.subscribeSeq += 1) : 0;
     // A frame's subscribes reach Rust one at a time, so Rust applies them in the order they were issued.
     const turn = subscribing ? extra.subscribing : null;
     let release = () => {};
@@ -200,7 +224,17 @@ function createHost(deps: HostDeps): Host {
     } else {
       try {
         if (turn) await turn;
-        reply = await deps.invoke(rec.pluginId, method, args);
+        if (subscribing) {
+          const timeout = timeoutAfter(deps.sleep, SUBSCRIBE_TIMEOUT_MS);
+          try {
+            const call = deps.invoke(rec.pluginId, method, args, extra.token, order);
+            reply = await Promise.race([call, timeout.expired.then(() => UNREACHABLE)]);
+          } finally {
+            timeout.cancel();
+          }
+        } else {
+          reply = await deps.invoke(rec.pluginId, method, args);
+        }
       } catch {
         reply = UNREACHABLE;
       }
@@ -215,6 +249,8 @@ function createHost(deps: HostDeps): Host {
       : { reply: reply ?? UNREACHABLE, held: [] };
     post(rec, resultMsg(callId, settled.reply), transfer);
     for (const event of settled.held) post(rec, eventMsg(event.topic, event.data));
+    // A subscribe that landed after its frame went away leaves an entry nothing will clear.
+    if (subscribing && !isLive(rec)) deps.frameClosed?.(rec.pluginId, extra.token);
   };
 
   /** One of the host's own calls at init, retried only while the record is live. */
@@ -257,7 +293,11 @@ function createHost(deps: HostDeps): Host {
 
   const unmap = (mountKey: string) => {
     const rec = map.detach(mountKey);
-    if (rec) extras.get(rec)?.calls.clear();
+    const extra = rec && extras.get(rec);
+    if (extra) {
+      extra.calls.clear();
+      deps.frameClosed?.(rec.pluginId, extra.token);
+    }
     return rec;
   };
 
@@ -279,6 +319,15 @@ function createHost(deps: HostDeps): Host {
     return null;
   };
 
+  /** The live record of the plugin whose token is `frame` and whose init is done. */
+  const initialisedFrame = (pluginId: string, frame: string) => {
+    const found = (rec: FrameRecord<FrameWindow>) => {
+      const extra = extras.get(rec);
+      return rec.pluginId === pluginId && extra?.token === frame && extra.init === "done" && isLive(rec);
+    };
+    return map.deliverable(pluginId).find(found) ?? null;
+  };
+
   const removeListener = deps.addListener(onMessage);
   const unsubscribeTheme = deps.subscribeTheme(() => {
     for (const rec of map.live()) {
@@ -295,6 +344,8 @@ function createHost(deps: HostDeps): Host {
       const rec: FrameRecord<FrameWindow> = { mountKey, pluginId, source, role, loads: 0, pending: 0, dead: false };
       map.attach(source, rec);
       extras.set(rec, {
+        token: `${mountKey}#${(frameSerial += 1)}`,
+        subscribeSeq: 0,
         calls: new Set(),
         pageOpen: false,
         init: "none",
@@ -389,8 +440,8 @@ function createHost(deps: HostDeps): Host {
       return true;
     },
 
-    sendTopicEvent(pluginId, topic, data, seq) {
-      const rec = initialised(pluginId);
+    sendTopicEvent(pluginId, topic, data, seq, frame) {
+      const rec = frame ? initialisedFrame(pluginId, frame) : initialised(pluginId);
       const router = rec && extras.get(rec)?.router;
       const offer = router ? router.offer(topic, data, seq) : "drop";
       if (rec && offer === "send") post(rec, eventMsg(topic, data));
@@ -508,12 +559,19 @@ export function sendPluginEvent(pluginId: string, topic: string, data: unknown):
 }
 
 /**
- * Posts an app event topic to the plugin's newest live, initialised frame, and only when that frame's own
- * subscribe reply accepted the topic. An event for a topic a subscribe in flight asked for is held until
+ * Posts an app event topic to the plugin's frame named by `frame` (its newest live, initialised one when
+ * none is named), and only when that frame's own subscribe reply accepted the topic. An event for a topic a
+ * subscribe in flight asked for is held until
  * its reply and posted after it. Returns false when the event is dropped.
  */
-export function sendTopicEvent(pluginId: string, topic: string, data: unknown, seq: unknown): boolean {
-  return active?.sendTopicEvent(pluginId, topic, data, seq) ?? false;
+export function sendTopicEvent(
+  pluginId: string,
+  topic: string,
+  data: unknown,
+  seq: unknown,
+  frame?: string,
+): boolean {
+  return active?.sendTopicEvent(pluginId, topic, data, seq, frame) ?? false;
 }
 
 /** The topic a plugin's playback-stream events arrive on in its frame. */

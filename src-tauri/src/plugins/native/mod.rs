@@ -55,7 +55,7 @@ pub use protocol::TakeoverReason;
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, RwLock};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -145,6 +145,8 @@ impl Clock for SystemClock {
 /// One run of a plugin, from the reservation made before its launch to its end. The child is set
 /// once it is launched; the heartbeat once it is ready.
 struct Run {
+    /// Counts up over the process, so a later run of a plugin has the larger number.
+    number: u64,
     child: OnceLock<Arc<Child>>,
     heartbeat: Mutex<Option<Heartbeat>>,
     feed: Arc<FeedSlot>,
@@ -162,7 +164,9 @@ struct Run {
 
 impl Run {
     fn new() -> Run {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
         Run {
+            number: NEXT.fetch_add(1, Ordering::Relaxed),
             child: OnceLock::new(),
             heartbeat: Mutex::new(None),
             feed: Arc::default(),
