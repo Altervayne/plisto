@@ -1,6 +1,6 @@
 // -- Framework Imports --
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
 
 // -- Icon Imports --
 import { ArrowRight } from "lucide-react";
@@ -34,6 +34,7 @@ import { useWriteGate } from "../organize/useWriteGate";
 
 // -- Utils Imports --
 import { planLanding } from "./handoffLanding";
+import { measureColumns, nextAlbumIndex } from "./albumWallNav";
 import { albumsInPlaylists, pickedAlbumIds } from "./albumPlaylists";
 
 // -- Type Imports --
@@ -196,6 +197,57 @@ export function AlbumGrid({
     [selected.size],
   );
 
+  // The wall is one tab stop: the active card holds tabIndex 0. A focus anywhere on a card, click
+  // included, makes it active; the index clamps when the list shrinks.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const active = Math.min(activeIndex, Math.max(0, visible.length - 1));
+
+  const handleGridFocus = useCallback(
+    (event: FocusEvent<HTMLDivElement>) => {
+      const id = (event.target as HTMLElement).dataset.albumId;
+      if (id == null) return;
+      const index = visible.findIndex((a) => a.id === Number(id));
+      if (index >= 0) setActiveIndex(index);
+    },
+    [visible],
+  );
+
+  // Arrows, Home and End move between cards; Space picks while organizing and otherwise opens, like
+  // Enter. Only the card itself counts, so keys inside its context menu pass through.
+  const handleGridKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      const grid = gridRef.current;
+      const target = event.target as HTMLElement;
+      if (!grid || target.dataset.albumId == null) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === " " && organize) {
+        event.preventDefault();
+        handleToggleSelect(Number(target.dataset.albumId), { meta: false, shift: false });
+        return;
+      }
+      if (event.shiftKey) return;
+      const next = nextAlbumIndex(active, visible.length, measureColumns(grid), event.key);
+      if (next == null) return;
+      event.preventDefault();
+      const card = grid.children[next] as HTMLElement | undefined;
+      if (!card) return;
+      card.focus({ preventScroll: true });
+      card.scrollIntoView({ block: "nearest" });
+    },
+    [active, organize, visible.length, handleToggleSelect],
+  );
+
+  // A click is the native activation of Space on keyup; when Space picks, the keyup must not also open.
+  const handleGridKeyUp = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === " " && organize && (event.target as HTMLElement).dataset.albumId != null) {
+        event.preventDefault();
+      }
+    },
+    [organize],
+  );
+
   // The member track ids behind the current pick, for the bar's add-to-playlist. Read imperatively at
   // click time off the store rather than subscribed, so ordinary membership edits (a drawer rename, a
   // reorder) don't re-render the whole wall when no add-to-playlist is even in flight.
@@ -244,7 +296,6 @@ export function AlbumGrid({
 
   // A pending hand-off lands once, by album id. It waits when the target is on the other wall, and a date
   // filter hiding the target clears first; the effect then runs again on the widened list.
-  const gridRef = useRef<HTMLDivElement>(null);
   const [landedId, setLandedId] = useState<number | null>(null);
   const handoff = useCollectionHandoff();
   const clearHandoff = useClearCollectionHandoff();
@@ -332,11 +383,18 @@ export function AlbumGrid({
           </div>
         ) : (
           <ScrollArea className={styles.scroll} contentClassName={styles.canvas}>
-            <div className={styles.grid} ref={gridRef}>
-              {visible.map((album) => (
+            <div
+              className={styles.grid}
+              ref={gridRef}
+              onFocus={handleGridFocus}
+              onKeyDown={handleGridKeyDown}
+              onKeyUp={handleGridKeyUp}
+            >
+              {visible.map((album, index) => (
                 <AlbumCard
                   key={album.id}
                   album={album}
+                  tabIndex={index === active ? 0 : -1}
                   selected={album.id === selectedAlbumId}
                   checked={selected.has(album.id)}
                   landed={album.id === landedId}

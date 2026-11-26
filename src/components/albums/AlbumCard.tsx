@@ -68,6 +68,7 @@ export const AlbumCard = memo(function AlbumCard({
   checked,
   landed,
   selecting,
+  tabIndex = 0,
   onOpen,
   onOpenFull,
   onToggleSelect,
@@ -82,6 +83,8 @@ export const AlbumCard = memo(function AlbumCard({
   // A selection is live somewhere on the wall: every tile shows its ring, so picking more is a plain
   // click rather than a hover hunt - the discoverable multi-pick mode once the first card is in.
   selecting: boolean;
+  // Roving tab stop: 0 on the wall's active card, -1 on the rest.
+  tabIndex?: 0 | -1;
   onOpen: (albumId: number) => void;
   onOpenFull?: (albumId: number) => void;
   onToggleSelect: (albumId: number, mods: { meta: boolean; shift: boolean }) => void;
@@ -244,6 +247,7 @@ export const AlbumCard = memo(function AlbumCard({
       type="button"
       className={`${styles.card} ${selected ? styles.selected : ""} ${checked ? styles.checked : ""} ${selecting ? styles.picking : ""} ${landed ? styles.landed : ""}`}
       data-album-id={album.id}
+      tabIndex={tabIndex}
       aria-pressed={checked || selected}
       onClick={handleClick}
       onContextMenu={menu.onContextMenu}
