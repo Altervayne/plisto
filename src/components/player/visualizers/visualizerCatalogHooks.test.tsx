@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   setSetting: vi.fn(() => Promise.resolve()),
   warmKind: vi.fn(),
   trackId: 3,
+  orgReady: true,
 }));
 
 // Effects run in place, so a static render exercises them.
@@ -35,6 +36,7 @@ vi.mock("../../../lib/ipc", async (orig) => ({
 }));
 vi.mock("../../../state/organize/store", () => ({
   useAlbumIndex: () => ALBUM_INDEX,
+  useOrgReady: () => h.orgReady,
 }));
 vi.mock("../../../state/player/store", () => ({
   usePlayerStatus: () => ({ track_id: h.trackId }),
@@ -81,6 +83,7 @@ const turnedOff = (kinds: string[]) => serializeCatalog({ kinds, groups: [] });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.orgReady = true;
   setPrefs({});
   setDefaults({});
 });
@@ -108,6 +111,23 @@ describe("useVisualizerResolution", () => {
     setDefaults({ 7: "nebula" });
     setPrefs({ [PREF_KEYS.playerVisualizerCatalog]: turnedOff(["nebula"]) }, false);
     expect(probe(() => useVisualizerResolution(3)).resolution.picked).toBe("nebula");
+  });
+});
+
+describe("useVisualizerResolution before the organization is ready", () => {
+  it("keeps the override picked meanwhile and resolves it once the organization arrives", () => {
+    setDefaults({ 7: "nebula" });
+    h.orgReady = false;
+    const before = probe(() => useVisualizerResolution(3));
+    expect(before.place.kind).toBe("pending");
+    expect(before.input.albumKey).toBeNull();
+    useVisualizerDefaults.setState({ override: { kind: "bloom", albumKey: "album:7" } });
+    probe(() => useVisualizerResolution(3));
+    expect(useVisualizerDefaults.getState().override).not.toBeNull();
+    h.orgReady = true;
+    const after = probe(() => useVisualizerResolution(3));
+    expect(useVisualizerDefaults.getState().override).not.toBeNull();
+    expect(after.resolution).toMatchObject({ picked: "bloom", source: "override" });
   });
 });
 

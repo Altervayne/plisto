@@ -85,6 +85,7 @@ function tiersOf(
   const { place } = subject;
   switch (place.kind) {
     case "adhoc":
+    case "pending":
       return {
         target: null,
         single: false,

@@ -1,8 +1,8 @@
 // -- Framework Imports --
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 // -- State Imports --
-import { useAlbumIndex } from "../../../state/organize/store";
+import { useAlbumIndex, useOrgReady } from "../../../state/organize/store";
 import { usePlayerVisualizer, useVisualizerCatalog } from "../../../state/preferences/store";
 import { usePluginsListed } from "../../../state/plugins/store";
 import {
@@ -29,24 +29,27 @@ export interface VisualizerResolution {
  * What track `trackId` resolves to: the global pick, then its album and track defaults, then the session
  * override, each held to the kinds the catalog offers. The override ends as soon as the album key it was
  * picked on is no longer the playing one. Until the plugins list has arrived, a stored plugin kind is
- * pending rather than gone.
+ * pending rather than gone. Until the organization is ready a library track is pending too: the previous
+ * resolution holds, and the override is neither shown nor cleared.
  */
 export function useVisualizerResolution(trackId: number): VisualizerResolution {
   const global = usePlayerVisualizer();
   const catalog = useVisualizerCatalog();
   const albumIndex = useAlbumIndex();
-  const place = useMemo(() => placeOf(trackId, albumIndex), [trackId, albumIndex]);
+  const orgReady = useOrgReady();
+  const place = useMemo(() => placeOf(trackId, albumIndex, orgReady), [trackId, albumIndex, orgReady]);
   const { trackDefault, albumDefault } = useStoredDefaults(place);
   const override = useVisualizerOverride();
   const albumKey = keyOfPlace(place);
   const pluginsPending = !usePluginsListed();
 
   useEffect(() => {
+    if (place.kind === "pending") return;
     const held = useVisualizerDefaults.getState().override;
     if (held && held.albumKey !== albumKey) useVisualizerDefaults.getState().clearOverride();
-  }, [albumKey]);
+  }, [albumKey, place.kind]);
 
-  return useMemo(() => {
+  const resolved = useMemo(() => {
     const input: ResolveInput = {
       global,
       trackDefault,
@@ -58,4 +61,9 @@ export function useVisualizerResolution(trackId: number): VisualizerResolution {
     };
     return { place, input, resolution: resolveVisualizer(input) };
   }, [global, trackDefault, albumDefault, override, albumKey, catalog, pluginsPending, place]);
+
+  const previous = useRef<VisualizerResolution | null>(null);
+  const held = place.kind === "pending" ? previous.current : null;
+  if (place.kind !== "pending") previous.current = resolved;
+  return useMemo(() => (held ? { ...held, place } : resolved), [held, place, resolved]);
 }

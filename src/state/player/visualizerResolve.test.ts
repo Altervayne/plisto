@@ -8,6 +8,7 @@ import {
   clearDefaultTier,
   defaultActions,
   defaultWaits,
+  keyOfPlace,
   placeOf,
   resolveVisualizer,
   storedDefaultsOf,
@@ -551,6 +552,30 @@ describe("placeOf and albumKeyOf", () => {
     expect(albumKeyOf(4, index)).toBe("album:8");
     expect(albumKeyOf(5, index)).toBe("track:5");
     expect(albumKeyOf(-2, index)).toBeNull();
+  });
+});
+
+describe("a pending place", () => {
+  const index = new Map<number, { id: number; kind: "album" }>();
+
+  it("places a library track as pending until the organization is ready, a file from disk as adhoc", () => {
+    expect(placeOf(5, index, false)).toEqual({ kind: "pending", trackId: 5 });
+    expect(placeOf(-2, index, false)).toEqual(adhoc);
+    expect(placeOf(5, index, true)).toEqual(loose);
+  });
+
+  it("holds no album key and no stored defaults, so no loose key can clear an override", () => {
+    const pending: TrackPlace = { kind: "pending", trackId: 5 };
+    expect(keyOfPlace(pending)).toBeNull();
+    expect(storedDefaultsOf(pending, { 7: "nebula" }, { 5: "bloom" })).toEqual({ trackDefault: null, albumDefault: null });
+  });
+
+  it("disables every default action", () => {
+    const pending: TrackPlace = { kind: "pending", trackId: 5 };
+    const a = defaultActions(pending, resolveVisualizer(input({ trackDefault: "bloom" })), "ready");
+    expect(a.useAlbum).toEqual({ visible: false, disabled: true });
+    expect(a.useTrack).toEqual({ visible: false, disabled: true });
+    expect(a.clear.disabled).toBe(true);
   });
 });
 

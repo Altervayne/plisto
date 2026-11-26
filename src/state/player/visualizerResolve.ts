@@ -37,9 +37,13 @@ export type DefaultTier = "album" | "track";
 
 export type VisualizerSource = "global" | DefaultTier | "override";
 
-/** Where a track sits for defaults: in an album or a single, loose in the library, or outside it. */
+/**
+ * Where a track sits for defaults: in an album or a single, loose in the library, or outside it. Pending
+ * is a library track whose organization has not loaded, so its album is not known yet.
+ */
 export type TrackPlace =
   | { kind: "adhoc" }
+  | { kind: "pending"; trackId: number }
   | { kind: "loose"; trackId: number }
   | { kind: "album" | "single"; trackId: number; albumId: number };
 
@@ -101,9 +105,17 @@ export type DefaultsStatus = "loading" | "ready" | "failed";
 /** A track's album row, as the track-to-album index holds it. */
 type AlbumOfTrack = { id: number; kind: AlbumKind };
 
-/** Where a track sits. Negative ids are files opened from disk, outside the library. */
-export function placeOf(trackId: number, albumIndex: ReadonlyMap<number, AlbumOfTrack>): TrackPlace {
+/**
+ * Where a track sits. Negative ids are files opened from disk, outside the library. Until the organization
+ * is ready the album index is empty, so a library track is pending rather than loose.
+ */
+export function placeOf(
+  trackId: number,
+  albumIndex: ReadonlyMap<number, AlbumOfTrack>,
+  orgReady = true,
+): TrackPlace {
   if (trackId < 0) return { kind: "adhoc" };
+  if (!orgReady) return { kind: "pending", trackId };
   const album = albumIndex.get(trackId);
   if (!album) return { kind: "loose", trackId };
   return { kind: album.kind, trackId, albumId: album.id };
@@ -115,7 +127,7 @@ export function albumKeyOf(trackId: number, albumIndex: ReadonlyMap<number, Albu
 }
 
 export function keyOfPlace(place: TrackPlace): string | null {
-  if (place.kind === "adhoc") return null;
+  if (place.kind === "adhoc" || place.kind === "pending") return null;
   if (place.kind === "loose") return `track:${place.trackId}`;
   return `album:${place.albumId}`;
 }
@@ -128,6 +140,7 @@ export function storedDefaultsOf(
 ): { trackDefault: string | null; albumDefault: string | null } {
   switch (place.kind) {
     case "adhoc":
+    case "pending":
       return { trackDefault: null, albumDefault: null };
     case "loose":
       return { trackDefault: tracks[place.trackId] ?? null, albumDefault: null };
@@ -243,11 +256,11 @@ export function writeEndsOverride(
 
 /**
  * The picker's three default actions for the playing track. A single offers only the album tier, a
- * loose track only the track tier, a file from disk none. Until the stored defaults are read, every
- * action is disabled.
+ * loose track only the track tier, a file from disk none. Until the stored defaults are read, or while the
+ * place is pending, every action is disabled.
  */
 export function defaultActions(place: TrackPlace, res: Resolution, status: DefaultsStatus): DefaultActions {
-  const off = status !== "ready";
+  const off = status !== "ready" || place.kind === "pending";
   const overridden = res.source === "override";
   const albumTier = res.defaultTier === "album" ? res.defaultKind : null;
   const trackTier = res.defaultTier === "track" ? res.defaultKind : null;

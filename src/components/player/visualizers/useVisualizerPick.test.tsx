@@ -53,6 +53,7 @@ vi.mock("../../../lib/withRetry", () => ({ withRetry: (fn: () => Promise<unknown
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}) }));
 vi.mock("../../../state/organize/store", () => ({
   useAlbumIndex: () => ALBUM_INDEX,
+  useOrgReady: () => true,
 }));
 vi.mock("../../../state/player/store", () => ({
   usePlayerStatus: () => ({ track_id: h.trackId }),

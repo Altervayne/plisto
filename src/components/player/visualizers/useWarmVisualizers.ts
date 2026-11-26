@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import type { VisualizerResolution } from "./useVisualizerResolution";
 
 // -- State Imports --
-import { useAlbumIndex } from "../../../state/organize/store";
+import { useAlbumIndex, useOrgReady } from "../../../state/organize/store";
 import { usePlayerVisualizer, usePreferencesLoaded, useVisualizerCatalog } from "../../../state/preferences/store";
 import { usePlayerStatus } from "../../../state/player/store";
 import {
@@ -34,11 +34,12 @@ export function useWarmCurrentVisualizer(): void {
   const prefsLoaded = usePreferencesLoaded();
   const ready = useVisualizerDefaultsStatus() === "ready" && prefsLoaded;
   const allowed = useVisualizersAllowed();
-  const place = trackId == null ? null : placeOf(trackId, albumIndex);
+  const orgReady = useOrgReady();
+  const place = trackId == null ? null : placeOf(trackId, albumIndex, orgReady);
   const { trackDefault, albumDefault } = useStoredDefaults(place ?? { kind: "adhoc" });
   const done = useRef(false);
   useEffect(() => {
-    if (done.current || !ready || !allowed || place == null) return;
+    if (done.current || !ready || !allowed || place == null || place.kind === "pending") return;
     done.current = true;
     const input = { global, trackDefault, albumDefault, override, albumKey: keyOfPlace(place), catalog };
     return whenIdle(() => warmKind(resolveVisualizer(input).picked));

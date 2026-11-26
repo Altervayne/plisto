@@ -5,7 +5,7 @@ import { useCallback, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 // -- State Imports --
-import { useAlbum, useAlbumIndex } from "../../../../state/organize/store";
+import { useAlbum, useAlbumIndex, useOrgReady } from "../../../../state/organize/store";
 import { useTrack } from "../../../../state/store";
 import { useVisualizerCatalog } from "../../../../state/preferences/store";
 import { useVisualizerDefaults, useVisualizerDefaultsStatus } from "../../../../state/player/visualizerDefaults";
@@ -30,7 +30,7 @@ export interface VisualizerPopoverState {
   title: string;
   // The header's second line; null when a loose track names no album.
   subtitle: string | null;
-  // False until the stored defaults are read; a write before then would be lost under the read.
+  // False until the stored defaults are read and the track is placed; a write before then would be lost under the read.
   ready: boolean;
   // Writes the kind to the target tier, or clears it for null, then closes the popover and its menu.
   pick: (kind: VisualizerKind | null) => void;
@@ -44,12 +44,13 @@ export function useVisualizerPopoverModel(scope: VisualizerScope, close: () => v
   const trackId = "track" in scope ? scope.track : -1;
   const album = useAlbum(albumId);
   const track = useTrack(trackId);
-  const ready = useVisualizerDefaultsStatus() === "ready";
+  const orgReady = useOrgReady();
+  const defaultsReady = useVisualizerDefaultsStatus() === "ready";
 
   // Keyed on the ids, not the scope object, which a menu may rebuild on every render.
   const subject = useMemo<PopoverSubject>(
-    () => (isAlbum ? { kind: "album", albumId } : { kind: "track", place: placeOf(trackId, albumIndex) }),
-    [isAlbum, albumId, trackId, albumIndex],
+    () => (isAlbum ? { kind: "album", albumId } : { kind: "track", place: placeOf(trackId, albumIndex, orgReady) }),
+    [isAlbum, albumId, trackId, albumIndex, orgReady],
   );
   const stored = useVisualizerDefaults(
     useShallow(
@@ -60,6 +61,7 @@ export function useVisualizerPopoverModel(scope: VisualizerScope, close: () => v
     ),
   );
   const catalog = useVisualizerCatalog();
+  const ready = defaultsReady && (subject.kind === "album" || subject.place.kind !== "pending");
   const model = useMemo(() => visualizerPopoverModel(subject, stored, catalog), [subject, stored, catalog]);
 
   let title: string;
