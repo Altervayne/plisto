@@ -3,7 +3,9 @@
  * pings while a frame on the visualizer host spins (once on its main thread, once in a blob worker). The
  * probe reads process placement from the process list, the pong latency and the page's longest frame gap
  * during each spin, CPU per process, whether the spinning host's processes leave after unmount, and, for
- * one that does not, whether the guarded terminate ends it while the heartbeat keeps answering.
+ * one that does not, whether the guarded terminate ends it while the heartbeat keeps answering. A last
+ * spin puts the busy frame on a second page host (two plugin pages), reading the healthy page frame the
+ * same way.
  * The pure parts (placement, the pids the page may offer, the verdict) are exported for tests; the
  * frame and process helpers are shared with the other probes that mount frames.
  */
@@ -11,7 +13,7 @@
 // -- Local Imports --
 import { mountProbeFrame } from "../frames";
 import { probeCpu, probeProcesses, probeTerminate } from "../ipc";
-import { fixed, maxOf, median } from "../stats";
+import { fixed, maxOf, median, percentile } from "../stats";
 
 // -- Type Imports --
 import type { MountedFrame, ProbeHost } from "../frames";
@@ -63,6 +65,23 @@ export function terminablePids(list: readonly ProbeProcess[], seenProbe: Readonl
 export function separation(a: readonly number[], b: readonly number[]): boolean | null {
   if (a.length === 0 || b.length === 0) return null;
   return !a.some((pid) => b.includes(pid));
+}
+
+/** The readings of the UI-vs-UI spin: a busy page frame next to a healthy one on another host. */
+export interface UiPairFacts {
+  heartbeatPids: number[];
+  busyPids: number[];
+  /** The 95th percentile of the healthy frame's pong round trips, in ms. */
+  pongP95Ms: number;
+  pongsReceived: number;
+  pingsSent: number;
+}
+
+/** The plain verdict line of the UI-vs-UI spin. */
+export function uiPairLine(f: UiPairFacts): string {
+  const sep = separation(f.busyPids, f.heartbeatPids);
+  const placement = sep === null ? "unknown" : sep ? "separate" : "shared";
+  return `UI vs UI: healthy frame pong p95 ${fixed(f.pongP95Ms, 0)} ms during spin (${f.pongsReceived}/${f.pingsSent} pongs); pids ${idList(f.heartbeatPids)} / ${idList(f.busyPids)} (${placement})`;
 }
 
 const yesNoUnknown = (v: boolean | null) => (v === null ? "unknown" : v ? "yes" : "no");
@@ -248,6 +267,8 @@ export interface P3Facts {
   pongsReceived: number;
   /** Renderer pids still listed 10 s after the visualizer-host frames were removed. */
   stuck: number[];
+  /** The UI-vs-UI spin; absent when it did not run. */
+  uiPair?: UiPairFacts;
   /** True when every stuck pid was ended through the guarded terminate, left the list, and the heartbeat kept answering. */
   remedyWorked: boolean;
 }
@@ -262,6 +283,7 @@ export function p3Verdict(f: P3Facts): { state: OutcomeState; reasons: string[] 
     f.pagePids.length === 0 ? "the page's own process" : null,
     f.busyPids.length === 0 ? "the busy visualizer frame's process" : null,
     f.heartbeatPids.length === 0 ? "the heartbeat frame's process" : null,
+    f.uiPair && (f.uiPair.busyPids.length === 0 || f.uiPair.heartbeatPids.length === 0) ? "the UI-vs-UI frames' processes" : null,
   ].filter((s): s is string => s !== null);
   if (unknown.length > 0) {
     return { state: "invalid", reasons: [`no frame-to-process mapping: the process list does not show ${unknown.join(", ")}`] };
@@ -275,6 +297,11 @@ export function p3Verdict(f: P3Facts): { state: OutcomeState; reasons: string[] 
   if (f.pongsReceived < f.pingsSent * ANSWER_RATIO) reasons.push(`heartbeat answered ${f.pongsReceived} of ${f.pingsSent} pings`);
   if (f.pongMaxMs > ANSWER_LIMIT_MS) reasons.push(`heartbeat round trip reached ${fixed(f.pongMaxMs, 0)} ms`);
   if (f.frameGapMaxMs > ANSWER_LIMIT_MS) reasons.push(`page frame gap reached ${fixed(f.frameGapMaxMs, 0)} ms`);
+  if (f.uiPair) {
+    if (separation(f.uiPair.busyPids, f.uiPair.heartbeatPids) === false) reasons.push("a busy page frame shares a process with the healthy page frame");
+    if (f.uiPair.pongsReceived < f.uiPair.pingsSent * ANSWER_RATIO) reasons.push(`healthy page frame answered ${f.uiPair.pongsReceived} of ${f.uiPair.pingsSent} pings`);
+    if (f.uiPair.pongP95Ms > ANSWER_LIMIT_MS) reasons.push(`healthy page frame pong p95 reached ${fixed(f.uiPair.pongP95Ms, 0)} ms`);
+  }
   if (f.stuck.length > 0 && !f.remedyWorked) reasons.push(`pid ${f.stuck.join(", ")} stayed after unmount and no remedy ended it`);
   if (reasons.length > 0) {
     return { state: "fail", reasons: f.workerNote ? [...reasons, `worker variant not measured: ${f.workerNote}`] : reasons };
@@ -297,6 +324,7 @@ const TERMINATE_GONE_MS = 3_000;
 const UI_HOST: ProbeHost = "probe-ui1";
 const VIS_HOST: ProbeHost = "probe-vis";
 const VIS2_HOST: ProbeHost = "probe-vis2";
+const UI2_HOST: ProbeHost = "probe-ui2";
 
 const idList = (pids: readonly number[]) => (pids.length ? pids.join(",") : "none");
 
@@ -482,6 +510,31 @@ async function run(ctx: Parameters<ProbeModule["run"]>[0]): Promise<ProbeOutcome
       lines.push(`worker spin: ${workerNote}`);
     }
 
+    // UI vs UI: the heartbeat frame stays on its host; the busy one is a page frame on a second host.
+    ctx.log(`UI vs UI spin, ${WORKER_BUSY_MS / 1000} s`);
+    let uiPair: UiPairFacts | undefined;
+    let uiPairSpin: Spin | null = null;
+    try {
+      const busyUi = await mount(UI2_HOST, "vis-busy.html");
+      const uiList = (await abortable(probeProcesses(), ctx.signal)).processes;
+      const busyUiPids = pidsServing(uiList, UI2_HOST);
+      const hbUiPids = pidsServing(uiList, UI_HOST);
+      busyUiPids.forEach((p) => seenProbe.add(p));
+      uiPairSpin = await spin(busyUi, hb, WORKER_BUSY_MS, [...new Set([...busyUiPids, ...hbUiPids])].slice(0, 16), ctx.signal);
+      uiPair = {
+        heartbeatPids: hbUiPids,
+        busyPids: busyUiPids,
+        pongP95Ms: percentile(uiPairSpin.pong, 95),
+        pongsReceived: uiPairSpin.pong.length,
+        pingsSent: uiPairSpin.sent,
+      };
+      lines.push(spinLine("UI spin", uiPairSpin));
+      lines.push(uiPairLine(uiPair));
+    } catch (e) {
+      if (ctx.signal.aborted) throw e;
+      lines.push(`UI vs UI: not measured: ${e instanceof Error ? e.message : String(e)}`);
+    }
+
     ctx.log("unmounting, waiting for exit");
     const tracked = [...seenProbe];
     for (const frame of frames.filter((f) => f !== hb)) frame.unmount();
@@ -498,7 +551,7 @@ async function run(ctx: Parameters<ProbeModule["run"]>[0]): Promise<ProbeOutcome
       remedyWorked = await remedy(exit.left, seenProbe, hb, ctx.signal, lines);
     }
 
-    const spins = workerSpin ? [main, workerSpin] : [main];
+    const spins = [main, workerSpin, uiPairSpin].filter((s): s is Spin => s !== null);
     const verdict = p3Verdict({
       hidden: spins.some((s) => s.hidden),
       workerNote,
@@ -512,7 +565,12 @@ async function run(ctx: Parameters<ProbeModule["run"]>[0]): Promise<ProbeOutcome
       pongsReceived: spins.reduce((n, s) => n + s.pong.length, 0),
       stuck: exit.left,
       remedyWorked,
+      uiPair,
     });
+    if (!uiPair && verdict.state === "pass") {
+      verdict.state = "invalid";
+      verdict.reasons.push("UI-vs-UI spin not measured");
+    }
     lines.push(
       verdict.state === "pass"
         ? exit.left.length > 0

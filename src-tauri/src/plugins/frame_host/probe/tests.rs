@@ -132,6 +132,10 @@ fn only_the_fixed_hosts_parse() {
         Some((Policy::Visualizer, "probe-vis", "/a.js"))
     );
     assert_eq!(
+        parse_probe_url("https://probe-ui2.invalid/"),
+        Some((Policy::UiAdditions, "probe-ui2", "/"))
+    );
+    assert_eq!(
         parse_probe_url("https://probe-ui0s.invalid/"),
         Some((Policy::ReleasedSelfConnect, "probe-ui0s", "/"))
     );

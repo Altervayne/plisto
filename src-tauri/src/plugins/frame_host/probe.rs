@@ -67,6 +67,7 @@ const HOSTS: &[(&str, Policy)] = &[
     ("probe-ui0", Policy::Released),
     ("probe-ui0s", Policy::ReleasedSelfConnect),
     ("probe-ui1", Policy::UiAdditions),
+    ("probe-ui2", Policy::UiAdditions),
     ("probe-vis", Policy::Visualizer),
     ("probe-vis2", Policy::Visualizer),
 ];

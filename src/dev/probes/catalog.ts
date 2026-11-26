@@ -28,7 +28,7 @@ export const CATALOG: CatalogEntry[] = [
     title: "Process placement and recovery",
     kind: "A",
     what:
-      "A frame answering pings every 100 ms next to a frame busy-looping for 10 s, and a variant with a spinning worker. Reads process ids, whether same-host frames share a process, pong latency, the page's longest frame gap, CPU, exit after unmount, and the guarded terminate.",
+      "A frame answering pings every 100 ms next to a frame busy-looping for 10 s, a variant with a spinning worker, and a busy page frame on a second page host next to the healthy one. Reads process ids, whether same-host frames share a process, pong latency, the page's longest frame gap, CPU, exit after unmount, and the guarded terminate.",
     pass: "Separate processes, the page keeps answering, and a remedy exists.",
   },
   {

@@ -13,6 +13,7 @@ import {
   sleep,
   startHeartbeat,
   terminablePids,
+  uiPairLine,
   waitFor,
 } from "./p03Process";
 
@@ -125,6 +126,27 @@ describe("p3Verdict", () => {
 
   it("is invalid when the window was hidden, whatever the gaps read", () => {
     expect(p3Verdict({ ...good, hidden: true, frameGapMaxMs: 4000 }).state).toBe("invalid");
+  });
+});
+
+describe("UI vs UI", () => {
+  const pair = { heartbeatPids: [20], busyPids: [30], pongP95Ms: 12.4, pongsReceived: 90, pingsSent: 90 };
+
+  it("prints separate, shared and unknown placement", () => {
+    expect(uiPairLine(pair)).toBe("UI vs UI: healthy frame pong p95 12 ms during spin (90/90 pongs); pids 20 / 30 (separate)");
+    expect(uiPairLine({ ...pair, busyPids: [20] })).toContain("(shared)");
+    expect(uiPairLine({ ...pair, busyPids: [] })).toContain("pids 20 / none (unknown)");
+  });
+
+  it("passes a separate answering pair and fails a shared or slow one", () => {
+    expect(p3Verdict({ ...good, uiPair: pair }).state).toBe("pass");
+    expect(p3Verdict({ ...good, uiPair: { ...pair, busyPids: [20, 30] } }).state).toBe("fail");
+    expect(p3Verdict({ ...good, uiPair: { ...pair, pongP95Ms: 900 } }).state).toBe("fail");
+    expect(p3Verdict({ ...good, uiPair: { ...pair, pongsReceived: 10 } }).state).toBe("fail");
+  });
+
+  it("is invalid when a pair frame's process is not identified", () => {
+    expect(p3Verdict({ ...good, uiPair: { ...pair, heartbeatPids: [] } }).state).toBe("invalid");
   });
 });
 

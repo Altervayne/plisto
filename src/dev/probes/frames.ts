@@ -4,7 +4,7 @@
  * has loaded and waits for the frame's `ready` message over it (fixtures/common.js is the frame side).
  */
 
-export type ProbeHost = "probe-ui0" | "probe-ui0s" | "probe-ui1" | "probe-vis" | "probe-vis2";
+export type ProbeHost = "probe-ui0" | "probe-ui0s" | "probe-ui1" | "probe-ui2" | "probe-vis" | "probe-vis2";
 
 export interface ReadyMessage {
   type: "ready";
