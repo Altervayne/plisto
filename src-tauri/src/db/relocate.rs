@@ -28,6 +28,7 @@ use crate::paths::relative_under;
 // The settings key holding every moved root's earlier paths, as JSON.
 const ROOT_MOVES: &str = "root_moves";
 const MAX_EARLIER: usize = 4;
+const MAX_ABSORBED: usize = 64;
 
 /// Why a relocate was refused. Nothing is written in any case.
 #[derive(Debug)]
@@ -97,12 +98,15 @@ pub struct RelocateReport {
     pub albums_emptied: i64,
 }
 
-/// A root's current path and the paths it held before, most recent first.
+/// A root's current path and the paths it held before, most recent first, plus the ids of the roots
+/// merged into it, oldest first. A restore point that still names an absorbed id maps it to this root.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RootMove {
     pub root_id: i64,
     pub path: String,
     pub earlier: Vec<String>,
+    #[serde(default)]
+    pub absorbed: Vec<i64>,
 }
 
 /// Every track of `root_id`, ordered by id. Read-only.
@@ -478,19 +482,32 @@ fn record_move(
 ) -> rusqlite::Result<()> {
     let mut moves = root_moves(conn)?;
     let mut earlier = vec![old_path.to_string()];
+    let mut absorbed_ids = Vec::new();
     if let Some(prior) = take_move(&mut moves, root_id) {
         earlier.extend(prior.earlier);
+        absorbed_ids = prior.absorbed;
     }
-    if let Some(prior) = absorbed.and_then(|id| take_move(&mut moves, id)) {
-        earlier.extend(prior.earlier);
+    if let Some(id) = absorbed {
+        if let Some(prior) = take_move(&mut moves, id) {
+            earlier.extend(prior.earlier);
+            absorbed_ids.extend(prior.absorbed);
+        }
+        absorbed_ids.push(id);
     }
     let mut seen = HashSet::new();
     earlier.retain(|p| p != new_path && seen.insert(p.clone()));
     earlier.truncate(MAX_EARLIER);
+    // Oldest first, so the cap drops the oldest ids.
+    let mut seen_ids = HashSet::new();
+    absorbed_ids.retain(|id| *id != root_id && seen_ids.insert(*id));
+    if absorbed_ids.len() > MAX_ABSORBED {
+        absorbed_ids.drain(..absorbed_ids.len() - MAX_ABSORBED);
+    }
     moves.push(RootMove {
         root_id,
         path: new_path.to_string(),
         earlier,
+        absorbed: absorbed_ids,
     });
     write_moves(conn, moves)
 }
@@ -1520,6 +1537,7 @@ mod tests {
                 root_id: root,
                 path: "/C".into(),
                 earlier: vec!["/B".into(), "/A".into()],
+                absorbed: vec![],
             })
         );
 
@@ -1549,11 +1567,13 @@ mod tests {
                 root_id: fx.keep,
                 path: OLD.into(),
                 earlier: vec!["/Music/Older".into()],
+                absorbed: vec![],
             },
             RootMove {
                 root_id: fx.absorb,
                 path: NEW.into(),
                 earlier: vec!["/Music/Ancient".into()],
+                absorbed: vec![],
             },
         ];
         set_setting(&conn, ROOT_MOVES, &serde_json::to_string(&prior).unwrap()).unwrap();
@@ -1566,6 +1586,41 @@ mod tests {
                 root_id: fx.keep,
                 path: NEW.into(),
                 earlier: vec![OLD.into(), "/Music/Older".into(), "/Music/Ancient".into()],
+                absorbed: vec![fx.absorb],
+            }]
+        );
+    }
+
+    #[test]
+    fn merge_records_the_absorbed_id_and_chains() {
+        let mut conn = db::open_in_memory().unwrap();
+        let a = add_root(&conn, "/A");
+        let b = add_root(&conn, "/B");
+        let c = add_root(&conn, "/C");
+        add_track(&conn, a, "/A", &["a.mp3"], 10);
+        add_track(&conn, b, "/B", &["b.mp3"], 10);
+        add_track(&conn, c, "/C", &["c.mp3"], 10);
+
+        merge_root(&mut conn, b, a, 50).unwrap();
+        assert_eq!(entry(&conn, b).unwrap().absorbed, vec![a]);
+
+        merge_root(&mut conn, c, b, 51).unwrap();
+        assert_eq!(entry(&conn, b), None);
+        assert_eq!(entry(&conn, c).unwrap().absorbed, vec![a, b]);
+    }
+
+    #[test]
+    fn a_root_move_saved_without_absorbed_still_reads() {
+        let conn = db::open_in_memory().unwrap();
+        let raw = r#"[{"root_id":3,"path":"/New","earlier":["/Old"]}]"#;
+        set_setting(&conn, ROOT_MOVES, raw).unwrap();
+        assert_eq!(
+            root_moves(&conn).unwrap(),
+            vec![RootMove {
+                root_id: 3,
+                path: "/New".into(),
+                earlier: vec!["/Old".into()],
+                absorbed: vec![],
             }]
         );
     }

@@ -43,8 +43,20 @@ struct Lookups<'a> {
     /// Each live root's folded current and earlier paths.
     root_keys: HashMap<i64, HashSet<String>>,
     point_roots: HashMap<i64, &'a str>,
+    /// Roots merged away since the point, to the live root that took them.
+    absorbed_into: HashMap<i64, i64>,
     /// Every recorded folder move, oldest first.
     folder_moves: Vec<&'a FolderMove>,
+}
+
+impl Lookups<'_> {
+    /// The live root a point's root id stands for: itself, or the root that absorbed it.
+    fn live_root_id(&self, point_root_id: i64) -> i64 {
+        self.absorbed_into
+            .get(&point_root_id)
+            .copied()
+            .unwrap_or(point_root_id)
+    }
 }
 
 /// A rule names the live track a point track is, or passes.
@@ -70,7 +82,15 @@ pub(super) fn match_tracks(
             keys.extend(m.earlier.iter().map(|p| normalize_path_key(p)));
         }
     }
+    // An id still held by a live root is not an absorbed one.
+    let absorbed_into: HashMap<i64, i64> = moves
+        .iter()
+        .filter(|m| root_keys.contains_key(&m.root_id))
+        .flat_map(|m| m.absorbed.iter().map(|&gone| (gone, m.root_id)))
+        .filter(|(gone, _)| !root_keys.contains_key(gone))
+        .collect();
     let lookups = Lookups {
+        absorbed_into,
         by_key: live_tracks.iter().map(|t| (t.key.as_str(), t.id)).collect(),
         by_id: live_tracks.iter().map(|t| (t.id, t)).collect(),
         live_roots: live_roots.iter().map(|r| (r.id, r.path.as_str())).collect(),
@@ -103,12 +123,13 @@ fn same_path(l: &Lookups, track: &PointTrack) -> Option<i64> {
 /// held before, and the point's path moved with the root lands on the live track's key. Covers a
 /// folder pointed at its new location.
 fn moved_root(l: &Lookups, track: &PointTrack) -> Option<i64> {
-    let root_id = track.root_id?;
+    let point_id = track.root_id?;
+    let root_id = l.live_root_id(point_id);
     let live = l.by_id.get(&track.id)?;
     if live.root_id != Some(root_id) {
         return None;
     }
-    let point_root = normalize_path_key(l.point_roots.get(&root_id)?);
+    let point_root = normalize_path_key(l.point_roots.get(&point_id)?);
     if !l.root_keys.get(&root_id)?.contains(&point_root) {
         return None;
     }
@@ -123,9 +144,10 @@ fn moved_root(l: &Lookups, track: &PointTrack) -> Option<i64> {
 /// the walk may start at any move that takes the track's folder. Covers a folder located inside a
 /// root or into another one.
 fn moved_folder(l: &Lookups, track: &PointTrack) -> Option<i64> {
-    let root_id = track.root_id?;
+    let point_id = track.root_id?;
+    let root_id = l.live_root_id(point_id);
     let live = l.by_id.get(&track.id)?;
-    let point_root = normalize_path_key(l.point_roots.get(&root_id)?);
+    let point_root = normalize_path_key(l.point_roots.get(&point_id)?);
     if !l.root_keys.get(&root_id)?.contains(&point_root) {
         return None;
     }
@@ -231,6 +253,7 @@ mod tests {
             root_id,
             path: path.to_string(),
             earlier: earlier.iter().map(|p| p.to_string()).collect(),
+            absorbed: vec![],
         }
     }
 
@@ -381,6 +404,62 @@ mod tests {
             &moves,
         );
         assert_eq!(map.matched, HashMap::from([(1, 1)]));
+    }
+
+    #[test]
+    fn an_absorbed_root_matches_through_the_keeper() {
+        // Root 2 (/B) merged into root 1, which then moved on to /C.
+        let point = [point_track(5, Some(2), &joined("/B", "Album/a.mp3"))];
+        let point_roots = [point_root(1, "/A"), point_root(2, "/B")];
+        let live_roots = [live_root(1, "/C")];
+        let record = [RootMove {
+            absorbed: vec![2],
+            ..moved(1, "/C", &["/B", "/A"])
+        }];
+
+        let live = [live_track(5, Some(1), &joined("/C", "Album/a.mp3"))];
+        let by_root = |record: &[RootMove]| {
+            match_tracks(&point_roots, &point, &live_roots, &live, record, &[])
+        };
+        assert_eq!(by_root(&record).matched, HashMap::from([(5, 5)]));
+        let unrecorded = [moved(1, "/C", &["/B", "/A"])];
+        assert_eq!(by_root(&unrecorded).unmatched, BTreeSet::from([5]));
+
+        let renamed = [live_track(5, Some(1), &joined("/C", "Album2/a.mp3"))];
+        let folder = [located(1, "Album", 1, "Album2")];
+        let by_folder = |record: &[RootMove]| {
+            match_tracks(&point_roots, &point, &live_roots, &renamed, record, &folder)
+        };
+        assert_eq!(by_folder(&record).matched, HashMap::from([(5, 5)]));
+        assert_eq!(by_folder(&unrecorded).unmatched, BTreeSet::from([5]));
+    }
+
+    #[test]
+    fn a_chained_absorb_and_a_reused_id_map_correctly() {
+        let live_roots = [live_root(3, "/Z")];
+        let live = [live_track(5, Some(3), &joined("/Z", "a.mp3"))];
+        let point_roots = [point_root(1, "/A")];
+        let point = [point_track(5, Some(1), &joined("/A", "a.mp3"))];
+        // A went into B, then B into C: C names both.
+        let record = [RootMove {
+            absorbed: vec![1, 2],
+            ..moved(3, "/Z", &["/A"])
+        }];
+        let map = match_tracks(&point_roots, &point, &live_roots, &live, &record, &[]);
+        assert_eq!(map.matched, HashMap::from([(5, 5)]));
+
+        // An id a live root holds again is not treated as absorbed.
+        let live_roots = [live_root(1, "/Elsewhere"), live_root(3, "/A")];
+        let live = [live_track(5, Some(3), &joined("/A", "a.mp3"))];
+        let map = match_tracks(&point_roots, &point, &live_roots, &live, &record, &[]);
+        assert_eq!(
+            map.matched,
+            HashMap::from([(5, 5)]),
+            "same path still matches"
+        );
+        let live = [live_track(5, Some(3), &joined("/A", "b.mp3"))];
+        let map = match_tracks(&point_roots, &point, &live_roots, &live, &record, &[]);
+        assert_eq!(map.unmatched, BTreeSet::from([5]));
     }
 
     #[test]
