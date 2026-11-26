@@ -38,4 +38,8 @@ describe("streamEndKey", () => {
     expect(streamEndKey(end("plugin_gone"))).toBeNull();
     expect(streamEndKey(end("plugin_gone", "disabled"))).toBeNull();
   });
+
+  it("is silent when the app itself is updating", () => {
+    expect(streamEndKey(end("plugin_gone", "app_update"))).toBeNull();
+  });
 });

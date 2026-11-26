@@ -37,8 +37,8 @@ export function nextStreamEnd(
 
 /**
  * The toast line for an end, or null when the end is silent. A plugin that went away reads by its detail:
- * an update turns it off, a withdrawn approval and safe mode have their own lines, and any other detail
- * (the user disabling or uninstalling it) stays silent.
+ * a plugin update turns it off, a withdrawn approval and safe mode have their own lines, and any other detail
+ * (the user disabling or uninstalling it, an app update) stays silent.
  */
 export function streamEndKey(end: StreamEndNotice): StreamEndKey | null {
   switch (end.reason) {

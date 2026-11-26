@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 // -- Local Imports --
+use super::art_store::ART_PREFIX;
 use super::link::{OnEnd, StreamLink};
 use super::{StreamEndNotice, StreamEvent, StreamNow};
 use crate::adhoc::AdHocTrack;
@@ -65,6 +66,8 @@ pub struct FakeLink {
     pub art_panic: AtomicBool,
     // Snapshots, owner events and decodes, in the order the hub made them.
     pub calls: Mutex<Vec<Call>>,
+    // Stream artwork files still on disk at each end notice and each cleared snapshot.
+    pub art_at_end: Mutex<Vec<usize>>,
 }
 
 /// One call the hub made on the link, as `FakeLink::calls` records it.
@@ -102,6 +105,17 @@ impl FakeLink {
                 _ => None,
             })
             .collect()
+    }
+
+    /// The stream artwork files in the covers folder.
+    pub fn art_files(&self) -> usize {
+        std::fs::read_dir(&self.covers)
+            .map(|dir| {
+                dir.flatten()
+                    .filter(|e| e.file_name().to_string_lossy().starts_with(ART_PREFIX))
+                    .count()
+            })
+            .unwrap_or(0)
     }
 
     pub fn owner_events(&self, id: &str) -> Vec<StreamEvent> {
@@ -168,12 +182,16 @@ impl StreamLink for FakeLink {
     }
 
     fn now(&self, now: Option<&StreamNow>) {
+        if now.is_none() {
+            self.art_at_end.lock().unwrap().push(self.art_files());
+        }
         let state = now.map(|now| now.state);
         self.calls.lock().unwrap().push(Call::Now(state));
         self.nows.lock().unwrap().push(now.cloned());
     }
 
     fn ended(&self, notice: &StreamEndNotice) {
+        self.art_at_end.lock().unwrap().push(self.art_files());
         self.ends.lock().unwrap().push(notice.clone());
     }
 

@@ -102,7 +102,7 @@ fn a_play_during_the_update_hold_is_unavailable_until_released() {
     assert_eq!(ends.len(), 1);
     assert_eq!(
         (ends[0].reason, ends[0].detail),
-        (StreamEndReason::PluginGone, Some("update"))
+        (StreamEndReason::PluginGone, Some("app_update"))
     );
     assert_eq!(
         bench.link.stream_ends(),

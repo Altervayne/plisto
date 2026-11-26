@@ -360,10 +360,6 @@ impl StreamHub {
         if let Some(wire) = &item.wire {
             wire.net.end_keyed(&item.plugin_id, &net_key(item.id));
         }
-        for key in &item.art.kept {
-            drop_art(link, key);
-        }
-        link.stash(item.id, None);
         if teller == Teller::Hub {
             link.send(PlayerCmd::StreamEnd {
                 id: item.id,
@@ -379,6 +375,11 @@ impl StreamHub {
             reason,
             detail,
         });
+        // The cover is cleared on screen first, so nothing reads a file this removes.
+        for key in &item.art.kept {
+            drop_art(link, key);
+        }
+        link.stash(item.id, None);
         // A plugin that is gone is not told.
         if reason != StreamEndReason::PluginGone {
             let ended = StreamEvent::Ended {

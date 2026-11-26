@@ -17,6 +17,8 @@ pub enum Gone {
     Off,
     /// Updated with its consent kept.
     Update,
+    /// Plisto itself is updating; the end is silent.
+    AppUpdate,
     /// It needs the user's approval again.
     Consent,
     /// Plugins are off for this session.
@@ -28,6 +30,7 @@ impl Gone {
         match self {
             Gone::Off => None,
             Gone::Update => Some("update"),
+            Gone::AppUpdate => Some("app_update"),
             Gone::Consent => Some("consent"),
             Gone::SafeMode => Some("safe_mode"),
         }
@@ -112,7 +115,7 @@ impl StreamHub {
     /// before the plugins stop, so no play gets in while they do.
     pub fn hold(&self) {
         self.lock().held = true;
-        self.end_all(Gone::Update);
+        self.end_all(Gone::AppUpdate);
     }
 
     /// Accepts plays again after `hold`: the update did not install.

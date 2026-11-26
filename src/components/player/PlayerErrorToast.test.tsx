@@ -59,6 +59,11 @@ describe("PlayerErrorToast for a stream end", () => {
     expect(render()).toBe("");
   });
 
+  it("shows nothing when the app is updating", () => {
+    h.end = end("plugin_gone", "app_update");
+    expect(render()).toBe("");
+  });
+
   it("shows nothing with no end", () => {
     expect(render()).toBe("");
   });

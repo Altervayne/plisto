@@ -97,6 +97,20 @@ fn ending_the_item_removes_its_files() {
 }
 
 #[test]
+fn the_end_is_announced_before_the_files_go() {
+    let bench = Bench::one();
+    let item = play_with(&bench, &png(0));
+    let before = bench.link.art_files();
+    assert!(before > 0);
+    bench
+        .call(A, "stream.stop", json!({ "item": item }))
+        .unwrap();
+    let seen = bench.link.art_at_end.lock().unwrap().clone();
+    assert_eq!(seen, [before, before]);
+    assert_eq!(bench.link.art_files(), 0);
+}
+
+#[test]
 fn start_up_empties_the_store_and_keeps_library_covers() {
     let bench = Bench::one();
     let covers = &bench.link.covers;

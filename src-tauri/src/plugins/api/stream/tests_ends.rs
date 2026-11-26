@@ -320,6 +320,7 @@ fn forget_when_not_serving_ends_with_plugin_gone() {
     for (gone, detail) in [
         (Gone::Off, None),
         (Gone::Update, Some("update")),
+        (Gone::AppUpdate, Some("app_update")),
         (Gone::Consent, Some("consent")),
         (Gone::SafeMode, Some("safe_mode")),
     ] {
