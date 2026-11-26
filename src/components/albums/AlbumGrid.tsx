@@ -17,6 +17,7 @@ import { AlbumDeleteConfirm } from "./AlbumDeleteConfirm";
 import { AlbumCard } from "./AlbumCard";
 import { AlbumExportDialog } from "./AlbumExportDialog";
 import { PlaylistPicker } from "../playlists/PlaylistPicker";
+import { reportPlaylistFailure } from "../playlists/reportPlaylistFailure";
 import { PrimaryButton } from "../common/PrimaryButton";
 import { QuietButton } from "../common/QuietButton";
 import { Tooltip } from "../common/Tooltip";
@@ -461,7 +462,7 @@ export function AlbumGrid({
             void (async () => {
               const playlistId = await createPlaylist(name);
               await addToPlaylist(playlistId, target);
-            })();
+            })().catch(reportPlaylistFailure);
             setPlaylistTarget(null);
           }}
           onClose={() => setPlaylistTarget(null)}

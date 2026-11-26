@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   addAlbums: vi.fn(async () => {}),
   addTracks: vi.fn(async () => {}),
   albumAdded: vi.fn(),
+  playlistWriteFailed: vi.fn(),
   add: null as unknown as (playlistId: number, add: PlaylistAdd) => Promise<void>,
 }));
 
@@ -19,7 +20,10 @@ vi.mock("../../state/playlists/store", () => ({
   useAddTracksToPlaylist: () => h.addTracks,
   usePlaylistsStore: { getState: () => ({ playlists: [{ id: 1, name: "Night Drive" }] }) },
 }));
-vi.mock("../../state/player/queueToast", () => ({ albumAdded: h.albumAdded }));
+vi.mock("../../state/player/queueToast", () => ({
+  albumAdded: h.albumAdded,
+  playlistWriteFailed: h.playlistWriteFailed,
+}));
 
 function Probe() {
   h.add = usePlaylistAdd();
@@ -52,16 +56,19 @@ describe("usePlaylistAdd", () => {
     h.addAlbums.mockRejectedValue(new Error("write failed"));
     await expect(h.add(1, { kind: "albums", albumIds: [4] })).resolves.toBeUndefined();
     expect(h.albumAdded).not.toHaveBeenCalled();
+    expect(h.playlistWriteFailed).toHaveBeenCalledTimes(1);
   });
 
   it("shows no pill and rejects nothing when the add is refused before the playlists load", async () => {
     h.addAlbums.mockRejectedValue(notReadyError());
     await expect(h.add(1, { kind: "albums", albumIds: [4] })).resolves.toBeUndefined();
     expect(h.albumAdded).not.toHaveBeenCalled();
+    expect(h.playlistWriteFailed).toHaveBeenCalledTimes(1);
   });
 
   it("rejects nothing when the track add fails", async () => {
     h.addTracks.mockRejectedValue(new Error("write failed"));
     await expect(h.add(1, { kind: "tracks", trackIds: [8] })).resolves.toBeUndefined();
+    expect(h.playlistWriteFailed).toHaveBeenCalledTimes(1);
   });
 });

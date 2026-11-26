@@ -4,6 +4,7 @@ import {
   useAddTracksToPlaylist,
   usePlaylistsStore,
 } from "../../state/playlists/store";
+import { reportPlaylistFailure } from "./reportPlaylistFailure";
 import { albumAdded } from "../../state/player/queueToast";
 
 // -- i18n Imports --
@@ -25,7 +26,7 @@ export function usePlaylistAdd(): (playlistId: number, add: PlaylistAdd) => Prom
   const t = useT();
   const untitled = t((d) => d.playlists.untitled);
 
-  // A rejected write is dropped like the player's transport calls: no unhandled rejection, no pill.
+  // A rejected write shows the failure pill and resolves, so no caller sees an unhandled rejection.
   return async (playlistId, add) => {
     try {
       if (add.kind === "tracks") {
@@ -34,6 +35,7 @@ export function usePlaylistAdd(): (playlistId: number, add: PlaylistAdd) => Prom
       }
       await addAlbums(playlistId, add.albumIds, true);
     } catch {
+      reportPlaylistFailure();
       return;
     }
     const name = usePlaylistsStore.getState().playlists.find((p) => p.id === playlistId)?.name;

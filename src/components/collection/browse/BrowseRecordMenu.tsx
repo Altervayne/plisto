@@ -8,6 +8,7 @@ import { ArrowRight, Check, ListEnd, ListPlus, ListStart, Play } from "lucide-re
 // -- Component Imports --
 import { ContextMenu } from "../../common/ContextMenu";
 import { PlaylistPicker } from "../../playlists/PlaylistPicker";
+import { reportPlaylistFailure } from "../../playlists/reportPlaylistFailure";
 
 // -- State Imports --
 import { useCreatePlaylist, usePlaylists } from "../../../state/playlists/store";
@@ -127,7 +128,7 @@ export function BrowseRecordMenu({
             void (async () => {
               const playlistId = await createPlaylist(name);
               await addToPlaylist(playlistId, target);
-            })();
+            })().catch(reportPlaylistFailure);
             setPicking(null);
           }}
           onClose={() => setPicking(null)}

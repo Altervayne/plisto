@@ -12,6 +12,7 @@ import { QuietButton } from "../common/QuietButton";
 import { Tooltip } from "../common/Tooltip";
 import { AlbumPicker } from "./AlbumPicker";
 import { PlaylistPicker } from "../playlists/PlaylistPicker";
+import { reportPlaylistFailure } from "../playlists/reportPlaylistFailure";
 import { ExtractPanel } from "../extract/ExtractPanel";
 import { BulkEditPanel } from "./BulkEditPanel";
 import { CleanTitlesPanel } from "./CleanTitlesPanel";
@@ -159,16 +160,20 @@ export function SelectionActionBar({
   // Add the selection to an existing playlist, then clear it. The picker holds a snapshot of the ids, so
   // clearing after does not undo the add.
   const onChoosePlaylist = (playlistId: number) => {
-    void addTracksToPlaylist(playlistId, selectedIds);
+    addTracksToPlaylist(playlistId, selectedIds).catch(reportPlaylistFailure);
     clearSelection();
     setPlaylistPickerOpen(false);
   };
 
   // Create a playlist from the typed name, add the selection to it, then clear.
   const onCreatePlaylist = async (name: string) => {
-    const playlistId = await createPlaylist(name);
-    await addTracksToPlaylist(playlistId, selectedIds);
-    clearSelection();
+    try {
+      const playlistId = await createPlaylist(name);
+      await addTracksToPlaylist(playlistId, selectedIds);
+      clearSelection();
+    } catch {
+      reportPlaylistFailure();
+    }
     setPlaylistPickerOpen(false);
   };
 

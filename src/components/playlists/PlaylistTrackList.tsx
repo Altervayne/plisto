@@ -23,6 +23,7 @@ import { ListEnd, ListStart, Play, X } from "lucide-react";
 // -- Component Imports --
 import { PlaylistTrackRow } from "./PlaylistTrackRow";
 import { PlaylistAlbumRow } from "./PlaylistAlbumRow";
+import { reportPlaylistFailure } from "./reportPlaylistFailure";
 
 // -- State Imports --
 import {
@@ -142,7 +143,7 @@ export function PlaylistTrackList({
         icon: <X size={16} strokeWidth={1.8} />,
         label: t((d) => d.playlists.removeTrack),
         style: "destructive",
-        onSelect: () => void removeSlots([slot.id]).catch(() => {}),
+        onSelect: () => void removeSlots([slot.id]).catch(reportPlaylistFailure),
       },
     ];
   };
@@ -174,7 +175,7 @@ export function PlaylistTrackList({
                 displayNo={i + 1}
                 peeked={entry.id === openSlotId}
                 onOpen={() => onOpenSlot(entry.id)}
-                onRemove={() => void removeSlots([entry.id]).catch(() => {})}
+                onRemove={() => void removeSlots([entry.id]).catch(reportPlaylistFailure)}
                 onPlay={
                   playerEnabled && ready ? () => play(queueIds, entry.first, source, blocks) : undefined
                 }
@@ -197,7 +198,7 @@ export function PlaylistTrackList({
                   addToQueue(queue.ids, source, queue.blocks);
                 }}
                 onOpenAlbum={() => onOpenAlbum(entry.entry.album_id)}
-                onSetKeep={(keep) => void setKeepOrder(entry.id, keep).catch(() => {})}
+                onSetKeep={(keep) => void setKeepOrder(entry.id, keep).catch(reportPlaylistFailure)}
                 onUnpack={() => {
                   const count = entry.members.length;
                   // The pill only follows a write that went through.
@@ -205,9 +206,9 @@ export function PlaylistTrackList({
                     .then(() => {
                       if (count > 0) unpacked(count);
                     })
-                    .catch(() => {});
+                    .catch(reportPlaylistFailure);
                 }}
-                onRemove={() => void removeSlots([entry.id]).catch(() => {})}
+                onRemove={() => void removeSlots([entry.id]).catch(reportPlaylistFailure)}
               />
             ),
           )}

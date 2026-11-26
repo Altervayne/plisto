@@ -365,6 +365,7 @@ export const fr: Dict = {
     addTo: "Ajouter à une playlist...",
     addAlbumTo: "Ajouter l'album à une playlist...",
     albumAdded: "Ajouté à {name}. Gardé dans le même ordre.",
+    writeFailed: "Impossible de mettre à jour la playlist",
     albumsTail: { one: ", dont {{n}} album", other: ", dont {{n}} albums" },
     albumEntry: {
       keepOrder: "Garder dans le même ordre",
@@ -832,6 +833,10 @@ export const fr: Dict = {
       one: "{{n}} piste absente sur {{total}} retrouvée dans {folder}. Utiliser ce répertoire ? Albums, playlists et écoutes suivent. Cela ne modifie pas vos fichiers.",
       other:
         "{{n}} pistes absentes sur {{total}} retrouvées dans {folder}. Utiliser ce répertoire ? Albums, playlists et écoutes suivent. Cela ne modifie pas vos fichiers.",
+    },
+    locateFolderNested: {
+      one: "Le total inclut {{n}} piste d'un sous-répertoire.",
+      other: "Le total inclut {{n}} pistes de sous-répertoires.",
     },
     locateFolderMerged: {
       one: "{{n}} piste qu'une analyse a déjà ajoutée là est fusionnée avec son homologue absente, en conservant albums, playlists et écoutes.",

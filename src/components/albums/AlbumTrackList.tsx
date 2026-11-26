@@ -25,6 +25,7 @@ import { FolderOpen, Image as ImageIcon, Info, ListEnd, ListPlus, ListStart, Pen
 import { AlbumSelectionBar } from "./AlbumSelectionBar";
 import { AlbumTrackRow } from "./AlbumTrackRow";
 import { PlaylistPicker } from "../playlists/PlaylistPicker";
+import { reportPlaylistFailure } from "../playlists/reportPlaylistFailure";
 import { ExtractPanel } from "../extract/ExtractPanel";
 
 // -- State Imports --
@@ -262,7 +263,7 @@ export function AlbumTrackList({
   // clears the selection after; a row-menu add leaves it untouched.
   const onChoosePlaylist = (playlistId: number) => {
     if (!playlistPicker) return;
-    void addTracksToPlaylist(playlistId, playlistPicker.tracks);
+    addTracksToPlaylist(playlistId, playlistPicker.tracks).catch(reportPlaylistFailure);
     if (playlistPicker.fromSelection) clearSelection();
     setPlaylistPicker(null);
   };
@@ -271,9 +272,13 @@ export function AlbumTrackList({
   const onCreatePlaylist = async (name: string) => {
     if (!playlistPicker) return;
     const { tracks: targets, fromSelection } = playlistPicker;
-    const playlistId = await createPlaylist(name);
-    await addTracksToPlaylist(playlistId, targets);
-    if (fromSelection) clearSelection();
+    try {
+      const playlistId = await createPlaylist(name);
+      await addTracksToPlaylist(playlistId, targets);
+      if (fromSelection) clearSelection();
+    } catch {
+      reportPlaylistFailure();
+    }
     setPlaylistPicker(null);
   };
 

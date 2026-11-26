@@ -29,6 +29,7 @@ const h = vi.hoisted(() => ({
   setKeepOrder: vi.fn(async () => {}),
   unpack: vi.fn(async () => {}),
   unpacked: vi.fn(),
+  playlistWriteFailed: vi.fn(),
   onDragEnd: null as unknown as (e: unknown) => void,
   albumProps: null as unknown as {
     onSetKeep: (keep: boolean) => void;
@@ -81,6 +82,7 @@ vi.mock("../../state/playlists/store", () => ({
 vi.mock("../../state/player/queueToast", () => ({
   announceAfterBlock: () => {},
   unpacked: h.unpacked,
+  playlistWriteFailed: h.playlistWriteFailed,
 }));
 // The drag itself needs a pointer; the list's drop handler is what is under test, so the context hands it over.
 vi.mock("@dnd-kit/core", async (importOriginal) => ({
@@ -158,7 +160,7 @@ describe("PlaylistTrackList", () => {
     expect(h.unpack).toHaveBeenCalledWith(2);
   });
 
-  it("swallows a rejected write and shows no unpacked pill for it", async () => {
+  it("shows the failure pill for a rejected write, and no unpacked pill", async () => {
     h.unpack.mockRejectedValue(new Error("write failed"));
     h.setKeepOrder.mockRejectedValue(new Error("write failed"));
     h.removeSlots.mockRejectedValue(new Error("write failed"));
@@ -168,6 +170,7 @@ describe("PlaylistTrackList", () => {
     h.albumProps.onRemove();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(h.unpacked).not.toHaveBeenCalled();
+    expect(h.playlistWriteFailed).toHaveBeenCalledTimes(3);
   });
 
   it("reorders by slot ids, the entry-wide order, when a row is dropped on another", () => {

@@ -364,6 +364,7 @@ export const en = {
     addTo: "Add to playlist...",
     addAlbumTo: "Add album to playlist...",
     albumAdded: "Added to {name}. Kept in the same order.",
+    writeFailed: "Couldn't update the playlist",
     albumsTail: { one: ", including {{n}} album", other: ", including {{n}} albums" },
     albumEntry: {
       keepOrder: "Keep in the same order",
@@ -826,6 +827,10 @@ export const en = {
       one: "Found {{n}} of {{total}} gone tracks in {folder}. Use this folder? Albums, playlists and plays move with it. This doesn't change your files.",
       other:
         "Found {{n}} of {{total}} gone tracks in {folder}. Use this folder? Albums, playlists and plays move with them. This doesn't change your files.",
+    },
+    locateFolderNested: {
+      one: "The total includes {{n}} track in a subfolder.",
+      other: "The total includes {{n}} tracks in subfolders.",
     },
     locateFolderMerged: {
       one: "{{n}} track a scan already added there is merged into its gone twin, keeping the albums, playlists and plays.",

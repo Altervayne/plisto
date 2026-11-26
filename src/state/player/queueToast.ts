@@ -4,7 +4,7 @@
  * useSyncExternalStore. Repeated appends while the pill shows add to the tally and restart the window, so
  * a burst reads as one pill with the cumulative count. The notice survives the exit fade and is replaced
  * only when a fresh one opens. The same pill carries the short confirmations of album entries (added,
- * unpacked) and where a play-next landed.
+ * unpacked), where a play-next landed, and a failed playlist write.
  */
 
 // -- Framework Imports --
@@ -21,7 +21,8 @@ export type QueueNotice =
   | { kind: "playsAfter"; title: string }
   | { kind: "playsAfterAlbum" }
   | { kind: "albumAdded"; name: string }
-  | { kind: "unpacked"; count: number };
+  | { kind: "unpacked"; count: number }
+  | { kind: "playlistWriteFailed" };
 
 /** What the pill renders: the notice and whether it is showing. */
 export interface QueueToast {
@@ -90,6 +91,11 @@ export function albumAdded(name: string): void {
 /** Announces that an album entry became `count` track rows. */
 export function unpacked(count: number): void {
   show({ kind: "unpacked", count });
+}
+
+/** Announces that a playlist write was rejected. */
+export function playlistWriteFailed(): void {
+  show({ kind: "playlistWriteFailed" });
 }
 
 function subscribe(notify: () => void): () => void {

@@ -34,6 +34,8 @@ function noticeText(t: Translate, notice: QueueNotice): string {
       return t((d) => d.playlists.albumAdded, { name: notice.name });
     case "unpacked":
       return t((d) => d.playlists.albumEntry.unpacked, { n: notice.count });
+    case "playlistWriteFailed":
+      return t((d) => d.playlists.writeFailed);
   }
 }
 

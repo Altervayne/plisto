@@ -58,6 +58,11 @@ describe("QueueToast", () => {
     expect(render()).toContain("Added to Night Drive. Kept in the same order.");
   });
 
+  it("says a playlist write failed", () => {
+    h.notice = { kind: "playlistWriteFailed" };
+    expect(render()).toContain("Couldn&#x27;t update the playlist");
+  });
+
   it("counts the tracks an entry unpacked into", () => {
     h.notice = { kind: "unpacked", count: 9 };
     expect(render()).toContain("Unpacked into 9 tracks");

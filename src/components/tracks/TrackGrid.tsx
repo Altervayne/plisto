@@ -29,6 +29,7 @@ import { TrackRow } from "./TrackRow";
 import { TrackCardWall } from "./TrackCardWall";
 import { AlbumPicker } from "../organize/AlbumPicker";
 import { PlaylistPicker } from "../playlists/PlaylistPicker";
+import { reportPlaylistFailure } from "../playlists/reportPlaylistFailure";
 
 // -- Hook Imports --
 import { useWriteGate } from "../organize/useWriteGate";
@@ -758,7 +759,7 @@ export function TrackGrid({
         <PlaylistPicker
           playlists={playlists}
           onChoose={(playlistId) => {
-            void addTracksToPlaylist(playlistId, [playlistPickerTrack]);
+            addTracksToPlaylist(playlistId, [playlistPickerTrack]).catch(reportPlaylistFailure);
             setPlaylistPickerTrack(null);
           }}
           onCreate={(name) => {
@@ -766,7 +767,7 @@ export function TrackGrid({
             void (async () => {
               const playlistId = await createPlaylist(name);
               await addTracksToPlaylist(playlistId, [trackId]);
-            })();
+            })().catch(reportPlaylistFailure);
             setPlaylistPickerTrack(null);
           }}
           onClose={() => setPlaylistPickerTrack(null)}
