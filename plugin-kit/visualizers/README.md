@@ -38,8 +38,8 @@ powershell -File plugin-kit/examples/pack.ps1 -Path .\my-visualizer
 ```
 
 Install the `.plistoplugin` file from Settings, Visualizers, Add visualizers, From file... Developers can use
-From folder... to install without packing. [`examples/`](examples) holds three finished plugins to read:
-Level glow, Band tunnel and Lake.
+From folder... to install without packing. [`examples/`](examples) holds five finished plugins to read:
+Level glow, Band tunnel, Band tunnel with a control page, Lake and Three orbs.
 
 ## Check your visualizer
 
@@ -392,7 +392,7 @@ tool you like: Plisto does not need a build step.
 | `docs/check.md` | The checker: manifest, compile, a scripted run, a still and the listing |
 | `check-visualizer.mjs` | The command that runs the checker on a plugin folder |
 | `starters/` | One minimal plugin per form |
-| `examples/` | Three finished plugins |
+| `examples/` | Five finished plugins |
 | `fixtures/` | Ports of Plisto's own kinds, as candidate scripts, to read and learn from |
 | `types/plisto-vis-1.d.ts` | Types for `plistoVis` |
 | `types/surface-1.json` | The api 1 surface, by export |
