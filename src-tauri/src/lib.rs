@@ -13,6 +13,7 @@ mod file_writes;
 mod intake;
 mod library_sync;
 mod loudness;
+mod lyrics;
 mod model;
 mod normalize;
 mod paths;
