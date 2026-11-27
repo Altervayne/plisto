@@ -87,6 +87,10 @@ dunce = "1"
 # Encodes a plugin icon as a data: URL.
 base64 = "0.22"
 unicode-normalization = "0.1"
+# Lyrics files: decoding a BOM-less legacy .lrc (Windows-1252, GBK, Big5, Shift-JIS) and guessing which
+# of them it is. encoding_rs was already in the tree through symphonia.
+encoding_rs = "0.8.35"
+chardetng = "1.0"
 # The HTTP client behind plugin network requests. Shared with the updater, so a feature added here
 # changes its client too: rustls without a bundled crypto provider, as the updater builds it.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
