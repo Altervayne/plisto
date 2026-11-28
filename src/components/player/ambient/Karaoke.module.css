@@ -1,0 +1,57 @@
+/* One word of the karaoke line: ink up to --p of its width, a dim ink after. The sweep writes --p from
+ * script; under reduced motion the word is whole and script does not write. */
+.word {
+  --p: 0;
+  background: linear-gradient(
+    90deg,
+    var(--ink) calc(var(--p) * 100%),
+    color-mix(in srgb, var(--ink) 30%, transparent) calc(var(--p) * 100%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* An instrumental gap: three dots, breathing. */
+.gapDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 1em;
+}
+
+.gapDots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: gapDot 1.2s var(--ease-standard) infinite;
+}
+
+.gapDots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.gapDots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes gapDot {
+  0%,
+  100% {
+    transform: scale(0.7);
+  }
+  50% {
+    transform: scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word {
+    --p: 1 !important;
+  }
+
+  .gapDots i {
+    animation: none;
+  }
+}

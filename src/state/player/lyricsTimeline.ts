@@ -11,6 +11,8 @@ import type { LyricsDoc } from "../../types";
 
 export interface LyricRow {
   key: string;
+  /** The index of the document line this row shows. */
+  line: number;
   text: string;
   /** Display time in ms, or null for an unstamped line. */
   timeMs: number | null;
@@ -54,6 +56,7 @@ export function buildTimeline(doc: LyricsDoc): LyricsTimeline {
     }
     rows.push({
       key: `${e.line}:${e.seq}`,
+      line: e.line,
       text: e.text,
       timeMs: e.timeMs,
       gap: e.timeMs != null && e.text.trim() === "",

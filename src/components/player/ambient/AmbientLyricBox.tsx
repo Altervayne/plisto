@@ -3,10 +3,13 @@ import { useMemo } from "react";
 import type { RefObject } from "react";
 
 // -- State Imports --
-import { usePlayerColumn } from "../../../state/preferences/store";
+import { useAmbientKaraoke, usePlayerColumn } from "../../../state/preferences/store";
 import { buildTimeline } from "../../../state/player/lyricsTimeline";
 import { useLyrics } from "../../../state/player/useLyrics";
 import { useLyricsLine } from "../../../state/player/useLyricsLine";
+
+// -- Component Imports --
+import { KaraokeLine } from "./Karaoke";
 
 // -- Type Imports --
 import type { LyricsDoc } from "../../../types";
@@ -19,7 +22,8 @@ import styles from "./AmbientLyricBox.module.css";
  * column is on Lyrics and the track has synced lines; plain lyrics and no lyrics leave the stage as it is.
  * The box has a fixed width and reserves two lines for each line, so a short or a long line never moves
  * it, and `boxRef` is its fixed rect for the visualizer hush. It is aria-hidden: the Player's column
- * carries the text.
+ * carries the text. In karaoke mode the box is larger, shows with synced lyrics whichever column the
+ * Player is on, and sweeps the current line.
  */
 export function AmbientLyricBox({
   trackId,
@@ -30,11 +34,20 @@ export function AmbientLyricBox({
 }) {
   const lyrics = useLyrics(trackId);
   const onLyrics = usePlayerColumn() === "lyrics";
-  if (!onLyrics || lyrics.shape !== "synced" || !lyrics.doc) return null;
-  return <LyricBoxLines key={trackId} doc={lyrics.doc} boxRef={boxRef} />;
+  const karaoke = useAmbientKaraoke();
+  if (lyrics.shape !== "synced" || !lyrics.doc || !(onLyrics || karaoke)) return null;
+  return <LyricBoxLines key={trackId} doc={lyrics.doc} boxRef={boxRef} karaoke={karaoke} />;
 }
 
-function LyricBoxLines({ doc, boxRef }: { doc: LyricsDoc; boxRef: RefObject<HTMLDivElement | null> }) {
+function LyricBoxLines({
+  doc,
+  boxRef,
+  karaoke,
+}: {
+  doc: LyricsDoc;
+  boxRef: RefObject<HTMLDivElement | null>;
+  karaoke: boolean;
+}) {
   const timeline = useMemo(() => buildTimeline(doc), [doc]);
   const row = useLyricsLine(timeline);
   if (timeline.rows.length === 0) return null;
@@ -43,9 +56,9 @@ function LyricBoxLines({ doc, boxRef }: { doc: LyricsDoc; boxRef: RefObject<HTML
   const current = row >= 0 ? rows[row] : null;
   const next = rows[row + 1] ?? null;
   return (
-    <div ref={boxRef} className={styles.box} aria-hidden="true">
+    <div ref={boxRef} className={karaoke ? `${styles.box} ${styles.karaoke}` : styles.box} aria-hidden="true">
       <div key={`c${row}`} className={styles.current} dir="auto">
-        {current?.text}
+        {karaoke ? <KaraokeLine doc={doc} timeline={timeline} row={row} /> : current?.text}
       </div>
       <div key={`n${row}`} className={styles.next} dir="auto">
         {next?.text}

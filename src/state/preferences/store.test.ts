@@ -208,3 +208,29 @@ describe("player column preference", () => {
     expect(normalizePlayerColumn(usePreferencesStore.getState().values[PREF_KEYS.playerColumn])).toBe("lyrics");
   });
 });
+
+describe("ambient karaoke preference", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(getSetting).mockReset();
+    vi.mocked(setSetting).mockReset();
+    vi.mocked(setSetting).mockResolvedValue(undefined);
+    usePreferencesStore.setState({ values: {}, failedKeys: new Set(), loaded: false });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("persists the switch under its own key and reads it back at the next launch", async () => {
+    usePreferencesStore.getState().setPreference(PREF_KEYS.ambientKaraoke, "1");
+    expect(setSetting).toHaveBeenCalledWith("ambient_karaoke", "1");
+
+    vi.mocked(getSetting).mockImplementation(async (key) => (key === "ambient_karaoke" ? "1" : null));
+    usePreferencesStore.setState({ values: {}, failedKeys: new Set(), loaded: false });
+    const done = usePreferencesStore.getState().loadPreferences();
+    await vi.advanceTimersByTimeAsync(20000);
+    await done;
+    expect(usePreferencesStore.getState().values[PREF_KEYS.ambientKaraoke]).toBe("1");
+  });
+});

@@ -13,21 +13,24 @@ import styles from "./AmbientStage.module.css";
 
 /**
  * The top-left corner of ambient mode: a small cover with the words beside it. The visualizers do not frame
- * themselves on this tile or hush behind it; only the words in `textRef` quiet the layer.
+ * themselves on this tile or hush behind it; only the words in `textRef` quiet the layer. In karaoke mode
+ * the tile shrinks to a small tag so the lyric box owns the stage.
  */
 export function CornerTile({
   trackId,
   coverSrc,
   faded,
+  karaoke,
   textRef,
 }: {
   trackId: number;
   coverSrc: string | null;
   faded: boolean;
+  karaoke: boolean;
   textRef: RefObject<HTMLDivElement | null>;
 }) {
   return (
-    <div className={styles.corner}>
+    <div className={styles.corner} data-karaoke={karaoke ? "" : undefined}>
       <span className={styles.tile}>
         {coverSrc ? (
           <Cover src={coverSrc} alt="" />

@@ -71,6 +71,24 @@
   box-shadow: var(--shadow-pop);
 }
 
+/* Karaoke: the cover and the title shrink to a small tag, and the source and album lines drop out. */
+.corner[data-karaoke] .tile {
+  width: clamp(48px, 7vh, 88px);
+}
+
+.corner[data-karaoke] .title {
+  font-size: clamp(15px, 2vh, 26px);
+}
+
+.corner[data-karaoke] .artist {
+  font-size: clamp(11px, 1.4vh, 16px);
+}
+
+.corner[data-karaoke] .sourceLabel,
+.corner[data-karaoke] .albumLine {
+  display: none;
+}
+
 .text {
   display: flex;
   flex-direction: column;

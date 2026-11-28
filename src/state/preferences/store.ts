@@ -65,6 +65,8 @@ export const PREF_KEYS = {
   playerSpectrumLayout: "player_spectrum_layout",
   // What the Player's right column shows; absent or unknown reads Up next.
   playerColumn: "player_column",
+  // "1" when the ambient lyric box is in karaoke mode; absent reads off.
+  ambientKaraoke: "ambient_karaoke",
   // The resume-on-launch blob: the library queue, current track, position, volume and repeat.
   playerResume: "player_resume",
   // Whether the startup update check runs; only an explicit "0" turns it off.
@@ -327,6 +329,15 @@ export const usePlayerColumn = (): PlayerColumn => normalizePlayerColumn(usePref
 export const useSetPlayerColumn = (): ((column: PlayerColumn) => void) => {
   const setPreference = useSetPreference();
   return (column) => setPreference(PREF_KEYS.playerColumn, column);
+};
+
+/** Whether ambient mode shows lyrics as karaoke. Off by default: only an explicit "1" turns it on. */
+export const useAmbientKaraoke = (): boolean => usePreference(PREF_KEYS.ambientKaraoke) === "1";
+
+/** Persists the karaoke mode. Best-effort like every other pref. */
+export const useSetAmbientKaraoke = (): ((on: boolean) => void) => {
+  const setPreference = useSetPreference();
+  return (on) => setPreference(PREF_KEYS.ambientKaraoke, on ? "1" : "0");
 };
 
 /** How long a trim in place keeps the original: 7 or 30 days, or until the user discards it. */

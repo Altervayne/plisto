@@ -11,6 +11,7 @@ import { AmbientLyricBox } from "./AmbientLyricBox";
 import { AmbientTransport } from "./AmbientTransport";
 import { CornerTile } from "./CornerTile";
 import { IconButton } from "../../common/IconButton";
+import { KaraokeToggle } from "./KaraokeToggle";
 import { LegibilityScrim } from "../LegibilityScrim";
 import { SeekBar } from "../SeekBar";
 import { Tooltip } from "../../common/Tooltip";
@@ -33,6 +34,7 @@ import { useVisualizerPick } from "../visualizers/useVisualizerPick";
 // -- State Imports --
 import { useVisualizerCatalog } from "../../../state/preferences/store";
 import { usePlayerActions, usePlayerStatus, useSeatedStream } from "../../../state/player/store";
+import { useKaraoke } from "../../../state/player/useKaraoke";
 import { showsScrubber, waitingPhase } from "../../../state/player/streamView";
 import { isDarkOnly, type VisualizerKind } from "../../../state/player/visualizerKind";
 import { useVisualizerSheet, useVisualizerSheetOpen } from "../../../state/player/visualizerSheet";
@@ -65,8 +67,9 @@ const TOAST_MS = 1500;
  * `trackId` is the track on show, which outlives the queue: when the last track ends the stage stays on
  * it in its paused look. The app beneath goes inert while the stage is up, so focus never wanders under it.
  *
- * The visualizers and the aurora frame themselves on an invisible anchor at a full cover's size in the middle
- * of the stage, not on the corner tile, which sits over the stage like the chrome.
+ * Karaoke mode (a mic switch beside the visualizer button) shrinks the corner tile and gives the lyric box
+ * the stage. The visualizers and the aurora frame themselves on an invisible anchor at a full cover's size in
+ * the middle of the stage, not on the corner tile, which sits over the stage like the chrome.
  */
 export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () => void }) {
   const stream = useSeatedStream();
@@ -85,6 +88,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
   const sheetOpen = useVisualizerSheetOpen();
   const allowed = useVisualizersAllowed();
   const { faded, wake } = useAmbientIdle(sheetOpen);
+  const karaoke = useKaraoke(trackId).active;
   const t = useT();
   const anchorRef = useRef<HTMLSpanElement | null>(null);
   // The seek bar the visualizer rests on, and the words it quiets itself behind.
@@ -193,7 +197,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
         <div className={styles.body} data-lifted={sheetOpen ? "" : undefined}>
           <span ref={anchorRef} className={styles.anchor} data-cover-anchor="" aria-hidden="true" />
         </div>
-        <CornerTile trackId={trackId} coverSrc={coverSrc} faded={faded} textRef={textRef} />
+        <CornerTile trackId={trackId} coverSrc={coverSrc} faded={faded} karaoke={karaoke} textRef={textRef} />
         <AmbientLyricBox trackId={trackId} boxRef={lyricBoxRef} />
 
         <div className={styles.pill} data-gone={hint ? undefined : ""} aria-hidden={!hint}>
@@ -239,6 +243,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
             <UpNextGlance active={status.track_id != null && stream == null} />
             <AmbientTransport />
             <div className={styles.right}>
+              <KaraokeToggle trackId={trackId} />
               {visualizerButton}
               <Volume volume={status.volume} />
             </div>

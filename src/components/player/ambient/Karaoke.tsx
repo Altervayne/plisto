@@ -1,0 +1,97 @@
+// -- Framework Imports --
+import { useLayoutEffect, useMemo, useRef } from "react";
+
+// -- State Imports --
+import { usePlayerStore } from "../../../state/player/store";
+import { sweepOfRow, sweepProgress } from "../../../state/player/karaokeSweep";
+import { anchorClock, clockAt } from "../../../state/player/lyricsClock";
+import { subscribeStatus } from "../../../state/player/useLyricsLine";
+
+// -- Type Imports --
+import type { LyricsDoc } from "../../../types";
+import type { LyricsTimeline } from "../../../state/player/lyricsTimeline";
+
+// -- Style Imports --
+import styles from "./Karaoke.module.css";
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * The current line of karaoke mode: one span per word, each filled left to right by its `--p`. The fill is
+ * written straight onto the spans each animation frame from the lyrics clock, so a sweep renders nothing in
+ * React; the frames run only while the song plays. Under reduced motion no frame runs and the stylesheet
+ * shows every word whole. An instrumental gap shows three dots.
+ */
+export function KaraokeLine({
+  doc,
+  timeline,
+  row,
+}: {
+  doc: LyricsDoc;
+  timeline: LyricsTimeline;
+  row: number;
+}) {
+  const words = useMemo(() => sweepOfRow(doc, timeline, row), [doc, timeline, row]);
+  const lineRef = useRef<HTMLSpanElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = lineRef.current;
+    if (!el || words.length === 0 || reducedMotion()) return;
+    const spans = Array.from(el.children) as HTMLElement[];
+    const written: string[] = [];
+    let clock = anchorClock(null, usePlayerStore.getState().status, performance.now());
+    let frame = 0;
+
+    const paint = () => {
+      const progress = sweepProgress(words, clockAt(clock, performance.now()), false);
+      progress.forEach((p, i) => {
+        const value = p.toFixed(3);
+        if (written[i] === value) return;
+        written[i] = value;
+        spans[i].style.setProperty("--p", value);
+      });
+    };
+    const run = () => {
+      paint();
+      frame = requestAnimationFrame(run);
+    };
+    // Paint once now, and keep painting only while the song plays.
+    const sync = () => {
+      cancelAnimationFrame(frame);
+      paint();
+      if (clock.playing) frame = requestAnimationFrame(run);
+    };
+
+    sync();
+    const unsubscribe = subscribeStatus((status) => {
+      clock = anchorClock(clock, status, performance.now());
+      sync();
+    });
+    return () => {
+      unsubscribe();
+      cancelAnimationFrame(frame);
+    };
+  }, [words]);
+
+  const current = timeline.rows[row];
+  if (current?.gap) {
+    return (
+      <span className={styles.gapDots}>
+        <i />
+        <i />
+        <i />
+      </span>
+    );
+  }
+  return (
+    <span ref={lineRef}>
+      {words.length > 0
+        ? words.map((w, i) => (
+            <span key={i} className={styles.word}>
+              {w.text}
+            </span>
+          ))
+        : current?.text}
+    </span>
+  );
+}

@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   load: null as unknown as LyricsLoad,
   row: 0,
   column: "lyrics" as PlayerColumn,
+  karaoke: false,
 }));
 
 vi.mock("../../../state/player/useLyrics", async (orig) => ({
@@ -22,7 +23,10 @@ vi.mock("../../../state/player/useLyrics", async (orig) => ({
   useLyrics: () => h.load,
 }));
 vi.mock("../../../state/player/useLyricsLine", () => ({ useLyricsLine: () => h.row }));
-vi.mock("../../../state/preferences/store", () => ({ usePlayerColumn: () => h.column }));
+vi.mock("../../../state/preferences/store", () => ({
+  usePlayerColumn: () => h.column,
+  useAmbientKaraoke: () => h.karaoke,
+}));
 
 const line = (text: string, stamps: number[] = []): LyricsLine => ({
   raw: text,
@@ -69,6 +73,7 @@ beforeEach(() => {
   h.load = load("synced", SYNCED);
   h.row = 0;
   h.column = "lyrics";
+  h.karaoke = false;
 });
 
 describe("AmbientLyricBox", () => {
@@ -108,5 +113,35 @@ describe("AmbientLyricBox", () => {
     const long = render();
     expect(shape(short)).toBe(shape(long));
     expect(short).not.toMatch(/style=/);
+  });
+
+  it("takes the karaoke box, with a word per span, when karaoke is on", () => {
+    const plain = render();
+    h.karaoke = true;
+    const html = render();
+    expect(html).not.toBe(plain);
+    expect(html).toMatch(/class="[^"]*karaoke/);
+    expect(html).toContain("<span");
+    expect(html).toContain(LONG);
+  });
+
+  it("shows karaoke whichever column the Player is on, but only for synced lyrics", () => {
+    h.karaoke = true;
+    h.column = "next";
+    expect(render()).toContain(">Hold <");
+    h.load = load("plain", [line("untimed")]);
+    expect(render()).toBe("");
+  });
+
+  it("keeps one structure across a short and a long line in karaoke", () => {
+    h.karaoke = true;
+    h.row = 0;
+    const short = render();
+    h.row = 1;
+    const long = render();
+    expect(short).not.toMatch(/style=/);
+    // The word spans differ with the words; the box around them does not.
+    const bare = (html: string) => shape(html.replace(/<\/?span[^>]*>/g, ""));
+    expect(bare(short)).toBe(bare(long));
   });
 });
