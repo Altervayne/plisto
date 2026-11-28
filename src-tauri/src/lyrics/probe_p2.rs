@@ -31,7 +31,7 @@ impl Drop for TempFile {
     }
 }
 
-pub(super) fn minimal_mp3() -> Vec<u8> {
+pub(crate) fn minimal_mp3() -> Vec<u8> {
     let mut v = Vec::new();
     for _ in 0..3 {
         v.extend_from_slice(&[0xFF, 0xFB, 0x90, 0x00]);
@@ -55,7 +55,7 @@ const FRAME_LINES: [(u32, &str); 2] = [(100, "one"), (200, "two")];
 
 // -- Hand-assembled ID3v2 --
 
-pub(super) fn synchsafe(n: usize) -> [u8; 4] {
+pub(crate) fn synchsafe(n: usize) -> [u8; 4] {
     [
         ((n >> 21) & 0x7F) as u8,
         ((n >> 14) & 0x7F) as u8,
@@ -77,7 +77,7 @@ pub(super) fn raw_frame(version: u8, id: &[u8; 4], body: &[u8]) -> Vec<u8> {
 }
 
 // Latin-1 (v2.3) or UTF-8 (v2.4); the text here is ASCII so both are the same bytes.
-pub(super) fn raw_uslt(version: u8, lang: &[u8; 3], desc: &str, text: &str) -> Vec<u8> {
+pub(crate) fn raw_uslt(version: u8, lang: &[u8; 3], desc: &str, text: &str) -> Vec<u8> {
     let enc = if version == 4 { 3 } else { 0 };
     let mut body = vec![enc];
     body.extend_from_slice(lang);
@@ -87,7 +87,7 @@ pub(super) fn raw_uslt(version: u8, lang: &[u8; 3], desc: &str, text: &str) -> V
     raw_frame(version, b"USLT", &body)
 }
 
-pub(super) fn raw_sylt(version: u8, unit: u8, desc: &str, lines: &[(u32, &str)]) -> Vec<u8> {
+pub(crate) fn raw_sylt(version: u8, unit: u8, desc: &str, lines: &[(u32, &str)]) -> Vec<u8> {
     let enc = if version == 4 { 3 } else { 0 };
     let mut body = vec![enc];
     body.extend_from_slice(b"eng");

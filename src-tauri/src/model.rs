@@ -6,6 +6,9 @@
  * manifest, filled by the covers module's normalize_cover.
  */
 
+// -- Type Imports --
+use crate::lyrics::model::LyricsKind;
+
 /// The raw tag set read from a single file, before any parsing or cleanup. Every field is
 /// optional because a file may carry none of them, and the numeric fields stay strings here
 /// because tags routinely hold junk like "3/12" or "1997-01-01" that only means something
@@ -34,6 +37,8 @@ pub struct RawTags {
     pub rg_album_peak: Option<String>,
     // The key of the cover picture, None when the file has none or its header does not read.
     pub cover_art: Option<ArtKey>,
+    // The best lyrics kind the file's tags hold; None only on a default set no scan reader has filled.
+    pub lyrics: Option<LyricsKind>,
 }
 
 /// The key of one piece of art: the blake3 hex of its raw bytes, which its cached thumbnails are
@@ -78,7 +83,20 @@ pub struct TrackRecord {
     pub rg_album_gain: Option<f64>,
     pub rg_album_peak: Option<f64>,
     pub cover_art: Option<ArtKey>,
+    // The stored form of RawTags::lyrics; NULL (None) is the drain sentinel for a legacy row.
+    pub lyrics_tags: Option<String>,
+    // The `.lrc` beside the file, None when there is none. Filled by the scan, not by normalize.
+    pub lyrics_sidecar: Option<SidecarLyrics>,
     pub scanned_at: i64,
+}
+
+/// What a scan knows of a track's `.lrc` sidecar: what it holds and the size and mtime it was read at,
+/// so a later pass re-reads it alone when either moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SidecarLyrics {
+    pub kind: LyricsKind,
+    pub size: i64,
+    pub mtime: i64,
 }
 
 /// A normalized, persistable row matching the `covers` schema. `content_hash` is the blake3

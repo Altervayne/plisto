@@ -16,7 +16,7 @@ pub mod serialize;
 pub mod source;
 
 #[cfg(test)]
-mod probe_p2;
+pub(crate) mod probe_p2;
 #[cfg(test)]
 mod source_tests;
 #[cfg(test)]

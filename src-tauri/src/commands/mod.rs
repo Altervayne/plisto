@@ -68,6 +68,7 @@ use tauri::State;
 use crate::db;
 use crate::dto::{ListTracksResponse, ScanProgress, ScanSummary, SortSpec, TrackRow};
 use crate::library_sync::SyncCmd;
+use crate::lyrics::model::LyricsKind;
 use crate::scan::{self, ScanEmit};
 use crate::scan_lock::{acquire_scan_lock, Holder};
 use crate::state::AppState;
@@ -244,6 +245,10 @@ fn row_from_sql(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
         album_artist_edit: r.get(21)?,
         year_edit: r.get(22)?,
         disc_edit: r.get(23)?,
+        lyrics: LyricsKind::listed(
+            r.get::<_, Option<String>>(24)?.as_deref(),
+            r.get::<_, Option<String>>(25)?.as_deref(),
+        ),
         // Attached after the window is read, scoped to just these track ids.
         genre_ids: Vec::new(),
     })

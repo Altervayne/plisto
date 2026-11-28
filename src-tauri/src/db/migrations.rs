@@ -2,9 +2,9 @@
  * The schema migration runner, keyed on PRAGMA user_version. Each step bumps the version once
  * its statements land, so migrate() is idempotent: an already-current DB runs nothing. Steps are
  * additive - columns and tables are added - save for the deliberate retirement of a dead column
- * once nothing reads it (v8), the per-disc renumbering repair (v14) and the `playlist_tracks`
- * rebuild (v22), which all still preserve every row. So a running index survives an upgrade with its
- * rows intact.
+ * once nothing reads it (v8), the per-disc renumbering repair (v14) and the `playlist_tracks` and
+ * `file_write_batches` rebuilds (v22, v24), which all still preserve every row. So a running index
+ * survives an upgrade with its rows intact.
  */
 
 // -- Library Imports --
@@ -14,7 +14,7 @@ use std::time::Instant;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 // The latest schema version. user_version below this triggers the migrations up to it.
-const LATEST_VERSION: i64 = 23;
+const LATEST_VERSION: i64 = 24;
 
 // Version 1: the sole `tracks` table plus a single-row `meta` holding the active workspace.
 // No tag-column indexes; UNIQUE(source_path) is the only one and doubles as the upsert key.
@@ -530,6 +530,49 @@ CREATE TABLE file_write_undo (
 CREATE INDEX file_write_undo_batch ON file_write_undo(batch_id);
 ";
 
+// Version 24: the lyrics index. `lyrics_tags` is the best kind the file's own tags hold (`none`, `plain`,
+// `synced`, `words`); NULL marks a row not yet examined, which the scan drains. `lyrics_sidecar` is the
+// kind of the `.lrc` beside the file, NULL with no sidecar, and its size and mtime let a scan re-read a
+// changed sidecar alone. SQLite cannot alter a CHECK, so `file_write_batches` is rebuilt to accept
+// `lyrics`: every row is copied with its id kept, since the journal and undo rows name batches by id, and
+// the copy is checked against the old table before the old table is dropped. See `migrate_v24`.
+const MIGRATION_V24_COLUMNS: &str = "
+ALTER TABLE tracks ADD COLUMN lyrics_tags TEXT;
+ALTER TABLE tracks ADD COLUMN lyrics_sidecar TEXT;
+ALTER TABLE tracks ADD COLUMN lyrics_sidecar_size INTEGER;
+ALTER TABLE tracks ADD COLUMN lyrics_sidecar_mtime INTEGER;
+";
+
+const MIGRATION_V24_COPY: &str = "
+CREATE TABLE file_write_batches_v24 (
+    id            INTEGER PRIMARY KEY,
+    kind          TEXT NOT NULL CHECK (kind IN ('stamp','trim','lyrics')),
+    label         TEXT,
+    started_at    INTEGER NOT NULL,
+    finished_at   INTEGER,
+    files_written INTEGER NOT NULL DEFAULT 0,
+    undone_at     INTEGER
+);
+INSERT INTO file_write_batches_v24 (id, kind, label, started_at, finished_at, files_written, undone_at)
+SELECT id, kind, label, started_at, finished_at, files_written, undone_at FROM file_write_batches;
+";
+
+// Every old row with an identical copy in the new table. IS compares the nullable columns.
+const MIGRATION_V24_MATCHED: &str = "
+SELECT COUNT(*) FROM file_write_batches o
+JOIN file_write_batches_v24 n
+  ON n.id = o.id AND n.kind = o.kind AND n.label IS o.label AND n.started_at = o.started_at
+ AND n.finished_at IS o.finished_at AND n.files_written = o.files_written
+ AND n.undone_at IS o.undone_at
+";
+
+// With foreign keys off, the drop leaves the journal and undo rows alone, and the rename gives their
+// references back a table of the same name.
+const MIGRATION_V24_SWAP: &str = "
+DROP TABLE file_write_batches;
+ALTER TABLE file_write_batches_v24 RENAME TO file_write_batches;
+";
+
 // The whole-database copy written beside the file before a schema bump.
 const PRE_MIGRATION_BACKUP: &str = "plisto.pre-migration-backup.sqlite";
 
@@ -590,6 +633,7 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<MigrationReport> {
             20 => conn.execute_batch(MIGRATION_V21)?,
             21 => migrate_v22(conn)?,
             22 => migrate_v23(conn)?,
+            23 => migrate_v24(conn)?,
             _ => unreachable!("no migration defined for user_version {version}"),
         }
         version += 1;
@@ -649,6 +693,47 @@ fn migrate_v23(conn: &Connection) -> rusqlite::Result<()> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     tx.execute_batch(MIGRATION_V23)?;
     tx.pragma_update(None, "user_version", 23)?;
+    tx.commit()
+}
+
+/// Adds the lyrics columns and rebuilds `file_write_batches` in one transaction with foreign keys off, as
+/// SQLite's table rebuild requires. Any error rolls the whole step back, the version with it, and leaves
+/// foreign keys as they were.
+fn migrate_v24(conn: &Connection) -> rusqlite::Result<()> {
+    let prior: bool = conn.pragma_query_value(None, "foreign_keys", |r| r.get(0))?;
+    // Declared before the transaction so it drops after the commit or rollback.
+    let _restore = ForeignKeysRestore { conn, prior };
+    conn.pragma_update(None, "foreign_keys", false)?;
+
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(MIGRATION_V24_COLUMNS)?;
+    let count = |sql: &str| -> rusqlite::Result<i64> { tx.query_row(sql, [], |r| r.get(0)) };
+    let before = count("SELECT COUNT(*) FROM file_write_batches")?;
+    tx.execute_batch(MIGRATION_V24_COPY)?;
+    let copied = count("SELECT COUNT(*) FROM file_write_batches_v24")?;
+    let matched = count(MIGRATION_V24_MATCHED)?;
+    if copied != before || matched != before {
+        return Err(rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ABORT),
+            Some(format!(
+                "file_write_batches copy mismatch: {before} rows, {copied} copied, {matched} identical"
+            )),
+        ));
+    }
+    tx.execute_batch(MIGRATION_V24_SWAP)?;
+
+    // A hit is a row that already pointed nowhere before the rebuild, so it is reported and kept.
+    for child in ["file_write_journal", "file_write_undo"] {
+        let dangling = tx
+            .prepare(&format!("PRAGMA foreign_key_check({child})"))?
+            .query_map([], |_| Ok(()))?
+            .count();
+        if dangling > 0 {
+            eprintln!("migration v24: {dangling} {child} rows fail the foreign key check");
+        }
+    }
+
+    tx.pragma_update(None, "user_version", 24)?;
     tx.commit()
 }
 
@@ -1840,7 +1925,7 @@ mod tests {
 
         migrate(&conn).unwrap();
 
-        assert_eq!(user_version(&conn), 23);
+        assert_eq!(user_version(&conn), LATEST_VERSION);
         assert_eq!(slot_dump(&conn), before, "every slot keeps its id and values");
         assert_eq!(
             count(
@@ -1903,7 +1988,7 @@ mod tests {
         };
         let after_first = schema(&conn);
         migrate(&conn).unwrap();
-        assert_eq!(user_version(&conn), 23);
+        assert_eq!(user_version(&conn), LATEST_VERSION);
         assert_eq!(schema(&conn), after_first, "a second run changes no schema");
         assert_eq!(slot_dump(&conn), before, "a second run changes no slot");
     }
@@ -2025,6 +2110,179 @@ mod tests {
         assert_eq!(foreign_keys(&conn), 1);
     }
 
+    // ---- v24 file_write_batches rebuild ----
+
+    // A v23 library with foreign keys on: three batches with sparse ids, a journal row and two undo
+    // rows naming them, over one track.
+    fn v23_db_with_batches() -> Connection {
+        let conn = v21_db();
+        migrate_v22(&conn).unwrap();
+        migrate_v23(&conn).unwrap();
+        insert_track(&conn, 1, None);
+        conn.execute_batch(
+            "INSERT INTO file_write_batches (id, kind, label, started_at, finished_at, files_written, undone_at)
+             VALUES (3, 'trim', NULL, 100, 110, 1, NULL),
+                    (7, 'stamp', 'Album', 200, NULL, 0, NULL),
+                    (12, 'trim', 'Cut', 300, 310, 2, 320);
+             INSERT INTO file_write_journal (op_id, batch_id, kind, root_id, rel_path, rel_key, temp_name,
+                                             backup_name, pre_size, pre_mtime, phase, created_at)
+             VALUES ('op1', 7, 'stamp', 1, 'a.mp3', 'a.mp3', 't', 'b', 10, 20, 'staged', 200);
+             INSERT INTO file_write_undo (id, batch_id, kind, track_id, root_id, root_path, rel_path, title,
+                                          post_size, post_mtime)
+             VALUES (4, 3, 'trim', 1, 1, '/music', 'a.mp3', 'A', 10, 20),
+                    (9, 12, 'trim', 1, 1, '/music', 'a.mp3', 'A', 11, 21);",
+        )
+        .unwrap();
+        conn
+    }
+
+    type BatchRow = (
+        i64,
+        String,
+        Option<String>,
+        i64,
+        Option<i64>,
+        i64,
+        Option<i64>,
+    );
+
+    fn batch_dump(conn: &Connection) -> Vec<BatchRow> {
+        conn.prepare(
+            "SELECT id, kind, label, started_at, finished_at, files_written, undone_at
+             FROM file_write_batches ORDER BY id",
+        )
+        .unwrap()
+        .query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+            ))
+        })
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap()
+    }
+
+    // Every journal and undo row as (table, key, batch_id).
+    fn batch_refs(conn: &Connection) -> Vec<(String, String, i64)> {
+        conn.prepare(
+            "SELECT 'journal', op_id, batch_id FROM file_write_journal
+             UNION ALL SELECT 'undo', CAST(id AS TEXT), batch_id FROM file_write_undo
+             ORDER BY 1, 2",
+        )
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap()
+    }
+
+    /// A v23 library rebuilds `file_write_batches` with every id and value kept, the journal and undo
+    /// rows still pointing at them, `lyrics` accepted, and the lyrics columns NULL on existing tracks.
+    #[test]
+    fn v23_db_with_batches_rebuilds_with_nothing_lost() {
+        let conn = v23_db_with_batches();
+        let batches = batch_dump(&conn);
+        let refs = batch_refs(&conn);
+
+        let report = migrate(&conn).unwrap();
+
+        assert_eq!((report.from, report.to), (23, LATEST_VERSION));
+        assert_eq!(batch_dump(&conn), batches, "every batch keeps its id and values");
+        assert_eq!(batch_refs(&conn), refs, "journal and undo rows survive untouched");
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM pragma_foreign_key_check"), 0);
+        assert_eq!(foreign_keys(&conn), 1);
+        let integrity: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(integrity, "ok");
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'file_write_batches_v24'"
+            ),
+            0
+        );
+        let lyrics: (Option<String>, Option<String>, Option<i64>, Option<i64>) = conn
+            .query_row(
+                "SELECT lyrics_tags, lyrics_sidecar, lyrics_sidecar_size, lyrics_sidecar_mtime
+                 FROM tracks WHERE id = 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(lyrics, (None, None, None, None), "NULL is the re-read sentinel");
+
+        conn.execute(
+            "INSERT INTO file_write_batches (kind, started_at) VALUES ('lyrics', 400)",
+            [],
+        )
+        .unwrap();
+        assert!(conn.last_insert_rowid() > 12, "a new batch id never reuses a copied one");
+        assert!(
+            conn.execute(
+                "INSERT INTO file_write_batches (kind, started_at) VALUES ('other', 400)",
+                [],
+            )
+            .is_err(),
+            "an unknown kind is still refused"
+        );
+
+        // The undo rows' cascade now runs from the rebuilt table.
+        conn.execute("DELETE FROM file_write_batches WHERE id = 3", [])
+            .unwrap();
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM file_write_undo WHERE id = 4"), 0);
+        assert!(
+            conn.execute(
+                "INSERT INTO file_write_undo (batch_id, kind, root_path, rel_path, title, post_size, post_mtime)
+                 VALUES (99, 'trim', '/music', 'a.mp3', 'A', 1, 2)",
+                [],
+            )
+            .is_err(),
+            "an undo row must still name a batch"
+        );
+    }
+
+    /// A rebuild that fails after the drop rolls back whole: the v23 table and its rows are back, the
+    /// lyrics columns are gone, the version stays 23 and foreign keys are on again.
+    #[test]
+    fn v24_failure_leaves_v23_intact() {
+        let conn = v23_db_with_batches();
+        // A view over the table makes the rename fail once the old table is dropped.
+        conn.execute_batch("CREATE VIEW batch_ids AS SELECT id FROM file_write_batches;")
+            .unwrap();
+        let batches = batch_dump(&conn);
+        let refs = batch_refs(&conn);
+
+        let err = migrate(&conn).unwrap_err();
+        assert!(err.to_string().contains("batch_ids"), "the rename fails: {err}");
+
+        assert_eq!(user_version(&conn), 23);
+        assert_eq!(batch_dump(&conn), batches, "every batch is back");
+        assert_eq!(batch_refs(&conn), refs);
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM pragma_table_info('tracks') WHERE name LIKE 'lyrics_%'"
+            ),
+            0
+        );
+        assert!(
+            conn.execute(
+                "INSERT INTO file_write_batches (kind, started_at) VALUES ('lyrics', 400)",
+                [],
+            )
+            .is_err(),
+            "the v23 CHECK is back"
+        );
+        assert_eq!(foreign_keys(&conn), 1);
+    }
+
     /// A file-backed library behind the latest version gets a copy beside it holding the old rows.
     #[test]
     fn a_bump_copies_the_old_database() {
@@ -2040,8 +2298,8 @@ mod tests {
         let before = slot_dump(&conn);
 
         let report = migrate(&conn).unwrap();
-        assert_eq!(user_version(&conn), 23);
-        assert_eq!((report.from, report.to), (21, 23));
+        assert_eq!(user_version(&conn), LATEST_VERSION);
+        assert_eq!((report.from, report.to), (21, LATEST_VERSION));
         let CopyOutcome::Ok { bytes, .. } = report.copy else {
             panic!("expected a copy, got {:?}", report.copy);
         };
@@ -2093,7 +2351,7 @@ mod tests {
 
         let report = migrate(&conn).unwrap();
 
-        assert_eq!((report.from, report.to), (21, 23));
+        assert_eq!((report.from, report.to), (21, LATEST_VERSION));
         assert_eq!(report.copy, CopyOutcome::None);
     }
 
@@ -2129,7 +2387,7 @@ mod tests {
         let report = migrate(&conn).unwrap();
 
         assert!(matches!(report.copy, CopyOutcome::Failed { .. }));
-        assert_eq!(user_version(&conn), 23);
+        assert_eq!(user_version(&conn), LATEST_VERSION);
         assert_eq!(slot_dump(&conn), before);
         assert_eq!(foreign_keys(&conn), 1);
         assert!(

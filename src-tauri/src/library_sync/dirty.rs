@@ -95,13 +95,13 @@ impl DirtySet {
             .map(|(id, _)| *id)
     }
 
-    /// Records a change at `path`. Plisto's own staging and probe files, non-audio files and paths
-    /// outside every root are dropped.
+    /// Records a change at `path`. Plisto's own staging and probe files, files that are neither audio
+    /// nor a lyrics sidecar, and paths outside every root are dropped.
     pub fn note(&mut self, path: &Path, kind: PathKind, now: Instant) {
         if is_own_file(path) {
             return;
         }
-        if kind == PathKind::File && !has_audio_ext(path) {
+        if kind == PathKind::File && !has_indexed_ext(path) {
             return;
         }
         let Some(root) = self.root_for(path) else {
@@ -277,10 +277,13 @@ fn is_own_file(path: &Path) -> bool {
             .is_some_and(|name| name == ".plisto-write-probe")
 }
 
-/// Whether `path` carries one of the indexed audio extensions.
-pub fn has_audio_ext(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| is_audio(&ext.to_string_lossy()))
+/// Whether `path` carries one of the indexed audio extensions or is a `.lrc` sidecar, whose change
+/// re-reads its folder.
+pub fn has_indexed_ext(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| {
+        let ext = ext.to_string_lossy();
+        is_audio(&ext) || ext.eq_ignore_ascii_case("lrc")
+    })
 }
 
 #[cfg(test)]
@@ -340,6 +343,18 @@ mod tests {
         let mut set = set();
         let album = root().join("Album");
         set.note(&album.join("01.flac"), PathKind::File, t);
+        assert_eq!(
+            set.take_settled(later(t)),
+            vec![(1, Some(vec![unit(album, false)]))]
+        );
+    }
+
+    #[test]
+    fn a_lyrics_sidecar_event_dirties_its_parent_folder_only() {
+        let t = Instant::now();
+        let mut set = set();
+        let album = root().join("Album");
+        set.note(&album.join("01.LRC"), PathKind::File, t);
         assert_eq!(
             set.take_settled(later(t)),
             vec![(1, Some(vec![unit(album, false)]))]

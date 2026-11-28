@@ -15,6 +15,10 @@ use lofty::tag::Tag;
 // -- Cover Imports --
 use crate::covers::{art_key, read_with_art, ArtFile};
 
+// -- Lyrics Imports --
+use crate::lyrics::model::LyricsKind;
+use crate::lyrics::source::tags_kind;
+
 // -- Type Imports --
 use super::issues::{classify, describe, Reason};
 use crate::model::RawTags;
@@ -35,8 +39,8 @@ pub fn read_tags(path: &Path) -> (RawTags, bool) {
 
 /// Reads the primary tag and duration from one file, with the failure when lofty could not parse
 /// it, in which case the tags are all None and only the duration is missing. `has_embedded_cover`
-/// is always set here (Some) - any file lofty opens, tags or not, and any file it cannot, counts as
-/// examined, so the row never stays NULL.
+/// and `lyrics` are always set here (Some) - any file lofty opens, tags or not, and any file it
+/// cannot, counts as examined, so the row never stays NULL.
 pub fn read_tags_detailed(path: &Path) -> (RawTags, Option<TagFailure>) {
     let art = match read_with_art(path) {
         Ok(a) => a,
@@ -49,13 +53,16 @@ pub fn read_tags_detailed(path: &Path) -> (RawTags, Option<TagFailure>) {
                 RawTags {
                     has_embedded_cover: Some(false),
                     genres: Some(Vec::new()),
+                    lyrics: Some(LyricsKind::None),
                     ..RawTags::default()
                 },
                 Some(failure),
             );
         }
     };
-    (raw_from_art(&art), None)
+    let mut raw = raw_from_art(&art);
+    raw.lyrics = Some(art.id3_lyrics().unwrap_or_else(|| tags_kind(art.tagged())));
+    (raw, None)
 }
 
 /// The tags, duration and cover key of a file lofty has parsed.
@@ -410,5 +417,62 @@ mod tests {
 
         assert!(errored);
         assert_eq!(raw.genres, Some(Vec::new()), "so the forced re-read drains");
+        assert_eq!(raw.lyrics, Some(LyricsKind::None), "so the lyrics re-read drains");
+    }
+
+    #[test]
+    fn the_lyrics_kind_is_the_best_the_tags_hold() {
+        let none = opus_genres("ly_none.opus", &["TITLE=Song"]);
+        let plain = opus_genres("ly_plain.opus", &["LYRICS=Just words"]);
+        let synced = opus_genres(
+            "ly_synced.opus",
+            &["UNSYNCEDLYRICS=Just words", "LYRICS=[00:01.00]Timed"],
+        );
+
+        assert_eq!(none.lyrics, Some(LyricsKind::None));
+        assert_eq!(plain.lyrics, Some(LyricsKind::Plain));
+        assert_eq!(synced.lyrics, Some(LyricsKind::Synced));
+    }
+
+    // Reads an ID3v2.4 MP3 holding `frames` through the scan's reader.
+    fn id3_lyrics(name: &str, frames: Vec<Vec<u8>>) -> Option<LyricsKind> {
+        use crate::lyrics::probe_p2::{minimal_mp3, synchsafe};
+        let body = frames.concat();
+        let mut bytes = b"ID3".to_vec();
+        bytes.extend_from_slice(&[4, 0, 0]);
+        bytes.extend_from_slice(&synchsafe(body.len()));
+        bytes.extend(body);
+        bytes.extend(minimal_mp3());
+        let file = TempFile::new(name);
+        std::fs::write(&file.0, bytes).unwrap();
+        let (raw, errored) = read_tags(&file.0);
+        assert!(!errored, "{name} should parse");
+        raw.lyrics
+    }
+
+    #[test]
+    fn the_lyrics_kind_of_an_id3v2_tag_reads_sylt_and_uslt() {
+        use crate::lyrics::probe_p2::{raw_sylt, raw_uslt};
+        let plain = id3_lyrics("ly_uslt.mp3", vec![raw_uslt(4, b"eng", "", "Just words")]);
+        let lrc = id3_lyrics(
+            "ly_uslt_lrc.mp3",
+            vec![raw_uslt(4, b"eng", "", "[00:01.00]Timed")],
+        );
+        let ms = id3_lyrics(
+            "ly_sylt_ms.mp3",
+            vec![
+                raw_uslt(4, b"eng", "", "Just words"),
+                raw_sylt(4, 2, "", &[(1000, "Timed")]),
+            ],
+        );
+        // Frame units need the audio's frame size, read in the same pass.
+        let frames = id3_lyrics("ly_sylt_frames.mp3", vec![raw_sylt(4, 1, "", &[(38, "Timed")])]);
+        let bare = id3_lyrics("ly_id3_bare.mp3", Vec::new());
+
+        assert_eq!(plain, Some(LyricsKind::Plain));
+        assert_eq!(lrc, Some(LyricsKind::Synced));
+        assert_eq!(ms, Some(LyricsKind::Synced));
+        assert_eq!(frames, Some(LyricsKind::Synced));
+        assert_eq!(bare, Some(LyricsKind::None));
     }
 }

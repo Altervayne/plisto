@@ -46,13 +46,14 @@ const FROM_CLAUSE: &str = "tracks LEFT JOIN track_edits te ON te.track_id = trac
 
 // The row projection, in TrackRow field order. Columns are qualified with `tracks.` so the join
 // stays unambiguous; the edit layer follows as aliased `*_edit` columns the frontend resolves
-// against the raw fields.
+// against the raw fields, then the two lyrics columns TrackRow.lyrics is derived from.
 const ROW_COLUMNS: &str = "tracks.id, tracks.source_path, tracks.filename, tracks.ext, \
      tracks.size_bytes, tracks.mtime, tracks.duration_secs, tracks.raw_title, tracks.raw_artist, \
      tracks.raw_album, tracks.raw_album_artist, tracks.raw_track_no, tracks.raw_disc_no, \
      tracks.raw_year, tracks.raw_genre, tracks.scanned_at, tracks.missing_at, tracks.display_path, \
      te.title AS title_edit, te.artist AS artist_edit, te.album AS album_edit, \
-     te.album_artist AS album_artist_edit, te.year AS year_edit, te.disc_no AS disc_edit";
+     te.album_artist AS album_artist_edit, te.year AS year_edit, te.disc_no AS disc_edit, \
+     tracks.lyrics_tags, tracks.lyrics_sidecar";
 
 /// A built query: the row select, the matching count select, and the LIKE term to bind when a
 /// filter is present. Both statements share the term as `?1`.

@@ -20,11 +20,13 @@ use super::issues::{IssueDraft, IssueKind};
 use super::log::log_pass;
 use super::tags::{read_tags_detailed, TagFailure};
 use super::{
-    file_stats_checked, issue_draft, root_reachable, run_scan, ScanEmit, ScanRoot, ScanUnit,
+    file_stats, file_stats_checked, issue_draft, root_reachable, run_scan, sidecar_lyrics,
+    ScanEmit, ScanRoot, ScanUnit,
 };
 use crate::db;
 use crate::db::scan_issues::{apply_pass, by_ids, count, DraftChange, IssueScope};
 use crate::dto::{ScanIssue, ScanIssueRetryProgress, ScanIssueRetryResult};
+use crate::lyrics::source::sidecar_path;
 use crate::model::TrackRecord;
 use crate::normalize::{normalize_path_key, normalize_track};
 
@@ -237,8 +239,9 @@ fn read_files(targets: &[Target], now: i64, on_row: &mut dyn FnMut()) -> Reread 
                 }),
                 None => out.healed.push(key),
             }
-            out.records
-                .push((normalize_track(&text, size, mtime, now, &raw), root_id));
+            let mut record = normalize_track(&text, size, mtime, now, &raw);
+            record.lyrics_sidecar = sidecar_lyrics(path, file_stats(&sidecar_path(path)));
+            out.records.push((record, root_id));
         }
         on_row();
     }

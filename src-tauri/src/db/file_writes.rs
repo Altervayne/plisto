@@ -770,6 +770,10 @@ mod tests {
              DROP TABLE file_write_journal;
              DROP TABLE file_write_batches;
              ALTER TABLE tracks DROP COLUMN raw_genres;
+             ALTER TABLE tracks DROP COLUMN lyrics_tags;
+             ALTER TABLE tracks DROP COLUMN lyrics_sidecar;
+             ALTER TABLE tracks DROP COLUMN lyrics_sidecar_size;
+             ALTER TABLE tracks DROP COLUMN lyrics_sidecar_mtime;
              INSERT INTO tracks (source_path, filename, ext, size_bytes, mtime, scanned_at)
              VALUES ('/m/a.mp3', 'a.mp3', 'mp3', 1, 2, 3);",
         )
@@ -778,7 +782,7 @@ mod tests {
 
         let report = crate::db::migrations::migrate(&conn).unwrap();
 
-        assert_eq!((report.from, report.to), (22, 23));
+        assert_eq!(report.from, 22);
         let genres: Option<String> = conn
             .query_row("SELECT raw_genres FROM tracks", [], |r| r.get(0))
             .unwrap();

@@ -102,13 +102,47 @@ pub enum EncodingOrigin {
 }
 
 /// What the file holds: nothing to show, untimed text, timed lines, or timed lines with word stamps.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Ordered from least to most, so the best of several sources is their max.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LyricsKind {
     None,
     Plain,
     Synced,
     Words,
+}
+
+impl LyricsKind {
+    /// The value the `tracks.lyrics_*` columns store, the same as the serialized name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LyricsKind::None => "none",
+            LyricsKind::Plain => "plain",
+            LyricsKind::Synced => "synced",
+            LyricsKind::Words => "words",
+        }
+    }
+
+    /// A stored column value back as a kind; None for anything else.
+    pub fn from_column(value: &str) -> Option<Self> {
+        [Self::None, Self::Plain, Self::Synced, Self::Words]
+            .into_iter()
+            .find(|k| k.as_str() == value)
+    }
+
+    /// What a track row shows from its two stored columns: the sidecar when it holds lyrics, else the
+    /// tags, with word timing shown as synced. None while the tags are not yet examined.
+    pub fn listed(tags: Option<&str>, sidecar: Option<&str>) -> Option<Self> {
+        let kind = sidecar
+            .and_then(Self::from_column)
+            .filter(|k| *k != Self::None)
+            .or_else(|| tags.and_then(Self::from_column))?;
+        Some(if kind == Self::Words {
+            Self::Synced
+        } else {
+            kind
+        })
+    }
 }
 
 /// One entry of the display-ordered view: a line index and the time it shows at, offset applied. A line

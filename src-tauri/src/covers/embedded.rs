@@ -13,22 +13,37 @@ use std::path::Path;
 use lofty::config::ParseOptions;
 use lofty::error::FileParseError;
 use lofty::file::{FileType, TaggedFile};
+use lofty::iff::aiff::AiffFile;
+use lofty::iff::wav::WavFile;
 use lofty::mp4::Mp4File;
+use lofty::mpeg::MpegFile;
 use lofty::picture::{Picture, PictureType};
 use lofty::prelude::{AudioFile, TaggedFileExt};
 use lofty::probe::Probe;
+
+// -- Lyrics Imports --
+use crate::lyrics::model::LyricsKind;
+use crate::lyrics::source::{id3_kind, mpeg_kind};
 
 /// A parsed audio file plus the embedded pictures it carries.
 pub struct ArtFile {
     tagged: TaggedFile,
     // Set for MP4-family files only; None means read the pictures from the primary tag.
     mp4_pictures: Option<Vec<Picture>>,
+    // The lyrics kind of an MP3, WAV or AIFF file's ID3v2 tag, read before the generic conversion
+    // drops its SYLT frames. None for other files and for one with no ID3v2 tag.
+    id3_lyrics: Option<LyricsKind>,
 }
 
 impl ArtFile {
     /// The parsed file, for its tags and properties.
     pub fn tagged(&self) -> &TaggedFile {
         &self.tagged
+    }
+
+    /// The lyrics kind of the file's ID3v2 tag, None when it has none.
+    pub fn id3_lyrics(&self) -> Option<LyricsKind> {
+        self.id3_lyrics
     }
 
     /// Every embedded picture, in file order.
@@ -59,26 +74,47 @@ pub fn read_with_art(path: &Path) -> Result<ArtFile, FileParseError> {
     read_art_from(Probe::open(path)?)
 }
 
-/// `read_with_art` over any reader, with the format the probe names.
+/// `read_with_art` over any reader, with the format the probe names. The formats whose generic
+/// conversion loses something are read through their own file types first.
 pub fn read_art_from<R: Read + Seek>(probe: Probe<R>) -> Result<ArtFile, FileParseError> {
-    if probe.file_type() != Some(FileType::Mp4) {
-        return Ok(ArtFile {
-            tagged: probe.read()?,
-            mp4_pictures: None,
-        });
+    let plain = |tagged: TaggedFile, id3_lyrics: Option<LyricsKind>| ArtFile {
+        tagged,
+        mp4_pictures: None,
+        id3_lyrics,
+    };
+    let options = ParseOptions::default();
+    let file_type = probe.file_type();
+    match file_type {
+        Some(FileType::Mpeg) => {
+            let file = MpegFile::read_from(&mut probe.into_inner(), options)?;
+            let kind = mpeg_kind(&file);
+            Ok(plain(file.into(), kind))
+        }
+        Some(FileType::Wav) => {
+            let file = WavFile::read_from(&mut probe.into_inner(), options)?;
+            let kind = id3_kind(file.id3v2());
+            Ok(plain(file.into(), kind))
+        }
+        Some(FileType::Aiff) => {
+            let file = AiffFile::read_from(&mut probe.into_inner(), options)?;
+            let kind = id3_kind(file.id3v2());
+            Ok(plain(file.into(), kind))
+        }
+        Some(FileType::Mp4) => {
+            let file = Mp4File::read_from(&mut probe.into_inner(), options)?;
+            let pictures = file
+                .ilst()
+                .and_then(|ilst| ilst.pictures())
+                .map(|pictures| pictures.cloned().collect())
+                .unwrap_or_default();
+            Ok(ArtFile {
+                tagged: file.into(),
+                mp4_pictures: Some(pictures),
+                id3_lyrics: None,
+            })
+        }
+        _ => Ok(plain(probe.read()?, None)),
     }
-
-    let mut reader = probe.into_inner();
-    let file = Mp4File::read_from(&mut reader, ParseOptions::default())?;
-    let pictures = file
-        .ilst()
-        .and_then(|ilst| ilst.pictures())
-        .map(|pictures| pictures.cloned().collect())
-        .unwrap_or_default();
-    Ok(ArtFile {
-        tagged: file.into(),
-        mp4_pictures: Some(pictures),
-    })
 }
 
 /// Returns the raw bytes of the file's cover picture, or None when lofty cannot open it or it

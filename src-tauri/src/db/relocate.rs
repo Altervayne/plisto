@@ -1324,6 +1324,71 @@ mod tests {
         assert_eq!(art_of(&conn, id), (Some("h".into()), Some(9), Some(8)));
     }
 
+    type LyricsCols = (Option<String>, Option<String>, Option<i64>, Option<i64>);
+
+    fn lyrics_of(conn: &Connection, id: i64) -> LyricsCols {
+        conn.query_row(
+            "SELECT lyrics_tags, lyrics_sidecar, lyrics_sidecar_size, lyrics_sidecar_mtime
+             FROM tracks WHERE id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap()
+    }
+
+    fn set_lyrics(conn: &Connection, id: i64, tags: &str, sidecar: Option<&str>, size: i64) {
+        conn.execute(
+            "UPDATE tracks SET lyrics_tags = ?2, lyrics_sidecar = ?3,
+                               lyrics_sidecar_size = ?4, lyrics_sidecar_mtime = ?5
+             WHERE id = ?1",
+            params![id, tags, sidecar, sidecar.map(|_| size), sidecar.map(|_| 40)],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn move_keeps_the_lyrics_columns() {
+        let mut conn = db::open_in_memory().unwrap();
+        let root = add_root(&conn, OLD);
+        let id = add_track(&conn, root, OLD, &["A", "1.mp3"], 11);
+        set_lyrics(&conn, id, "plain", Some("synced"), 5);
+
+        move_root(&mut conn, root, NEW).unwrap();
+
+        assert_eq!(
+            lyrics_of(&conn, id),
+            (Some("plain".into()), Some("synced".into()), Some(5), Some(40))
+        );
+    }
+
+    #[test]
+    fn merge_hands_the_absorbed_lyrics_columns_to_the_kept_track() {
+        let mut conn = db::open_in_memory().unwrap();
+        let fx = merge_fixture(&mut conn);
+        set_lyrics(&conn, fx.o[0], "none", Some("plain"), 3);
+        set_lyrics(&conn, fx.n[0], "synced", Some("words"), 7);
+        set_lyrics(&conn, fx.o[1], "plain", Some("plain"), 4);
+        set_lyrics(&conn, fx.n[1], "none", None, 0);
+        set_lyrics(&conn, fx.absorb_only, "words", Some("synced"), 9);
+
+        merge_root(&mut conn, fx.keep, fx.absorb, 50).unwrap();
+
+        assert_eq!(
+            lyrics_of(&conn, fx.o[0]),
+            (Some("synced".into()), Some("words".into()), Some(7), Some(40)),
+            "the absorbed row is the fresh read of the same file"
+        );
+        assert_eq!(
+            lyrics_of(&conn, fx.o[1]),
+            (Some("none".into()), None, None, None),
+            "an absorbed track without a sidecar clears the kept one's"
+        );
+        assert_eq!(
+            lyrics_of(&conn, fx.absorb_only),
+            (Some("words".into()), Some("synced".into()), Some(9), Some(40))
+        );
+    }
+
     // A track's measured loudness group and tag ReplayGain, in column order.
     #[allow(clippy::type_complexity)]
     fn gain_dump(

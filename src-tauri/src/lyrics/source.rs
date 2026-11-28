@@ -11,7 +11,7 @@ use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
 use lofty::config::ParseOptions;
-use lofty::file::{AudioFile, FileType, TaggedFileExt};
+use lofty::file::{AudioFile, FileType, TaggedFile, TaggedFileExt};
 use lofty::id3::v2::{
     Frame, Id3v2Tag, SyncTextContentType, SynchronizedTextFrame, TimestampFormat,
 };
@@ -86,6 +86,43 @@ pub fn read_sources(
     found.extend(synced);
     found.extend(plain);
     Ok(found)
+}
+
+/// What the sidecar beside `audio` holds, read as `read_sources` reads it. A sidecar that cannot be read
+/// or is over the size cap holds nothing to show.
+pub fn sidecar_kind(audio: &Path) -> LyricsKind {
+    match read_sidecar(audio, None) {
+        Ok(Some(found)) => found.doc.kind,
+        _ => LyricsKind::None,
+    }
+}
+
+/// The best kind the generic tags of a parsed file hold, read as `read_sources` reads a file with no
+/// ID3v2 tag.
+pub fn tags_kind(tagged: &TaggedFile) -> LyricsKind {
+    best_kind(&tagged.tags().iter().flat_map(generic_sources).collect::<Vec<_>>())
+}
+
+/// The best kind the ID3v2 tag of a parsed MP3 holds, its SYLT frame units sized by the audio. None when
+/// the file has no ID3v2 tag.
+pub fn mpeg_kind(mpeg: &MpegFile) -> Option<LyricsKind> {
+    Some(best_kind(&tag_sources(
+        mpeg.id3v2()?,
+        Some(frame_size(mpeg.properties())),
+    )))
+}
+
+/// The best kind the ID3v2 tag of a parsed WAV or AIFF file holds. None when there is no such tag.
+pub fn id3_kind(tag: Option<&Id3v2Tag>) -> Option<LyricsKind> {
+    Some(best_kind(&tag_sources(tag?, None)))
+}
+
+fn best_kind(found: &[Found]) -> LyricsKind {
+    found
+        .iter()
+        .map(|f| f.doc.kind)
+        .max()
+        .unwrap_or(LyricsKind::None)
 }
 
 fn read_sidecar(audio: &Path, forced: Option<&str>) -> Result<Option<Found>, LyricsError> {
@@ -179,12 +216,7 @@ fn id3_sources(audio: &Path, file_type: FileType, options: ParseOptions) -> Opti
     match file_type {
         FileType::Mpeg => {
             let mpeg = MpegFile::read_from(&mut file, options).ok()?;
-            let props = mpeg.properties();
-            let size = FrameSize {
-                samples: u64::from(samples_per_frame(props)),
-                rate: u64::from(props.sample_rate()),
-            };
-            Some(tag_sources(mpeg.id3v2()?, Some(size)))
+            Some(tag_sources(mpeg.id3v2()?, Some(frame_size(mpeg.properties()))))
         }
         FileType::Wav => {
             let wav = WavFile::read_from(&mut file, options).ok()?;
@@ -213,6 +245,13 @@ fn generic_sources(tag: &Tag) -> Vec<Found> {
 struct FrameSize {
     samples: u64,
     rate: u64,
+}
+
+fn frame_size(props: &MpegProperties) -> FrameSize {
+    FrameSize {
+        samples: u64::from(samples_per_frame(props)),
+        rate: u64::from(props.sample_rate()),
+    }
 }
 
 fn tag_sources(tag: &Id3v2Tag, size: Option<FrameSize>) -> Vec<Found> {

@@ -50,6 +50,10 @@ const SCAN_COLUMNS: &[&str] = &[
     "art_hash",
     "art_width",
     "art_height",
+    "lyrics_tags",
+    "lyrics_sidecar",
+    "lyrics_sidecar_size",
+    "lyrics_sidecar_mtime",
 ];
 
 // The measured loudness columns. They move as one group, since the stamp is what makes the value valid.

@@ -8,7 +8,9 @@
  * pass, and a returned file's flag is cleared there too. An unreachable root or an unreadable
  * folder is never taken as empty: its rows are left as they are. A root can be narrowed to a set of
  * units (folders, recursive or not); the walk and the reconcile then stay inside them. Writes to
- * music files left unfinished under a root are settled before it is walked.
+ * music files left unfinished under a root are settled before it is walked. The walk notes each
+ * track's lyrics sidecar from its own listing, and a sidecar that changed beside unchanged audio is
+ * re-read alone.
  */
 
 // -- Module Declarations --
@@ -37,7 +39,8 @@ use walkdir::WalkDir;
 use crate::db;
 use crate::db::scan_issues::{apply_pass, load_issue_keys, Applied, IssueScope};
 use crate::dto::{ScanPhase, ScanProgress, ScanSummary, WriteRecovery};
-use crate::model::TrackRecord;
+use crate::lyrics::source::{sidecar_kind, sidecar_path};
+use crate::model::{SidecarLyrics, TrackRecord};
 use crate::normalize::{folder_of, is_audio, needs_reread, normalize_path_key, normalize_track};
 use deferral::{read_decision, share_locked, ReadDecision};
 use issues::{classify, describe, IssueDraft, IssueKind};
@@ -151,6 +154,7 @@ where
     // `scopes` is the reconcile scope and `failed_dirs` the folders inside it left unflagged.
     let mut work: Vec<(PathBuf, i64)> = Vec::new();
     let mut seen: HashMap<String, String> = HashMap::new();
+    let mut sidecars: HashMap<String, (i64, i64)> = HashMap::new();
     let mut failed_dirs: Vec<String> = Vec::new();
     let mut folder_issues: Vec<IssueDraft> = Vec::new();
     let mut scopes: Vec<Scope> = Vec::new();
@@ -186,6 +190,7 @@ where
         }
         work.extend(walk.paths.into_iter().map(|p| (p, root.id)));
         seen.extend(walk.seen);
+        sidecars.extend(walk.sidecars);
         failed_dirs.extend(walk.failed_dirs);
         folder_issues.extend(walk.folder_issues);
         scopes.push(Scope::of(root));
@@ -202,7 +207,7 @@ where
     let healed: Mutex<Vec<String>> = Mutex::new(Vec::new());
     let done = AtomicBool::new(false);
 
-    let (tx, rx) = bounded::<(TrackRecord, i64)>(CHANNEL_CAP);
+    let (tx, rx) = bounded::<Write>(CHANNEL_CAP);
 
     let outcome = std::thread::scope(|s| -> Result<WriterOutcome, String> {
         // The progress emitter: samples the counters and emits throttled ticks until the walk
@@ -275,11 +280,20 @@ where
                 }
             };
 
+            let side_stat = sidecars
+                .get(&normalize_path_key(&sidecar_path(path).to_string_lossy()))
+                .copied();
             let known = stats_map.get(&key);
-            if let Some((ssize, smtime, art_known)) = known {
-                if !needs_reread((*ssize, *smtime), stat, *art_known) {
+            if let Some(k) = known {
+                if !needs_reread(k.stat, stat, k.art_known) {
+                    // The audio is unchanged: a sidecar that appeared, changed or vanished is re-read alone.
+                    if k.sidecar == side_stat {
+                        skipped.fetch_add(1, Ordering::Relaxed);
+                    } else {
+                        let _ = tx.send(Write::Sidecar(key, sidecar_lyrics(path, side_stat)));
+                        updated.fetch_add(1, Ordering::Relaxed);
+                    }
                     scanned.fetch_add(1, Ordering::Relaxed);
-                    skipped.fetch_add(1, Ordering::Relaxed);
                     return;
                 }
             }
@@ -328,8 +342,9 @@ where
                 }
                 None => {}
             }
-            let rec = normalize_track(&path_str, stat.0, stat.1, scanned_at, &raw);
-            let _ = tx.send((rec, *root_id));
+            let mut rec = normalize_track(&path_str, stat.0, stat.1, scanned_at, &raw);
+            rec.lyrics_sidecar = sidecar_lyrics(path, side_stat);
+            let _ = tx.send(Write::Track(Box::new(rec), *root_id));
             scanned.fetch_add(1, Ordering::Relaxed);
         });
 
@@ -444,19 +459,37 @@ impl Scope {
     }
 }
 
-/// Loads each indexed track's (size, mtime, art_known) into a map keyed by the canonical path,
-/// so the incremental check never queries the DB per file. `art_known` is whether the row's
-/// `has_embedded_cover` and `raw_genres` are both non-NULL, which the re-read rule uses to drain
-/// unexamined rows. A track flagged missing reads as not known, so it is re-read once when its file
-/// returns and a still broken file gets its issue row back.
-fn load_stats(conn: &Connection) -> rusqlite::Result<HashMap<String, (i64, i64, bool)>> {
+/// What the pre-scan read knows of one indexed track. `art_known` is whether the row's
+/// `has_embedded_cover`, `raw_genres` and `lyrics_tags` are all non-NULL, which the re-read rule uses
+/// to drain unexamined rows. `sidecar` is the size and mtime its `.lrc` was read at, None with none.
+struct Known {
+    stat: (i64, i64),
+    art_known: bool,
+    sidecar: Option<(i64, i64)>,
+}
+
+/// Loads each indexed track into a map keyed by the canonical path, so the incremental check never
+/// queries the DB per file. A track flagged missing reads as not known, so it is re-read once when its
+/// file returns and a still broken file gets its issue row back.
+fn load_stats(conn: &Connection) -> rusqlite::Result<HashMap<String, Known>> {
     let mut stmt = conn.prepare(
         "SELECT source_path, size_bytes, mtime,
-                has_embedded_cover IS NOT NULL AND raw_genres IS NOT NULL AND missing_at IS NULL
+                has_embedded_cover IS NOT NULL AND raw_genres IS NOT NULL
+                    AND lyrics_tags IS NOT NULL AND missing_at IS NULL,
+                lyrics_sidecar_size, lyrics_sidecar_mtime
          FROM tracks",
     )?;
     let rows = stmt.query_map([], |r| {
-        Ok((r.get::<_, String>(0)?, (r.get(1)?, r.get(2)?, r.get(3)?)))
+        let size: Option<i64> = r.get(4)?;
+        let mtime: Option<i64> = r.get(5)?;
+        Ok((
+            r.get::<_, String>(0)?,
+            Known {
+                stat: (r.get(1)?, r.get(2)?),
+                art_known: r.get(3)?,
+                sidecar: size.zip(mtime),
+            },
+        ))
     })?;
     let mut map = HashMap::new();
     for row in rows {
@@ -466,12 +499,13 @@ fn load_stats(conn: &Connection) -> rusqlite::Result<HashMap<String, (i64, i64, 
     Ok(map)
 }
 
-/// One root's walk: the audio paths to read, the seen map for the sweep, and the canonical keys of
-/// the folders the walk could not read, with the issue recorded for each. `offline` is set when the
-/// root itself could not be read.
+/// One root's walk: the audio paths to read, the seen map for the sweep, the size and mtime of every
+/// `.lrc` by canonical key, and the canonical keys of the folders the walk could not read, with the
+/// issue recorded for each. `offline` is set when the root itself could not be read.
 struct Walk {
     paths: Vec<PathBuf>,
     seen: HashMap<String, String>,
+    sidecars: HashMap<String, (i64, i64)>,
     failed_dirs: Vec<String>,
     folder_issues: Vec<IssueDraft>,
     offline: bool,
@@ -485,6 +519,7 @@ fn enumerate(root: &ScanRoot, cancel: &Arc<AtomicBool>) -> Walk {
     let mut walk = Walk {
         paths: Vec::new(),
         seen: HashMap::new(),
+        sidecars: HashMap::new(),
         failed_dirs: Vec::new(),
         folder_issues: Vec::new(),
         offline: false,
@@ -556,12 +591,16 @@ fn walk_dir(
         if entry.file_name().to_string_lossy().starts_with(".plisto-tmp-") {
             continue;
         }
-        let is_aud = entry
-            .path()
-            .extension()
-            .map(|e| is_audio(&e.to_string_lossy()))
-            .unwrap_or(false);
-        if !is_aud {
+        let ext = entry.path().extension().map(|e| e.to_string_lossy());
+        // A sidecar is noted with its size and mtime for the change check, never indexed as a track.
+        if ext.as_deref().is_some_and(|e| e.eq_ignore_ascii_case("lrc")) {
+            if let Ok(md) = entry.metadata() {
+                let key = normalize_path_key(&entry.path().to_string_lossy());
+                walk.sidecars.insert(key, stats_of(&md));
+            }
+            continue;
+        }
+        if !ext.is_some_and(|e| is_audio(&e)) {
             continue;
         }
         let path = entry.into_path();
@@ -590,14 +629,36 @@ pub(crate) fn file_stats(path: &Path) -> Option<(i64, i64)> {
 
 /// Reads a file's size and mtime, with the error when the file cannot be stat'd.
 pub(crate) fn file_stats_checked(path: &Path) -> io::Result<(i64, i64)> {
-    let md = std::fs::metadata(path)?;
+    Ok(stats_of(&std::fs::metadata(path)?))
+}
+
+/// The size and mtime, in whole seconds, the index stores for a file.
+fn stats_of(md: &std::fs::Metadata) -> (i64, i64) {
     let mtime = md
         .modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
-    Ok((md.len() as i64, mtime))
+    (md.len() as i64, mtime)
+}
+
+/// The sidecar of `audio` as read now, kept with the size and mtime `stat` gives it; None when `stat`
+/// says there is none.
+pub(crate) fn sidecar_lyrics(audio: &Path, stat: Option<(i64, i64)>) -> Option<SidecarLyrics> {
+    let (size, mtime) = stat?;
+    Some(SidecarLyrics {
+        kind: sidecar_kind(audio),
+        size,
+        mtime,
+    })
+}
+
+/// What a worker hands the writer: a track read whole, with its root id, or only its sidecar columns,
+/// keyed by the track's canonical path.
+enum Write {
+    Track(Box<TrackRecord>, i64),
+    Sidecar(String, Option<SidecarLyrics>),
 }
 
 /// What the writer reports: the reconcile tally, the ids of walked roots found unreachable at
@@ -626,7 +687,7 @@ struct ReconcileInput<'a> {
 /// rows each commit touched go out through `emit` once that commit lands.
 fn writer_loop<E>(
     conn: Connection,
-    rx: Receiver<(TrackRecord, i64)>,
+    rx: Receiver<Write>,
     input: ReconcileInput<'_>,
     scanned_at: i64,
     cancel: Arc<AtomicBool>,
@@ -639,8 +700,16 @@ where
 
     conn.execute_batch("BEGIN").map_err(to_msg)?;
     let mut batch: Vec<i64> = Vec::new();
-    while let Ok((rec, root_id)) = rx.recv() {
-        batch.push(db::upsert_track(&conn, &rec, Some(root_id)).map_err(to_msg)?);
+    while let Ok(write) = rx.recv() {
+        let id = match write {
+            Write::Track(rec, root_id) => db::upsert_track(&conn, &rec, Some(root_id)),
+            Write::Sidecar(key, side) => match db::set_track_sidecar(&conn, &key, side.as_ref()) {
+                Ok(Some(id)) => Ok(id),
+                Ok(None) => continue,
+                Err(e) => Err(e),
+            },
+        };
+        batch.push(id.map_err(to_msg)?);
         if batch.len() as u32 >= WRITE_BATCH {
             conn.execute_batch("COMMIT; BEGIN").map_err(to_msg)?;
             emit(ScanEmit::Changed(std::mem::take(&mut batch)));
@@ -1163,6 +1232,139 @@ mod tests {
         let third = scan(&music.path, &db_path);
         assert_eq!(third.skipped, 2, "it is not read again");
         assert_eq!(third.updated, 0);
+    }
+
+    type LyricsCols = (Option<String>, Option<String>, Option<i64>);
+
+    // A row's (lyrics_tags, lyrics_sidecar, lyrics_sidecar_size).
+    fn lyrics_of(db_path: &Path, filename: &str) -> LyricsCols {
+        let conn = Connection::open(db_path).unwrap();
+        conn.query_row(
+            "SELECT lyrics_tags, lyrics_sidecar, lyrics_sidecar_size FROM tracks WHERE filename = ?1",
+            params![filename],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap()
+    }
+
+    // Stamps a title no read of the file produces, so a later full re-read shows by clearing it.
+    fn mark_title(db_path: &Path, filename: &str) {
+        let conn = Connection::open(db_path).unwrap();
+        conn.execute(
+            "UPDATE tracks SET raw_title = 'marker' WHERE filename = ?1",
+            params![filename],
+        )
+        .unwrap();
+    }
+
+    fn title_of(db_path: &Path, filename: &str) -> Option<String> {
+        let conn = Connection::open(db_path).unwrap();
+        conn.query_row(
+            "SELECT raw_title FROM tracks WHERE filename = ?1",
+            params![filename],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_legacy_row_without_lyrics_tags_is_re_read_once() {
+        let music = TempDir::new("scan_music");
+        let store = TempDir::new("scan_db");
+        let db_path = store.path.join("plisto.sqlite");
+        fs::write(music.path.join("a.mp3"), b"").unwrap();
+        fs::write(music.path.join("b.flac"), b"").unwrap();
+
+        scan(&music.path, &db_path);
+        assert_eq!(lyrics_of(&db_path, "a.mp3"), (Some("none".into()), None, None));
+
+        {
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute("UPDATE tracks SET lyrics_tags = NULL WHERE filename = 'a.mp3'", [])
+                .unwrap();
+        }
+        let second = scan(&music.path, &db_path);
+        assert_eq!(second.updated, 1, "only the NULL row is re-read");
+        assert_eq!(second.skipped, 1);
+        assert_eq!(lyrics_of(&db_path, "a.mp3").0.as_deref(), Some("none"));
+
+        let third = scan(&music.path, &db_path);
+        assert_eq!(third.skipped, 2, "it is not read again");
+    }
+
+    #[test]
+    fn a_scan_reads_each_sidecar_beside_its_audio() {
+        let music = TempDir::new("scan_music");
+        let store = TempDir::new("scan_db");
+        let db_path = store.path.join("plisto.sqlite");
+        fs::write(music.path.join("a.mp3"), b"").unwrap();
+        fs::write(music.path.join("a.lrc"), b"[00:01.00]Timed\n").unwrap();
+        fs::write(music.path.join("b.flac"), b"").unwrap();
+        fs::write(music.path.join("b.lrc"), b"").unwrap();
+        fs::write(music.path.join("orphan.lrc"), b"Words\n").unwrap();
+
+        let sum = scan(&music.path, &db_path);
+
+        assert_eq!(sum.total, 2, "a sidecar is never a track");
+        assert_eq!(
+            lyrics_of(&db_path, "a.mp3"),
+            (Some("none".into()), Some("synced".into()), Some(16))
+        );
+        assert_eq!(
+            lyrics_of(&db_path, "b.flac"),
+            (Some("none".into()), Some("none".into()), Some(0)),
+            "an empty sidecar is recorded as holding nothing"
+        );
+    }
+
+    #[test]
+    fn a_sidecar_only_change_re_reads_the_sidecar_alone() {
+        let music = TempDir::new("scan_music");
+        let store = TempDir::new("scan_db");
+        let db_path = store.path.join("plisto.sqlite");
+        fs::write(music.path.join("a.mp3"), b"").unwrap();
+        fs::write(music.path.join("b.flac"), b"").unwrap();
+        scan(&music.path, &db_path);
+        mark_title(&db_path, "a.mp3");
+
+        fs::write(music.path.join("a.lrc"), b"[00:01.00]Timed\n").unwrap();
+        let added = scan(&music.path, &db_path);
+        assert_eq!((added.updated, added.skipped), (1, 1));
+        assert_eq!(lyrics_of(&db_path, "a.mp3").1.as_deref(), Some("synced"));
+        assert_eq!(
+            title_of(&db_path, "a.mp3").as_deref(),
+            Some("marker"),
+            "the audio is not re-read"
+        );
+
+        fs::write(music.path.join("a.lrc"), b"Just the words\n").unwrap();
+        scan(&music.path, &db_path);
+        assert_eq!(
+            lyrics_of(&db_path, "a.mp3"),
+            (Some("none".into()), Some("plain".into()), Some(15))
+        );
+        assert_eq!(title_of(&db_path, "a.mp3").as_deref(), Some("marker"));
+
+        let settled = scan(&music.path, &db_path);
+        assert_eq!((settled.updated, settled.skipped), (0, 2));
+    }
+
+    #[test]
+    fn a_vanished_sidecar_clears_its_columns() {
+        let music = TempDir::new("scan_music");
+        let store = TempDir::new("scan_db");
+        let db_path = store.path.join("plisto.sqlite");
+        fs::write(music.path.join("a.mp3"), b"").unwrap();
+        fs::write(music.path.join("a.lrc"), b"[00:01.00]Timed\n").unwrap();
+        scan(&music.path, &db_path);
+        mark_title(&db_path, "a.mp3");
+
+        fs::remove_file(music.path.join("a.lrc")).unwrap();
+        let sum = scan(&music.path, &db_path);
+
+        assert_eq!(sum.updated, 1);
+        assert_eq!(lyrics_of(&db_path, "a.mp3"), (Some("none".into()), None, None));
+        assert_eq!(title_of(&db_path, "a.mp3").as_deref(), Some("marker"));
     }
 
     #[test]

@@ -1,8 +1,8 @@
 /*
  * Turns raw watcher events into file or folder changes for the dirty set. The Windows backend never
  * says whether a path is a file or a folder, so a path that still exists is probed, and a path that is
- * gone is judged by its name: an audio extension is a file, anything else is taken as a folder so a
- * removed folder is never missed. A folder's own modify event is noise (its entries report their own
+ * gone is judged by its name: an audio or `.lrc` extension is a file, anything else is taken as a folder
+ * so a removed folder is never missed. A folder's own modify event is noise (its entries report their own
  * changes) and is dropped. The probe is passed in, so the rules are testable without a disk.
  */
 
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use notify::event::{EventKind, ModifyKind};
 
 // -- Local Imports --
-use super::dirty::{has_audio_ext, PathKind};
+use super::dirty::{has_indexed_ext, PathKind};
 
 /// One change a watcher event carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,7 +38,7 @@ pub fn classify(event: &notify::Event, probe: impl Fn(&Path) -> Option<bool>) ->
     let kind_of = |path: &Path| match probe(path) {
         Some(true) => PathKind::Dir,
         Some(false) => PathKind::File,
-        None if has_audio_ext(path) => PathKind::File,
+        None if has_indexed_ext(path) => PathKind::File,
         None => PathKind::Dir,
     };
 
@@ -55,7 +55,7 @@ pub fn classify(event: &notify::Event, probe: impl Fn(&Path) -> Option<bool>) ->
             .iter()
             .filter(|p| match probe(p) {
                 Some(is_dir) => !is_dir,
-                None => has_audio_ext(p),
+                None => has_indexed_ext(p),
             })
             .map(|p| FsHit::Changed(p.clone(), PathKind::File))
             .collect(),
@@ -105,12 +105,14 @@ mod tests {
     fn a_gone_path_is_judged_by_its_name() {
         let ev = Event::new(EventKind::Remove(RemoveKind::Any))
             .add_path(p("m/song.flac"))
+            .add_path(p("m/song.lrc"))
             .add_path(p("m/Album"))
             .add_path(p("m/cover.jpg"));
         assert_eq!(
             classify(&ev, disk(&[], &[])),
             vec![
                 FsHit::Changed(p("m/song.flac"), PathKind::File),
+                FsHit::Changed(p("m/song.lrc"), PathKind::File),
                 FsHit::Changed(p("m/Album"), PathKind::Dir),
                 FsHit::Changed(p("m/cover.jpg"), PathKind::Dir),
             ]

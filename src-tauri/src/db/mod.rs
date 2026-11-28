@@ -51,7 +51,7 @@ pub use visualizer_defaults::{
 use std::collections::HashMap;
 use std::path::Path;
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
 // -- Local Imports --
 use album_numbering::{disc_highest, next_on_disc, number_per_disc, read_incoming};
@@ -63,7 +63,7 @@ use crate::dto::{
     PlaylistSnapshot, PlaylistTrackRow, PurgeSummary, Root, RootRemovalImpact, TrackDisplay,
     TrackEdit, TrackPlacement,
 };
-use crate::model::{ArtKey, CoverRecord, TrackRecord};
+use crate::model::{ArtKey, CoverRecord, SidecarLyrics, TrackRecord};
 use crate::normalize::{clean_text, normalize_genre_key, normalize_path_key};
 
 /// Opens (or creates) the database at `path`, applies the pragmas and brings the schema
@@ -112,16 +112,18 @@ pub fn upsert_track(
     root_id: Option<i64>,
 ) -> rusqlite::Result<i64> {
     let art = rec.cover_art.as_ref();
+    let side = rec.lyrics_sidecar.as_ref();
     conn.query_row(
         "INSERT INTO tracks (
             source_path, display_path, filename, ext, size_bytes, mtime, duration_secs,
             raw_title, raw_artist, raw_album, raw_album_artist,
             raw_track_no, raw_disc_no, raw_year, raw_genre, has_embedded_cover, scanned_at, root_id,
             rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak, gain_tags_read,
-            art_hash, art_width, art_height, raw_genres
+            art_hash, art_width, art_height, raw_genres,
+            lyrics_tags, lyrics_sidecar, lyrics_sidecar_size, lyrics_sidecar_mtime
          ) VALUES (
             ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-            ?19, ?20, ?21, ?22, 1, ?23, ?24, ?25, ?26
+            ?19, ?20, ?21, ?22, 1, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30
          )
          ON CONFLICT(source_path) DO UPDATE SET
             display_path = excluded.display_path,
@@ -149,7 +151,11 @@ pub fn upsert_track(
             art_hash = excluded.art_hash,
             art_width = excluded.art_width,
             art_height = excluded.art_height,
-            raw_genres = excluded.raw_genres
+            raw_genres = excluded.raw_genres,
+            lyrics_tags = excluded.lyrics_tags,
+            lyrics_sidecar = excluded.lyrics_sidecar,
+            lyrics_sidecar_size = excluded.lyrics_sidecar_size,
+            lyrics_sidecar_mtime = excluded.lyrics_sidecar_mtime
          RETURNING id",
         params![
             rec.source_path,
@@ -178,9 +184,34 @@ pub fn upsert_track(
             art.map(|a| a.width),
             art.map(|a| a.height),
             rec.raw_genres,
+            rec.lyrics_tags,
+            side.map(|s| s.kind.as_str()),
+            side.map(|s| s.size),
+            side.map(|s| s.mtime),
         ],
         |r| r.get(0),
     )
+}
+
+/// Rewrites only the sidecar columns of the track at `source_path`, for a pass that found its `.lrc`
+/// changed while the audio was not. None clears them. Returns the row's id, None when there is no row.
+pub fn set_track_sidecar(
+    conn: &Connection,
+    source_path: &str,
+    side: Option<&SidecarLyrics>,
+) -> rusqlite::Result<Option<i64>> {
+    conn.query_row(
+        "UPDATE tracks SET lyrics_sidecar = ?2, lyrics_sidecar_size = ?3, lyrics_sidecar_mtime = ?4
+         WHERE source_path = ?1 RETURNING id",
+        params![
+            source_path,
+            side.map(|s| s.kind.as_str()),
+            side.map(|s| s.size),
+            side.map(|s| s.mtime),
+        ],
+        |r| r.get(0),
+    )
+    .optional()
 }
 
 /// Inserts a cover into the content-addressed manifest, or returns the existing row's id when
@@ -2587,6 +2618,8 @@ mod tests {
             rg_album_gain: None,
             rg_album_peak: None,
             cover_art: None,
+            lyrics_tags: Some("none".to_string()),
+            lyrics_sidecar: None,
             scanned_at,
         }
     }
@@ -2664,7 +2697,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 23);
+        assert_eq!(version, 24);
 
         for table in [
             "tracks",
@@ -2755,7 +2788,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 23);
+        assert_eq!(version, 24);
     }
 
     #[test]

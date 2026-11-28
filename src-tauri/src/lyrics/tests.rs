@@ -452,3 +452,33 @@ fn doc_survives_json() {
     let back: LyricsDoc = serde_json::from_value(json).unwrap();
     assert_eq!(back, doc);
 }
+
+#[test]
+fn a_track_row_lists_the_sidecar_first_and_words_as_synced() {
+    let listed = LyricsKind::listed;
+    assert_eq!(listed(None, None), None, "not yet examined");
+    assert_eq!(listed(Some("none"), None), Some(LyricsKind::None));
+    assert_eq!(
+        listed(Some("plain"), Some("synced")),
+        Some(LyricsKind::Synced)
+    );
+    assert_eq!(
+        listed(Some("synced"), Some("none")),
+        Some(LyricsKind::Synced),
+        "an empty sidecar falls back to the tags"
+    );
+    assert_eq!(listed(Some("words"), None), Some(LyricsKind::Synced));
+    assert_eq!(
+        listed(Some("none"), Some("words")),
+        Some(LyricsKind::Synced)
+    );
+    for kind in [
+        LyricsKind::None,
+        LyricsKind::Plain,
+        LyricsKind::Synced,
+        LyricsKind::Words,
+    ] {
+        assert_eq!(LyricsKind::from_column(kind.as_str()), Some(kind));
+    }
+    assert_eq!(LyricsKind::from_column("karaoke"), None);
+}

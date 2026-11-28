@@ -49,6 +49,9 @@ pub struct TrackRow {
     pub disc_edit: Option<i64>,
     // The track's managed genres, as vocabulary ids in position order; empty when it carries none.
     pub genre_ids: Vec<i64>,
+    // What lyrics the track has: its sidecar's kind when that holds any, else its tags', never `words`
+    // (shown as synced). None while the tags are not yet examined.
+    pub lyrics: Option<LyricsKind>,
 }
 
 /// One library root shaped for the frontend: the real-case folder path, how many indexed tracks it

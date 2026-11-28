@@ -39,6 +39,12 @@ export interface TrackRow {
   year_edit: number | null;
   disc_edit: number | null;
   genre_ids: number[];
+  /**
+   * What lyrics the track has: its sidecar's kind when that holds any, else its tags', with word timing
+   * shown as synced. Null while the tags are not yet examined. Always sent; optional in the type so test
+   * rows may leave it out.
+   */
+  lyrics?: Exclude<LyricsKind, 'words'> | null;
 }
 
 /** The stage a running scan is in. Mirrors ScanPhase in dto.rs. */
