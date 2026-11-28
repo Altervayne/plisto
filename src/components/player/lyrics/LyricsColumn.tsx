@@ -7,7 +7,7 @@ import { LyricsLines } from "./LyricsLines";
 import { LyricsPlain } from "./LyricsPlain";
 
 // -- State Imports --
-import { useLyrics } from "../../../state/player/useLyrics";
+import { chooseLyricsSource, useLyrics } from "../../../state/player/useLyrics";
 
 // -- Style Imports --
 import styles from "./LyricsColumn.module.css";
@@ -15,9 +15,9 @@ import styles from "./LyricsColumn.module.css";
 /**
  * The Player's right column on Lyrics: the playing track's lyrics on the queue's frosted plate, under the
  * same switch. Synced lyrics follow playback, plain lyrics read as static text, and a track with none says
- * where Plisto looks. The foot names the source. While the lyrics load the plate stays empty rather than
- * flashing the empty state. The lines remount per track, so a new track starts following from its top.
- * A library track (positive id) carries the pencil door to the Lyrics workspace; a file opened from
+ * where Plisto looks. The foot names the source and picks another. While the lyrics load the plate stays
+ * empty rather than flashing the empty state. The lines remount per track, so a new track starts following
+ * from its top. A library track (positive id) carries the pencil door to the Lyrics workspace; a file opened from
  * outside the library has no lyrics to edit.
  */
 export function LyricsColumn({ trackId }: { trackId: number }) {
@@ -34,7 +34,14 @@ export function LyricsColumn({ trackId }: { trackId: number }) {
         actions={trackId > 0 && (lyrics.shape === "plain" || lyrics.shape === "synced") ? <LyricsEditButton trackId={trackId} /> : undefined}
       />
       {body}
-      {lyrics.view?.source ? <LyricsFoot source={lyrics.view.source} others={lyrics.view.others} /> : null}
+      {lyrics.view?.source ? (
+        <LyricsFoot
+          source={lyrics.view.source}
+          others={lyrics.view.others}
+          sourceIndex={lyrics.view.source_index}
+          onChoose={(index) => chooseLyricsSource(trackId, index)}
+        />
+      ) : null}
     </div>
   );
 }

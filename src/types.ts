@@ -1953,12 +1953,14 @@ export interface LyricsSourceInfo {
  * stem and so the same sidecar. The detected encoding is `doc.encoding` and `doc.encoding_origin`.
  * `sidecar_hash` is the hash of the lyrics file's bytes as read, even when `doc` comes from the
  * tags, and null when there is no lyrics file; a save hands it back as the file it expects to
- * replace.
+ * replace, whichever source is shown. `source_index` is the shown source's place in the precedence order
+ * (`others` holds the rest in that order); absent reads as 0.
  * Mirrors LyricsView in dto.rs.
  */
 export interface LyricsView {
   doc: LyricsDoc | null;
   source: LyricsSourceInfo | null;
+  source_index?: number;
   others: LyricsSourceInfo[];
   shared_stem: boolean;
   editable: boolean;

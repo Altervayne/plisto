@@ -242,9 +242,11 @@ export function loudnessCoverage(): Promise<LoudnessCoverage> {
 /**
  * A library track's lyrics: the sidecar, else embedded synced, else embedded plain. `encoding` is a label
  * (`windows-1252`, `gbk`) that overrides detection of the sidecar's text; an unknown label rejects.
+ * `source` is an index into the precedence order that shows another source (see `lyricsSources`); out of
+ * range shows the first.
  */
-export function lyricsForTrack(trackId: number, encoding?: string): Promise<LyricsView> {
-  return invoke<LyricsView>("lyrics_for_track", { trackId, encoding: encoding ?? null });
+export function lyricsForTrack(trackId: number, encoding?: string, source?: number): Promise<LyricsView> {
+  return invoke<LyricsView>("lyrics_for_track", { trackId, encoding: encoding ?? null, source: source ?? null });
 }
 
 /** Every lyrics source of a library track in precedence order, the first being what the Player shows. */
@@ -268,6 +270,15 @@ export function lyricsSave(
 /** Undoes the save behind `handle`. Rejects with `changed` once the file no longer holds what it wrote. */
 export function lyricsUndo(handle: string): Promise<void> {
   return invoke("lyrics_undo", { undo: handle });
+}
+
+/**
+ * Moves the synced lyrics file beside a library track by `ms` (positive is later) through its offset
+ * line, saved like any lyrics save. `expectedHash` is the view's `sidecar_hash`. Rejects as
+ * `lyricsSave` does.
+ */
+export function lyricsShift(trackId: number, ms: number, expectedHash: string): Promise<LyricsSaveResult> {
+  return invoke<LyricsSaveResult>("lyrics_shift", { trackId, ms, expectedHash });
 }
 
 /** The rows for `ids`, shaped exactly as `list_tracks` returns them. Missing ids are left out. */

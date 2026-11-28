@@ -38,15 +38,17 @@ struct Loaded {
 }
 
 /// The lyrics of a library track: the sidecar, else embedded synced, else embedded plain. `encoding` is
-/// an encoding label that overrides detection of the sidecar's text.
+/// an encoding label that overrides detection of the sidecar's text. `source` is an index into the
+/// precedence order that shows another source instead; one out of range shows the first.
 #[tauri::command]
 pub async fn lyrics_for_track(
     track_id: i64,
     encoding: Option<String>,
+    source: Option<usize>,
     app: AppHandle,
 ) -> Result<LyricsView, String> {
     let loaded = load_blocking(track_id, encoding, app).await?;
-    Ok(view_of(&loaded))
+    Ok(view_of(&loaded, source))
 }
 
 /// Every lyrics source of a library track in precedence order, the one `lyrics_for_track` shows first.
@@ -160,17 +162,19 @@ fn load(
     })
 }
 
-fn view_of(loaded: &Loaded) -> LyricsView {
-    let first = loaded.sources.found.first();
+// `sidecar_hash` is the sidecar file's, whichever source is shown.
+fn view_of(loaded: &Loaded, source: Option<usize>) -> LyricsView {
+    let found = &loaded.sources.found;
+    let at = source.filter(|&i| i < found.len()).unwrap_or(0);
     LyricsView {
-        doc: first.map(|f| f.doc.clone()),
-        source: first.map(|f| f.info.clone()),
-        others: loaded
-            .sources
-            .found
+        doc: found.get(at).map(|f| f.doc.clone()),
+        source: found.get(at).map(|f| f.info.clone()),
+        source_index: at,
+        others: found
             .iter()
-            .skip(1)
-            .map(|f| f.info.clone())
+            .enumerate()
+            .filter(|(i, _)| *i != at)
+            .map(|(_, f)| f.info.clone())
             .collect(),
         shared_stem: loaded.shared_stem,
         editable: loaded.editable,

@@ -45,10 +45,20 @@ function sourceDetail(source: LyricsSourceInfo, t: Translate, locale: Locale): s
 
 /**
  * The column's foot: where the shown lyrics come from, and, only when the track has more than one source,
- * a menu listing them all in precedence order with the shown one checked. The others are listed but not
- * selectable: the read command returns only the winning source.
+ * a menu listing them all in precedence order with the shown one checked. A row picks that source; the
+ * shown one's row only closes the menu. `sourceIndex` is the shown source's place in the order.
  */
-export function LyricsFoot({ source, others }: { source: LyricsSourceInfo; others: LyricsSourceInfo[] }) {
+export function LyricsFoot({
+  source,
+  others,
+  sourceIndex = 0,
+  onChoose,
+}: {
+  source: LyricsSourceInfo;
+  others: LyricsSourceInfo[];
+  sourceIndex?: number;
+  onChoose: (index: number) => void;
+}) {
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -60,12 +70,14 @@ export function LyricsFoot({ source, others }: { source: LyricsSourceInfo; other
     source.kind === "sidecar" && source.name
       ? t((d) => d.player.lyrics.fromFile, { name: source.name })
       : t((d) => d.player.lyrics.fromTags);
-  const sources = [source, ...others];
+  const sources = [...others];
+  sources.splice(Math.min(sourceIndex, others.length), 0, source);
+  const shown = Math.min(sourceIndex, others.length);
 
   // An outside press closes the menu; focus goes to the shown source on open.
   useEffect(() => {
     if (!open) return;
-    itemRefs.current[0]?.focus();
+    itemRefs.current[shown]?.focus();
     const onPointerDown = (e: PointerEvent) => {
       if (!footRef.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -76,6 +88,11 @@ export function LyricsFoot({ source, others }: { source: LyricsSourceInfo; other
   const close = () => {
     setOpen(false);
     footRef.current?.querySelector<HTMLButtonElement>("[aria-haspopup]")?.focus();
+  };
+
+  const choose = (index: number) => {
+    if (index !== shown) onChoose(index);
+    close();
   };
 
   const onMenuKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -90,9 +107,9 @@ export function LyricsFoot({ source, others }: { source: LyricsSourceInfo; other
       e.preventDefault();
       const step = e.key === "ArrowDown" ? 1 : -1;
       itemRefs.current[(at + step + sources.length) % sources.length]?.focus();
-    } else if ((e.key === "Enter" || e.key === " ") && at === 0) {
+    } else if ((e.key === "Enter" || e.key === " ") && at >= 0) {
       e.preventDefault();
-      close();
+      choose(at);
     }
   };
 
@@ -122,17 +139,16 @@ export function LyricsFoot({ source, others }: { source: LyricsSourceInfo; other
               }}
               className={styles.item}
               role="menuitemradio"
-              aria-checked={i === 0}
-              aria-disabled={i === 0 ? undefined : true}
+              aria-checked={i === shown}
               tabIndex={-1}
-              onClick={i === 0 ? close : undefined}
+              onClick={() => choose(i)}
             >
               <span className={styles.label}>
                 <span dir="auto">{s.kind === "sidecar" && s.name ? s.name : t((d) => d.player.lyrics.tagsSource)}</span>
                 <small className={styles.detail}>{sourceDetail(s, t, locale)}</small>
               </span>
               <span className={styles.check}>
-                {i === 0 ? <Check size={15} strokeWidth={2} aria-hidden="true" /> : null}
+                {i === shown ? <Check size={15} strokeWidth={2} aria-hidden="true" /> : null}
               </span>
             </div>
           ))}

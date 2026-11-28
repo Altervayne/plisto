@@ -1532,11 +1532,13 @@ pub struct LyricsSourceInfo {
 /// folder is offline or it is not a library track), that source, the others in precedence order, whether
 /// another audio file with the same stem shares the sidecar, whether the lyrics can be edited, and the
 /// hash of the sidecar's bytes as read, which a save hands back as the file it expects to replace.
-/// Mirrors LyricsView in types.ts.
+/// `source_index` is the chosen source's place in the precedence order; `others` are the rest in that
+/// order. Mirrors LyricsView in types.ts.
 #[derive(Debug, Clone, Serialize)]
 pub struct LyricsView {
     pub doc: Option<LyricsDoc>,
     pub source: Option<LyricsSourceInfo>,
+    pub source_index: usize,
     pub others: Vec<LyricsSourceInfo>,
     pub shared_stem: bool,
     pub editable: bool,

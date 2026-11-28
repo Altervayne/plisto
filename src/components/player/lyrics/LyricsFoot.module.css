@@ -62,10 +62,6 @@
   outline-offset: 0;
 }
 
-.item[aria-disabled="true"] {
-  cursor: default;
-}
-
 .label {
   flex: 1;
   min-width: 0;

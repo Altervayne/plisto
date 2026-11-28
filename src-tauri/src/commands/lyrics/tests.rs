@@ -52,7 +52,17 @@ fn library(root: &Path, file: &str, missing: bool) -> (Connection, i64) {
 
 fn view(conn: &Connection, cache: &LyricsCache, id: i64) -> LyricsView {
     let located = locate(conn, id).unwrap();
-    view_of(&load(cache, id, located, None).unwrap())
+    view_of(&load(cache, id, located, None).unwrap(), None)
+}
+
+fn view_source(
+    conn: &Connection,
+    cache: &LyricsCache,
+    id: i64,
+    source: Option<usize>,
+) -> LyricsView {
+    let located = locate(conn, id).unwrap();
+    view_of(&load(cache, id, located, None).unwrap(), source)
 }
 
 #[test]
@@ -144,4 +154,59 @@ fn an_unknown_encoding_label_is_rejected() {
     let (conn, id) = library(&dir.0, "song.mp3", false);
     let located = locate(&conn, id).unwrap();
     assert!(load(&LyricsCache::default(), id, located, Some("nope")).is_err());
+}
+
+// A sidecar plus a plain-text tag source, so there are two to pick from.
+fn two_sources(dir: &Dir) -> (Connection, i64) {
+    fs::write(dir.0.join("song.mp3"), b"x").unwrap();
+    fs::write(
+        dir.0.join("song.lrc"),
+        "[00:01.00]one
+",
+    )
+    .unwrap();
+    let (conn, id) = library(&dir.0, "song.mp3", false);
+    (conn, id)
+}
+
+#[test]
+fn a_chosen_source_is_shown_and_the_rest_are_listed() {
+    let dir = Dir::new("choose");
+    let (conn, id) = two_sources(&dir);
+    let cache = LyricsCache::default();
+    let located = locate(&conn, id).unwrap();
+    let loaded = load(&cache, id, located, None).unwrap();
+    // The fixture's audio has no tags, so a second source is added to the loaded set directly.
+    let mut sources = (*loaded.sources).clone();
+    let mut tags = sources.found[0].clone();
+    tags.info.kind = LyricsSourceKind::Tags;
+    tags.info.name = None;
+    tags.doc.kind = LyricsKind::Plain;
+    sources.found.push(tags);
+    let loaded = Loaded {
+        sources: Arc::new(sources),
+        ..loaded
+    };
+    let first = view_of(&loaded, None);
+    assert_eq!(first.source_index, 0);
+    assert_eq!(first.source.unwrap().kind, LyricsSourceKind::Sidecar);
+    let second = view_of(&loaded, Some(1));
+    assert_eq!(second.source_index, 1);
+    assert_eq!(second.source.unwrap().kind, LyricsSourceKind::Tags);
+    assert_eq!(second.doc.unwrap().kind, LyricsKind::Plain);
+    assert_eq!(second.others.len(), 1);
+    assert_eq!(second.others[0].kind, LyricsSourceKind::Sidecar);
+    assert_eq!(second.sidecar_hash, first.sidecar_hash);
+    assert!(first.sidecar_hash.is_some());
+}
+
+#[test]
+fn an_unknown_source_falls_back_to_the_first() {
+    let dir = Dir::new("fallback");
+    let (conn, id) = two_sources(&dir);
+    let cache = LyricsCache::default();
+    let v = view_source(&conn, &cache, id, Some(7));
+    assert_eq!(v.source_index, 0);
+    assert_eq!(v.source.unwrap().kind, LyricsSourceKind::Sidecar);
+    assert!(v.others.is_empty());
 }

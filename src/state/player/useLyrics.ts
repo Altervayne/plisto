@@ -4,6 +4,9 @@
  * cache shared by every surface; an entry made at the previous start or later is reused, an older one is
  * fetched again so a sidecar edited outside the app shows on a later play. Streams and opened files
  * (negative ids) have no lyrics here. A failed fetch reads as none and is not cached.
+ *
+ * A track's lyrics source can be picked from the foot menu. The pick lives here, in memory, for one track:
+ * a change of track drops it. Each source of a track is cached on its own.
  */
 
 // -- Framework Imports --
@@ -41,7 +44,25 @@ interface Entry {
   promise: Promise<LyricsView | null>;
 }
 
-const cache = new Map<number, Entry>();
+// Keyed by track and source ("1:" is the first source, "1:2" the third).
+const cache = new Map<string, Entry>();
+
+const cacheKey = (trackId: number, source: number | null): string => `${trackId}:${source ?? ""}`;
+
+// -- Source pick --
+
+let pick: { trackId: number; source: number } | null = null;
+const pickListeners = new Set<(next: typeof pick) => void>();
+
+function setPick(next: typeof pick): void {
+  pick = next;
+  pickListeners.forEach((l) => l(next));
+}
+
+/** Shows another of the track's lyrics sources (an index into the precedence order); 0 returns to the first. */
+export function chooseLyricsSource(trackId: number, source: number): void {
+  setPick(source > 0 ? { trackId, source } : null);
+}
 
 /**
  * The narrow reads the lyrics surfaces take from the player store, as plain functions so a test can pin
@@ -50,29 +71,35 @@ const cache = new Map<number, Entry>();
 export const lyricsSelectors = {
   startSeq: (s: PlayerStore): number => s.status.start_seq,
   nextTrackId: (s: PlayerStore): number | null => s.queue[s.status.queue_index + 1] ?? null,
+  currentTrackId: (s: PlayerStore): number | null => s.queue[s.status.queue_index] ?? null,
 };
 
-/** Fetches a library track's lyrics through the cache. `startSeq` is the engine's start count at the call. */
-export function fetchLyrics(trackId: number, startSeq: number): Promise<LyricsView | null> {
-  const hit = cache.get(trackId);
+/**
+ * Fetches a library track's lyrics through the cache. `startSeq` is the engine's start count at the call;
+ * `source` picks one of the track's sources, the first when absent.
+ */
+export function fetchLyrics(trackId: number, startSeq: number, source?: number): Promise<LyricsView | null> {
+  const key = cacheKey(trackId, source ?? null);
+  const hit = cache.get(key);
   if (hit && hit.startSeq >= startSeq - 1) {
-    cache.delete(trackId);
-    cache.set(trackId, hit);
+    cache.delete(key);
+    cache.set(key, hit);
     return hit.promise;
   }
-  const promise: Promise<LyricsView | null> = lyricsForTrack(trackId).catch(() => {
-    if (cache.get(trackId)?.promise === promise) cache.delete(trackId);
+  const read = source == null ? lyricsForTrack(trackId) : lyricsForTrack(trackId, undefined, source);
+  const promise: Promise<LyricsView | null> = read.catch(() => {
+    if (cache.get(key)?.promise === promise) cache.delete(key);
     return null;
   });
-  cache.delete(trackId);
-  cache.set(trackId, { startSeq, promise });
+  cache.delete(key);
+  cache.set(key, { startSeq, promise });
   while (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
   return promise;
 }
 
 /** Drops a track's cached lyrics, so the next read fetches them again. */
 export function forgetLyrics(trackId: number): void {
-  cache.delete(trackId);
+  for (const key of [...cache.keys()]) if (key.startsWith(`${trackId}:`)) cache.delete(key);
 }
 
 /** The shape a fetched view makes. */
@@ -92,20 +119,42 @@ export function useLyrics(trackId: number | null): LyricsLoad {
   const startSeq = usePlayerStore(lyricsSelectors.startSeq);
   const isStream = usePlayerStore(streamSelectors.isStream);
   const nextId = usePlayerStore(lyricsSelectors.nextTrackId);
+  const currentId = usePlayerStore(lyricsSelectors.currentTrackId);
   const [loaded, setLoaded] = useState<{ trackId: number; load: LyricsLoad } | null>(null);
   const wanted = lyricsId(trackId, isStream);
   const ahead = lyricsId(nextId, isStream);
+  const [picked, setPicked] = useState(pick);
+  const source = picked && picked.trackId === wanted ? picked.source : undefined;
+
+  useEffect(() => {
+    setPicked(pick);
+    pickListeners.add(setPicked);
+    return () => void pickListeners.delete(setPicked);
+  }, []);
+
+  // A pick belongs to the track it was made on; only the playing track changing ends it, whichever id a
+  // caller asks about.
+  useEffect(() => {
+    if (pick && pick.trackId !== currentId) setPick(null);
+  }, [currentId]);
 
   useEffect(() => {
     if (wanted == null) return;
     let alive = true;
-    void fetchLyrics(wanted, startSeq).then((view) => {
+    void fetchLyrics(wanted, startSeq, source).then((view) => {
+      // The read shows another source than the one picked (the list shifted, or the index is out of
+      // range): drop the pick so the first source shows, never one the user did not choose.
+      if (source != null && view && (view.source_index ?? 0) !== source) {
+        cache.delete(cacheKey(wanted, source));
+        if (pick?.trackId === wanted && pick.source === source) setPick(null);
+        return;
+      }
       if (alive) setLoaded({ trackId: wanted, load: lyricsLoadOf(view) });
     });
     return () => {
       alive = false;
     };
-  }, [wanted, startSeq]);
+  }, [wanted, startSeq, source]);
 
   useEffect(() => {
     if (ahead != null) void fetchLyrics(ahead, startSeq);
