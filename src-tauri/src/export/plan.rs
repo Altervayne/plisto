@@ -68,6 +68,22 @@ pub enum CoverPlan {
     None,
 }
 
+/// The `.lrc` sidecar beside a track's source, as the last scan saw it. The path is the source's with
+/// the extension swapped (`lyrics::sidecar_path`), so only the stats are kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LyricsPlan {
+    pub size: i64,
+    pub mtime: i64,
+}
+
+/// The sidecar stats of a track row, or None when the scan found no `.lrc`.
+fn lyrics_plan(size: Option<i64>, mtime: Option<i64>) -> Option<LyricsPlan> {
+    Some(LyricsPlan {
+        size: size?,
+        mtime: mtime?,
+    })
+}
+
 /// One track staged for export: the real-case source to copy, its extension, the resolved
 /// title/artist to write, and its numbering. `has_embedded` feeds the member-art cover fallback.
 #[derive(Debug, Clone)]
@@ -97,6 +113,12 @@ pub struct ExportTrack {
     // priority for the embed: a `Store` here wins over keep-own art and the container cover. `None`
     // when the track carries no assigned cover or its blob could not be keyed.
     pub own_cover: CoverPlan,
+    // The sidecar this run copies beside the audio: None when the track has none, the export leaves
+    // lyrics out, or the sidecar is already current at the destination.
+    pub lyrics: Option<LyricsPlan>,
+    // Whether this run copies the audio. False only for a track kept in a changed-only run for its
+    // sidecar alone.
+    pub copy_audio: bool,
 }
 
 /// One export container: an album folder or a single's subfolder, with its resolved release fields
@@ -181,6 +203,8 @@ pub fn build_plan(conn: &Connection) -> rusqlite::Result<ExportPlan> {
                 has_embedded: row.has_embedded_cover == Some(true),
                 keep_own_cover: row.keep_own_cover,
                 own_cover: store_cover(conn, row.own_cover_id)?,
+                lyrics: lyrics_plan(row.lyrics_size, row.lyrics_mtime),
+                copy_audio: true,
             });
         }
 
@@ -439,6 +463,8 @@ fn unsorted_container(
             // A loose track exports its own embedded/adjacent art directly, so no assigned-cover
             // override rides along the bag.
             own_cover: CoverPlan::None,
+            lyrics: lyrics_plan(slot.lyrics_size, slot.lyrics_mtime),
+            copy_audio: true,
         });
     }
 
@@ -518,6 +544,8 @@ pub fn mimic_album_container(
             has_embedded: slot.has_embedded,
             keep_own_cover: false,
             own_cover: CoverPlan::None,
+            lyrics: lyrics_plan(slot.lyrics_size, slot.lyrics_mtime),
+            copy_audio: true,
         });
     }
 
@@ -798,6 +826,7 @@ mod tests {
             device: None,
             device_in_place: false,
             changed_only: false,
+            lyrics: true,
         }
     }
 

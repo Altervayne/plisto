@@ -37,6 +37,7 @@ const custom: Setup = {
   shape: "file",
   deviceInPlace: true,
   scope: "changed",
+  lyrics: true,
 };
 
 describe("destKey", () => {
@@ -157,6 +158,34 @@ describe("setupFor", () => {
   it("gives a new destination the last layout, switches and shape with scope and device mode reset", () => {
     const s = rememberRun(parseSetups(undefined), folderA, custom, 1);
     expect(setupFor(s, folderB)).toEqual({ ...custom, scope: "all", deviceInPlace: false });
+  });
+});
+
+describe("lyrics switch", () => {
+  const off: Setup = { ...custom, lyrics: false };
+
+  it("is on for a first visit and for a blob written before the switch existed", () => {
+    expect(DEFAULT_SETUP.lyrics).toBe(true);
+    const raw = JSON.stringify({ last: { albums: false } });
+    expect(parseSetups(raw).last.lyrics).toBe(true);
+  });
+
+  it("is remembered per destination and starts on for a new one", () => {
+    const s = rememberRun(parseSetups(undefined), folderA, off, 1);
+    expect(setupFor(s, folderA).lyrics).toBe(false);
+    expect(setupFor(s, folderB).lyrics).toBe(true);
+    expect(setupOnPick(s, folderB, off).lyrics).toBe(true);
+    expect(setupOnPick(s, folderA, DEFAULT_SETUP).lyrics).toBe(false);
+  });
+
+  it("round-trips through the stored blob", () => {
+    const s = rememberRun(parseSetups(undefined), phone, off, 1);
+    expect(parseSetups(JSON.stringify(s)).dests[destKey(phone)].setup.lyrics).toBe(false);
+  });
+
+  it("goes back on with the destination fields when a restore fails its check", () => {
+    const plan = restorePlan(rememberRun(parseSetups(undefined), folderA, off, 1));
+    expect(settleRestore(plan, false).setup.lyrics).toBe(true);
   });
 });
 

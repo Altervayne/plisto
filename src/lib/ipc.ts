@@ -293,6 +293,7 @@ export interface ExportOptions {
   albumIds?: number[];
   deviceInPlace?: boolean;
   changedOnly?: boolean;
+  lyrics?: boolean;
 }
 
 /**
@@ -324,6 +325,8 @@ export function exportConfig(
     album_ids: sections.albumIds,
     // Writes only what changed since the destination's last export; off unless asked for.
     changed_only: sections.changedOnly ?? false,
+    // Lyrics sidecars ride beside the audio unless the switch is off.
+    lyrics: sections.lyrics ?? true,
   };
 }
 

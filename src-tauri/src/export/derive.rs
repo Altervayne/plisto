@@ -510,6 +510,14 @@ fn suffix_filename(filename: &str, n: usize) -> String {
     }
 }
 
+/// The sidecar name an exported audio file carries: its stem with `.lrc`.
+pub(crate) fn lyrics_filename(filename: &str) -> String {
+    Path::new(filename)
+        .with_extension("lrc")
+        .to_string_lossy()
+        .into_owned()
+}
+
 /// The folded key two file names collide on: case-insensitive on the filesystems that fold it.
 pub(crate) fn folded_name(name: &str) -> String {
     normalize_path_key(name)
@@ -543,6 +551,8 @@ pub fn template_preview(folder: &str, file: &str) -> String {
         has_embedded: false,
         keep_own_cover: false,
         own_cover: CoverPlan::None,
+        lyrics: None,
+        copy_audio: true,
     };
     let container = ExportContainer {
         album_id: 1,
@@ -589,6 +599,8 @@ mod tests {
             has_embedded: false,
             keep_own_cover: false,
             own_cover: CoverPlan::None,
+            lyrics: None,
+            copy_audio: true,
         }
     }
 

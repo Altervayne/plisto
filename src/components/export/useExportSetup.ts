@@ -71,6 +71,7 @@ export function useExportSetup() {
   const [check, setCheck] = useState<DestinationCheck | null>(null);
   const [deviceInPlace, setDeviceInPlace] = useState(false);
   const [scope, setScope] = useState<ExportScope>("all");
+  const [lyrics, setLyrics] = useState(true);
   const [includeAlbums, setIncludeAlbums] = useState(true);
   const [includeSingles, setIncludeSingles] = useState(true);
   const [includePlaylists, setIncludePlaylists] = useState(false);
@@ -122,6 +123,7 @@ export function useExportSetup() {
       applyTaste(setup);
       setDeviceInPlace(setup.deviceInPlace);
       setScope(setup.scope);
+      setLyrics(setup.lyrics);
     },
     [applyLayout, applyTaste],
   );
@@ -146,6 +148,7 @@ export function useExportSetup() {
       if (settled.applyLayout) applyLayout(settled.setup);
       setDeviceInPlace(settled.setup.deviceInPlace);
       setScope(settled.setup.scope);
+      setLyrics(settled.setup.lyrics);
       setTarget(settled.target);
       setCheck(result);
     });
@@ -164,8 +167,9 @@ export function useExportSetup() {
       shape: playlistShape,
       deviceInPlace,
       scope,
+      lyrics,
     }),
-    [folder, file, includeAlbums, includeSingles, includePlaylists, playlistShape, deviceInPlace, scope],
+    [folder, file, includeAlbums, includeSingles, includePlaylists, playlistShape, deviceInPlace, scope, lyrics],
   );
 
   /** Chooses a destination: re-seeds from what it remembers and records it as the last pick. */
@@ -196,6 +200,8 @@ export function useExportSetup() {
     setDeviceInPlace,
     scope,
     setScope,
+    lyrics,
+    setLyrics,
     includeAlbums,
     setIncludeAlbums,
     includeSingles,

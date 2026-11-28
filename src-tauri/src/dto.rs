@@ -1091,6 +1091,10 @@ pub struct ExportConfig {
     // landed there. No default: every caller states it. A dated device snapshot refuses it, since each
     // snapshot is a fresh folder with nothing to compare against.
     pub changed_only: bool,
+    // Copies each track's `.lrc` sidecar beside its exported audio, bytes unchanged. On unless a
+    // caller turns it off; a caller that omits it keeps the sidecars.
+    #[serde(default = "default_true")]
+    pub lyrics: bool,
 }
 
 /// The serde default for the include-albums/singles flags: on, so a caller that sends only a

@@ -1206,6 +1206,9 @@ pub struct ExportTrackRow {
     // The cover the user assigned to this track, if any. Top priority for the embed, above both
     // keep_own_cover and the container cover.
     pub own_cover_id: Option<i64>,
+    // The `.lrc` beside the file as the last scan saw it; both None when there is none.
+    pub lyrics_size: Option<i64>,
+    pub lyrics_mtime: Option<i64>,
 }
 
 // The export projection: the source paths, extension, presence and art flags joined from `tracks`
@@ -1219,7 +1222,8 @@ const EXPORT_TRACK_SELECT: &str = "
     SELECT at.album_id, at.track_id, t.display_path, t.source_path, t.ext, t.size_bytes, t.mtime,
            at.track_no, COALESCE(te.disc_no, t.raw_disc_no), t.raw_title, t.raw_artist,
            te.title, te.artist, te.album, te.album_artist, te.year,
-           t.has_embedded_cover, t.missing_at, at.keep_own_cover, tc.cover_id
+           t.has_embedded_cover, t.missing_at, at.keep_own_cover, tc.cover_id,
+           t.lyrics_sidecar_size, t.lyrics_sidecar_mtime
     FROM album_tracks at
     JOIN tracks t ON t.id = at.track_id
     LEFT JOIN track_edits te ON te.track_id = at.track_id
@@ -1249,6 +1253,8 @@ fn export_track_row_from_sql(r: &rusqlite::Row<'_>) -> rusqlite::Result<ExportTr
         missing_at: r.get(17)?,
         keep_own_cover: r.get(18)?,
         own_cover_id: r.get(19)?,
+        lyrics_size: r.get(20)?,
+        lyrics_mtime: r.get(21)?,
     })
 }
 
@@ -2142,6 +2148,9 @@ pub struct PlaylistExportRow {
     pub raw_year: Option<i64>,
     pub in_album: bool,
     pub has_embedded: bool,
+    // The `.lrc` beside the file as the last scan saw it; both None when there is none.
+    pub lyrics_size: Option<i64>,
+    pub lyrics_mtime: Option<i64>,
 }
 
 // The playlist export projection of one track: its source cache and edit layer, plus a LEFT JOIN to
@@ -2153,7 +2162,8 @@ const PLAYLIST_EXPORT_SELECT: &str = "
            t.raw_title, t.raw_artist,
            te.title, te.artist, te.album, te.album_artist, te.year,
            t.raw_album, t.raw_album_artist, t.raw_year,
-           a.id IS NOT NULL, t.has_embedded_cover, t.size_bytes, t.mtime
+           a.id IS NOT NULL, t.has_embedded_cover, t.size_bytes, t.mtime,
+           t.lyrics_sidecar_size, t.lyrics_sidecar_mtime
     FROM tracks t
     LEFT JOIN track_edits te ON te.track_id = t.id
     LEFT JOIN album_tracks am ON am.track_id = t.id
@@ -2183,6 +2193,8 @@ fn playlist_export_row_from_sql(r: &rusqlite::Row<'_>) -> rusqlite::Result<Playl
         has_embedded: r.get::<_, Option<bool>>(17)? == Some(true),
         size_bytes: r.get(18)?,
         mtime: r.get(19)?,
+        lyrics_size: r.get(20)?,
+        lyrics_mtime: r.get(21)?,
     })
 }
 

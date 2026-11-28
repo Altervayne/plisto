@@ -89,6 +89,8 @@ export function ExportView() {
     setDeviceInPlace,
     scope,
     setScope,
+    lyrics,
+    setLyrics,
     includeAlbums,
     setIncludeAlbums,
     includeSingles,
@@ -148,8 +150,9 @@ export function ExportView() {
       playlistShape,
       deviceInPlace,
       changedOnly,
+      lyrics,
     }),
-    [includeAlbums, includeSingles, includePlaylists, playlistShape, deviceInPlace, changedOnly],
+    [includeAlbums, includeSingles, includePlaylists, playlistShape, deviceInPlace, changedOnly, lyrics],
   );
 
   // The preview reads the exact config the run would send, so its counts match what Export writes.
@@ -478,8 +481,10 @@ export function ExportView() {
             singles={includeSingles}
             playlists={includePlaylists}
             shape={playlistShape}
+            lyrics={lyrics}
             onToggle={onToggleSection}
             onShape={setPlaylistShape}
+            onLyrics={setLyrics}
           />
         </section>
 

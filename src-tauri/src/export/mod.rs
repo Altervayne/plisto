@@ -32,13 +32,15 @@ use rayon::prelude::*;
 use crate::dto::{
     DestinationCheck, ExportItem, ExportItemStatus, ExportPhase, ExportProgress, ExportSummary,
 };
+use crate::lyrics::source::sidecar_path;
 use crate::paths::paths_overlap;
 use crate::scan::progress::ProgressThrottle;
 use crate::tags::{EmbedResult, TrackTags};
 use derive::{derive_layout, ContainerLayout};
 use job::PlaylistFile;
 use plan::{ContainerKind, CoverPlan, ExportContainer, ExportPlan, ExportTrack};
-use write::{export_track, write_sidecars, ExportError};
+use derive::lyrics_filename;
+use write::{export_track, write_lyrics, write_sidecars, ExportError};
 
 pub use changes::{adopt_destination, plan_run, preview_changes, run_planned};
 pub use derive::{folder_dest_len, safe_component, template_preview, AlbumTemplate, DEVICE_DEST_LEN};
@@ -78,14 +80,15 @@ where
     E: Fn(ExportProgress) + Sync,
 {
     let layout = derive_layout(&plan.containers, dest_len, template);
-    run_containers(&plan.containers, &layout, destination, covers_dir, cancel, emit)
+    run_containers(&plan.containers, &layout, destination, covers_dir, cancel, emit).0
 }
 
 /// Writes `containers` into `destination` at their already-derived `layout`, paired by position. The
 /// worker never touches the DB. A container with no track to write gets no folder and no sidecars;
 /// its missing-source skips are still reported. `cancel` stops the run between containers and before
 /// each track; a cancelled run leaves whatever landed and reports the rest unattempted. Sources and
-/// the cover store are read-only; nothing is written outside `destination`.
+/// the cover store are read-only; nothing is written outside `destination`. Also returns the relative
+/// paths of the sidecars that landed.
 fn run_containers<E>(
     containers: &[ExportContainer],
     layout: &[ContainerLayout],
@@ -93,11 +96,14 @@ fn run_containers<E>(
     covers_dir: &Path,
     cancel: &Arc<AtomicBool>,
     emit: E,
-) -> ExportSummary
+) -> (ExportSummary, Vec<String>)
 where
     E: Fn(ExportProgress) + Sync,
 {
-    let present: usize = containers.iter().map(|c| c.tracks.len()).sum();
+    let present: usize = containers
+        .iter()
+        .map(|c| c.tracks.iter().filter(|t| t.copy_audio).count())
+        .sum();
     let skipped: usize = containers.iter().map(|c| c.skipped.len()).sum();
     let total = (present + skipped) as u32;
 
@@ -106,6 +112,7 @@ where
     let containers_written = AtomicUsize::new(0);
     let done = AtomicBool::new(false);
     let items: Mutex<Vec<ExportItem>> = Mutex::new(Vec::new());
+    let landed_lyrics: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
     // The missing-source skips are known from the plan; record them before any write.
     for (container, clayout) in containers.iter().zip(layout) {
@@ -177,8 +184,14 @@ where
             containers_written.fetch_add(1, Ordering::Relaxed);
 
             // Resolve, decode and re-encode the cover once; share the JPEG with the sidecar and
-            // every embed. A planned-but-unavailable cover leaves a note on each track.
-            let art = cover_jpeg(&container.cover, covers_dir);
+            // every embed. A planned-but-unavailable cover leaves a note on each track. A container
+            // holding only sidecars never touches the destination's cover files.
+            let copies_audio = container.tracks.iter().any(|t| t.copy_audio);
+            let art = if copies_audio {
+                cover_jpeg(&container.cover, covers_dir)
+            } else {
+                None
+            };
             let cover_expected = !matches!(container.cover, CoverPlan::None);
             if let Some(jpeg) = &art {
                 write_sidecars(&dir, jpeg);
@@ -198,56 +211,73 @@ where
                     if cancel.load(Ordering::Relaxed) {
                         return;
                     }
-                    let tags = track_tags(container, track);
-                    // Cover precedence, top down: a per-track assigned cover embeds its stored blob;
-                    // else a keep-own membership embeds the track's own embedded/adjacent art; else
-                    // the shared container cover. Each tier decodes and re-encodes at most once here.
-                    // A per-track cover whose blob is missing or unreadable, or keep-own art the
-                    // track lacks, drops quietly to the next tier - never coverless where art remains.
-                    let per_track = cover_jpeg(&track.own_cover, covers_dir);
-                    let own_art = if per_track.is_none() && track.keep_own_cover {
-                        cover_jpeg(
-                            &CoverPlan::Member {
-                                source: track.source.clone(),
-                                has_embedded: track.has_embedded,
-                            },
-                            covers_dir,
-                        )
-                    } else {
-                        None
-                    };
-                    let track_cover = per_track.as_deref().or(own_art.as_deref()).or(cover_bytes);
-                    match export_track(
-                        &track.source,
-                        &dir,
-                        &track_layout.filename,
-                        &tags,
-                        track_cover,
-                    ) {
-                        Ok(embed) => {
-                            exported.fetch_add(1, Ordering::Relaxed);
-                            let note = embed_note(embed, cover_expected);
-                            record(
-                                &items,
-                                track_layout.track_id,
-                                &name,
-                                ExportItemStatus::Exported,
-                                note,
-                            );
+                    // The sidecar rides beside the audio: only once the audio landed, or alone when a
+                    // changed-only run left the audio as it was.
+                    let audio_landed = if track.copy_audio {
+                        let tags = track_tags(container, track);
+                        // Cover precedence, top down: a per-track assigned cover embeds its stored blob;
+                        // else a keep-own membership embeds the track's own embedded/adjacent art; else
+                        // the shared container cover. Each tier decodes and re-encodes at most once here.
+                        // A per-track cover whose blob is missing or unreadable, or keep-own art the
+                        // track lacks, drops quietly to the next tier - never coverless where art remains.
+                        let per_track = cover_jpeg(&track.own_cover, covers_dir);
+                        let own_art = if per_track.is_none() && track.keep_own_cover {
+                            cover_jpeg(
+                                &CoverPlan::Member {
+                                    source: track.source.clone(),
+                                    has_embedded: track.has_embedded,
+                                },
+                                covers_dir,
+                            )
+                        } else {
+                            None
+                        };
+                        let track_cover = per_track.as_deref().or(own_art.as_deref()).or(cover_bytes);
+                        match export_track(
+                            &track.source,
+                            &dir,
+                            &track_layout.filename,
+                            &tags,
+                            track_cover,
+                        ) {
+                            Ok(embed) => {
+                                exported.fetch_add(1, Ordering::Relaxed);
+                                let note = embed_note(embed, cover_expected);
+                                record(
+                                    &items,
+                                    track_layout.track_id,
+                                    &name,
+                                    ExportItemStatus::Exported,
+                                    note,
+                                );
+                                true
+                            }
+                            Err(reason) => {
+                                errors.fetch_add(1, Ordering::Relaxed);
+                                let note = match reason {
+                                    ExportError::CopyFailed => NOTE_COPY,
+                                    ExportError::RetagFailed => NOTE_RETAG,
+                                };
+                                record(
+                                    &items,
+                                    track_layout.track_id,
+                                    &name,
+                                    ExportItemStatus::Failed,
+                                    Some(note),
+                                );
+                                false
+                            }
                         }
-                        Err(reason) => {
-                            errors.fetch_add(1, Ordering::Relaxed);
-                            let note = match reason {
-                                ExportError::CopyFailed => NOTE_COPY,
-                                ExportError::RetagFailed => NOTE_RETAG,
-                            };
-                            record(
-                                &items,
-                                track_layout.track_id,
-                                &name,
-                                ExportItemStatus::Failed,
-                                Some(note),
-                            );
+                    } else {
+                        true
+                    };
+                    if audio_landed && track.lyrics.is_some() {
+                        let lrc = lyrics_filename(&track_layout.filename);
+                        if write_lyrics(&sidecar_path(Path::new(&track.source)), &dir, &lrc) {
+                            if let Ok(mut guard) = landed_lyrics.lock() {
+                                let rel = clayout.rel_dir.join(&lrc);
+                                guard.push(rel.to_string_lossy().replace('\\', "/"));
+                            }
                         }
                     }
                 });
@@ -256,7 +286,7 @@ where
         done.store(true, Ordering::Relaxed);
     });
 
-    ExportSummary {
+    let summary = ExportSummary {
         total,
         exported: exported.load(Ordering::Relaxed) as u32,
         skipped: skipped as u32,
@@ -265,7 +295,8 @@ where
         cancelled: cancel.load(Ordering::Relaxed),
         containers_written: containers_written.load(Ordering::Relaxed) as u32,
         items: items.into_inner().unwrap_or_default(),
-    }
+    };
+    (summary, landed_lyrics.into_inner().unwrap_or_default())
 }
 
 /// The tags one exported copy carries. A track in a Plisto album takes the album's name, album artist
@@ -535,6 +566,8 @@ mod tests {
             has_embedded: false,
             keep_own_cover: false,
             own_cover: CoverPlan::None,
+            lyrics: None,
+            copy_audio: true,
         }
     }
 
@@ -955,6 +988,8 @@ mod tests {
             has_embedded: false,
             keep_own_cover: false,
             own_cover: CoverPlan::None,
+            lyrics: None,
+            copy_audio: true,
         }
     }
 

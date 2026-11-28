@@ -11,7 +11,8 @@ use std::collections::{HashMap, HashSet};
 
 // -- Local Imports --
 use super::derive::{
-    derive_layout, folded_name, safe_component, suffixed, AlbumTemplate, ContainerLayout, PLAYLISTS_ROOT,
+    derive_layout, folded_name, lyrics_filename, safe_component, suffixed, AlbumTemplate,
+    ContainerLayout, PLAYLISTS_ROOT,
 };
 use super::ledger::{ExportFile, FileKind};
 use super::plan::{ExportContainer, ExportPlan};
@@ -42,8 +43,8 @@ impl PlaylistFile {
 }
 
 /// The part of a job one run writes: each container holding a file to write, narrowed to those tracks
-/// beside its matching layout; the indices of the playlist files to write; and how many tracks the run
-/// leaves as they are.
+/// (each carrying only the audio and sidecar this run writes) beside its matching layout; the indices
+/// of the playlist files to write; and how many tracks the run leaves as they are.
 pub struct WriteSet {
     pub containers: Vec<ExportContainer>,
     pub layout: Vec<ContainerLayout>,
@@ -55,13 +56,14 @@ impl ExportJob {
     /// Lays `plan` out against `dest_len` and `template`, and renders the playlist files from that
     /// layout. `scope` is a scoped run's album id set; an id the plan lacks simply matches nothing.
     pub fn new(
-        plan: ExportPlan,
+        mut plan: ExportPlan,
         scope: Option<&[i64]>,
         playlists: &[PlaylistExportPlan],
         dest_len: usize,
         template: &AlbumTemplate,
     ) -> Self {
         let layout = derive_layout(&plan.containers, dest_len, template);
+        claim_sidecar_names(&mut plan, &layout);
         let playlist_files = render_playlist_files(&layout, playlists);
         Self {
             plan,
@@ -80,20 +82,25 @@ impl ExportJob {
     }
 
     /// Narrows the job to what one run writes: `write` flags each of `files`, the job's own file list.
-    /// A container stays when it holds a track to write or a missing-source skip to report.
+    /// A container stays when it holds a track or sidecar to write or a missing-source skip to report.
     pub fn write_set(&self, files: &[ExportFile], write: &[bool]) -> WriteSet {
-        let mut keep: Vec<Vec<bool>> = self
-            .plan
-            .containers
-            .iter()
-            .map(|c| vec![false; c.tracks.len()])
-            .collect();
+        let flags = || -> Vec<Vec<bool>> {
+            self.plan
+                .containers
+                .iter()
+                .map(|c| vec![false; c.tracks.len()])
+                .collect()
+        };
+        let mut audio = flags();
+        let mut lyrics = flags();
         let mut playlist_files = Vec::new();
         let mut unchanged = 0;
         for (file, &selected) in files.iter().zip(write) {
             match file.kind {
-                FileKind::Track { container, track } if selected => keep[container][track] = true,
+                FileKind::Track { container, track } if selected => audio[container][track] = true,
                 FileKind::Track { .. } => unchanged += 1,
+                FileKind::Lyrics { container, track } if selected => lyrics[container][track] = true,
+                FileKind::Lyrics { .. } => {}
                 FileKind::Playlist { index } if selected => playlist_files.push(index),
                 FileKind::Playlist { .. } => {}
             }
@@ -102,17 +109,30 @@ impl ExportJob {
         let mut containers = Vec::new();
         let mut layout = Vec::new();
         for (i, (container, clayout)) in self.plan.containers.iter().zip(&self.layout).enumerate() {
-            let kept = &keep[i];
+            let kept: Vec<bool> = audio[i].iter().zip(&lyrics[i]).map(|(&a, &l)| a || l).collect();
             let any = kept.iter().any(|&k| k);
             if !self.in_scope(i) || (!any && container.skipped.is_empty()) {
                 continue;
             }
             let mut narrowed = container.clone();
-            narrowed.tracks = kept_of(&container.tracks, kept);
+            narrowed.tracks = container
+                .tracks
+                .iter()
+                .enumerate()
+                .filter(|(t, _)| kept[*t])
+                .map(|(t, track)| {
+                    let mut track = track.clone();
+                    track.copy_audio = audio[i][t];
+                    if !lyrics[i][t] {
+                        track.lyrics = None;
+                    }
+                    track
+                })
+                .collect();
             containers.push(narrowed);
             layout.push(ContainerLayout {
                 rel_dir: clayout.rel_dir.clone(),
-                tracks: kept_of(&clayout.tracks, kept),
+                tracks: kept_of(&clayout.tracks, &kept),
             });
         }
 
@@ -121,6 +141,19 @@ impl ExportJob {
             layout,
             playlist_files,
             unchanged,
+        }
+    }
+}
+
+/// Drops the sidecar of a track whose exported name another track of its container already took, so
+/// two audio files that differ only by extension never write one `.lrc` twice. The first keeps it.
+fn claim_sidecar_names(plan: &mut ExportPlan, layout: &[ContainerLayout]) {
+    for (container, clayout) in plan.containers.iter_mut().zip(layout) {
+        let mut taken: HashSet<String> = HashSet::new();
+        for (track, tlayout) in container.tracks.iter_mut().zip(&clayout.tracks) {
+            if track.lyrics.is_some() && !taken.insert(folded_name(&lyrics_filename(&tlayout.filename))) {
+                track.lyrics = None;
+            }
         }
     }
 }
@@ -233,6 +266,8 @@ mod tests {
             has_embedded: false,
             keep_own_cover: false,
             own_cover: CoverPlan::None,
+            lyrics: None,
+            copy_audio: true,
         }
     }
 

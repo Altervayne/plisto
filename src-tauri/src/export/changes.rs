@@ -49,7 +49,12 @@ fn is_dated_snapshot(config: &ExportConfig) -> bool {
 /// snapshots each playlist's play-order slots so its `.m3u8` renders from the same layout; a scoped
 /// export carries none.
 fn prepare_job(conn: &Connection, config: &ExportConfig) -> Result<ExportJob, String> {
-    let plan = build_export_plan(conn, config)?;
+    let mut plan = build_export_plan(conn, config)?;
+    if !config.lyrics {
+        for track in plan.containers.iter_mut().flat_map(|c| c.tracks.iter_mut()) {
+            track.lyrics = None;
+        }
+    }
     let mut playlists = Vec::new();
     if config.album_ids.is_none() && config.include_playlists && config.playlist_shape == "file" {
         for p in db::load_playlists(conn)
@@ -172,7 +177,7 @@ pub fn run_planned<E>(
 where
     E: Fn(ExportProgress) + Sync,
 {
-    let summary = run_containers(
+    let (summary, landed_lyrics) = run_containers(
         &run.write.containers,
         &run.write.layout,
         destination,
@@ -184,16 +189,16 @@ where
         unchanged: run.write.unchanged,
         ..summary
     };
-    let landed = if summary.cancelled {
-        Vec::new()
-    } else {
+    // A sidecar that landed is recorded even when the run was cancelled, like its audio.
+    let mut landed = landed_lyrics;
+    if !summary.cancelled {
         let files = run
             .write
             .playlist_files
             .iter()
             .map(|&i| &run.job.playlist_files[i]);
-        write_playlist_files(files, destination)
-    };
+        landed.extend(write_playlist_files(files, destination));
+    }
     let mut rows = landed_rows(&run.job, &run.files, &summary.items, &landed);
     rows.extend(run.healed.iter().cloned());
     (summary, rows)
@@ -341,6 +346,7 @@ mod tests {
             device: None,
             device_in_place: false,
             changed_only: false,
+            lyrics: true,
         }
     }
 
@@ -377,6 +383,7 @@ mod tests {
             .filter(|(_, c)| *c)
             .map(|(f, _)| match f.kind {
                 FileKind::Track { container, .. } => container_name(&job.layout[container].rel_dir),
+                FileKind::Lyrics { container, .. } => container_name(&job.layout[container].rel_dir),
                 FileKind::Playlist { .. } => f.rel_path.clone(),
             })
             .collect()
@@ -1005,5 +1012,152 @@ mod tests {
         let (changed_now, healed) = diff_labels(&fx.conn, &cfg);
         assert_eq!(changed_now, labels(&[LABEL_B]));
         assert!(healed.is_empty());
+    }
+
+    // Gives a fixture track a `.lrc` beside its source, indexed as a scan would leave it.
+    fn add_sidecar(fx: &Fixture, name: &str, id: i64, bytes: &[u8]) {
+        fs::write(fx.src.path.join(format!("{name}.lrc")), bytes).unwrap();
+        fx.conn
+            .execute(
+                "UPDATE tracks SET lyrics_sidecar = 'plain', lyrics_sidecar_size = ?2,
+                                   lyrics_sidecar_mtime = 7 WHERE id = ?1",
+                rusqlite::params![id, bytes.len() as i64],
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn a_sidecar_lands_beside_its_copy_byte_for_byte_and_earns_a_row() {
+        let mut fx = fixture();
+        let bytes: &[u8] = b"\xEF\xBB\xBF[00:01.00]one\r\n[00:02.00]two";
+        add_sidecar(&fx, "a1", fx.a1, bytes);
+        let dest = TempDir::new("dest");
+        let cfg = config(&dest.path);
+        let summary = export(&mut fx.conn, &cfg, &dest.path);
+        assert_eq!((summary.exported, summary.errors), (5, 0));
+
+        let lrc = format!("{LABEL_A}/01 - A One.lrc");
+        assert_eq!(fs::read(dest.path.join(&lrc)).unwrap(), bytes);
+        let recorded = db::export_ledger(&fx.conn, &dest_key(&cfg)).unwrap();
+        assert!(recorded.contains_key(&lrc));
+        assert_eq!(recorded.len(), 6, "five tracks and one sidecar");
+    }
+
+    #[test]
+    fn a_sidecar_that_could_not_land_earns_no_row() {
+        let mut fx = fixture();
+        add_sidecar(&fx, "a1", fx.a1, b"[00:01.00]one");
+        // The sidecar vanished since the last scan.
+        fs::remove_file(fx.src.path.join("a1.lrc")).unwrap();
+        let dest = TempDir::new("dest");
+        let cfg = config(&dest.path);
+        export(&mut fx.conn, &cfg, &dest.path);
+
+        let lrc = format!("{LABEL_A}/01 - A One.lrc");
+        assert!(!dest.path.join(&lrc).exists());
+        let recorded = db::export_ledger(&fx.conn, &dest_key(&cfg)).unwrap();
+        assert!(!recorded.contains_key(&lrc));
+        assert_eq!(recorded.len(), 5);
+        assert_eq!(changed_labels(&fx.conn, &cfg), labels(&[LABEL_A]));
+    }
+
+    #[test]
+    fn a_changed_sidecar_re_exports_only_itself() {
+        let mut fx = fixture();
+        add_sidecar(&fx, "a1", fx.a1, b"[00:01.00]one");
+        let dest = TempDir::new("dest");
+        let mut cfg = config(&dest.path);
+        export(&mut fx.conn, &cfg, &dest.path);
+        cfg.changed_only = true;
+        assert!(changed_labels(&fx.conn, &cfg).is_empty());
+
+        let edited: &[u8] = b"[00:01.00]one\n[00:02.00]two";
+        add_sidecar(&fx, "a1", fx.a1, edited);
+        let audio = dest.path.join(format!("{LABEL_A}/01 - A One.flac"));
+        let audio_before = fs::metadata(&audio).unwrap().modified().unwrap();
+
+        let run = plan_run(&fx.conn, &cfg, false).unwrap();
+        assert_eq!(run.write.containers.len(), 1);
+        assert_eq!(run.write.containers[0].tracks.len(), 1);
+        assert!(!run.write.containers[0].tracks[0].copy_audio);
+        let covers = TempDir::new("covers");
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (summary, rows) = run_planned(&run, &dest.path, &covers.path, &cancel, |_| {});
+        assert_eq!((summary.exported, summary.total), (0, 0));
+        assert_eq!(rows.len(), 1);
+        db::record_export_files(&mut fx.conn, &run.dest_key, &rows, 101).unwrap();
+
+        assert_eq!(
+            fs::read(dest.path.join(format!("{LABEL_A}/01 - A One.lrc"))).unwrap(),
+            edited
+        );
+        assert_eq!(fs::metadata(&audio).unwrap().modified().unwrap(), audio_before);
+        assert!(changed_labels(&fx.conn, &cfg).is_empty());
+    }
+
+    #[test]
+    fn a_sidecar_only_run_leaves_the_cover_files_alone() {
+        let mut fx = fixture();
+        // An adjacent image gives every container art to write.
+        let jpeg = image::RgbImage::from_pixel(8, 8, image::Rgb([10, 20, 30]));
+        jpeg.save(fx.src.path.join("cover.jpg")).unwrap();
+        add_sidecar(&fx, "a1", fx.a1, b"[00:01.00]one");
+        let dest = TempDir::new("dest");
+        let mut cfg = config(&dest.path);
+        export(&mut fx.conn, &cfg, &dest.path);
+        let dir = dest.path.join(LABEL_A);
+        assert!(dir.join("cover.jpg").exists());
+
+        fs::write(dir.join("cover.jpg"), b"marker").unwrap();
+        fs::remove_file(dir.join(".nomedia")).unwrap();
+        add_sidecar(&fx, "a1", fx.a1, b"[00:01.00]one
+[00:02.00]two");
+        cfg.changed_only = true;
+        export(&mut fx.conn, &cfg, &dest.path);
+
+        assert_eq!(fs::read(dir.join("cover.jpg")).unwrap(), b"marker");
+        assert!(!dir.join(".nomedia").exists());
+        assert!(dir.join("01 - A One.lrc").exists());
+    }
+
+    #[test]
+    fn the_switch_off_writes_and_tracks_no_sidecar() {
+        let mut fx = fixture();
+        add_sidecar(&fx, "a1", fx.a1, b"[00:01.00]one");
+        let dest = TempDir::new("dest");
+        let mut cfg = config(&dest.path);
+        cfg.lyrics = false;
+        export(&mut fx.conn, &cfg, &dest.path);
+
+        assert!(listing(&dest.path).iter().all(|f| !f.ends_with(".lrc")));
+        let recorded = db::export_ledger(&fx.conn, &dest_key(&cfg)).unwrap();
+        assert_eq!(recorded.len(), 5);
+        let job = prepare_job(&fx.conn, &cfg).unwrap();
+        assert!(export_files(&job)
+            .iter()
+            .all(|f| !matches!(f.kind, FileKind::Lyrics { .. })));
+    }
+
+    #[test]
+    fn two_audio_files_sharing_an_exported_stem_write_one_sidecar() {
+        let fx = fixture();
+        add_sidecar(&fx, "a1", fx.a1, b"[00:01.00]one");
+        add_sidecar(&fx, "a2", fx.a2, b"[00:01.00]two");
+        // Both tracks land as "01 - X", differing only by extension.
+        fx.conn
+            .execute("UPDATE tracks SET raw_title = 'Same' WHERE id IN (?1, ?2)", [fx.a1, fx.a2])
+            .unwrap();
+        fx.conn
+            .execute("UPDATE album_tracks SET track_no = 1 WHERE track_id IN (?1, ?2)", [fx.a1, fx.a2])
+            .unwrap();
+        fx.conn
+            .execute("UPDATE tracks SET ext = 'mp3' WHERE id = ?1", [fx.a2])
+            .unwrap();
+        let job = prepare_job(&fx.conn, &config(Path::new("/out"))).unwrap();
+        let sidecars = export_files(&job)
+            .iter()
+            .filter(|f| matches!(f.kind, FileKind::Lyrics { .. }))
+            .count();
+        assert_eq!(sidecars, 1);
     }
 }

@@ -625,6 +625,8 @@ export interface ExportConfig {
   // Writes only the files the destination's export record shows as new or changed. A dated device
   // snapshot refuses it.
   changed_only: boolean;
+  // Copies each track's .lrc sidecar beside its exported audio; absent, the sidecars are copied.
+  lyrics?: boolean;
 }
 
 /** The stage a running export is in. Mirrors ExportPhase in dto.rs. */

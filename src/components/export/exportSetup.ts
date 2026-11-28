@@ -23,6 +23,7 @@ export interface Setup {
   shape: PlaylistShape;
   deviceInPlace: boolean;
   scope: ExportScope;
+  lyrics: boolean;
 }
 
 /** A destination that has been run: the setup it ran with, how to reach it again, and when. */
@@ -57,11 +58,17 @@ export const DEFAULT_SETUP: Setup = {
   shape: "mimic",
   deviceInPlace: false,
   scope: "all",
+  lyrics: true,
 };
 
 /** The fields that describe a destination rather than a taste; a new destination starts them at default. */
 function withDestinationDefaults(setup: Setup): Setup {
-  return { ...setup, scope: DEFAULT_SETUP.scope, deviceInPlace: DEFAULT_SETUP.deviceInPlace };
+  return {
+    ...setup,
+    scope: DEFAULT_SETUP.scope,
+    deviceInPlace: DEFAULT_SETUP.deviceInPlace,
+    lyrics: DEFAULT_SETUP.lyrics,
+  };
 }
 
 /**
@@ -105,6 +112,7 @@ function parseSetup(value: unknown, base: Setup): Setup {
     shape: v.shape === "mimic" || v.shape === "file" ? v.shape : base.shape,
     deviceInPlace: typeof v.deviceInPlace === "boolean" ? v.deviceInPlace : base.deviceInPlace,
     scope: v.scope === "all" || v.scope === "changed" ? v.scope : base.scope,
+    lyrics: typeof v.lyrics === "boolean" ? v.lyrics : base.lyrics,
   };
 }
 

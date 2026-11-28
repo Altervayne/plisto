@@ -68,6 +68,18 @@ pub fn write_sidecars(dir: &Path, jpeg: &[u8]) {
     }
 }
 
+/// Copies a lyrics sidecar to `dir/filename` byte for byte, staged to a temp file and atomically
+/// renamed. True when it landed; a failure removes the temp and is quiet, since the audio is the
+/// export and the sidecar only rides beside it.
+pub fn write_lyrics(source: &Path, dir: &Path, filename: &str) -> bool {
+    let tmp = dir.join(tmp_name(filename));
+    if fs::copy(source, &tmp).is_ok() && fs::rename(&tmp, dir.join(filename)).is_ok() {
+        return true;
+    }
+    let _ = fs::remove_file(&tmp);
+    false
+}
+
 /// Copies one source into `dir/filename`, retags the copy, embeds the cover where the format
 /// allows, and atomically renames it into place. The temp name is `.plisto-tmp-<filename>`; the
 /// final file appears only once copy, retag and embed all succeed. Returns how the embed landed.
@@ -337,6 +349,26 @@ mod tests {
         write_sidecars(&dir.path, &jpeg);
         assert!(dir.path.join("cover.jpg").exists());
         assert!(dir.path.join("folder.jpg").exists());
+    }
+
+    #[test]
+    fn a_lyrics_sidecar_copies_byte_for_byte_and_leaves_no_temp() {
+        let dir = TempDir::new();
+        let source = dir.path.join("in.lrc");
+        let bytes: &[u8] = b"\xEF\xBB\xBF[00:01.00]caf\xC3\xA9\r\n[00:02.50]two\n";
+        fs::write(&source, bytes).unwrap();
+        assert!(write_lyrics(&source, &dir.path, "01 - Song.lrc"));
+        assert_eq!(fs::read(dir.path.join("01 - Song.lrc")).unwrap(), bytes);
+        assert!(!dir.path.join(".plisto-tmp-01 - Song.lrc").exists());
+    }
+
+    #[test]
+    fn a_missing_lyrics_sidecar_writes_nothing() {
+        let dir = TempDir::new();
+        let source = dir.path.join("gone.lrc");
+        assert!(!write_lyrics(&source, &dir.path, "x.lrc"));
+        assert!(!dir.path.join("x.lrc").exists());
+        assert!(!dir.path.join(".plisto-tmp-x.lrc").exists());
     }
 
     #[test]

@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 
 // -- Local Imports --
 use super::job::ExportJob;
-use super::plan::{Bucket, ContainerKind, CoverPlan, ExportContainer, ExportTrack};
+use super::derive::lyrics_filename;
+use super::plan::{Bucket, ContainerKind, CoverPlan, ExportContainer, ExportTrack, LyricsPlan};
 use super::{container_name, track_tags};
 use crate::db::RootMove;
 use crate::dto::{ExportChangeSet, ExportConfig, ExportItem, ExportItemStatus};
@@ -27,6 +28,7 @@ const LEDGER_VERSION: u32 = 1;
 // The markers that keep one kind of hashed input from ever reading as another.
 const TRACK_FILE: &[u8] = b"track";
 const PLAYLIST_FILE: &[u8] = b"playlist";
+const LYRICS_FILE: &[u8] = b"lyrics";
 const COVER_STORE: &[u8] = b"store";
 const COVER_MEMBER: &[u8] = b"member";
 const COVER_NONE: &[u8] = b"none";
@@ -40,11 +42,13 @@ pub struct ExportFile {
     pub kind: FileKind,
 }
 
-/// Where an export file comes from: a track copy, by its container and track index in the job's plan,
-/// or a portable playlist file, by its index in the job's playlist files.
+/// Where an export file comes from: a track copy, by its container and track index in the job's plan;
+/// the `.lrc` sidecar of that same track; or a portable playlist file, by its index in the job's
+/// playlist files.
 #[derive(Debug, Clone, Copy)]
 pub enum FileKind {
     Track { container: usize, track: usize },
+    Lyrics { container: usize, track: usize },
     Playlist { index: usize },
 }
 
@@ -58,7 +62,8 @@ pub fn dest_key(config: &ExportConfig) -> String {
 }
 
 /// Every file the job writes when nothing is skipped as unchanged, in plan order then playlist
-/// order: each present track of each in-scope container, then each playlist file.
+/// order: each present track of each in-scope container followed by its sidecar when it has one, then
+/// each playlist file.
 pub fn export_files(job: &ExportJob) -> Vec<ExportFile> {
     let mut files = Vec::new();
     for (ci, (container, clayout)) in job.plan.containers.iter().zip(&job.layout).enumerate() {
@@ -79,6 +84,21 @@ pub fn export_files(job: &ExportJob) -> Vec<ExportFile> {
                     track: ti,
                 },
             });
+            if let Some(lyrics) = &track.lyrics {
+                let rel_path = clayout
+                    .rel_dir
+                    .join(lyrics_filename(&tlayout.filename))
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                files.push(ExportFile {
+                    fingerprint: lyrics_fingerprint(&rel_path, lyrics),
+                    rel_path,
+                    kind: FileKind::Lyrics {
+                        container: ci,
+                        track: ti,
+                    },
+                });
+            }
         }
     }
     for (index, playlist) in job.playlist_files.iter().enumerate() {
@@ -196,7 +216,7 @@ pub fn change_set(
     };
     for (file, _) in files.iter().zip(changed).filter(|(_, &c)| c) {
         match file.kind {
-            FileKind::Track { container, .. } => {
+            FileKind::Track { container, .. } | FileKind::Lyrics { container, .. } => {
                 let c = &job.plan.containers[container];
                 match (&c.bucket, c.kind) {
                     (Bucket::Playlist(name), _) => {
@@ -227,13 +247,13 @@ pub fn change_set(
 }
 
 /// The `(rel_path, fingerprint)` rows a finished run earns: each track its report marks exported, and
-/// each playlist file that landed. A failed or unattempted file earns none, so it reads as changed
-/// next time.
+/// each playlist file and sidecar named in `landed_paths`. A failed or unattempted file earns none, so
+/// it reads as changed next time.
 pub fn landed_rows(
     job: &ExportJob,
     files: &[ExportFile],
     items: &[ExportItem],
-    landed_playlists: &[String],
+    landed_paths: &[String],
 ) -> Vec<(String, String)> {
     // A report row names its track by container label and track id; the pair is unique, since no two
     // containers share a folder.
@@ -246,7 +266,7 @@ pub fn landed_rows(
                 let track_id = job.plan.containers[container].tracks[track].track_id;
                 by_item.insert((label, track_id), file);
             }
-            FileKind::Playlist { .. } => {
+            FileKind::Lyrics { .. } | FileKind::Playlist { .. } => {
                 by_path.insert(&file.rel_path, file);
             }
         }
@@ -256,11 +276,11 @@ pub fn landed_rows(
         .iter()
         .filter(|item| matches!(item.status, ExportItemStatus::Exported))
         .filter_map(|item| by_item.get(&(item.container.clone(), item.track_id)));
-    let playlists = landed_playlists
+    let landed = landed_paths
         .iter()
         .filter_map(|path| by_path.get(path.as_str()));
     tracks
-        .chain(playlists)
+        .chain(landed)
         .map(|file| (file.rel_path.clone(), file.fingerprint.clone()))
         .collect()
 }
@@ -310,6 +330,18 @@ fn playlist_fingerprint(rel_path: &str, content: &str) -> String {
     put_bytes(&mut h, PLAYLIST_FILE);
     put_str(&mut h, Some(rel_path));
     put_bytes(&mut h, content.as_bytes());
+    h.finalize().to_hex().to_string()
+}
+
+/// A sidecar's fingerprint: where it lands and the size and mtime of the source it copies. The audio's
+/// own fingerprint never reads it, so a changed sidecar moves only itself.
+fn lyrics_fingerprint(rel_path: &str, lyrics: &LyricsPlan) -> String {
+    let mut h = blake3::Hasher::new();
+    h.update(&LEDGER_VERSION.to_le_bytes());
+    put_bytes(&mut h, LYRICS_FILE);
+    put_str(&mut h, Some(rel_path));
+    put_int(&mut h, Some(lyrics.size));
+    put_int(&mut h, Some(lyrics.mtime));
     h.finalize().to_hex().to_string()
 }
 
@@ -415,6 +447,8 @@ mod tests {
             has_embedded: true,
             keep_own_cover: false,
             own_cover: CoverPlan::None,
+            lyrics: None,
+            copy_audio: true,
         }
     }
 
@@ -705,6 +739,24 @@ mod tests {
     }
 
     #[test]
+    fn a_sidecar_fingerprint_follows_its_path_size_and_mtime() {
+        let lyrics = LyricsPlan { size: 5, mtime: 9 };
+        let before = lyrics_fingerprint("A/01 - Song.lrc", &lyrics);
+        assert_eq!(before, lyrics_fingerprint("A/01 - Song.lrc", &lyrics));
+        assert_ne!(before, lyrics_fingerprint("A/02 - Song.lrc", &lyrics));
+        assert_ne!(before, lyrics_fingerprint("A/01 - Song.lrc", &LyricsPlan { size: 6, mtime: 9 }));
+        assert_ne!(before, lyrics_fingerprint("A/01 - Song.lrc", &LyricsPlan { size: 5, mtime: 10 }));
+    }
+
+    #[test]
+    fn a_sidecar_never_moves_its_track_fingerprint() {
+        let c = container(vec![track()]);
+        let mut with = c.clone();
+        with.tracks[0].lyrics = Some(LyricsPlan { size: 5, mtime: 9 });
+        assert_eq!(print(&with), print(&c));
+    }
+
+    #[test]
     fn a_device_key_is_distinct_from_a_folder_key() {
         let mut config = ExportConfig {
             destination: "D:\\Out".into(),
@@ -718,6 +770,7 @@ mod tests {
             device: None,
             device_in_place: false,
             changed_only: false,
+            lyrics: true,
         };
         let folder = dest_key(&config);
         assert_eq!(folder, normalize_path_key("D:\\Out"));
