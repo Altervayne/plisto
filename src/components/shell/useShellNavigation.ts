@@ -16,6 +16,7 @@ import { useRouteCollection } from "../../state/collection/store";
 import { useAppMode } from "../../state/player/store";
 import { useRestoreGeneration } from "../../state/restorePoints/store";
 import { useLyricsWorkspace } from "../../state/lyrics/workspace";
+import { guardModeChange } from "../../state/lyrics/draft";
 import {
   useLyricsTarget,
   useOpenTool,
@@ -69,7 +70,14 @@ export function useShellNavigation({
   // already has the right rows.
   const appMode = useAppMode();
   // Standalone opens on the Player over the handed file; the full app opens on the Home landing.
-  const [mode, setMode] = useState<Mode>(standalone ? "player" : "home");
+  const [mode, setModeNow] = useState<Mode>(standalone ? "player" : "home");
+  // Every change of destination goes through here, so leaving Lyrics with unsaved lyrics asks first.
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const setMode = useCallback<Dispatch<SetStateAction<Mode>>>((next) => {
+    const to = typeof next === "function" ? next(modeRef.current) : next;
+    guardModeChange(modeRef.current, to, () => setModeNow(to));
+  }, []);
   // A plugin page is open only while its plugin is still drawn in the rail.
   const pluginZone = usePluginZone();
   const pluginId = pluginIdOf(mode);
@@ -80,7 +88,7 @@ export function useShellNavigation({
       setPluginRoute(route);
       setMode(pluginMode(id));
     },
-    [setPluginRoute],
+    [setPluginRoute, setMode],
   );
   const routeCollection = useRouteCollection();
   const [openPlaylistId, setOpenPlaylistId] = useState<number | null>(null);
@@ -108,10 +116,12 @@ export function useShellNavigation({
         setMode(target);
         return;
       }
-      routeCollection(target);
-      setMode("collection");
+      guardModeChange(modeRef.current, "collection", () => {
+        routeCollection(target);
+        setModeNow("collection");
+      });
     },
-    [routeCollection],
+    [routeCollection, setMode],
   );
 
   // Routes the Player's "playing from" link back into the library: a container opens its full pane, a flat

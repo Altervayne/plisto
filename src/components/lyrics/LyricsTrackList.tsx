@@ -30,8 +30,9 @@ export interface ListEmpty {
 
 /**
  * The workspace's track list: a virtualized listbox. The selection follows the arrow keys, Home, End and
- * the page keys while the list holds focus, and a click selects. The selected row is kept on screen.
- * `focusSeq` grows when a door lands on a track, which hands focus to the list so the keys work at once.
+ * the page keys while the list holds focus, and a click selects; `onSelect` says which did it. The
+ * selected row is kept on screen. `focusSeq` grows when a door lands on a track, which hands focus to the
+ * list so the keys work at once.
  */
 export function LyricsTrackList({
   rows,
@@ -48,7 +49,7 @@ export function LyricsTrackList({
   preIndex: boolean;
   empty: ListEmpty;
   focusSeq: number;
-  onSelect: (id: number) => void;
+  onSelect: (id: number, via: "pointer" | "key") => void;
 }) {
   const t = useT();
   const listId = useId();
@@ -105,7 +106,7 @@ export function LyricsTrackList({
         return;
     }
     event.preventDefault();
-    onSelect(rows[Math.min(Math.max(to, 0), rows.length - 1)].id);
+    onSelect(rows[Math.min(Math.max(to, 0), rows.length - 1)].id, "key");
   };
 
   return (
@@ -137,7 +138,7 @@ export function LyricsTrackList({
                 selected={entry.id === selectedId}
                 dimmed={entry.id === dimmedId}
                 style={{ transform: `translateY(${item.start}px)` }}
-                onSelect={onSelect}
+                onSelect={(id) => onSelect(id, "pointer")}
               />
             );
           })}

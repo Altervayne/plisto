@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 // -- Component Imports --
 import { LyricsChips } from "./LyricsChips";
@@ -19,6 +19,7 @@ import {
   useLyricsSelectedId,
   useLyricsWorkspace,
 } from "../../state/lyrics/workspace";
+import { selectGuarded } from "../../state/lyrics/draft";
 import {
   chipCounts,
   isPreIndex,
@@ -78,7 +79,13 @@ export function LyricsWorkspace() {
   const selectedId = useLyricsSelectedId();
   const heldId = useLyricsHeldId();
   const landSeq = useLyricsLandSeq();
-  const { setQuery, toggleFilter, select } = useLyricsWorkspace.getState();
+  const { setQuery, toggleFilter } = useLyricsWorkspace.getState();
+  // Grows when a selection should put the caret in the lyrics: a row click or a door, not the arrow keys,
+  // which keep focus in the list so they can go on stepping.
+  const [focusAsk, setFocusAsk] = useState(0);
+  useEffect(() => {
+    if (landSeq > 0) setFocusAsk((n) => n + 1);
+  }, [landSeq]);
 
   const entries = useMemo(() => buildLyricsEntries(tracks, albumIndex), [tracks, albumIndex]);
   const byId = useMemo(() => new Map(entries.map((e) => [e.id, e] as const)), [entries]);
@@ -116,9 +123,13 @@ export function LyricsWorkspace() {
   const heldOut =
     heldId != null && activeFilter != null && byId.get(heldId)?.kind !== activeFilter;
 
+  // Moving off a track with unsaved lyrics asks first.
   const onStep = (step: -1 | 1) => {
     const id = step < 0 ? previousId : nextId;
-    if (id != null) select(id);
+    if (id != null) selectGuarded(id);
+  };
+  const onSelect = (id: number, via: "pointer" | "key") => {
+    selectGuarded(id, via === "pointer" ? () => setFocusAsk((n) => n + 1) : undefined);
   };
 
   return (
@@ -138,7 +149,7 @@ export function LyricsWorkspace() {
           preIndex={preIndex}
           empty={emptyFor(tokens.length > 0 ? query.trim() : null, activeFilter, t)}
           focusSeq={landSeq}
-          onSelect={select}
+          onSelect={onSelect}
         />
       </div>
       <LyricsPane
@@ -147,6 +158,7 @@ export function LyricsWorkspace() {
         canPrevious={previousId != null && previousId !== selectedId}
         canNext={nextId != null && nextId !== selectedId}
         onStep={onStep}
+        focusAsk={focusAsk}
       />
     </div>
   );

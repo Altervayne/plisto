@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Cover } from "../common/Cover/Cover";
 import { IconButton } from "../common/IconButton";
 import { Tooltip } from "../common/Tooltip";
+import { LyricsEditor } from "./editor/LyricsEditor";
 
 // -- Hook Imports --
 import { useTrackThumb } from "../covers/useTrackThumb";
@@ -24,6 +25,8 @@ interface PaneProps {
   canPrevious: boolean;
   canNext: boolean;
   onStep: (step: -1 | 1) => void;
+  /** Grows when a selection should put the caret in the lyrics text. */
+  focusAsk: number;
 }
 
 /** The selected track's header: cover, names, its place in the list and the Previous and Next steps. */
@@ -63,7 +66,7 @@ function PaneHead({ entry, position, canPrevious, canNext, onStep }: PaneProps &
 
 /**
  * The workspace's right pane. With no track it invites a pick; with one it shows the track's header, its
- * place in the list and the Previous and Next steps, over the editor's place.
+ * place in the list and the Previous and Next steps, over the lyrics editor.
  */
 export function LyricsPane(props: PaneProps) {
   const t = useT();
@@ -80,9 +83,7 @@ export function LyricsPane(props: PaneProps) {
   return (
     <div className={styles.pane}>
       <PaneHead {...props} entry={props.entry} />
-      <div className={styles.center}>
-        <p className={styles.line}>{t((d) => d.lyricsWorkspace.editorPending)}</p>
-      </div>
+      <LyricsEditor entry={props.entry} focusAsk={props.focusAsk} />
     </div>
   );
 }

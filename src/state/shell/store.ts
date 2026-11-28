@@ -12,6 +12,7 @@ import { create } from "zustand";
 import { ALL_GONE } from "../gone/goneGroups";
 import { usePluginsStore } from "../plugins/store";
 import { useLyricsWorkspace } from "../lyrics/workspace";
+import { useLyricsDraft } from "../lyrics/draft";
 
 // -- Utils Imports --
 import { listingOf } from "../../components/shell/navVisibility";
@@ -133,12 +134,13 @@ const useShellStore = create<ShellStore>((set, get) => ({
   },
   lyricsTarget: null,
   // The workspace takes the request here, when it is made, so landing never depends on how often the
-  // destination mounts.
-  openLyrics: (trackId) => {
-    const target = { trackId, seq: (get().lyricsTarget?.seq ?? 0) + 1 };
-    set({ lyricsTarget: target });
-    useLyricsWorkspace.getState().arrive(target);
-  },
+  // destination mounts. A door asks first when the lyrics on show have unsaved edits.
+  openLyrics: (trackId) =>
+    useLyricsDraft.getState().requestExit(() => {
+      const target = { trackId, seq: (get().lyricsTarget?.seq ?? 0) + 1 };
+      set({ lyricsTarget: target });
+      useLyricsWorkspace.getState().arrive(target);
+    }),
   duplicatesOpen: false,
   openDuplicates: () => set({ duplicatesOpen: true }),
   closeDuplicates: () => set({ duplicatesOpen: false }),

@@ -1,0 +1,116 @@
+/* The lyrics as text: one borderless field per line, reading as the body copy it is. */
+.body {
+  padding: 6px 4px 30px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--ink);
+}
+
+.row {
+  display: block;
+}
+
+/* A synced draft: each line's stamp in a fixed gutter on its left. */
+.synced {
+  line-height: 1.6;
+}
+
+.synced .row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 1px 0;
+}
+
+.gutter {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* A line with text and no stamp yet. */
+.untimed {
+  color: var(--warn-text);
+}
+
+/* A one-row field that grows with its wrapped text; the script sets its height. */
+.text {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  caret-color: var(--accent);
+  outline: none;
+  overflow: hidden;
+  resize: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Whole rows picked: they read as one selection, and the caret hides while it stands for them. */
+.picked .text,
+.picked .text:focus {
+  background: var(--accent-weak);
+}
+
+.ranged .text {
+  caret-color: transparent;
+}
+
+.text::placeholder {
+  color: var(--ink-3);
+}
+
+/* The line being edited sits on a soft veil, the body's focus mark. */
+.text:focus {
+  background: var(--veil);
+}
+
+/* An empty timed line: an instrumental gap. */
+.gap::placeholder {
+  font-size: 13px;
+  font-style: italic;
+}
+
+.seed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 6px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.textLink {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.textLink:hover {
+  text-decoration: underline;
+}
+
+.textLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}

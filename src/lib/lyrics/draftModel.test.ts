@@ -1,0 +1,297 @@
+// -- Test Imports --
+import { describe, expect, it } from "vitest";
+
+// -- Unit Imports --
+import {
+  deleteRows,
+  draftOf,
+  editText,
+  isDirty,
+  isSynced,
+  joinUp,
+  newDoc,
+  pasteText,
+  redo,
+  replaceRows,
+  rowLines,
+  seedLines,
+  splitRow,
+  stampLabel,
+  toDoc,
+  undo,
+  unstampedCount,
+} from "./draftModel";
+
+// -- Type Imports --
+import type { DraftModel } from "./draftModel";
+import type { LyricsDoc, LyricsLine } from "../../types";
+
+/** A lyric line as the parser hands it: its raw text, unedited. */
+function lyric(text: string, stamps: number[] = [], raw?: string): LyricsLine {
+  const prefix = stamps.map((ms) => `[${stampLabel(ms)}]`).join("");
+  return { raw: raw ?? `${prefix}${text}`, stamps, words: [], text, tag: null, edited: false, ending: null };
+}
+
+function tagLine(key: string, value: string): LyricsLine {
+  return { raw: `[${key}:${value}]`, stamps: [], words: [], text: "", tag: { key, value }, edited: false, ending: null };
+}
+
+function doc(lines: LyricsLine[]): LyricsDoc {
+  return { ...newDoc(), lines, kind: "synced" };
+}
+
+// A synced file: a title tag, three timed lines (one with the raw form `[0:12.4]`), and a gap.
+const SYNCED = () =>
+  doc([
+    tagLine("ti", "Paper Lanterns"),
+    lyric("Paper lanterns on the water", [12400], "[0:12.4]Paper lanterns on the water"),
+    lyric("drifting where the harbour bends", [17850]),
+    lyric("evry light a little letter", [23100]),
+    lyric("", [34200]),
+    lyric("Hold the string", [40050]),
+  ]);
+
+const texts = (m: DraftModel) => rowLines(m).map((l) => l.text);
+const stamps = (m: DraftModel) => rowLines(m).map((l) => l.stamps);
+
+describe("an untouched draft", () => {
+  it("hands back every line as it was read, none flagged edited", () => {
+    const base = SYNCED();
+    const out = toDoc(draftOf(base));
+    expect(out.lines).toEqual(base.lines);
+    expect(out.lines.every((l, i) => l === base.lines[i] && !l.edited)).toBe(true);
+    expect(isDirty(draftOf(base))).toBe(false);
+  });
+
+  it("is clean again when a line is typed back to what it was", () => {
+    let m = draftOf(SYNCED());
+    m = editText(m, 0, "Paper lanterns on the", 21);
+    m = editText(m, 0, "Paper lanterns on the water", 27);
+    expect(isDirty(m)).toBe(false);
+    expect(toDoc(m).lines[1].raw).toBe("[0:12.4]Paper lanterns on the water");
+  });
+
+  it("only shows lyric lines as rows; the tag line rides along", () => {
+    const m = draftOf(SYNCED());
+    expect(texts(m)[0]).toBe("Paper lanterns on the water");
+    expect(toDoc(editText(m, 0, "x", 1)).lines[0].tag).toEqual({ key: "ti", value: "Paper Lanterns" });
+  });
+});
+
+describe("an edit inside a line", () => {
+  it("keeps its stamp and flags only that line", () => {
+    const m = editText(draftOf(SYNCED()), 2, "every light a little letter", 2);
+    expect(stamps(m)[2]).toEqual([23100]);
+    const lines = toDoc(m).lines;
+    expect(lines.filter((l) => l.edited)).toHaveLength(1);
+    expect(lines[3]).toMatchObject({ text: "every light a little letter", edited: true, stamps: [23100] });
+  });
+
+  it("drops the word stamps that no longer match the text", () => {
+    const words = { ...lyric("one two", [1000]), words: [{ time_ms: 1000, text: "one " }, { time_ms: 1500, text: "two" }] };
+    const m = editText(draftOf(doc([words])), 0, "one three", 9);
+    expect(rowLines(m)[0].words).toEqual([]);
+    expect(rowLines(m)[0].stamps).toEqual([1000]);
+  });
+});
+
+describe("a split", () => {
+  it("keeps the stamp on the first part; the new line has none", () => {
+    const m = splitRow(draftOf(SYNCED()), 1, 8);
+    expect(texts(m).slice(1, 3)).toEqual(["drifting", " where the harbour bends"]);
+    expect(stamps(m).slice(1, 3)).toEqual([[17850], []]);
+    expect(rowLines(m)[2]).toMatchObject({ edited: true, ending: null, tag: null });
+    expect(m.caret).toEqual({ row: 2, at: 0 });
+  });
+
+  it("replaces a selection first", () => {
+    const m = splitRow(draftOf(SYNCED()), 4, 4, 9);
+    expect(texts(m).slice(4, 6)).toEqual(["Hold", "string"]);
+  });
+});
+
+describe("a join", () => {
+  it("keeps the first line's stamp; the second's goes with it", () => {
+    const m = joinUp(draftOf(SYNCED()), 2);
+    expect(texts(m)[1]).toBe("drifting where the harbour bendsevry light a little letter");
+    expect(stamps(m)[1]).toEqual([17850]);
+    expect(stamps(m).flat()).not.toContain(23100);
+    expect(m.caret).toEqual({ row: 1, at: "drifting where the harbour bends".length });
+  });
+
+  it("deletes an empty upper line instead, so the line below keeps its own time", () => {
+    // Backspace at the start of "Hold the string" with the gap above it.
+    const m = joinUp(draftOf(SYNCED()), 4);
+    expect(texts(m)).not.toContain("");
+    expect(rowLines(m)[3]).toMatchObject({ text: "Hold the string", stamps: [40050], edited: false });
+    expect(stamps(m).flat()).not.toContain(34200);
+  });
+});
+
+describe("a deleted line", () => {
+  it("drops its stamp: emptied, then joined away", () => {
+    let m = editText(draftOf(SYNCED()), 2, "", 0);
+    m = joinUp(m, 2);
+    expect(texts(m)).not.toContain("evry light a little letter");
+    expect(stamps(m).flat()).not.toContain(23100);
+    expect(stamps(m)[1]).toEqual([17850]);
+  });
+});
+
+describe("a paste of several lines", () => {
+  it("joins the first to the text before, keeps the row's stamp, and adds the rest unstamped", () => {
+    const m = pasteText(draftOf(SYNCED()), 4, 5, 15, "the line\nand the kite\nhigh");
+    expect(texts(m).slice(4)).toEqual(["Hold the line", "and the kite", "high"]);
+    expect(stamps(m).slice(4)).toEqual([[40050], [], []]);
+  });
+
+  it("types one line inline", () => {
+    const m = pasteText(draftOf(SYNCED()), 4, 15, 15, " tight");
+    expect(texts(m)[4]).toBe("Hold the string tight");
+  });
+});
+
+describe("undo", () => {
+  it("brings back a deleted line with its text and stamp", () => {
+    const start = draftOf(SYNCED());
+    const joined = joinUp(start, 2);
+    const back = undo(joined);
+    expect(texts(back)).toEqual(texts(start));
+    expect(stamps(back)).toEqual(stamps(start));
+    expect(isDirty(back)).toBe(false);
+    expect(back.caret).toEqual({ row: 2, at: 0 });
+  });
+
+  it("undoes a split, and redo splits again", () => {
+    const start = draftOf(SYNCED());
+    const split = splitRow(start, 0, 5);
+    expect(texts(undo(split))).toEqual(texts(start));
+    expect(texts(redo(undo(split)))).toEqual(texts(split));
+  });
+
+  it("takes a run of typing in one row back as one step", () => {
+    let m = draftOf(SYNCED());
+    m = editText(m, 0, "Paper lanterns on the water!", 28);
+    m = editText(m, 0, "Paper lanterns on the water!!", 29);
+    m = editText(m, 1, "drifting", 8);
+    expect(m.past).toHaveLength(2);
+    expect(texts(undo(undo(m)))).toEqual(texts(draftOf(SYNCED())));
+  });
+
+  it("does nothing with nothing to undo", () => {
+    const m = draftOf(SYNCED());
+    expect(undo(m)).toBe(m);
+  });
+});
+
+describe("an empty file", () => {
+  it("takes typing into its first row as a new line", () => {
+    const m = editText(draftOf(newDoc()), 0, "Harbour lights", 14);
+    expect(toDoc(m).lines).toEqual([
+      { raw: "Harbour lights", stamps: [], words: [], text: "Harbour lights", tag: null, edited: true, ending: null },
+    ]);
+  });
+
+  it("is seeded from the tags' lines as new lines, stamps kept", () => {
+    const m = seedLines(draftOf(newDoc()), doc([lyric("one", [1000]), lyric("two")]));
+    expect(texts(m)).toEqual(["one", "two"]);
+    expect(stamps(m)).toEqual([[1000], []]);
+    expect(rowLines(m).every((l) => l.edited)).toBe(true);
+    expect(isDirty(m)).toBe(true);
+    expect(isDirty(undo(m))).toBe(false);
+  });
+});
+
+describe("the unstamped lines of a synced draft", () => {
+  it("counts lines with text and no stamp, not blank lines", () => {
+    let m = splitRow(draftOf(SYNCED()), 0, 5);
+    m = splitRow(m, 0, 5);
+    expect(isSynced(m)).toBe(true);
+    expect(unstampedCount(m)).toBe(1);
+  });
+
+  it("is zero for plain lyrics", () => {
+    expect(unstampedCount(draftOf(doc([lyric("a"), lyric("b")])))).toBe(0);
+  });
+});
+
+describe("the gutter label", () => {
+  it("rounds to the hundredth and widens past 99 minutes", () => {
+    expect(stampLabel(23105)).toBe("00:23.11");
+    expect(stampLabel(-50)).toBe("00:00.00");
+    expect(stampLabel(6_000_000)).toBe("100:00.00");
+  });
+});
+
+describe("pasted LRC text", () => {
+  it("never stays literal on a stamped row: at its start the pasted stamps replace the row's", () => {
+    const m = pasteText(draftOf(SYNCED()), 4, 0, 15, "[00:20.00]X");
+    expect(rowLines(m)[4]).toMatchObject({ text: "X", stamps: [20000] });
+    expect(texts(m).join("")).not.toContain("[");
+  });
+
+  it("drops pasted stamps inside a line; the row keeps its own", () => {
+    const m = pasteText(draftOf(SYNCED()), 4, 4, 4, "[00:20.00] tight");
+    expect(rowLines(m)[4]).toMatchObject({ text: "Hold tight the string", stamps: [40050] });
+  });
+
+  it("reads stamps on every pasted line, drops tag lines, and keeps a section heading", () => {
+    const m = pasteText(draftOf(newDoc()), 0, 0, 0, "[ti:Song]\n[00:01.5]one\n[Chorus]\n[00:02:10][00:09.123]two");
+    expect(texts(m)).toEqual(["one", "[Chorus]", "two"]);
+    expect(stamps(m)).toEqual([[1500], [], [2100, 9123]]);
+  });
+
+  it("moves pasted stamps by the pasted offset, so they show at the same time under the draft's", () => {
+    const m = pasteText(draftOf(newDoc()), 0, 0, 0, "[offset:+500]\n[00:10.00]one");
+    expect(stamps(m)).toEqual([[9500]]);
+  });
+});
+
+describe("seeding from the tags", () => {
+  it("keeps the tags' offset and word stamps", () => {
+    const words = {
+      ...lyric("one two", [1000]),
+      words: [
+        { time_ms: 1000, text: "one " },
+        { time_ms: 1500, text: "two" },
+      ],
+    };
+    const m = seedLines(draftOf(newDoc()), { ...doc([words]), offset_ms: 300 });
+    expect(m.offsetMs).toBe(300);
+    expect(toDoc(m).offset_ms).toBe(300);
+    expect(rowLines(m)[0].words).toEqual(words.words);
+    expect(undo(m).offsetMs).toBe(0);
+  });
+});
+
+describe("a range of rows", () => {
+  it("is deleted with its stamps in one step, the tag line kept", () => {
+    const m = deleteRows(draftOf(SYNCED()), 1, 3);
+    expect(texts(m)).toEqual(["Paper lanterns on the water", "Hold the string"]);
+    expect(stamps(m)).toEqual([[12400], [40050]]);
+    expect(toDoc(m).lines[0].tag).toEqual({ key: "ti", value: "Paper Lanterns" });
+    expect(m.past).toHaveLength(1);
+    expect(texts(undo(m))).toEqual(texts(draftOf(SYNCED())));
+  });
+
+  it("is replaced by typed text as one new untimed line; rows outside keep their stamps", () => {
+    const m = replaceRows(draftOf(SYNCED()), 2, 1, "x");
+    expect(texts(m)).toEqual(["Paper lanterns on the water", "x", "", "Hold the string"]);
+    expect(stamps(m)).toEqual([[12400], [], [34200], [40050]]);
+    expect(m.caret).toEqual({ row: 1, at: 1 });
+  });
+
+  it("covering every row is replaced by a paste, the file's tags kept", () => {
+    const m = replaceRows(draftOf(SYNCED()), 0, 4, "a\nb");
+    expect(texts(m)).toEqual(["a", "b"]);
+    expect(stamps(m)).toEqual([[], []]);
+    expect(toDoc(m).lines[0].tag?.key).toBe("ti");
+  });
+
+  it("cleared entirely leaves an empty plain draft with no gap stamps", () => {
+    const m = deleteRows(draftOf(SYNCED()), 0, 4);
+    expect(rowLines(m)).toEqual([]);
+    expect(isSynced(m)).toBe(false);
+    expect(toDoc(m).lines.every((l) => l.tag != null)).toBe(true);
+  });
+});
