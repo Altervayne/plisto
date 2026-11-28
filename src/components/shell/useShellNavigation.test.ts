@@ -44,7 +44,7 @@ vi.mock("../../state/shell/store", () => ({
   useSetPluginRoute: () => () => {},
   useSettingsRequest: () => 0,
 }));
-vi.mock("../../lib/ipc", () => ({}));
+vi.mock("../../lib/ipc", () => ({ setUnsavedLyrics: () => Promise.resolve() }));
 vi.mock("../../state/player/appLibraryHold", () => ({
   appLibraryHold: { enter: () => {}, leave: h.leave, captured: () => null },
 }));

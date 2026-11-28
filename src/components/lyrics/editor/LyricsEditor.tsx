@@ -24,7 +24,8 @@ import { useTimingSession } from "./useTimingSession";
 import { useSetLyricsFiles } from "../../../state/preferences/store";
 import { useOfflineRoots, useRoots, useTrack } from "../../../state/store";
 import {
-  hiddenSidecar,
+  convertibleOf,
+  sidecarDocOf,
   tagsDocOf,
   useDraftBusy,
   useDraftDirty,
@@ -122,21 +123,19 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
   const revealPath = path ? sidecarPathOf(path) : null;
   const name = sidecarFile ?? (revealPath ? baseName(revealPath) : `${entry.title}.lrc`);
   const exists = view?.sidecar_hash != null;
-  const sidecarDoc = view?.source?.kind === "sidecar" ? view.doc : null;
+  const sidecarDoc = sidecarDocOf(view);
   const legacy = sidecarDoc != null && sidecarDoc.encoding.toLowerCase() !== "utf-8";
   const malformed = sidecarDoc?.malformed ?? false;
   const folder = track ? (rootOfPath(track.source_path, roots)?.path ?? null) : null;
   const reach = track ? (reachBlock(track, roots, offlineRootIds)?.kind ?? null) : null;
-  const hidden = hiddenSidecar(view);
   const tags = tagsDocOf(view);
   const seed = tags
     ? { lines: tags.lines.filter((l) => l.tag == null).length, synced: tags.kind !== "plain" }
     : null;
   const editable = view?.editable ?? false;
-  // A legacy or re-picked encoding can be saved unchanged, which converts the file to UTF-8.
-  const convertible = sidecarDoc != null && (legacy || sidecarDoc.encoding_origin === "forced");
+  const convertible = convertibleOf(view);
   const canSave =
-    phase === "ready" && !busy && editable && !needsReload && !hidden && reach == null && (dirty || convertible);
+    phase === "ready" && !busy && editable && !needsReload && reach == null && (dirty || convertible);
 
   const requestSave = () => {
     if (!canSave) return;
@@ -216,7 +215,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         synced={isSynced(model)}
         readOnly={busy || !editable || needsReload}
         focusSeq={bodyFocus}
-        seed={hidden ? null : seed}
+        seed={seed}
         onSeed={draft.startFromTags}
         onPatch={draft.patch}
       />
@@ -264,7 +263,6 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         encoding={sidecarDoc && (legacy || malformed) ? encodingName(sidecarDoc.encoding) : null}
         malformed={malformed}
         reach={reach === "offline" || reach === "missing" ? reach : null}
-        hidden={hidden}
         needsReload={needsReload}
         shared={view?.shared_stem ?? false}
         unstamped={model ? unstampedCount(model) : 0}

@@ -280,8 +280,8 @@ export function replaceRows(model: DraftModel, from: number, to: number, text: s
 }
 
 /**
- * Replaces every row with the lyric lines of `doc`, as added lines keeping their stamps and word stamps,
- * and takes its offset: a new file started from the tags' lyrics shows at the same times.
+ * Replaces every row with the lyric lines of `doc`, as added lines keeping their stamps and word stamps.
+ * A timed seed takes its offset, so it shows at the same times; an untimed one keeps the draft's.
  */
 export function seedLines(model: DraftModel, doc: LyricsDoc): DraftModel {
   const tags = model.entries.filter((e) => e.line.tag != null);
@@ -291,7 +291,9 @@ export function seedLines(model: DraftModel, doc: LyricsDoc): DraftModel {
       line: { ...addedLine(l.text, [...l.stamps]), words: l.words.map((w) => ({ ...w })) },
       origin: null,
     }));
-  return commit(model, [...tags, ...seeded], { row: 0, at: 0 }, { row: 0, at: 0 }, doc.offset_ms);
+  const timed = seeded.some((e) => e.line.stamps.length > 0);
+  const offsetMs = timed ? doc.offset_ms : model.offsetMs;
+  return commit(model, [...tags, ...seeded], { row: 0, at: 0 }, { row: 0, at: 0 }, offsetMs);
 }
 
 // A line moved in time takes its word stamps with it, so they stay on their words.

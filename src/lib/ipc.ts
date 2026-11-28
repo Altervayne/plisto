@@ -423,6 +423,11 @@ export function confirmQuit(): Promise<void> {
   return invoke("confirm_quit");
 }
 
+/** Tells the quit guard whether the lyrics editor holds unsaved edits, so a quit asks first. */
+export function setUnsavedLyrics(dirty: boolean): Promise<void> {
+  return invoke("set_unsaved_lyrics", { dirty });
+}
+
 /** Summons or dismisses the pop-out now-playing widget, from the mini-player or the tray block. */
 export function toggleNowPlayingWidget(): Promise<void> {
   return invoke("toggle_now_playing_widget");

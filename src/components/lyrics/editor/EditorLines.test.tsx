@@ -14,7 +14,6 @@ const render = (
     encoding?: string;
     malformed?: boolean;
     reach?: "offline" | "missing";
-    hidden?: boolean;
     needsReload?: boolean;
     shared?: boolean;
     unstamped?: number;
@@ -30,7 +29,6 @@ const render = (
       encoding={extra.encoding ?? null}
       malformed={extra.malformed ?? false}
       reach={extra.reach ?? null}
-      hidden={extra.hidden ?? false}
       needsReload={extra.needsReload ?? false}
       shared={extra.shared ?? false}
       unstamped={extra.unstamped ?? 0}
@@ -76,8 +74,7 @@ describe("the state lines", () => {
     expect(render(null, { reach: "missing" })).toContain("The music file is gone");
   });
 
-  it("say why Save is off for a lyrics file the draft cannot hold, or after a failed read back", () => {
-    expect(render(null, { hidden: true })).toContain("Harbour Lights.lrc holds no lyrics Plisto can read");
+  it("say why Save is off after a failed read back", () => {
     expect(render(null, { needsReload: true })).toContain("Reload");
   });
 

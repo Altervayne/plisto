@@ -13,7 +13,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use tauri::{AppHandle, Manager};
 
 // -- Local Imports --
-use crate::dto::{LyricsSourceInfo, LyricsView};
+use crate::dto::{LyricsSourceInfo, LyricsSourceKind, LyricsView};
 use crate::lyrics::cache::{Key, LyricsCache};
 use crate::lyrics::source::{read_sources, shares_stem, Sources};
 use crate::paths::relative_under;
@@ -166,6 +166,9 @@ fn load(
 fn view_of(loaded: &Loaded, source: Option<usize>) -> LyricsView {
     let found = &loaded.sources.found;
     let at = source.filter(|&i| i < found.len()).unwrap_or(0);
+    let shows_sidecar = found
+        .get(at)
+        .is_some_and(|f| f.info.kind == LyricsSourceKind::Sidecar);
     LyricsView {
         doc: found.get(at).map(|f| f.doc.clone()),
         source: found.get(at).map(|f| f.info.clone()),
@@ -178,6 +181,11 @@ fn view_of(loaded: &Loaded, source: Option<usize>) -> LyricsView {
             .collect(),
         shared_stem: loaded.shared_stem,
         editable: loaded.editable,
+        sidecar_doc: if shows_sidecar {
+            None
+        } else {
+            loaded.sources.sidecar_doc.clone()
+        },
         sidecar_hash: loaded.sources.sidecar_hash.clone(),
     }
 }

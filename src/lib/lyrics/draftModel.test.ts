@@ -262,6 +262,11 @@ describe("seeding from the tags", () => {
     expect(rowLines(m)[0].words).toEqual(words.words);
     expect(undo(m).offsetMs).toBe(0);
   });
+
+  it("keeps the file's offset when the tags' lines are untimed", () => {
+    const m = seedLines(draftOf({ ...newDoc(), offset_ms: 120 }), { ...doc([lyric("one")]), kind: "plain" });
+    expect(m.offsetMs).toBe(120);
+  });
 });
 
 describe("a range of rows", () => {

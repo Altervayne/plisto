@@ -68,6 +68,8 @@ pub struct AppState {
     pub file_write_cancel: Arc<AtomicBool>,
     /// Raised by a user taker of the scan lock, so a file-write holder lets go between files.
     pub file_write_yield: AtomicBool,
+    /// Set by the front end while the lyrics editor holds unsaved edits, so a quit asks first.
+    pub unsaved_lyrics: AtomicBool,
     /// What recovery settled since the front end last asked: the boot run and every scan-time run
     /// merged, taken and cleared by `take_file_write_recovery`.
     pub write_recovery: Mutex<Option<WriteRecovery>>,
@@ -158,6 +160,7 @@ impl AppState {
             file_write_running: AtomicBool::new(false),
             file_write_cancel: Arc::new(AtomicBool::new(false)),
             file_write_yield: AtomicBool::new(false),
+            unsaved_lyrics: AtomicBool::new(false),
             write_recovery: Mutex::new(None),
             write_reported: Mutex::new(HashSet::new()),
             export_status: Arc::new(Mutex::new(ExportStatus {

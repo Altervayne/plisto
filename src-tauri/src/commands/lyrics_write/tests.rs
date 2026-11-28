@@ -584,3 +584,21 @@ fn a_shift_of_a_latin_1_file_writes_utf_8_reports_it_and_its_undo_restores_the_b
     lib.undo(&done.undo_handle).unwrap();
     assert_eq!(fs::read(lib.l.path()).unwrap(), prior);
 }
+
+#[test]
+fn a_save_over_a_tags_only_file_keeps_its_tag_lines_byte_for_byte() {
+    const TAGS: &[u8] = b"[ti:Song]\r\n[offset:+120]\r\n";
+    let lib = Lib::new("cmd_lrc_tags_only", Some(TAGS));
+    let read = lib.edited();
+    assert_eq!(read.doc.kind, crate::lyrics::model::LyricsKind::None);
+
+    lib.save(lib.l.f.track_id, &read).unwrap();
+
+    let written = fs::read(lib.l.path()).unwrap();
+    assert!(
+        written.starts_with(TAGS),
+        "{}",
+        String::from_utf8_lossy(&written)
+    );
+    assert!(String::from_utf8_lossy(&written).contains("Added"));
+}

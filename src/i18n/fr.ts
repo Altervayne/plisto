@@ -1192,8 +1192,10 @@ export const fr: Dict = {
       one: "{subject} est encore en cours. Quitter Plisto l'annule.",
       other: "{subject} sont encore en cours. Quitter Plisto les annule.",
     },
+    unsavedLyrics: "Vos modifications de paroles ne sont pas enregistrées. Quitter Plisto les abandonne.",
     quitAnyway: "Quitter quand même",
     keepRunning: "Continuer",
+    keepEditing: "Continuer l'édition",
   },
 
   player: {
@@ -1655,9 +1657,6 @@ export const fr: Dict = {
     malformedConfirmText:
       "Certains caractères de {name} n'ont pas pu être lus en {encoding}. L'enregistrement les écrit comme caractères de remplacement, y compris sur les lignes non modifiées.",
     saveAnyway: "Enregistrer quand même",
-    hiddenTitle: "{name} ne contient pas de paroles lisibles par Plisto",
-    hiddenText:
-      "L'enregistrement le remplacerait : il est désactivé pour cette piste. Modifiez-le dans un éditeur de texte, ou déplacez-le.",
     rereadTitle: "Plisto n'a pas pu relire le fichier de paroles",
     rereadText: "Rechargez avant de reprendre l'édition, pour que le prochain enregistrement parte du contenu du disque.",
     offlineReadTitle: "Le répertoire est hors ligne",

@@ -110,6 +110,15 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .on_page_load(|webview, payload| {
+            if webview.label() == "main"
+                && matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
+            {
+                if let Some(state) = webview.try_state::<AppState>() {
+                    commands::window::main_page_loading(state.inner());
+                }
+            }
+        })
         .on_window_event(|window, event| match event {
             // The main window's close (the X, native or the custom titlebar's JS close()) follows the
             // close-behavior pref: hide to tray and keep running behind the icon, or quit. Minimize is
@@ -351,6 +360,7 @@ pub fn run() {
                 file_write_running: AtomicBool::new(false),
                 file_write_cancel: Arc::new(AtomicBool::new(false)),
                 file_write_yield: AtomicBool::new(false),
+                unsaved_lyrics: AtomicBool::new(false),
                 write_recovery: Mutex::new(None),
                 write_reported: Mutex::new(std::collections::HashSet::new()),
                 export_status: Arc::new(Mutex::new(ExportStatus {
@@ -601,6 +611,7 @@ pub fn run() {
             commands::window::show_main_window,
             commands::window::quit_app,
             commands::window::confirm_quit,
+            commands::window::set_unsaved_lyrics,
             commands::window::toggle_now_playing_widget,
             commands::window::hide_now_playing_widget,
             commands::window::settle_now_playing_widget,

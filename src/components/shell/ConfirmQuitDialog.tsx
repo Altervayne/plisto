@@ -39,9 +39,34 @@ export function jobName(key: string, t: Translate): string {
 }
 
 /**
+ * The quit prompt for the backend's keys: the running jobs in one sentence, then unsaved lyrics edits
+ * (`lyrics`), which are not a job, in their own.
+ */
+export function quitPrompt(keys: string[], t: Translate): string {
+  const jobs = keys.filter((key) => key !== "lyrics");
+  const parts: string[] = [];
+  if (jobs.length > 0) {
+    const subject = joinJobSubjects(
+      jobs.map((key) => jobName(key, t)),
+      t((d: Dict) => d.quitGuard.and),
+    );
+    parts.push(t((d: Dict) => d.quitGuard.running, { n: jobs.length, subject }));
+  }
+  if (keys.includes("lyrics")) parts.push(t((d: Dict) => d.quitGuard.unsavedLyrics));
+  return parts.join(" ");
+}
+
+/** The stay button: "Keep editing" when only unsaved lyrics hold the quit, else "Keep running". */
+export function stayLabel(keys: string[], t: Translate): string {
+  const lyricsOnly = keys.length > 0 && keys.every((key) => key === "lyrics");
+  return lyricsOnly ? t((d: Dict) => d.quitGuard.keepEditing) : t((d: Dict) => d.quitGuard.keepRunning);
+}
+
+/**
  * The quit-guard dialog: listens for `app:confirm-quit`, which the backend emits when a close or a
- * Quit lands while a work-losing job runs. It names the running jobs and offers "Quit anyway" (which
- * cancels them and exits) or "Keep running". Mounted once app-wide so it catches the event on any
+ * Quit lands while a work-losing job runs or lyrics edits are unsaved. It names them and offers "Quit
+ * anyway" (which cancels the jobs and exits) or a way to stay: "Keep running", or "Keep editing" when
+ * only lyrics edits are at stake. Mounted once app-wide so it catches the event on any
  * screen - a scan can be running before the library even opens. A re-emit while it is already open is
  * ignored, so a second Quit never stacks a second dialog.
  */
@@ -62,17 +87,12 @@ export function ConfirmQuitDialog() {
 
   if (jobs == null) return null;
 
-  const subject = joinJobSubjects(
-    jobs.map((key) => jobName(key, t)),
-    t((d) => d.quitGuard.and),
-  );
-
   return (
     <ConfirmDialog
       open
-      prompt={t((d) => d.quitGuard.running, { n: jobs.length, subject })}
+      prompt={quitPrompt(jobs, t)}
       confirmLabel={t((d) => d.quitGuard.quitAnyway)}
-      cancelLabel={t((d) => d.quitGuard.keepRunning)}
+      cancelLabel={stayLabel(jobs, t)}
       onConfirm={() => void confirmQuit().catch(() => {})}
       onClose={() => setJobs(null)}
       destructive

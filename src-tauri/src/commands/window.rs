@@ -14,9 +14,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::scan_lock::user_scan_running;
 use crate::state::AppState;
 
-/// The running jobs whose output would be lost to an abrupt quit, in a stable order. Discovery and
-/// background sync passes are left out on purpose: both are re-runnable, not lost work. The keys name
-/// each job for the confirm dialog. An absent AppState (never, past setup) reads none.
+/// The running jobs whose output would be lost to an abrupt quit, in a stable order, then unsaved lyrics
+/// edits. Discovery and background sync passes are left out on purpose: both are re-runnable, not lost
+/// work. The keys name each entry for the confirm dialog. An absent AppState (never, past setup) reads none.
 fn work_losing_jobs(state: &AppState) -> Vec<&'static str> {
     let mut jobs = Vec::new();
     if user_scan_running(state) {
@@ -34,6 +34,9 @@ fn work_losing_jobs(state: &AppState) -> Vec<&'static str> {
     }
     if state.file_write_running.load(Ordering::Relaxed) {
         jobs.push("file_write");
+    }
+    if state.unsaved_lyrics.load(Ordering::Relaxed) {
+        jobs.push("lyrics");
     }
     jobs
 }
@@ -56,6 +59,17 @@ pub fn guarded_quit(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.emit("app:confirm-quit", &running);
     }
+}
+
+/// Clears the unsaved lyrics flag as the main window's page starts loading: a reload drops the draft.
+pub fn main_page_loading(state: &AppState) {
+    state.unsaved_lyrics.store(false, Ordering::Relaxed);
+}
+
+/// Records whether the lyrics editor holds unsaved edits, which a quit then asks about first.
+#[tauri::command]
+pub fn set_unsaved_lyrics(dirty: bool, state: State<'_, AppState>) {
+    state.unsaved_lyrics.store(dirty, Ordering::Relaxed);
 }
 
 /// Brings the main window back from the tray: shows, unminimizes and focuses it.
@@ -161,5 +175,22 @@ mod tests {
         assert!(work_losing_jobs(&state).is_empty());
         state.file_write_running.store(true, Ordering::SeqCst);
         assert_eq!(work_losing_jobs(&state), vec!["file_write"]);
+    }
+
+    #[test]
+    fn unsaved_lyrics_block_quit_while_the_flag_is_set() {
+        let state = state();
+        state.unsaved_lyrics.store(true, Ordering::SeqCst);
+        assert_eq!(work_losing_jobs(&state), vec!["lyrics"]);
+        state.unsaved_lyrics.store(false, Ordering::SeqCst);
+        assert!(work_losing_jobs(&state).is_empty());
+    }
+
+    #[test]
+    fn a_page_load_clears_the_unsaved_lyrics_flag() {
+        let state = state();
+        state.unsaved_lyrics.store(true, Ordering::SeqCst);
+        main_page_loading(&state);
+        assert!(work_losing_jobs(&state).is_empty());
     }
 }

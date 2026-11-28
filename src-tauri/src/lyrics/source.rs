@@ -36,12 +36,14 @@ pub struct Found {
     pub doc: LyricsDoc,
 }
 
-/// Every lyrics source of a file in display order, and the hash of its sidecar's bytes as read (see
-/// `content_hash`), None when there is no sidecar or it cannot be read. The hash is kept whichever
-/// source is shown first, so a save can tell the sidecar was not touched since.
+/// Every lyrics source of a file in display order, and the sidecar as read: its document and the hash
+/// of its bytes (see `content_hash`), both None when there is no sidecar or it cannot be read. Both are
+/// kept whichever source is shown first, so a save can edit the sidecar even when it holds only tag
+/// lines, and can tell it was not touched since.
 #[derive(Debug, Clone, Default)]
 pub struct Sources {
     pub found: Vec<Found>,
+    pub sidecar_doc: Option<LyricsDoc>,
     pub sidecar_hash: Option<String>,
 }
 
@@ -84,13 +86,15 @@ pub fn read_sources(
 ) -> Result<Sources, LyricsError> {
     let mut found = Vec::new();
     let bytes = sidecar_bytes(audio);
-    if let Some(sidecar) = bytes
+    let sidecar_doc = bytes
         .as_deref()
-        .map(|b| sidecar_found(audio, b, forced))
-        .transpose()?
-    {
-        found.extend(sidecar);
-    }
+        .map(|b| parse_bytes(b, forced))
+        .transpose()?;
+    found.extend(
+        sidecar_doc
+            .as_ref()
+            .and_then(|doc| sidecar_found(audio, doc)),
+    );
     let (mut synced, mut plain): (Vec<Found>, Vec<Found>) = read_embedded(audio)
         .into_iter()
         .filter(|f| f.doc.kind != LyricsKind::None)
@@ -101,6 +105,7 @@ pub fn read_sources(
     found.extend(plain);
     Ok(Sources {
         found,
+        sidecar_doc,
         sidecar_hash: bytes.as_deref().map(content_hash),
     })
 }
@@ -108,10 +113,9 @@ pub fn read_sources(
 /// What the sidecar beside `audio` holds, read as `read_sources` reads it. A sidecar that cannot be read
 /// or is over the size cap holds nothing to show.
 pub fn sidecar_kind(audio: &Path) -> LyricsKind {
-    match sidecar_bytes(audio).map(|b| sidecar_found(audio, &b, None)) {
-        Some(Ok(Some(found))) => found.doc.kind,
-        _ => LyricsKind::None,
-    }
+    sidecar_bytes(audio)
+        .and_then(|b| parse_bytes(&b, None).ok())
+        .map_or(LyricsKind::None, |doc| doc.kind)
 }
 
 /// The best kind the generic tags of a parsed file hold, read as `read_sources` reads a file with no
@@ -148,26 +152,23 @@ fn sidecar_bytes(audio: &Path) -> Option<Vec<u8>> {
     read_capped(BufReader::new(file)).ok()
 }
 
-fn sidecar_found(
-    audio: &Path,
-    bytes: &[u8],
-    forced: Option<&str>,
-) -> Result<Option<Found>, LyricsError> {
-    let path = sidecar_path(audio);
-    let doc = parse_bytes(bytes, forced)?;
+// The sidecar as a source; None when it holds no lyrics to show.
+fn sidecar_found(audio: &Path, doc: &LyricsDoc) -> Option<Found> {
     if doc.kind == LyricsKind::None {
-        return Ok(None);
+        return None;
     }
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-    Ok(Some(Found {
+    let name = sidecar_path(audio)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned());
+    Some(Found {
         info: LyricsSourceInfo {
             kind: LyricsSourceKind::Sidecar,
             name,
             lyrics: doc.kind,
             lang: None,
         },
-        doc,
-    }))
+        doc: doc.clone(),
+    })
 }
 
 // A stable sort, so file order holds inside each side of the split.

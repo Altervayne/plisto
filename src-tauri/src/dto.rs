@@ -1533,7 +1533,9 @@ pub struct LyricsSourceInfo {
 /// another audio file with the same stem shares the sidecar, whether the lyrics can be edited, and the
 /// hash of the sidecar's bytes as read, which a save hands back as the file it expects to replace.
 /// `source_index` is the chosen source's place in the precedence order; `others` are the rest in that
-/// order. Mirrors LyricsView in types.ts.
+/// order. `sidecar_doc` is the sidecar's own document when one exists but is not the chosen source (it
+/// holds only tag lines, say), so an edit starts from it instead of replacing it. Mirrors LyricsView in
+/// types.ts.
 #[derive(Debug, Clone, Serialize)]
 pub struct LyricsView {
     pub doc: Option<LyricsDoc>,
@@ -1542,5 +1544,6 @@ pub struct LyricsView {
     pub others: Vec<LyricsSourceInfo>,
     pub shared_stem: bool,
     pub editable: bool,
+    pub sidecar_doc: Option<LyricsDoc>,
     pub sidecar_hash: Option<String>,
 }

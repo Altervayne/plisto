@@ -213,7 +213,6 @@ export function EditorLines({
   encoding,
   malformed,
   reach,
-  hidden,
   needsReload,
   shared,
   unstamped,
@@ -234,8 +233,6 @@ export function EditorLines({
   encoding: string | null;
   malformed: boolean;
   reach: ReachLine;
-  /** A lyrics file sits beside the track that the draft cannot hold, so Save is off. */
-  hidden: boolean;
   needsReload: boolean;
   shared: boolean;
   unstamped: number;
@@ -271,15 +268,6 @@ export function EditorLines({
       t((d) => d.lyricsEditor.missingText),
       "warn",
       <TriangleAlert {...ICON} />,
-    );
-  }
-  if (hidden) {
-    info(
-      "hidden",
-      t((d) => d.lyricsEditor.hiddenTitle, { name }),
-      t((d) => d.lyricsEditor.hiddenText),
-      "warn",
-      <Lock {...ICON} />,
     );
   }
   if (needsReload) {

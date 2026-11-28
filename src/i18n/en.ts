@@ -1184,8 +1184,10 @@ export const en = {
       one: "{subject} is still running. Quitting Plisto cancels it.",
       other: "{subject} are still running. Quitting Plisto cancels them.",
     },
+    unsavedLyrics: "Your lyrics edits are not saved. Quitting Plisto discards them.",
     quitAnyway: "Quit anyway",
     keepRunning: "Keep running",
+    keepEditing: "Keep editing",
   },
 
   player: {
@@ -1632,8 +1634,6 @@ export const en = {
     malformedConfirmText:
       "Some characters of {name} could not be read as {encoding}. Saving writes them as replacement marks, on lines you did not edit too.",
     saveAnyway: "Save anyway",
-    hiddenTitle: "{name} holds no lyrics Plisto can read",
-    hiddenText: "Saving would replace it, so Save is off for this track. Edit it in a text editor, or move it aside.",
     rereadTitle: "Plisto could not read the lyrics file back",
     rereadText: "Reload before editing again, so the next save starts from what is on disk.",
     offlineReadTitle: "The folder is offline",

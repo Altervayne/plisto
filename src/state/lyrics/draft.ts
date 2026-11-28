@@ -4,14 +4,15 @@
  * hands back the file hash the draft began from, so a lyrics file changed meanwhile is refused rather
  * than overwritten; after a save or an undo the view is read again, so the next save carries the new
  * hash. Every way off a dirty draft (another track, leaving Lyrics, Escape, a door) goes through
- * `requestExit`, which asks "Discard changes?" first.
+ * `requestExit`, which asks "Discard changes?" first; a quit asks too, as the back end is told whenever
+ * the draft gains or loses unsaved edits.
  */
 
 // -- Library Imports --
 import { create } from "zustand";
 
 // -- IPC Imports --
-import { lyricsForTrack, lyricsSave, lyricsUndo, setSetting } from "../../lib/ipc";
+import { lyricsForTrack, lyricsSave, lyricsUndo, setSetting, setUnsavedLyrics } from "../../lib/ipc";
 
 // -- State Imports --
 import { forgetLyrics } from "../player/useLyrics";
@@ -96,17 +97,28 @@ const REREAD_TRIES = 3;
 // Grows with every read, so an answer for a track the user already left is dropped.
 let readSeq = 0;
 
-/** The document a draft edits: the lyrics file when there is one, else a new empty file. */
+/**
+ * The document a draft edits: the lyrics file when there is one, shown or not (a file holding only tag
+ * lines keeps them), else a new empty file.
+ */
 export function baseOf(view: LyricsView): LyricsDoc {
-  return view.source?.kind === "sidecar" && view.doc ? view.doc : newDoc();
+  if (view.source?.kind === "sidecar" && view.doc) return view.doc;
+  return view.sidecar_doc ?? newDoc();
 }
 
 /**
- * Whether a lyrics file sits beside the track that the view does not show, one holding only tag lines or
- * nothing readable. A draft cannot hold its lines, so a save would replace them; it is refused.
+ * Whether the shown lyrics file can be saved unchanged to convert it to UTF-8: a legacy or re-picked
+ * encoding. A file the view does not show converts only with an edit, never on its own.
  */
-export function hiddenSidecar(view: LyricsView | null): boolean {
-  return view != null && view.sidecar_hash != null && view.source?.kind !== "sidecar";
+export function convertibleOf(view: LyricsView | null): boolean {
+  if (view?.source?.kind !== "sidecar" || !view.doc) return false;
+  return view.doc.encoding.toLowerCase() !== "utf-8" || view.doc.encoding_origin === "forced";
+}
+
+/** The lyrics file's own document, whether the view shows it or another source; null when there is none. */
+export function sidecarDocOf(view: LyricsView | null): LyricsDoc | null {
+  if (!view) return null;
+  return view.source?.kind === "sidecar" ? view.doc : (view.sidecar_doc ?? null);
 }
 
 /** The lyrics the file's tags hold, offered as a start for a new lyrics file; null when there are none. */
@@ -172,7 +184,7 @@ export const useLyricsDraft = create<DraftStore>((set, get) => {
 
     save: async () => {
       const { trackId, model, view, busy, needsReload } = get();
-      if (trackId == null || !model || !view || busy || needsReload || hiddenSidecar(view)) return;
+      if (trackId == null || !model || !view || busy || needsReload) return;
       set({ busy: true, outcome: null });
       let result;
       try {
@@ -261,6 +273,16 @@ export const useLyricsDraft = create<DraftStore>((set, get) => {
       set({ ...FRESH });
     },
   };
+});
+
+// A draft read back after a save that could not be read is on disk already, so it is not unsaved.
+function unsavedOf(s: DraftStore): boolean {
+  return s.model != null && !s.needsReload && isDirty(s.model);
+}
+
+useLyricsDraft.subscribe((s, prev) => {
+  const unsaved = unsavedOf(s);
+  if (unsaved !== unsavedOf(prev)) setUnsavedLyrics(unsaved).catch(() => {});
 });
 
 /** Selects another track in the workspace, asking first when the draft has unsaved edits. */

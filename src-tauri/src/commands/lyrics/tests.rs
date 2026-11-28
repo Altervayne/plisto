@@ -210,3 +210,36 @@ fn an_unknown_source_falls_back_to_the_first() {
     assert_eq!(v.source.unwrap().kind, LyricsSourceKind::Sidecar);
     assert!(v.others.is_empty());
 }
+
+#[test]
+fn a_tags_only_sidecar_rides_along_as_its_own_doc_while_the_tags_show() {
+    use crate::lyrics::probe_p2::{minimal_mp3, raw_uslt, synchsafe};
+    let dir = Dir::new("tags_only_sidecar");
+    let frame = raw_uslt(4, b"eng", "", "from the tags");
+    let mut mp3 = b"ID3".to_vec();
+    mp3.extend_from_slice(&[4, 0, 0]);
+    mp3.extend_from_slice(&synchsafe(frame.len()));
+    mp3.extend(frame);
+    mp3.extend(minimal_mp3());
+    fs::write(dir.0.join("song.mp3"), mp3).unwrap();
+    fs::write(dir.0.join("song.lrc"), "[ti:Song]\r\n[offset:+120]\r\n").unwrap();
+    let (conn, id) = library(&dir.0, "song.mp3", false);
+
+    let v = view(&conn, &LyricsCache::default(), id);
+    assert_eq!(v.source.unwrap().kind, LyricsSourceKind::Tags);
+    let sidecar = v.sidecar_doc.expect("the sidecar's doc");
+    assert_eq!(sidecar.kind, LyricsKind::None);
+    assert_eq!(sidecar.offset_ms, 120);
+    let raws: Vec<_> = sidecar.lines.iter().map(|l| l.raw.as_str()).collect();
+    assert_eq!(raws, ["[ti:Song]", "[offset:+120]"]);
+    assert!(v.sidecar_hash.is_some());
+}
+
+#[test]
+fn a_shown_sidecar_is_not_repeated_as_its_own_doc() {
+    let dir = Dir::new("shown_sidecar");
+    let (conn, id) = two_sources(&dir);
+    let v = view(&conn, &LyricsCache::default(), id);
+    assert_eq!(v.source.unwrap().kind, LyricsSourceKind::Sidecar);
+    assert!(v.sidecar_doc.is_none());
+}

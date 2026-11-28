@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // -- Unit Imports --
-import { guardModeChange, selectGuarded, useLyricsDraft } from "./draft";
+import { baseOf, convertibleOf, guardModeChange, selectGuarded, useLyricsDraft } from "./draft";
 import { useLyricsWorkspace } from "./workspace";
 import { lyricsTarget, openLyrics } from "../shell/store";
 import { editText, newDoc, rowLines } from "../../lib/lyrics/draftModel";
@@ -15,6 +15,7 @@ const ipc = vi.hoisted(() => ({
   lyricsSave: vi.fn(),
   lyricsUndo: vi.fn(),
   setSetting: vi.fn(),
+  setUnsavedLyrics: vi.fn(),
   forgetLyrics: vi.fn(),
 }));
 vi.mock("../../lib/ipc", () => ({
@@ -22,6 +23,7 @@ vi.mock("../../lib/ipc", () => ({
   lyricsSave: ipc.lyricsSave,
   lyricsUndo: ipc.lyricsUndo,
   setSetting: ipc.setSetting,
+  setUnsavedLyrics: ipc.setUnsavedLyrics,
 }));
 vi.mock("../player/useLyrics", () => ({ forgetLyrics: ipc.forgetLyrics }));
 
@@ -62,6 +64,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   ipc.lyricsForTrack.mockResolvedValue(sidecarView([line("Harbour lights are coming on")], "h1"));
   ipc.setSetting.mockResolvedValue(undefined);
+  ipc.setUnsavedLyrics.mockResolvedValue(undefined);
   useLyricsWorkspace.getState().reset();
   draft().reset();
   await draft().begin(7);
@@ -200,12 +203,19 @@ describe("save", () => {
     expect(draft().view!.sidecar_hash).toBe("h2");
   });
 
-  it("refuses to save over a lyrics file the view does not show", async () => {
-    ipc.lyricsForTrack.mockResolvedValue({ ...TAGS_ONLY, sidecar_hash: "tags-only" });
+  it("edits a lyrics file holding only tag lines, keeping them when it starts from the tags", async () => {
+    const title: LyricsLine = { ...line("[ti:Harbour Lights]"), tag: { key: "ti", value: "Harbour Lights" } };
+    const sidecar_doc: LyricsDoc = { ...newDoc(), lines: [title], kind: "none" };
+    ipc.lyricsForTrack.mockResolvedValue({ ...TAGS_ONLY, sidecar_doc, sidecar_hash: "tags-only" });
+    ipc.lyricsSave.mockResolvedValue({ undoHandle: "u1", reencoded: false });
     await draft().begin(8);
     draft().startFromTags();
     await draft().save();
-    expect(ipc.lyricsSave).not.toHaveBeenCalled();
+    expect(ipc.lyricsSave).toHaveBeenCalledTimes(1);
+    const [, doc, hash] = ipc.lyricsSave.mock.calls[0];
+    expect(hash).toBe("tags-only");
+    expect(doc.lines[0]).toBe(title);
+    expect(doc.lines.slice(1).map((l: LyricsLine) => l.text)).toEqual(["from the tags"]);
   });
 
   it("asks to allow lyrics files when the switch is off", async () => {
@@ -213,6 +223,94 @@ describe("save", () => {
     dirty();
     await draft().save();
     expect(draft().outcome).toEqual({ kind: "optIn" });
+  });
+});
+
+describe("baseOf", () => {
+  it("edits the shown lyrics file, else the hidden one, else a new file", () => {
+    const shown = sidecarView([line("a")], "h1");
+    expect(baseOf(shown)).toBe(shown.doc);
+    const hidden: LyricsDoc = { ...newDoc(), lines: [{ ...line("[ar:Someone]"), tag: { key: "ar", value: "Someone" } }] };
+    expect(baseOf({ ...TAGS_ONLY, sidecar_doc: hidden })).toBe(hidden);
+    expect(baseOf(TAGS_ONLY)).toEqual(newDoc());
+  });
+});
+
+describe("convertibleOf", () => {
+  it("converts a shown legacy lyrics file unchanged, never a hidden one", () => {
+    const legacy = sidecarView([line("a")], "h1", "windows-1252");
+    expect(convertibleOf(legacy)).toBe(true);
+    expect(convertibleOf(sidecarView([line("a")], "h1"))).toBe(false);
+    const hidden: LyricsDoc = { ...newDoc(), encoding: "windows-1252", kind: "none" };
+    expect(convertibleOf({ ...TAGS_ONLY, sidecar_doc: hidden, sidecar_hash: "h" })).toBe(false);
+  });
+});
+
+describe("seeding over a lyrics file with its own offset", () => {
+  const title: LyricsLine = { ...line("[ti:Harbour Lights]"), tag: { key: "ti", value: "Harbour Lights" } };
+  const sidecar_doc: LyricsDoc = { ...newDoc(), lines: [title], offset_ms: 120, kind: "none" };
+
+  async function seedAndSave(tags: LyricsDoc): Promise<LyricsDoc> {
+    ipc.lyricsForTrack.mockResolvedValue({ ...TAGS_ONLY, doc: tags, sidecar_doc, sidecar_hash: "tags-only" });
+    ipc.lyricsSave.mockResolvedValue({ undoHandle: "u1", reencoded: false });
+    await draft().begin(8);
+    draft().startFromTags();
+    await draft().save();
+    return ipc.lyricsSave.mock.calls[0][1];
+  }
+
+  it("keeps the file's offset under untimed tags", async () => {
+    const doc = await seedAndSave({ ...newDoc(), lines: [line("from the tags")], kind: "plain" });
+    expect(doc.offset_ms).toBe(120);
+    expect(doc.lines[0]).toBe(title);
+  });
+
+  it("takes the tags' offset under timed tags", async () => {
+    const doc = await seedAndSave({ ...newDoc(), lines: [line("timed", [1000])], kind: "synced" });
+    expect(doc.offset_ms).toBe(0);
+    expect(doc.lines[0]).toBe(title);
+  });
+});
+
+describe("the quit guard", () => {
+  it("is cleared by a reset", () => {
+    dirty();
+    ipc.setUnsavedLyrics.mockClear();
+    draft().reset();
+    expect(ipc.setUnsavedLyrics).toHaveBeenCalledWith(false);
+  });
+
+  it("is cleared once a save lands, even when the file cannot be read back", async () => {
+    dirty();
+    ipc.setUnsavedLyrics.mockClear();
+    ipc.lyricsSave.mockResolvedValue({ undoHandle: "u1", reencoded: false });
+    ipc.lyricsForTrack.mockRejectedValue("busy");
+    await draft().save();
+    expect(draft().needsReload).toBe(true);
+    expect(ipc.setUnsavedLyrics).toHaveBeenLastCalledWith(false);
+  });
+
+  it("is told when the draft gains unsaved edits, and when a save clears them", async () => {
+    ipc.setUnsavedLyrics.mockClear();
+    dirty();
+    expect(ipc.setUnsavedLyrics).toHaveBeenLastCalledWith(true);
+    dirty();
+    expect(ipc.setUnsavedLyrics).toHaveBeenCalledTimes(1);
+    ipc.lyricsSave.mockResolvedValue({ undoHandle: "u1", reencoded: false });
+    ipc.lyricsForTrack.mockResolvedValue(sidecarView([line("Harbour lights are coming on!")], "h2"));
+    await draft().save();
+    expect(ipc.setUnsavedLyrics).toHaveBeenLastCalledWith(false);
+  });
+
+  it("is cleared by a discard and by another track", async () => {
+    dirty();
+    ipc.setUnsavedLyrics.mockClear();
+    draft().discard();
+    expect(ipc.setUnsavedLyrics).toHaveBeenLastCalledWith(false);
+    dirty();
+    ipc.setUnsavedLyrics.mockClear();
+    await draft().begin(8);
+    expect(ipc.setUnsavedLyrics).toHaveBeenCalledWith(false);
   });
 });
 
