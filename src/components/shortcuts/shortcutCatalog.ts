@@ -16,7 +16,7 @@ export type KeyCap = NamedKey | "K" | "F" | "A" | "Z" | "Y" | "?";
 /** The keys held together for one shortcut, in press order. */
 export type Combo = readonly KeyCap[];
 
-const NAMED: readonly NamedKey[] = ["ctrl", "shift", "space", "esc", "right", "left", "up", "down"];
+const NAMED: readonly NamedKey[] = ["ctrl", "shift", "space", "esc", "right", "left", "up", "down", "enter"];
 
 function isNamed(cap: KeyCap): cap is NamedKey {
   return (NAMED as readonly string[]).includes(cap);
@@ -32,6 +32,7 @@ export const COMBOS = {
   volumeDown: ["ctrl", "down"],
   finder: ["ctrl", "K"],
   find: ["ctrl", "F"],
+  editFoundLyrics: ["ctrl", "shift", "enter"],
   back: ["esc"],
   shortcuts: ["?"],
   selectAll: ["ctrl", "A"],
@@ -72,6 +73,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     rows: [
       { label: (d) => d.shortcuts.findAnything, combo: COMBOS.finder },
       { label: (d) => d.shortcuts.searchView, combo: COMBOS.find },
+      { label: (d) => d.shortcuts.editFoundLyrics, combo: COMBOS.editFoundLyrics },
       { label: (d) => d.shortcuts.goBack, combo: COMBOS.back },
       { label: (d) => d.shortcuts.showShortcuts, combo: COMBOS.shortcuts },
     ],

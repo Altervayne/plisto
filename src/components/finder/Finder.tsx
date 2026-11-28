@@ -34,8 +34,8 @@ import styles from "./Finder.module.css";
 /**
  * The quick finder: a palette over the whole app that searches the library and jumps to what it finds.
  * Focus stays in the search input throughout; the arrow keys move a cursor over the rows, Enter goes
- * there, and with the player on, Ctrl+Enter plays, Alt+Enter plays next and Shift+Enter queues. Any
- * action closes it. The search runs on every keystroke over a prebuilt index. Portals to the body.
+ * there, and with the player on, Ctrl+Enter plays, Alt+Enter plays next and Shift+Enter queues. Ctrl+Shift+Enter
+ * on a track opens its lyrics. Any action closes it. The search runs on every keystroke over a prebuilt index. Portals to the body.
  *
  * `initialScope` opens it already narrowed to one part of the app (a chip in the field); Backspace on an
  * empty field removes it.
@@ -125,6 +125,14 @@ export function Finder({
     close("play");
   };
 
+  // Ctrl+Shift+Enter opens a found track's lyrics in the Lyrics workspace.
+  const editLyricsAt = (index: number) => {
+    const item = model.items[index];
+    if (motion.closing || item?.type !== "entry" || item.entry.kind !== "track") return;
+    actions.editLyrics(item.entry);
+    close("navigate");
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // Any key lands an entrance still in flight, so what is typed shows at once.
     if (event.key !== "Escape") land();
@@ -147,7 +155,8 @@ export function Finder({
         break;
       case "Enter":
         event.preventDefault();
-        if (event.ctrlKey || event.metaKey) playAt(active, "play");
+        if ((event.ctrlKey || event.metaKey) && event.shiftKey) editLyricsAt(active);
+        else if (event.ctrlKey || event.metaKey) playAt(active, "play");
         else if (event.altKey) playAt(active, "next");
         else if (event.shiftKey) playAt(active, "enqueue");
         else activate(active);

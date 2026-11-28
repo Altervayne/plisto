@@ -9,6 +9,7 @@ import {
   isDestinationVisible,
   isPluginVisible,
   isSectionVisible,
+  isSweepExempt,
   isZoneEmpty,
   catalogManagedCount,
   listedRows,
@@ -44,7 +45,7 @@ describe("isDestinationVisible", () => {
   });
 
   it("hides the files and utility surfaces in player mode", () => {
-    for (const dest of ["files", "unsorted", "covers", "editor", "export"] as Mode[]) {
+    for (const dest of ["files", "unsorted", "covers", "editor", "lyrics", "export"] as Mode[]) {
       expect(isDestinationVisible("player", dest)).toBe(false);
     }
     for (const dest of ["collection", "playlists", "player"] as Mode[]) {
@@ -63,6 +64,7 @@ describe("isDestinationVisible", () => {
       "collection",
       "playlists",
       "editor",
+      "lyrics",
       "export",
     ] as Mode[]) {
       expect(isDestinationVisible("organizer", dest)).toBe(true);
@@ -93,6 +95,38 @@ describe("isSectionVisible", () => {
     expect(isSectionVisible("organizer", NAV_SECTIONS.files)).toBe(true);
     expect(isSectionVisible("organizer", NAV_SECTIONS.library)).toBe(true);
     expect(isSectionVisible("organizer", NAV_SECTIONS.utilities)).toBe(true);
+  });
+});
+
+describe("the Lyrics destination", () => {
+  it("sits between the Track Editor and Export under Utilities", () => {
+    expect(NAV_SECTIONS.utilities).toEqual(["editor", "lyrics", "export"]);
+  });
+
+  it("shows in both and organizer modes and hides in player mode", () => {
+    expect(isDestinationVisible("both", "lyrics")).toBe(true);
+    expect(isDestinationVisible("organizer", "lyrics")).toBe(true);
+    expect(isDestinationVisible("player", "lyrics")).toBe(false);
+  });
+});
+
+describe("isSweepExempt", () => {
+  const none = { editorSession: false, lyricsDoor: false };
+
+  it("spares a Lyrics landing a door made, and only that", () => {
+    expect(isSweepExempt("lyrics", { ...none, lyricsDoor: true })).toBe(true);
+    expect(isSweepExempt("lyrics", none)).toBe(false);
+    expect(isSweepExempt("lyrics", { ...none, editorSession: true })).toBe(false);
+  });
+
+  it("spares a Track Editor with a live session, and only that", () => {
+    expect(isSweepExempt("editor", { ...none, editorSession: true })).toBe(true);
+    expect(isSweepExempt("editor", none)).toBe(false);
+    expect(isSweepExempt("editor", { ...none, lyricsDoor: true })).toBe(false);
+  });
+
+  it("spares no other destination", () => {
+    expect(isSweepExempt("export", { editorSession: true, lyricsDoor: true })).toBe(false);
   });
 });
 

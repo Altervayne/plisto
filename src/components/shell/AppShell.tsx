@@ -21,6 +21,7 @@ import { QueueToast } from "../player/QueueToast";
 import { PlayerErrorToast } from "../player/PlayerErrorToast";
 import { CoversView } from "../covers/CoversView";
 import { ExportView } from "../export/ExportView";
+import { LyricsWorkspace } from "../lyrics/LyricsWorkspace";
 import { SettingsView } from "../settings/SettingsView";
 import { SpliceWorkbench } from "../splice/SpliceWorkbench";
 import { StaffSpinner } from "../scan/StaffSpinner";
@@ -317,6 +318,8 @@ export function AppShell({
               line={t((d) => d.splice.editorHint)}
             />
           )
+        ) : mode === "lyrics" ? (
+          <LyricsWorkspace key={restoreGeneration} />
         ) : mode === "covers" ? (
           <CoversView key={restoreGeneration} />
         ) : mode === "playlists" ? (

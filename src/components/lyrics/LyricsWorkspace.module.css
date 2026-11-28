@@ -1,0 +1,46 @@
+/* The destination: the track list on the left, the editor's pane filling the rest, on the shared ground. */
+.view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: 26px;
+}
+
+.list {
+  flex: 0 0 330px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 10px;
+}
+
+.title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 660;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.count {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin: 0 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--veil);
+  font-size: 12px;
+  color: var(--ink-2);
+}

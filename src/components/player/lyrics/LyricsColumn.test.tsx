@@ -22,7 +22,10 @@ vi.mock("../../../state/player/useLyrics", async (orig) => ({
 }));
 vi.mock("../../../state/player/useLyricsLine", () => ({ useLyricsLine: () => h.row }));
 vi.mock("../../../state/player/store", () => ({ usePlayerActions: () => ({ seek: vi.fn() }) }));
-vi.mock("../QueueColumnHeader", () => ({ QueueColumnHeader: () => <header /> }));
+vi.mock("../QueueColumnHeader", () => ({
+  QueueColumnHeader: ({ actions }: { actions?: ReactNode }) => <header>{actions}</header>,
+}));
+vi.mock("./LyricsEditButton", () => ({ LyricsEditButton: () => <button data-pencil="" /> }));
 vi.mock("../../common/ScrollArea/ScrollArea", () => ({
   ScrollArea: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
@@ -131,6 +134,16 @@ describe("LyricsColumn", () => {
     expect(html).toContain("No lyrics for this track");
     expect(html).toContain("Plisto reads a .lrc file next to the music file, or lyrics in its tags.");
     expect(html).not.toContain("From ");
+  });
+
+  it("shows the pencil for plain and synced lyrics only, never while loading or with none", () => {
+    expect(render()).toContain("data-pencil");
+    h.load = lyricsLoadOf(view("plain", [line("Harbour lights")], TAGS));
+    expect(render()).toContain("data-pencil");
+    h.load = { shape: "loading", view: null, doc: null };
+    expect(render()).not.toContain("data-pencil");
+    h.load = lyricsLoadOf(null);
+    expect(render()).not.toContain("data-pencil");
   });
 
   it("keeps the plate empty while the lyrics load", () => {

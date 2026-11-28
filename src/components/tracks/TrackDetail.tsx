@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 
 // -- Icon Imports --
-import { Crop, Scissors } from "lucide-react";
+import { Crop, MicVocal, Scissors } from "lucide-react";
 
 // -- Component Imports --
 import { ScrollArea } from "../common/ScrollArea/ScrollArea";
@@ -15,7 +15,7 @@ import { KeepOwnCoverToggle } from "./KeepOwnCoverToggle";
 
 // -- State Imports --
 import { useEditTrack, useTrack } from "../../state/store";
-import { useSetOpenTool } from "../../state/shell/store";
+import { openLyrics, useSetOpenTool } from "../../state/shell/store";
 
 // -- Utils Imports --
 import { canSplice } from "../../lib/splice";
@@ -202,10 +202,10 @@ export function TrackDetail({
 
   // Split and Trim open the workbench over the app; a format the cutter cannot slice greys them out
   // with the reason, mirroring the row menu's gate. Placed above the inert File zone, they read as
-  // acting on the file without touching the source.
+  // acting on the file without touching the source. Edit lyrics joins them: it opens the Lyrics workspace.
   const spliceable = canSplice(live.ext);
   const spliceButtons = (
-    <div className={styles.spliceActions}>
+    <div className={styles.spliceGroup}>
       <QuietButton
         onClick={() => setOpenTool({ verb: "split", trackId: live.id })}
         disabled={!spliceable}
@@ -222,10 +222,18 @@ export function TrackDetail({
       </QuietButton>
     </div>
   );
-  const spliceActions = spliceable ? (
-    spliceButtons
-  ) : (
-    <Tooltip label={t((d) => d.splice.unsupported)}>{spliceButtons}</Tooltip>
+  const spliceActions = (
+    <div className={styles.spliceActions}>
+      {spliceable ? (
+        spliceButtons
+      ) : (
+        <Tooltip label={t((d) => d.splice.unsupported)}>{spliceButtons}</Tooltip>
+      )}
+      <QuietButton onClick={() => openLyrics(live.id)}>
+        <MicVocal size={15} strokeWidth={1.8} />
+        <span>{t((d) => d.lyricsWorkspace.editLyrics)}</span>
+      </QuietButton>
+    </div>
   );
 
   return (

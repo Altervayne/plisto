@@ -32,6 +32,7 @@ export type Mode =
   | "playlists"
   | "covers"
   | "editor"
+  | "lyrics"
   | "player"
   | "history"
   | "export"
@@ -51,7 +52,7 @@ export type NavTarget = Mode | CollectionTarget;
 export const NAV_SECTIONS = {
   files: ["files", "unsorted", "covers"],
   library: ["collection", "playlists", "player", "history"],
-  utilities: ["editor", "export"],
+  utilities: ["editor", "lyrics", "export"],
 } as const satisfies Record<string, readonly Mode[]>;
 
 /** Every browse destination in nav order, the sections laid end to end. Settings stays out: it is foot. */
@@ -64,7 +65,7 @@ export const NAV_ORDER: readonly Mode[] = [
 /** The destinations each mode hides from the nav. Settings is never listed, so it always shows. */
 const HIDDEN: Record<AppMode, ReadonlySet<Mode>> = {
   both: new Set(),
-  player: new Set(["files", "unsorted", "covers", "editor", "export"]),
+  player: new Set(["files", "unsorted", "covers", "editor", "lyrics", "export"]),
   organizer: new Set(["player", "history"]),
 };
 
@@ -73,6 +74,18 @@ const HIDDEN: Record<AppMode, ReadonlySet<Mode>> = {
 export function isDestinationVisible(appMode: AppMode, dest: Mode): boolean {
   if (dest === "home") return true;
   return !HIDDEN[appMode].has(dest);
+}
+
+/**
+ * Whether the sweep off a hidden destination leaves the one the shell stands on. A destination the mode
+ * hides is swept to the first visible one, except a Track Editor with a live session and a Lyrics landing
+ * that a door made: both are places the user was sent to, not rows they picked.
+ */
+export function isSweepExempt(
+  dest: Mode,
+  held: { editorSession: boolean; lyricsDoor: boolean },
+): boolean {
+  return (dest === "editor" && held.editorSession) || (dest === "lyrics" && held.lyricsDoor);
 }
 
 /** Whether a section shows at all: true once any of its destinations is visible, so an all-hidden

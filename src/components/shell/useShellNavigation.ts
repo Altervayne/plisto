@@ -1,7 +1,7 @@
 /*
  * The shell's routing: the current destination, the one `navigate` every jump goes through, the
- * requests that land the shell somewhere (a tool opening, the title bar's Settings label, a plugin
- * asking for its page), and the sweep off a destination the working mode no longer shows.
+ * requests that land the shell somewhere (a tool opening, a door to the Lyrics workspace, the title bar's
+ * Settings label, a plugin asking for its page), and the sweep off a destination the working mode no longer shows.
  */
 
 // -- Framework Imports --
@@ -15,7 +15,9 @@ import { usePluginZone } from "../plugins/sidebar/usePluginZone";
 import { useRouteCollection } from "../../state/collection/store";
 import { useAppMode } from "../../state/player/store";
 import { useRestoreGeneration } from "../../state/restorePoints/store";
+import { useLyricsWorkspace } from "../../state/lyrics/workspace";
 import {
+  useLyricsTarget,
   useOpenTool,
   usePluginPageRequest,
   useSetOpenTool,
@@ -27,6 +29,7 @@ import {
 import {
   firstVisibleDestination,
   isDestinationVisible,
+  isSweepExempt,
   pluginIdOf,
   pluginMode,
   zoneHasPlugin,
@@ -36,6 +39,8 @@ import type { Mode, NavTarget } from "./navVisibility";
 // -- Type Imports --
 import type { PlaybackSource } from "../../types";
 import type { ToolSession } from "../../state/shell/store";
+
+const resetLyricsWorkspace = (): void => useLyricsWorkspace.getState().reset();
 
 export interface ShellNavigation {
   mode: Mode;
@@ -157,6 +162,25 @@ export function useShellNavigation({
     if (openTool != null) setMode("editor");
   }, [openTool]);
 
+  // A door to the Lyrics workspace lands on it, whatever the mode shows. Only a request made while this
+  // shell is mounted counts. `lyricsDoor` marks a landing a door made, so a mode that hides Lyrics does not
+  // sweep it off; it clears as soon as the shell stands anywhere else.
+  const lyricsTarget = useLyricsTarget();
+  const seenLyricsSeq = useRef(lyricsTarget?.seq ?? 0);
+  const [lyricsDoor, setLyricsDoor] = useState(false);
+  useEffect(() => {
+    if (!lyricsTarget || lyricsTarget.seq === seenLyricsSeq.current) return;
+    seenLyricsSeq.current = lyricsTarget.seq;
+    setLyricsDoor(true);
+    setMode("lyrics");
+  }, [lyricsTarget]);
+  // Leaving the destination ends the visit: the next one starts empty unless a door lands it.
+  useEffect(() => {
+    if (mode === "lyrics") return;
+    setLyricsDoor(false);
+    resetLyricsWorkspace();
+  }, [mode]);
+
   // The title bar's folder label lands on Settings. Only a request made while this shell is mounted
   // counts, so a remount never replays an old one.
   const settingsRequest = useSettingsRequest();
@@ -181,21 +205,21 @@ export function useShellNavigation({
 
   // A mode flip can hide the destination you are standing on. When it does, land on the first the new
   // mode still shows, in nav order. Settings lives in the foot and stays reachable, and an editor with a
-  // live session is a file you opened, so neither is swept off. Standalone opens on its handed file and
+  // live session or a Lyrics landing from a door is somewhere you were sent, so none is swept off. Standalone opens on its handed file and
   // owns its own landing, so it sits this out. The visibility guard keeps this from looping: once the
   // landing is a shown destination it does not fire again. A plugin page is held to the same rule: it
   // goes when its plugin is disabled, uninstalled, or hidden by the new mode.
   useEffect(() => {
     if (standalone) return;
     if (mode === "settings") return;
-    if (mode === "editor" && openTool != null) return;
+    if (isSweepExempt(mode, { editorSession: openTool != null, lyricsDoor })) return;
     if (pluginId != null) {
       if (!pluginLive) setMode(firstVisibleDestination(appMode));
       return;
     }
     if (isDestinationVisible(appMode, mode)) return;
     setMode(firstVisibleDestination(appMode));
-  }, [appMode, mode, openTool, standalone, pluginId, pluginLive]);
+  }, [appMode, mode, openTool, lyricsDoor, standalone, pluginId, pluginLive]);
 
   return {
     mode,

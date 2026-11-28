@@ -8,7 +8,7 @@ import {
 } from "../../state/store";
 import { usePlayerActions } from "../../state/player/store";
 import { announceAfterBlock } from "../../state/player/queueToast";
-import { openPluginHub, useOpenDuplicates, useOpenSettings } from "../../state/shell/store";
+import { openLyrics, openPluginHub, useOpenDuplicates, useOpenSettings } from "../../state/shell/store";
 
 // -- Utils Imports --
 import { sourceForContainer } from "../albums/playbackSource";
@@ -48,6 +48,7 @@ export interface FinderActions {
   play: (entry: FinderEntry) => void;
   playNext: (entry: FinderEntry) => void;
   enqueue: (entry: FinderEntry) => void;
+  editLyrics: (entry: FinderEntry) => void;
   showAllTracks: (query: string) => void;
 }
 
@@ -162,6 +163,10 @@ export function useFinderActions(nav: FinderNav): FinderActions {
     enqueue: (entry) => {
       const source = sourceOf(entry);
       if (source && entry.trackIds.length > 0) addToQueue(entry.trackIds, source, blocksOf(entry));
+    },
+    // Only a track has lyrics of its own to edit.
+    editLyrics: (entry) => {
+      if (entry.kind === "track") openLyrics(entry.id);
     },
     showAllTracks: (query) => allTracks([], query),
   };

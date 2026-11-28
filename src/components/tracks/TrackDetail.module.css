@@ -59,6 +59,11 @@
   margin-top: 20px;
 }
 
+.spliceGroup {
+  display: flex;
+  gap: 4px;
+}
+
 .zoneLabel {
   margin: 0;
   font-size: 11px;

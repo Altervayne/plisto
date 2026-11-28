@@ -27,6 +27,7 @@ import { SortControl } from "./SortControl";
 import { TrackGridHeader } from "./TrackGridHeader";
 import { TrackRow } from "./TrackRow";
 import { TrackCardWall } from "./TrackCardWall";
+import { lyricsMenuEntry } from "../lyrics/lyricsMenuEntry";
 import { AlbumPicker } from "../organize/AlbumPicker";
 import { PlaylistPicker } from "../playlists/PlaylistPicker";
 import { reportPlaylistFailure } from "../playlists/reportPlaylistFailure";
@@ -433,6 +434,7 @@ export function TrackGrid({
         disabled: !spliceable,
         tooltip: spliceTip,
       },
+      lyricsMenuEntry(t, track.id),
       {
         icon: <ArrowUpToLine size={16} strokeWidth={1.8} />,
         label: t((d) => d.tracks.useFilenameAsTitle),

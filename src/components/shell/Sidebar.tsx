@@ -13,7 +13,7 @@ import { useEffect, useRef } from "react";
 import type { Ref } from "react";
 
 // -- Icon Imports --
-import { Home, LayoutGrid, Inbox, Library, ListMusic, Radio, History, Images, AudioLines, Download, Settings } from "lucide-react";
+import { Home, LayoutGrid, Inbox, Library, ListMusic, Radio, History, Images, AudioLines, MicVocal, Download, Settings } from "lucide-react";
 
 // -- State Imports --
 import { useRouteCollection } from "../../state/collection/store";
@@ -203,6 +203,14 @@ export function Sidebar({
                     label={t((d) => d.nav.editor)}
                     active={mode === "editor"}
                     onClick={() => onModeChange("editor")}
+                  />
+                ) : null}
+                {isDestinationVisible(appMode, "lyrics") ? (
+                  <NavItem
+                    icon={<MicVocal size={17} strokeWidth={1.8} />}
+                    label={t((d) => d.nav.lyrics)}
+                    active={mode === "lyrics"}
+                    onClick={() => onModeChange("lyrics")}
                   />
                 ) : null}
                 {isDestinationVisible(appMode, "export") ? (

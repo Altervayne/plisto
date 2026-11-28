@@ -95,6 +95,13 @@ describe("resolveShortcut: the key map", () => {
   });
 });
 
+describe("resolveShortcut: the finder's own edit-lyrics key", () => {
+  it("leaves Ctrl+Shift+Enter to the finder", () => {
+    expect(resolveShortcut(press("Enter", { ...ctrl, ...shift }), scope())).toBeNull();
+    expect(resolveShortcut(press("Enter", { ...ctrl, ...shift }), scope({ typing: true }))).toBeNull();
+  });
+});
+
 describe("resolveShortcut: while typing", () => {
   const typing = scope({ typing: true, canGoBack: true });
 

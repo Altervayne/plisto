@@ -56,6 +56,7 @@ import { useWriteGate } from "../organize/useWriteGate";
 // -- Utils Imports --
 import { groupByDisc, moveManyToDisc, moveToDisc, placeAt, reorderOnto } from "./albumLayout";
 import { revealFile } from "../../lib/opener";
+import { lyricsMenuEntry } from "../lyrics/lyricsMenuEntry";
 import { menuStampTarget } from "../../lib/stampScope";
 import { importTrackCover } from "../../lib/ipc";
 import { reportLibraryChange } from "../../state/plugins/libraryWatch";
@@ -336,6 +337,7 @@ export function AlbumTrackList({
       });
     }
     items.push(
+      lyricsMenuEntry(t, row.track_id),
       { separator: true },
       {
         icon: <ListPlus size={16} strokeWidth={1.8} />,

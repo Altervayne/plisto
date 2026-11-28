@@ -11,6 +11,7 @@ import { create } from "zustand";
 // -- State Imports --
 import { ALL_GONE } from "../gone/goneGroups";
 import { usePluginsStore } from "../plugins/store";
+import { useLyricsWorkspace } from "../lyrics/workspace";
 
 // -- Utils Imports --
 import { listingOf } from "../../components/shell/navVisibility";
@@ -21,6 +22,12 @@ import { familySettingId, sectionForTarget } from "../../components/settings/set
 import type { GoneScope } from "../gone/goneGroups";
 import type { SettingsSectionId } from "../../components/settings/settingsSections";
 import type { SettingsTarget } from "../../components/settings/settingsTarget";
+
+/** A request to land on the Lyrics workspace with a track selected; `seq` grows with every request. */
+export interface LyricsTarget {
+  trackId: number;
+  seq: number;
+}
 
 /** The open tool session: which verb the workbench runs, over which track. */
 export interface ToolSession {
@@ -53,6 +60,10 @@ interface ShellStore {
   // that set it, so asking for the same target again while Settings shows still lands again.
   settingsTarget: PendingSettingsTarget | null;
   takeSettingsTarget: () => SettingsTarget | null;
+  // The track a door asked the Lyrics workspace to open on. `seq` is a counter like `settingsRequest`, so
+  // asking for the same track twice still lands twice; the shell takes the request to the destination.
+  lyricsTarget: LyricsTarget | null;
+  openLyrics: (trackId: number) => void;
   // The possible-duplicates sheet, mounted once in the shell and opened from any entry point.
   duplicatesOpen: boolean;
   openDuplicates: () => void;
@@ -119,6 +130,14 @@ const useShellStore = create<ShellStore>((set, get) => ({
     const pending = get().settingsTarget;
     if (pending) set({ settingsTarget: null });
     return pending?.target ?? null;
+  },
+  lyricsTarget: null,
+  // The workspace takes the request here, when it is made, so landing never depends on how often the
+  // destination mounts.
+  openLyrics: (trackId) => {
+    const target = { trackId, seq: (get().lyricsTarget?.seq ?? 0) + 1 };
+    set({ lyricsTarget: target });
+    useLyricsWorkspace.getState().arrive(target);
   },
   duplicatesOpen: false,
   openDuplicates: () => set({ duplicatesOpen: true }),
@@ -194,6 +213,16 @@ export function takeSettingsTarget(): SettingsTarget | null {
   return useShellStore.getState().takeSettingsTarget();
 }
 
+/** Lands on the Lyrics workspace with the track selected, from outside React. */
+export function openLyrics(trackId: number): void {
+  useShellStore.getState().openLyrics(trackId);
+}
+
+/** The door request waiting for the Lyrics workspace, from outside React. */
+export function lyricsTarget(): LyricsTarget | null {
+  return useShellStore.getState().lyricsTarget;
+}
+
 /** Asks the shell to show a plugin's page, from outside React. */
 export function requestPluginPage(id: string, route: string | null): void {
   useShellStore.getState().requestPluginPage(id, route);
@@ -222,6 +251,8 @@ export const useSetSettingsSection = (): ((id: SettingsSectionId) => void) =>
 export function settingsSection(): SettingsSectionId {
   return useShellStore.getState().settingsSection;
 }
+
+export const useLyricsTarget = (): LyricsTarget | null => useShellStore((s) => s.lyricsTarget);
 
 export const useDuplicatesOpen = (): boolean => useShellStore((s) => s.duplicatesOpen);
 export const useOpenDuplicates = (): (() => void) => useShellStore((s) => s.openDuplicates);
