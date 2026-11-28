@@ -1,0 +1,25 @@
+/* Centered in the plate, a little above the middle. */
+.empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 26px 40px;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.line {
+  margin: 0;
+  color: var(--q-sub);
+  font-size: 12.5px;
+}

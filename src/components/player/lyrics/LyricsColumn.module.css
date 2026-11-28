@@ -1,0 +1,9 @@
+/* The same column and frosted plate as the up-next queue, so switching never moves the column. */
+.column {
+  composes: queue from "../QueueList.module.css";
+}
+
+.fill {
+  flex: 1;
+  min-height: 0;
+}

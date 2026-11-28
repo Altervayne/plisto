@@ -28,17 +28,6 @@
   pointer-events: none;
 }
 
-/* The header: the "up next" heading and its count on the left, the save action pushed to the trailing
- * edge. */
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-right: -8px;
-  padding: 0 6px 8px 10px;
-}
-
 /* Under a plugin stream the header has two rows: the sentence, then the two text actions on the trailing
  * edge. */
 .headerParked {
@@ -75,36 +64,6 @@
   padding: 12px 14px;
   color: var(--q-sub);
   font-size: 13px;
-}
-
-/* The heading pair keeps its own baseline so the count sits on the label's baseline. */
-.heading {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-
-/* The save action on the trailing edge, never shrinking. */
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.label {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--q-sub);
-}
-
-.count {
-  font-size: 11px;
-  color: var(--q-sub);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Runs out to the glass card's right edge so the overlay scrollbar rides in the card's gutter. The header,

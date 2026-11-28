@@ -97,6 +97,9 @@ vi.mock("./QueueBand", () => ({
   },
 }));
 vi.mock("./QueueStreamCard", () => ({ QueueStreamCard: () => <div data-card="" /> }));
+vi.mock("./QueueColumnHeader", () => ({
+  QueueColumnHeader: ({ actions }: { actions?: ReactNode }) => <header data-head="">{actions}</header>,
+}));
 
 const render = () => {
   h.buttons = [];
@@ -118,11 +121,11 @@ beforeEach(() => {
 });
 
 describe("QueueList with a stream seated", () => {
-  it("shows the stream card above the parked header naming the plugin", () => {
+  it("shows the stream card, then the column switch, then the parked header naming the plugin", () => {
     const html = render();
     expect(html.indexOf("data-card")).toBeGreaterThan(-1);
-    expect(html.indexOf("data-card")).toBeLessThan(html.indexOf("Your queue, paused while Night Radio plays"));
-    expect(html).not.toContain("Up next");
+    expect(html.indexOf("data-card")).toBeLessThan(html.indexOf("<header data-head=\"\"></header>"));
+    expect(html.indexOf("data-head")).toBeLessThan(html.indexOf("Your queue, paused while Night Radio plays"));
   });
 
   it("marks no row as playing and dims every row", () => {
@@ -208,7 +211,8 @@ describe("QueueList with no stream", () => {
 
   it("keeps the normal form: up next header, the current row playing, the footer stopping", () => {
     const html = render();
-    expect(html).toContain("Up next");
+    const head = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    expect(head).toContain("Save as playlist");
     expect(html).not.toContain("aria-pressed");
     expect(html).not.toContain("<svg");
     expect(html).not.toContain("data-card");

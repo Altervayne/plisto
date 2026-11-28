@@ -1,0 +1,22 @@
+/* Runs out to the plate's right edge like the queue rows, so the overlay scrollbar rides in its gutter. */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  margin-right: -20px;
+}
+
+.plain {
+  padding: 12px 24px 40px 14px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+
+.stanza {
+  margin: 0 0 16px;
+}
+
+.line {
+  display: block;
+}

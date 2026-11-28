@@ -24,6 +24,7 @@ import { QuietButton } from "../common/QuietButton";
 import { Tooltip } from "../common/Tooltip";
 import { QueueRow } from "./QueueRow";
 import { QueueBand } from "./QueueBand";
+import { QueueColumnHeader } from "./QueueColumnHeader";
 import { QueueStreamCard } from "./QueueStreamCard";
 
 // -- Hook Imports --
@@ -46,16 +47,12 @@ import { clearSavedResume } from "../../state/player/useResumeWriter";
 import { useAddTracksToPlaylist, useCreatePlaylist } from "../../state/playlists/store";
 import { queuePlaylistName, queuePlaylistTrackIds } from "../../state/player/queuePlaylist";
 
-// -- Format Imports --
-import { formatCount } from "../../lib/format";
-
 // -- Local Imports --
 import {
   blockPlace,
   queueRowState,
   queueSegments,
   resolveQueueReorder,
-  upNextCount,
 } from "./queueRowState";
 
 // -- i18n Imports --
@@ -70,11 +67,11 @@ const SAVED_MS = 2000;
 /**
  * The up-next list beside the hero. Reads the queue, its metadata snapshot and the play cursor through
  * their own selectors, apart from the ticking status, so the playhead moving never re-renders these rows.
- * The header counts the tracks still ahead and holds the save-as-playlist action; the footer clears the
- * queue by stopping the engine.
+ * The column header holds the "Up next | Lyrics" switch, counting the tracks still ahead, and the
+ * save-as-playlist action; the footer clears the queue by stopping the engine.
  *
- * While a plugin stream holds the seat the column shows the stream's card, then the parked queue under a
- * sentence naming the plugin. Its rows read as paused (none is marked playing; the cursor row shows the
+ * While a plugin stream holds the seat the column shows the stream's card, the switch, then the parked
+ * queue under a sentence naming the plugin. Its rows read as paused (none is marked playing; the cursor row shows the
  * pause glyph only when the engine holds a parked track), Save as playlist saves the
  * parked queue, and Clear queue empties only that queue: it never stops the stream, so it moves into the
  * header beside Save and the footer goes.
@@ -103,8 +100,6 @@ export function QueueList() {
     const timer = window.setTimeout(() => setSaved(false), SAVED_MS);
     return () => window.clearTimeout(timer);
   }, [saved]);
-
-  const ahead = upNextCount(queue.length, queueIndex);
 
   // One sortable id per slot, not per track: the queue is a flat id list with possible duplicates, so a
   // repeated track carries a distinct slot id, which is also the row key. Every slot registers for stable
@@ -194,6 +189,7 @@ export function QueueList() {
   return (
     <div className={styles.queue}>
       {stream ? <QueueStreamCard stream={stream} /> : null}
+      {stream ? <QueueColumnHeader /> : null}
       {stream ? (
         <div className={styles.headerParked}>
           <p className={styles.park}>
@@ -210,13 +206,7 @@ export function QueueList() {
           </div>
         </div>
       ) : (
-        <div className={styles.header}>
-          <div className={styles.heading}>
-            <span className={styles.label}>{t((d) => d.player.upNext)}</span>
-            <span className={styles.count}>{formatCount(ahead)}</span>
-          </div>
-          <div className={styles.actions}>{withHint(saveGate.tip ?? null, saveButton)}</div>
-        </div>
+        <QueueColumnHeader actions={withHint(saveGate.tip ?? null, saveButton)} />
       )}
 
       <ScrollArea className={styles.scroll}>

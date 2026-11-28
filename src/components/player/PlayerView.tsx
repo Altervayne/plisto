@@ -9,6 +9,7 @@ import { auroraEased } from "./auroraEased";
 import { CenteredStage } from "../common/CenteredStage";
 import { CoverBackdrop } from "./CoverBackdrop";
 import { LegibilityScrim } from "./LegibilityScrim";
+import { LyricsColumn } from "./lyrics/LyricsColumn";
 import { PlayerHero } from "./PlayerHero";
 import { QueueList } from "./QueueList";
 import { SoundMenu } from "../sound/SoundMenu";
@@ -22,8 +23,12 @@ import { useTrackCover } from "../tracks/useTrackCover";
 import { useVisualizerChoice } from "./visualizers/useVisualizerChoice";
 
 // -- State Imports --
-import { usePlayerVisualizer, usePlayerVisualizerReactivity } from "../../state/preferences/store";
-import { useCurrentTrackId, useStreamArtRev } from "../../state/player/store";
+import {
+  usePlayerColumn,
+  usePlayerVisualizer,
+  usePlayerVisualizerReactivity,
+} from "../../state/preferences/store";
+import { useCurrentTrackId, useIsStream, useStreamArtRev } from "../../state/player/store";
 import { isDarkOnly } from "../../state/player/visualizerKind";
 import { useVisualizersAllowed } from "../../state/player/visualizerWarning";
 
@@ -120,7 +125,8 @@ export function PlayerView({
  * content, which carries the only lit mark. The queue sits on a frosted backing. A change of visualizer
  * dips the panel through its ground, and everything keyed to the visualizer follows the shown kind rather
  * than the pick. The visualizer sheet rises from the panel's bottom edge. While ambient mode is up, the
- * aurora, the visualizer and the sheet stand down here, so only the full-screen stage draws.
+ * aurora, the visualizer and the sheet stand down here, so only the full-screen stage draws. The right
+ * column shows the queue or the lyrics, as remembered; a stream always shows the queue.
  */
 function PlayerStage({
   trackId,
@@ -165,6 +171,7 @@ function PlayerStage({
   const darkOnly = isDarkOnly(shown);
   const scheme = panelScheme(darkOnly);
   const swap = useSchemeSwap(darkOnly);
+  const lyricsShown = usePlayerColumn() === "lyrics" && !useIsStream();
 
   return (
     <PanelSchemeContext.Provider value={scheme}>
@@ -203,7 +210,7 @@ function PlayerStage({
             ambientRef={entryRef}
             noticeHere={!compact}
           />
-          <QueueList />
+          {lyricsShown ? <LyricsColumn trackId={trackId} /> : <QueueList />}
         </div>
         {ambient || compact ? null : <VisualizerWarning floorRef={seekRef} />}
         {ambient ? null : <VisualizerSheet place="player" trackId={trackId} fallback={choice.fallback} />}

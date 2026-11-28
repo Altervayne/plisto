@@ -1,0 +1,24 @@
+/* The switch on the left, the column's actions pushed to the trailing edge. The fixed height keeps the
+ * header the same with or without an action, so the plate below never shifts on a switch. */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  margin-right: -8px;
+  padding: 0 6px 8px 10px;
+}
+
+/* A smaller switch than a toolbar's: it heads a narrow column. */
+.switch button {
+  padding: 4px 13px;
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}

@@ -63,6 +63,8 @@ export const PREF_KEYS = {
   // Each plugin visualizer kind's setting values, a JSON object keyed by kind id.
   playerVisualizerSettings: "player_visualizer_settings",
   playerSpectrumLayout: "player_spectrum_layout",
+  // What the Player's right column shows; absent or unknown reads Up next.
+  playerColumn: "player_column",
   // The resume-on-launch blob: the library queue, current track, position, volume and repeat.
   playerResume: "player_resume",
   // Whether the startup update check runs; only an explicit "0" turns it off.
@@ -307,6 +309,23 @@ export const usePlayerSpectrumLayout = (): SpectrumLayout =>
 export const useSetPlayerSpectrumLayout = (): ((layout: SpectrumLayout) => void) => {
   const setPreference = useSetPreference();
   return (layout) => setPreference(PREF_KEYS.playerSpectrumLayout, layout);
+};
+
+/** What the Player's right column shows: the up-next queue or the lyrics. */
+export type PlayerColumn = "next" | "lyrics";
+
+/** The stored column; an absent or unknown value reads Up next. */
+export function normalizePlayerColumn(raw: string | undefined): PlayerColumn {
+  return raw === "lyrics" ? "lyrics" : "next";
+}
+
+/** The remembered Player column. */
+export const usePlayerColumn = (): PlayerColumn => normalizePlayerColumn(usePreference(PREF_KEYS.playerColumn));
+
+/** Persists the Player column. Best-effort like every other pref. */
+export const useSetPlayerColumn = (): ((column: PlayerColumn) => void) => {
+  const setPreference = useSetPreference();
+  return (column) => setPreference(PREF_KEYS.playerColumn, column);
 };
 
 /** How long a trim in place keeps the original: 7 or 30 days, or until the user discards it. */

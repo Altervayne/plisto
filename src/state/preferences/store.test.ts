@@ -10,6 +10,7 @@ import { catalogOf, toggleKind } from "../player/visualizerCatalog";
 // -- Unit Imports --
 import {
   PREF_KEYS,
+  normalizePlayerColumn,
   normalizeTrimBackupDays,
   persistVisualizerCatalog,
   selectCatalogUnreadable,
@@ -170,5 +171,39 @@ describe("music file write preferences", () => {
     expect(normalizeTrimBackupDays("7")).toBe("7");
     expect(normalizeTrimBackupDays("30")).toBe("30");
     expect(normalizeTrimBackupDays("never")).toBe("never");
+  });
+});
+
+describe("player column preference", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(getSetting).mockReset();
+    vi.mocked(setSetting).mockReset();
+    vi.mocked(setSetting).mockResolvedValue(undefined);
+    usePreferencesStore.setState({ values: {}, failedKeys: new Set(), loaded: false });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reads an absent or unknown value as Up next", () => {
+    expect(normalizePlayerColumn(undefined)).toBe("next");
+    expect(normalizePlayerColumn("queue")).toBe("next");
+    expect(normalizePlayerColumn("next")).toBe("next");
+    expect(normalizePlayerColumn("lyrics")).toBe("lyrics");
+  });
+
+  it("persists the choice and reads it back at the next launch", async () => {
+    usePreferencesStore.getState().setPreference(PREF_KEYS.playerColumn, "lyrics");
+    expect(setSetting).toHaveBeenCalledWith("player_column", "lyrics");
+
+    const stored: Record<string, string> = { player_column: "lyrics" };
+    vi.mocked(getSetting).mockImplementation(async (key) => stored[key] ?? null);
+    usePreferencesStore.setState({ values: {}, failedKeys: new Set(), loaded: false });
+    const done = usePreferencesStore.getState().loadPreferences();
+    await vi.advanceTimersByTimeAsync(20000);
+    await done;
+    expect(normalizePlayerColumn(usePreferencesStore.getState().values[PREF_KEYS.playerColumn])).toBe("lyrics");
   });
 });

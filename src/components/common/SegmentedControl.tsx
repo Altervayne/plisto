@@ -1,6 +1,9 @@
 // -- Framework Imports --
 import type { ReactNode } from "react";
 
+// -- Component Imports --
+import { Tooltip } from "./Tooltip";
+
 // -- Utils Imports --
 import { formatCount } from "../../lib/format";
 
@@ -11,7 +14,9 @@ import styles from "./SegmentedControl.module.css";
  * One choice in the control: a stable value and its already-localized label. With an `icon`, the chip
  * shows the icon and the label becomes its accessible name, so an icon-only toggle stays labelled. A
  * `disabled` chip stays in the row, dimmed, and ignores clicks. A `count` trails the label as plain
- * tabular text; a `dimmed` chip reads faded for an empty set but stays clickable.
+ * tabular text; `dimmed` marks a chip for an empty set but leaves it looking and acting like any other,
+ * so it stays clickable and opens its empty state. A `hint` shows as the chip's tooltip, as for a
+ * disabled chip that says why.
  */
 export interface Segment<T extends string> {
   value: T;
@@ -20,6 +25,7 @@ export interface Segment<T extends string> {
   disabled?: boolean;
   count?: number;
   dimmed?: boolean;
+  hint?: string;
 }
 
 /**
@@ -52,7 +58,7 @@ export function SegmentedControl<T extends string>({
         // The active icon chip reveals its label only when expanding; every other icon chip stays a
         // square glyph, its label carried by aria-label.
         const withLabel = expandActive && isActive && segment.icon != null;
-        return (
+        const chip = (
           <button
             key={segment.value}
             type="button"
@@ -72,6 +78,13 @@ export function SegmentedControl<T extends string>({
               <span className={styles.count}>{formatCount(segment.count)}</span>
             ) : null}
           </button>
+        );
+        return segment.hint ? (
+          <Tooltip key={segment.value} label={segment.hint}>
+            {chip}
+          </Tooltip>
+        ) : (
+          chip
         );
       })}
     </div>
