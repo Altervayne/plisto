@@ -33,6 +33,7 @@ export interface Segment<T extends string> {
  * absent - the raised chip alone marks the choice, so a screen keeps its restraint with no solid CTA.
  * With `expandActive`, the control fills its width and the active icon chip alone shows its label and
  * grows to take the slack, so an icon-only row reads as a labelled selection without stretching every chip.
+ * `small` tightens the chips for a control sitting in a toolbar line.
  */
 export function SegmentedControl<T extends string>({
   segments,
@@ -40,16 +41,18 @@ export function SegmentedControl<T extends string>({
   onChange,
   label,
   expandActive = false,
+  small = false,
 }: {
   segments: Segment<T>[];
   value: T;
   onChange: (value: T) => void;
   label: string;
   expandActive?: boolean;
+  small?: boolean;
 }) {
   return (
     <div
-      className={`${styles.control} ${expandActive ? styles.expand : ""}`}
+      className={`${styles.control} ${expandActive ? styles.expand : ""} ${small ? styles.small : ""}`}
       role="group"
       aria-label={label}
     >

@@ -203,7 +203,8 @@ function outcomeLine(
  * Undo, "Allow and save" while the Lyrics files switch is off, each refusal with what to do. Then the
  * standing facts, read as plain text: a file out of reach, a lyrics file the draft cannot hold, a read
  * that failed after a write, the encoding a save converts from or could not read, a lyrics file shared by
- * two music files, and the lines of a synced draft that have no time yet.
+ * two music files, and the lines of a synced draft that have no time yet, with "Time them" in Text mode.
+ * `announce` is a timing edit for assistive tech only, read in the same live region.
  */
 export function EditorLines({
   outcome,
@@ -217,6 +218,8 @@ export function EditorLines({
   shared,
   unstamped,
   busy,
+  announce,
+  onTimeThem,
   onUndo,
   onAllow,
   onDismiss,
@@ -237,6 +240,10 @@ export function EditorLines({
   shared: boolean;
   unstamped: number;
   busy: boolean;
+  /** The last timing edit, with a sequence so a repeated sentence is read again. */
+  announce: { text: string; seq: number } | null;
+  /** Enters Timing mode; null while it shows. */
+  onTimeThem: (() => void) | null;
   onUndo: () => void;
   onAllow: () => void;
   onDismiss: () => void;
@@ -300,12 +307,20 @@ export function EditorLines({
   }
   if (shared) info("shared", t((d) => d.lyricsEditor.sharedTitle), t((d) => d.lyricsEditor.sharedText));
   if (unstamped > 0) {
-    info(
-      "unstamped",
-      t((d) => d.lyricsEditor.unstamped, { n: unstamped }),
-      t((d) => d.lyricsEditor.unstampedText),
-      "warn",
-      <TriangleAlert {...ICON} />,
+    standing.push(
+      <EdLine
+        key="unstamped"
+        tone="warn"
+        icon={<TriangleAlert {...ICON} />}
+        title={t((d) => d.lyricsEditor.unstamped, { n: unstamped })}
+        text={t((d) => d.lyricsEditor.unstampedText)}
+      >
+        {onTimeThem ? (
+          <QuietButton disabled={busy} onClick={onTimeThem}>
+            {t((d) => d.lyricsEditor.timeThem)}
+          </QuietButton>
+        ) : null}
+      </EdLine>,
     );
   }
 
@@ -314,6 +329,11 @@ export function EditorLines({
     <div className={styles.lines}>
       <div className={styles.live} role="status">
         {live}
+        {announce ? (
+          <span key={announce.seq} className={styles.srOnly}>
+            {announce.text}
+          </span>
+        ) : null}
       </div>
       {standing}
     </div>

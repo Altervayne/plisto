@@ -153,6 +153,30 @@ describe("createLibraryHold", () => {
     expect(port.restore).toHaveBeenCalledWith(0, true);
   });
 
+  it("reports the capture only while a surface holds, the same capture after a handover", () => {
+    const { port } = player({ playing: true, trackId: 5, positionSecs: 30 });
+    const hold = createLibraryHold(port);
+    expect(hold.captured()).toBeNull();
+    hold.enter("trackEditor");
+    hold.enter("lyrics");
+    expect(hold.captured()).toEqual({ wasPlaying: true, hadTrack: true, trackId: 5, startSeq: 0 });
+    hold.leave("lyrics");
+    expect(hold.captured()).toBeNull();
+  });
+
+  it("restores nothing after forget, but still stops a sounding preview on leave", () => {
+    const { state, port } = player({ playing: true, trackId: 5, positionSecs: 30 });
+    const hold = createLibraryHold(port);
+    hold.enter("lyrics");
+    hold.forget("trackEditor");
+    expect(hold.captured()).not.toBeNull();
+    hold.forget("lyrics");
+    Object.assign(state, { playing: true, trackId: null });
+    hold.leave("lyrics");
+    expect(port.stop).toHaveBeenCalledTimes(1);
+    expect(port.restore).not.toHaveBeenCalled();
+  });
+
   it("hands the hold to a second surface, keeping the capture, and ignores the first one's leave", () => {
     const { state, port } = player({ playing: true, trackId: 5, positionSecs: 30 });
     const hold = createLibraryHold(port);

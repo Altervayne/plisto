@@ -1,0 +1,69 @@
+// -- Component Imports --
+import { SegmentedControl } from "../../common/SegmentedControl";
+import { HoldLine } from "./HoldLine";
+import { LyricsTransport } from "./LyricsTransport";
+
+// -- Type Imports --
+import type { LyricsTransport as Transport } from "./useLyricsTransport";
+
+// -- i18n Imports --
+import { useT } from "../../../i18n";
+
+// -- Style Imports --
+import styles from "./EditorBar.module.css";
+
+export type EditorMode = "text" | "timing";
+
+/**
+ * The editor's top line: the Text and Timing switch, "Not saved", then what the editor's audio does to the
+ * user's music and the transport. Timing is off until the draft has a line to time. `onResume` hands
+ * focus back once "Resume my music" leaves with its button.
+ */
+export function EditorBar({
+  mode,
+  onMode,
+  canTime,
+  dirty,
+  transport,
+  title,
+  onResume,
+}: {
+  mode: EditorMode;
+  onMode: (mode: EditorMode) => void;
+  canTime: boolean;
+  dirty: boolean;
+  transport: Transport;
+  /** The selected track's title, named while timing runs on the main player. */
+  title: string;
+  onResume: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className={styles.bar}>
+      <SegmentedControl
+        small
+        label={t((d) => d.lyricsEditor.modeLabel)}
+        value={mode}
+        onChange={onMode}
+        segments={[
+          { value: "text", label: t((d) => d.lyricsEditor.modeText) },
+          {
+            value: "timing",
+            label: t((d) => d.lyricsEditor.modeTiming),
+            disabled: !canTime,
+            hint: canTime ? undefined : t((d) => d.lyricsEditor.timingNeedsLines),
+          },
+        ]}
+      />
+      {dirty ? (
+        <span className={styles.dirty}>
+          <i aria-hidden="true" />
+          {t((d) => d.lyricsEditor.notSaved)}
+        </span>
+      ) : null}
+      <span className={styles.grow} />
+      <HoldLine source={transport.source} title={title} onResume={onResume} />
+      <LyricsTransport transport={transport} />
+    </div>
+  );
+}

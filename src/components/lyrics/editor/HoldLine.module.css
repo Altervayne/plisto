@@ -1,0 +1,25 @@
+/* What the editor's audio does to the user's music: a dot and one quiet sentence, right-aligned. */
+.line {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.line i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+/* Music keeps playing: the dot reads as good. */
+.line i.good {
+  background: var(--good);
+}

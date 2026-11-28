@@ -17,6 +17,7 @@ import { useAppMode } from "../../state/player/store";
 import { useRestoreGeneration } from "../../state/restorePoints/store";
 import { useLyricsWorkspace } from "../../state/lyrics/workspace";
 import { guardModeChange } from "../../state/lyrics/draft";
+import { releaseLyricsHold } from "../../state/lyrics/hold";
 import {
   useLyricsTarget,
   useOpenTool,
@@ -41,7 +42,11 @@ import type { Mode, NavTarget } from "./navVisibility";
 import type { PlaybackSource } from "../../types";
 import type { ToolSession } from "../../state/shell/store";
 
-const resetLyricsWorkspace = (): void => useLyricsWorkspace.getState().reset();
+// Leaving Lyrics ends the visit: the workspace starts empty next time, and its hold on the library ends.
+const endLyricsVisit = (): void => {
+  useLyricsWorkspace.getState().reset();
+  releaseLyricsHold();
+};
 
 export interface ShellNavigation {
   mode: Mode;
@@ -188,7 +193,7 @@ export function useShellNavigation({
   useEffect(() => {
     if (mode === "lyrics") return;
     setLyricsDoor(false);
-    resetLyricsWorkspace();
+    endLyricsVisit();
   }, [mode]);
 
   // The title bar's folder label lands on Settings. Only a request made while this shell is mounted

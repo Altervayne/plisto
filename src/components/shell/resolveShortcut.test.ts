@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { resolveShortcut } from "./resolveShortcut";
+import { resolveShortcut, resolveTimingKey } from "./resolveShortcut";
 
 // -- Type Imports --
 import type { ShortcutKey, ShortcutScope } from "./resolveShortcut";
@@ -26,6 +26,7 @@ function scope(over: Partial<ShortcutScope> = {}): ShortcutScope {
     typing: false,
     overlay: false,
     editorSession: false,
+    lyricsTiming: false,
     focusVisible: false,
     playback: true,
     canGoBack: false,
@@ -211,5 +212,55 @@ describe("resolveShortcut: availability", () => {
 
   it("selects all only in a view that registered it", () => {
     expect(resolveShortcut(press("a", ctrl), scope({ canSelectAll: false }))).toBeNull();
+  });
+});
+
+describe("resolveShortcut: the Lyrics timing scope", () => {
+  const timing = scope({ lyricsTiming: true, canGoBack: true });
+
+  it("leaves undo, redo, Space and Escape to the timing list", () => {
+    for (const key of [press("z", ctrl), press("z", { ctrlKey: true, shiftKey: true }), press("y", ctrl), press(" "), press("Escape")]) {
+      expect(resolveShortcut(key, timing)).toBeNull();
+    }
+  });
+
+  it("keeps the volume, seek and skip keys working", () => {
+    expect(resolveShortcut(press("ArrowUp", ctrl), timing)).toBe("volumeUp");
+    expect(resolveShortcut(press("ArrowDown", ctrl), timing)).toBe("volumeDown");
+    expect(resolveShortcut(press("ArrowRight", shift), timing)).toBe("seekForward");
+    expect(resolveShortcut(press("ArrowLeft", shift), timing)).toBe("seekBack");
+    expect(resolveShortcut(press("k", ctrl), timing)).toBe("finder");
+  });
+});
+
+describe("resolveTimingKey", () => {
+  it("maps the stamping keys", () => {
+    expect(resolveTimingKey(press("Enter"))).toBe("stamp");
+    expect(resolveTimingKey(press("Enter", shift))).toBe("gap");
+    expect(resolveTimingKey(press("Backspace"))).toBe("back");
+    expect(resolveTimingKey(press(" "))).toBe("toggle");
+    expect(resolveTimingKey(press("ArrowUp", { altKey: true }))).toBe("earlier");
+    expect(resolveTimingKey(press("ArrowDown", { altKey: true }))).toBe("later");
+    expect(resolveTimingKey(press("ArrowUp"))).toBe("up");
+    expect(resolveTimingKey(press("ArrowDown"))).toBe("down");
+    expect(resolveTimingKey(press("z", ctrl))).toBe("undo");
+    expect(resolveTimingKey(press("Z", { ctrlKey: true, shiftKey: true }))).toBe("redo");
+    expect(resolveTimingKey(press("y", meta))).toBe("redo");
+  });
+
+  it("leaves the shell's arrows and every other key alone", () => {
+    for (const key of [
+      press("ArrowUp", ctrl),
+      press("ArrowDown", ctrl),
+      press("ArrowLeft", shift),
+      press("ArrowRight", shift),
+      press("ArrowUp", shift),
+      press("ArrowUp", { ctrlKey: true, altKey: true }),
+      press("Backspace", shift),
+      press("Escape"),
+      press("a"),
+    ]) {
+      expect(resolveTimingKey(key)).toBeNull();
+    }
   });
 });

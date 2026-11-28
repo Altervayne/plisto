@@ -1,6 +1,6 @@
 // -- Framework Imports --
 import { useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 // -- Icon Imports --
 import { Check, ChevronDown, File, FolderOpen } from "lucide-react";
@@ -209,6 +209,7 @@ function NamedLine({ template, name }: { template: string; name: string }) {
  * The editor's foot: where Save writes (the lyrics file, or the new one it creates beside the music
  * file), the encoding the file was read in with its pick, "Show in Explorer" once the file exists, and
  * Save. `saveShown` is false while "Allow and save" stands in for Save, so one accent shows at a time.
+ * `extra` sits before the buttons: Timing mode puts its whole-song offset there.
  */
 export function EditorFoot({
   name,
@@ -220,6 +221,7 @@ export function EditorFoot({
   canSave,
   onSave,
   onPickEncoding,
+  extra = null,
 }: {
   name: string;
   exists: boolean;
@@ -231,6 +233,7 @@ export function EditorFoot({
   canSave: boolean;
   onSave: () => void;
   onPickEncoding: (label: string) => void;
+  extra?: ReactNode;
 }) {
   const t = useT();
   const template = exists
@@ -250,6 +253,7 @@ export function EditorFoot({
         ) : null}
       </span>
       <span className={styles.grow} />
+      {extra}
       {saveShown ? (
         <>
           {exists ? (

@@ -115,4 +115,14 @@ describe("MiniPlayer with nothing seated", () => {
     h.trackId = null;
     expect(render()).toBe("");
   });
+
+  // A preview from the Track Editor or the Lyrics editor plays with no track: the mini shows nothing
+  // rather than a placeholder for it.
+  it("renders no placeholder while a preview plays", () => {
+    h.trackId = null;
+    h.seated = false;
+    h.position = 42;
+    h.duration = 185;
+    expect(render()).toBe("");
+  });
 });

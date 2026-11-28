@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // -- Unit Imports --
 import { useShellNavigation } from "./useShellNavigation";
 import { useLyricsDraft } from "../../state/lyrics/draft";
+import { useLyricsHold } from "../../state/lyrics/hold";
 import { draftOf, editText, newDoc } from "../../lib/lyrics/draftModel";
 
 // The hook runs as a plain function: React's hooks are stood in for, so its first state is the mode the
@@ -13,6 +14,8 @@ const h = vi.hoisted(() => ({
   states: 0,
   writes: [] as Array<[number, unknown]>,
   routed: [] as unknown[],
+  effects: [] as Array<() => unknown>,
+  leave: vi.fn(),
 }));
 
 vi.mock("react", () => ({
@@ -23,7 +26,9 @@ vi.mock("react", () => ({
   },
   useRef: (current: unknown) => ({ current }),
   useCallback: (fn: unknown) => fn,
-  useEffect: () => {},
+  useEffect: (effect: () => unknown) => {
+    h.effects.push(effect);
+  },
 }));
 vi.mock("../plugins/sidebar/usePluginZone", () => ({ usePluginZone: () => [] }));
 vi.mock("../../state/collection/store", () => ({
@@ -40,12 +45,16 @@ vi.mock("../../state/shell/store", () => ({
   useSettingsRequest: () => 0,
 }));
 vi.mock("../../lib/ipc", () => ({}));
+vi.mock("../../state/player/appLibraryHold", () => ({
+  appLibraryHold: { enter: () => {}, leave: h.leave, captured: () => null },
+}));
 vi.mock("../../state/player/useLyrics", () => ({ forgetLyrics: () => {} }));
 
 const modeWrites = () => h.writes.filter(([slot]) => slot === 0).map(([, next]) => next);
 
 function shell() {
   h.states = 0;
+  h.effects = [];
   return useShellNavigation({ standalone: false, sidebarExpanded: true, noLibrary: false });
 }
 
@@ -53,6 +62,8 @@ beforeEach(() => {
   h.mode = "lyrics";
   h.writes = [];
   h.routed = [];
+  h.leave.mockClear();
+  useLyricsHold.setState({ held: null });
   useLyricsDraft.setState({ model: draftOf(newDoc()), pendingExit: null });
 });
 
@@ -96,5 +107,29 @@ describe("leaving Lyrics", () => {
     makeDirty();
     shell().setMode("home");
     expect(modeWrites()).toEqual(["home"]);
+  });
+});
+
+describe("the Lyrics hold", () => {
+  const holding = () => useLyricsHold.setState({ held: { kind: "playing", trackId: 5, plugin: null, startSeq: 0 } });
+  const runEffects = () => {
+    for (const effect of h.effects) effect();
+  };
+
+  it("is released once the shell stands anywhere but Lyrics", () => {
+    holding();
+    h.mode = "albums";
+    shell();
+    runEffects();
+    expect(h.leave).toHaveBeenCalledWith("lyrics");
+    expect(useLyricsHold.getState().held).toBeNull();
+  });
+
+  it("is kept while the shell stays on Lyrics", () => {
+    holding();
+    shell();
+    runEffects();
+    expect(h.leave).not.toHaveBeenCalled();
+    expect(useLyricsHold.getState().held).not.toBeNull();
   });
 });

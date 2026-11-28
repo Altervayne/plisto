@@ -101,3 +101,9 @@
     box-shadow: none;
   }
 }
+
+/* Small: chips for a toolbar line. */
+.small .segment {
+  padding: 4px 13px;
+  font-size: 12px;
+}

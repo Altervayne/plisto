@@ -1,0 +1,14 @@
+/* The key hints: quiet pairs of a key and its effect, wrapping as the pane narrows. */
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

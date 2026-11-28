@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
 // -- Component Imports --
@@ -7,9 +7,18 @@ import { ConfirmDialog } from "../../common/ConfirmDialog/ConfirmDialog";
 import { QuietButton } from "../../common/QuietButton";
 import { ScrollArea } from "../../common/ScrollArea/ScrollArea";
 import { DiscardDialog } from "./DiscardDialog";
+import { EditorBar } from "./EditorBar";
+import type { EditorMode } from "./EditorBar";
 import { EditorFoot, encodingName } from "./EditorFoot";
 import { EditorLines } from "./EditorLines";
+import { OffsetControl, offsetText } from "./OffsetControl";
 import { TextBody } from "./TextBody";
+import { TimingKeys } from "./TimingKeys";
+import { TimingList } from "./TimingList";
+
+// -- Hook Imports --
+import { useLyricsTransport } from "./useLyricsTransport";
+import { useTimingSession } from "./useTimingSession";
 
 // -- State Imports --
 import { useSetLyricsFiles } from "../../../state/preferences/store";
@@ -30,13 +39,14 @@ import {
 
 // -- Utils Imports --
 import { isSynced, unstampedCount } from "../../../lib/lyrics/draftModel";
+import { inLyricsTiming } from "../../../lib/keyScope";
 import { reachBlock, rootOfPath } from "../../../lib/trimReplace";
 
 // -- Type Imports --
 import type { LyricsEntry } from "../../../state/lyrics/listModel";
 
 // -- i18n Imports --
-import { useT } from "../../../i18n";
+import { useLocale, useT } from "../../../i18n";
 
 // -- Style Imports --
 import styles from "./LyricsEditor.module.css";
@@ -46,6 +56,8 @@ function sidecarPathOf(path: string): string {
   return `${path.replace(/\.[^.\\/]*$/, "")}.lrc`;
 }
 
+const ignoreEdit = (): void => {};
+
 /** The last segment of a path. */
 function baseName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
@@ -54,11 +66,14 @@ function baseName(path: string): string {
 /**
  * The Lyrics workspace's editor for the selected track: the text with its stamps, the save, its one undo
  * and every refusal. It starts a draft whenever the track changes and drops it when it unmounts. Escape
- * asks to discard a dirty draft, Ctrl+S saves, and a file read with unreadable bytes saves only after a
- * confirm. `focusAsk` grows when a selection should put the caret in the text.
+ * stops a sounding preview, else asks to discard a dirty draft; Ctrl+S saves, and a file read with
+ * unreadable bytes saves only after a confirm. `focusAsk` grows when a selection should put the caret in
+ * the text. Timing mode lists the lines to stamp along with the transport; its keys act while focus is on
+ * the list or the editor ground, which takes focus on a click in Timing mode.
  */
 export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk: number }) {
   const t = useT();
+  const locale = useLocale();
   const track = useTrack(entry.id);
   const roots = useRoots();
   const offlineRootIds = useOfflineRoots();
@@ -76,8 +91,17 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
   // The last element focused inside the editor, where "Keep editing" hands focus back.
   const lastFocus = useRef<HTMLElement | null>(null);
   const [confirmMalformed, setConfirmMalformed] = useState(false);
+  const [mode, setMode] = useState<EditorMode>("text");
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const [announcement, setAnnouncement] = useState<{ text: string; seq: number } | null>(null);
+  const announce = useCallback(
+    (text: string) => setAnnouncement((a) => ({ text, seq: (a?.seq ?? 0) + 1 })),
+    [],
+  );
 
   useEffect(() => {
+    setMode("text");
+    setAnnouncement(null);
     void useLyricsDraft.getState().begin(entry.id);
   }, [entry.id]);
 
@@ -120,13 +144,46 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     else void draft.save();
   };
 
+  const transport = useLyricsTransport(entry.id, track?.source_path ?? null, track?.duration_secs ?? 0);
+  const timing = useTimingSession({
+    model,
+    transport,
+    // A file that cannot be saved takes no timing edits; Space still plays.
+    patch: editable && !needsReload ? draft.patch : ignoreEdit,
+    announce,
+    labels: {
+      line: (n, time) => t((d) => d.lyricsEditor.stampedLine, { n, time }),
+      gap: (time) => t((d) => d.lyricsEditor.stampedGap, { time }),
+      offset: (ms) => t((d) => d.lyricsEditor.offsetNow, { value: offsetText(ms, locale) }),
+    },
+  });
+
+  const timingOn = mode === "timing" && phase === "ready" && model != null && reach == null;
+
+  // Entering Timing highlights the first line with no time and puts focus on the list.
+  const enterMode = (next: EditorMode) => {
+    if (next === mode) return;
+    setMode(next);
+    if (next === "timing") timing.restart();
+    else setBodyFocus((n) => n + 1);
+  };
+  useEffect(() => {
+    if (timingOn) listRef.current?.focus();
+  }, [timingOn]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
       event.preventDefault();
       requestSave();
       return;
     }
-    if (event.key !== "Escape" || !dirty || useLyricsDraft.getState().pendingExit) return;
+    const dialog = useLyricsDraft.getState().pendingExit != null || confirmMalformed;
+    if (event.key === "Escape" && !dialog && transport.stopPreview()) {
+      event.preventDefault();
+      return;
+    }
+    if (timingOn && inLyricsTiming(event.target as Element) && timing.onKey(event)) return;
+    if (event.key !== "Escape" || !dirty || dialog) return;
     event.preventDefault();
     draft.requestExit(() => {});
   };
@@ -141,6 +198,16 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
   let body;
   if (reach != null) {
     body = null;
+  } else if (timingOn) {
+    body = (
+      <TimingList
+        rows={timing.rows}
+        at={timing.at}
+        offsetMs={model.offsetMs}
+        listRef={listRef}
+        onPick={timing.pick}
+      />
+    );
   } else if (phase === "ready" && model) {
     body = (
       <TextBody
@@ -169,20 +236,27 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     <div
       ref={rootRef}
       className={styles.editor}
+      tabIndex={timingOn ? -1 : undefined}
+      data-timing-scope={timingOn ? "" : undefined}
       onKeyDown={onKeyDown}
       onFocus={(event) => {
         // Focus inside the portalled dialogs bubbles here too; only the editor's own counts.
         if (rootRef.current?.contains(event.target)) lastFocus.current = event.target;
       }}
     >
-      <div className={styles.bar}>
-        {dirty ? (
-          <span className={styles.dirty}>
-            <i aria-hidden="true" />
-            {t((d) => d.lyricsEditor.notSaved)}
-          </span>
-        ) : null}
-      </div>
+      <EditorBar
+        mode={timingOn ? "timing" : "text"}
+        onMode={enterMode}
+        canTime={phase === "ready" && reach == null && timing.rows.length > 0}
+        dirty={dirty}
+        transport={transport}
+        title={entry.title}
+        onResume={() => {
+          if (timingOn) listRef.current?.focus();
+          else setBodyFocus((n) => n + 1);
+        }}
+      />
+      {timingOn ? <TimingKeys /> : null}
       <EditorLines
         outcome={outcome}
         name={name}
@@ -195,6 +269,8 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         shared={view?.shared_stem ?? false}
         unstamped={model ? unstampedCount(model) : 0}
         busy={busy}
+        announce={announcement}
+        onTimeThem={timingOn || reach != null ? null : () => enterMode("timing")}
         onUndo={() => draft.requestExit(() => void useLyricsDraft.getState().undoSave())}
         onAllow={() => void draft.allowAndSave(setLyricsFiles)}
         onDismiss={draft.dismissOutcome}
@@ -213,6 +289,11 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
           onSave={requestSave}
           onPickEncoding={(label) =>
             draft.requestExit(() => void useLyricsDraft.getState().begin(entry.id, label))
+          }
+          extra={
+            timingOn ? (
+              <OffsetControl offsetMs={model.offsetMs} disabled={busy || !editable} onStep={timing.stepOffset} />
+            ) : null
           }
         />
       ) : null}

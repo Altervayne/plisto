@@ -294,6 +294,49 @@ export function seedLines(model: DraftModel, doc: LyricsDoc): DraftModel {
   return commit(model, [...tags, ...seeded], { row: 0, at: 0 }, { row: 0, at: 0 }, doc.offset_ms);
 }
 
+// A line moved in time takes its word stamps with it, so they stay on their words.
+function withStamps(entry: DraftEntry, stamps: number[], shiftMs: number): DraftEntry {
+  const words =
+    shiftMs === 0
+      ? entry.line.words
+      : entry.line.words.map((w) => ({ ...w, time_ms: w.time_ms == null ? null : Math.max(0, w.time_ms + shiftMs) }));
+  return settle({ line: { ...entry.line, stamps, words, edited: true }, origin: entry.origin });
+}
+
+/**
+ * Sets a row's first stamp to `ms` in one step, and moves the caret to row `next`. A line with several
+ * stamps keeps the others. An unchanged stamp is no step, only the caret move.
+ */
+export function stampRow(model: DraftModel, row: number, ms: number, next: number): DraftModel {
+  const rows = lyricRows(model);
+  if (row < 0 || row >= rows.length) return model;
+  const index = rows[row];
+  const { stamps } = model.entries[index].line;
+  if (stamps[0] === ms) {
+    if (next === row) return model;
+    return { ...model, typing: null, caret: { row: next, at: 0 }, caretSeq: model.caretSeq + 1 };
+  }
+  const entries = [...model.entries];
+  const shift = stamps.length > 0 ? ms - stamps[0] : 0;
+  entries[index] = withStamps(entries[index], [ms, ...stamps.slice(1)], shift);
+  return commit(model, entries, { row, at: 0 }, { row: next, at: 0 });
+}
+
+/** Inserts an empty line stamped at `ms` before row `row`: an instrumental gap. The caret follows that row. */
+export function insertGap(model: DraftModel, row: number, ms: number): DraftModel {
+  const rows = lyricRows(model);
+  const index = row < rows.length ? rows[row] : model.entries.length;
+  const entries = [...model.entries];
+  entries.splice(index, 0, { line: addedLine("", [ms]), origin: null });
+  return commit(model, entries, { row, at: 0 }, { row: row + 1, at: 0 });
+}
+
+/** Sets the draft's offset in one step, leaving the caret on `row`. */
+export function setOffset(model: DraftModel, offsetMs: number, row: number): DraftModel {
+  if (offsetMs === model.offsetMs) return model;
+  return commit(model, model.entries, { row, at: 0 }, { row, at: 0 }, offsetMs);
+}
+
 /** Steps back one edit, text and stamps together. */
 export function undo(model: DraftModel): DraftModel {
   const last = model.past[model.past.length - 1];

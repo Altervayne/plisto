@@ -43,6 +43,10 @@ export interface LibraryHold {
   hold: (work: Promise<unknown>) => void;
   /** Whether a write is in flight now. */
   busy: () => boolean;
+  /** What the hold found on entering, while a surface holds: what leaving brings back. */
+  captured: () => { wasPlaying: boolean; hadTrack: boolean; trackId: number | null; startSeq: number } | null;
+  /** Newer playback took over while `surface` holds: leaving restores nothing, though it still stops a preview. */
+  forget: (surface: HoldSurface) => void;
 }
 
 /** How far the play head may sit from where the session left it and still count as unmoved. */
@@ -135,5 +139,17 @@ export function createLibraryHold(port: PlayerPort): LibraryHold {
       );
     },
     busy: () => pending != null,
+    captured: () =>
+      holder && capture
+        ? {
+            wasPlaying: capture.wasPlaying,
+            hadTrack: capture.hadTrack,
+            trackId: capture.trackId,
+            startSeq: capture.startSeq,
+          }
+        : null,
+    forget: (surface) => {
+      if (holder === surface) capture = null;
+    },
   };
 }

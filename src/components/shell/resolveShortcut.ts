@@ -1,7 +1,7 @@
 /*
  * The app-wide key map: one keydown plus where focus and the shell stand, resolved to the shortcut it
  * fires, or null to leave the key alone. Keys match on `key`, not `code`, so a shortcut follows the
- * printed key on any layout. Meta counts as Ctrl.
+ * printed key on any layout. Meta counts as Ctrl. The Lyrics timing list has its own small map beside it.
  */
 
 /** A shortcut the shell carries out. `swallow` consumes the key and does nothing. */
@@ -40,6 +40,8 @@ export interface ShortcutScope {
   overlay: boolean;
   // The Track Editor destination is showing with a session open.
   editorSession: boolean;
+  // Focus sits on the Lyrics timing list or its editor ground.
+  lyricsTiming: boolean;
   // Focus sits on an element reached by keyboard.
   focusVisible: boolean;
   // The player is on and holds a track.
@@ -52,9 +54,10 @@ export interface ShortcutScope {
 
 /**
  * Resolves a key to its shortcut. Ctrl+K and Ctrl+F reach through a field and are swallowed under an
- * overlay so the webview's own accelerators never fire. Undo and redo yield only to a field. Every other
- * shortcut yields to a field, an overlay, a key a surface already consumed, and Alt (AltGr arrives as
- * Ctrl+Alt). The workbench owns Space, the arrows and Escape while its session shows.
+ * overlay so the webview's own accelerators never fire. Undo and redo yield only to a field and to the
+ * Lyrics timing list, which also owns Space and Escape while it has focus. Every other shortcut yields
+ * to a field, an overlay, a key a surface already consumed, and Alt (AltGr arrives as Ctrl+Alt). The
+ * workbench owns Space, the arrows and Escape while its session shows.
  */
 export function resolveShortcut(e: ShortcutKey, scope: ShortcutScope): ShortcutAction | null {
   const mod = e.ctrlKey || e.metaKey;
@@ -63,6 +66,9 @@ export function resolveShortcut(e: ShortcutKey, scope: ShortcutScope): ShortcutA
   if (mod && key === "k") return scope.overlay ? "swallow" : "finder";
   if (mod && !e.shiftKey && !e.altKey && key === "f") return scope.overlay ? "swallow" : "find";
   if (scope.typing) return null;
+  if (scope.lyricsTiming && (key === " " || key === "Escape" || (mod && (key === "z" || key === "y")))) {
+    return null;
+  }
   if (mod && key === "z" && !e.shiftKey) return "undo";
   if (mod && ((key === "z" && e.shiftKey) || key === "y")) return "redo";
   if (scope.overlay || e.defaultPrevented || e.altKey) return null;
@@ -86,4 +92,33 @@ export function resolveShortcut(e: ShortcutKey, scope: ShortcutScope): ShortcutA
     if (key === "ArrowLeft") return "seekBack";
   }
   return null;
+}
+
+/** A key the Lyrics timing list acts on. */
+export type TimingKey = "stamp" | "gap" | "back" | "toggle" | "earlier" | "later" | "up" | "down" | "undo" | "redo";
+
+/**
+ * Resolves a key on the Lyrics timing list. Enter stamps, Shift+Enter stamps a gap, Backspace steps
+ * back, Space plays or stops, Alt+Up and Alt+Down nudge the line earlier or later, Up and Down move the
+ * highlight, and Ctrl+Z / Ctrl+Y step the draft's history. Ctrl+arrow and Shift+arrow stay the shell's.
+ */
+export function resolveTimingKey(e: ShortcutKey): TimingKey | null {
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (mod && !e.altKey) {
+    if (key === "z") return e.shiftKey ? "redo" : "undo";
+    return key === "y" ? "redo" : null;
+  }
+  if (mod) return null;
+  if (e.altKey) {
+    if (e.shiftKey) return null;
+    if (key === "ArrowUp") return "earlier";
+    return key === "ArrowDown" ? "later" : null;
+  }
+  if (key === "Enter") return e.shiftKey ? "gap" : "stamp";
+  if (e.shiftKey) return null;
+  if (key === "Backspace") return "back";
+  if (key === " ") return "toggle";
+  if (key === "ArrowUp") return "up";
+  return key === "ArrowDown" ? "down" : null;
 }

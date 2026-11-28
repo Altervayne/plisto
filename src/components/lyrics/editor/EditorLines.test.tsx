@@ -18,6 +18,8 @@ const render = (
     needsReload?: boolean;
     shared?: boolean;
     unstamped?: number;
+    announce?: string;
+    timeThem?: boolean;
   } = {},
 ) =>
   renderToStaticMarkup(
@@ -33,6 +35,8 @@ const render = (
       shared={extra.shared ?? false}
       unstamped={extra.unstamped ?? 0}
       busy={false}
+      announce={extra.announce ? { text: extra.announce, seq: 1 } : null}
+      onTimeThem={extra.timeThem ? () => {} : null}
       onUndo={() => {}}
       onAllow={() => {}}
       onDismiss={() => {}}
@@ -115,5 +119,17 @@ describe("the state lines", () => {
     expect(html).toContain("Read as Windows-1252");
     expect(html).toContain("Shared with another music file");
     expect(html).toContain("2 lines have no time yet");
+  });
+});
+
+describe("EditorLines in Timing", () => {
+  it("offers Time them on the untimed lines only while Text mode shows", () => {
+    expect(render(null, { unstamped: 2, timeThem: true })).toMatch(/<button[^>]*>Time them<\/button>/);
+    expect(render(null, { unstamped: 2 })).not.toContain("<button");
+  });
+
+  it("reads a timing edit in the live region", () => {
+    const html = render(null, { announce: "Line 7 at 00:44.65" });
+    expect(html).toMatch(/role="status"[^>]*>.*Line 7 at 00:44\.65/);
   });
 });

@@ -8,7 +8,7 @@ import { SEEK_STEP, VOLUME_STEP, nudgeSeek, nudgeVolume } from "../../state/play
 import { activeViewKeys } from "../../state/shell/viewKeys";
 
 // -- Utils Imports --
-import { inTextEntry, menuOpen, modalOpen } from "../../lib/keyScope";
+import { inLyricsTiming, inTextEntry, menuOpen, modalOpen } from "../../lib/keyScope";
 import { resolveShortcut } from "./resolveShortcut";
 
 /** What the shell knows and does for the app-wide keys. */
@@ -53,6 +53,7 @@ export function useShellShortcuts(shell: ShellShortcuts): void {
         typing: inTextEntry(active),
         overlay: modalOpen() || menuOpen(),
         editorSession: s.editorSession,
+        lyricsTiming: inLyricsTiming(active),
         focusVisible: keyboardFocused(active),
         playback: s.playerEnabled && status.track_id != null,
         canGoBack: s.onBack != null,

@@ -1,0 +1,19 @@
+/* The editor's transport: a quiet play control and the play head, on the ground with no frame. */
+.transport {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A sounding transport holds a soft fill, so Stop reads as the live state. */
+.transport [data-sounding] {
+  color: var(--ink);
+  background: var(--veil);
+}
+
+.elapsed {
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}

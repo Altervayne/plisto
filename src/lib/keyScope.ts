@@ -38,3 +38,11 @@ export function plistoSheetOpen(root: ModalRoot = document): boolean {
 export function menuOpen(): boolean {
   return document.querySelector('[role="menu"]') != null;
 }
+
+/**
+ * Whether focus sits on the Lyrics timing list or the editor's ground, which both carry
+ * `data-timing-scope`. A button or a field inside the editor keeps its own keys.
+ */
+export function inLyricsTiming(el: Element | null): boolean {
+  return el instanceof HTMLElement && el.hasAttribute("data-timing-scope");
+}
