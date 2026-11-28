@@ -44,6 +44,8 @@ import type {
   LocateFolderOutcome,
   LocateFolderPreview,
   LoudnessCoverage,
+  LyricsSourceInfo,
+  LyricsView,
   MergeReceipt,
   OrganizationSnapshot,
   OutputDeviceInfo,
@@ -233,6 +235,19 @@ export function getLibrarySyncStatus(): Promise<LibrarySyncStatus> {
 /** How the present tracks stand for levelling: tagged, measured, unmeasurable and still pending. */
 export function loudnessCoverage(): Promise<LoudnessCoverage> {
   return invoke<LoudnessCoverage>("loudness_coverage");
+}
+
+/**
+ * A library track's lyrics: the sidecar, else embedded synced, else embedded plain. `encoding` is a label
+ * (`windows-1252`, `gbk`) that overrides detection of the sidecar's text; an unknown label rejects.
+ */
+export function lyricsForTrack(trackId: number, encoding?: string): Promise<LyricsView> {
+  return invoke<LyricsView>("lyrics_for_track", { trackId, encoding: encoding ?? null });
+}
+
+/** Every lyrics source of a library track in precedence order, the first being what the Player shows. */
+export function lyricsSources(trackId: number): Promise<LyricsSourceInfo[]> {
+  return invoke<LyricsSourceInfo[]>("lyrics_sources", { trackId });
 }
 
 /** The rows for `ids`, shaped exactly as `list_tracks` returns them. Missing ids are left out. */

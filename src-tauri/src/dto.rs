@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 // -- Local Imports --
 use crate::audio::{Peak, SilenceSpan};
+use crate::lyrics::model::{LyricsDoc, LyricsKind};
 
 /// One grid row: a `tracks` record shaped for the frontend. Nullable columns are `Option`,
 /// which serialize to `null`. `id` is the row's primary key.
@@ -1486,4 +1487,35 @@ pub enum RestoreOutcome {
     Refused {
         reason: RestoreRefusal,
     },
+}
+
+/// Where a track's lyrics came from: the `.lrc` beside the file or the file's own tags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LyricsSourceKind {
+    Sidecar,
+    Tags,
+}
+
+/// One lyrics source of a track. `name` is the sidecar's file name (None for tags), `lyrics` what it
+/// holds, `lang` the ISO 639-2 code a tag frame declares. Mirrors LyricsSourceInfo in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LyricsSourceInfo {
+    pub kind: LyricsSourceKind,
+    pub name: Option<String>,
+    pub lyrics: LyricsKind,
+    pub lang: Option<String>,
+}
+
+/// What `lyrics_for_track` returns: the chosen source's document (None when the track has no lyrics, its
+/// folder is offline or it is not a library track), that source, the others in precedence order, whether
+/// another audio file with the same stem shares the sidecar, and whether the lyrics can be edited.
+/// Mirrors LyricsView in types.ts.
+#[derive(Debug, Clone, Serialize)]
+pub struct LyricsView {
+    pub doc: Option<LyricsDoc>,
+    pub source: Option<LyricsSourceInfo>,
+    pub others: Vec<LyricsSourceInfo>,
+    pub shared_stem: bool,
+    pub editable: bool,
 }

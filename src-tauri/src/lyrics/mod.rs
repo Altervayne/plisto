@@ -3,20 +3,22 @@
  * so reading a file and writing it back untouched gives the same bytes, re-encoded to UTF-8 at most.
  */
 
-// TODO: drop the dead_code allows once lyrics_for_track and lyrics_save call into this module.
-#[allow(dead_code)]
+pub mod cache;
 pub mod encoding;
-#[allow(dead_code)]
 pub mod lrc;
+// TODO: drop the dead_code allows once lyrics_save calls serialize and offset and a caller reads timeline.
 #[allow(dead_code)]
 pub mod model;
 #[allow(dead_code)]
 pub mod offset;
 #[allow(dead_code)]
 pub mod serialize;
+pub mod source;
 
 #[cfg(test)]
 mod probe_p2;
+#[cfg(test)]
+mod source_tests;
 #[cfg(test)]
 mod tests;
 
@@ -25,7 +27,6 @@ use encoding::{decode, LyricsError};
 use model::LyricsDoc;
 
 /// Decodes and parses a lyrics file's bytes, with `forced` an encoding label that overrides detection.
-#[allow(dead_code)]
 pub fn parse_bytes(bytes: &[u8], forced: Option<&str>) -> Result<LyricsDoc, LyricsError> {
     Ok(lrc::parse(decode(bytes, forced)?))
 }

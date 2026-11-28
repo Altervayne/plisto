@@ -1857,3 +1857,94 @@ export interface KeptDiscardAllOutcome {
   /** Backups that could not be discarded and are still kept. */
   failed: number;
 }
+
+// -- Lyrics --
+
+/** What a lyrics source holds: nothing, untimed text, timed lines, or timed lines with word stamps. */
+export type LyricsKind = "none" | "plain" | "synced" | "words";
+
+export type LyricsLineEnding = "lf" | "cr_lf" | "cr";
+
+/** How the source encoding was settled. */
+export type LyricsEncodingOrigin = "bom" | "utf8" | "guess" | "forced";
+
+/** One segment of an enhanced line. `time_ms` is null before the first `<mm:ss.xx>` marker. */
+export interface LyricsWord {
+  time_ms: number | null;
+  text: string;
+}
+
+/** An ID tag line, `[key:value]`; a `[#...]` comment has the key `#`. */
+export interface LyricsTag {
+  key: string;
+  value: string;
+}
+
+/**
+ * One line of a lyrics file. `raw` is the line as read and is what an untouched line is written as.
+ * `stamps` are file times in ms; display time is stamp minus the document's `offset_ms`.
+ */
+export interface LyricsLine {
+  raw: string;
+  stamps: number[];
+  words: LyricsWord[];
+  text: string;
+  tag: LyricsTag | null;
+  edited: boolean;
+  /** Null when the line ends like the file. */
+  ending: LyricsLineEnding | null;
+}
+
+export interface LyricsMeta {
+  ar: string | null;
+  ti: string | null;
+  al: string | null;
+  by: string | null;
+  length: string | null;
+  other: LyricsTag[];
+}
+
+/** A parsed lyrics file. Mirrors LyricsDoc in lyrics/model.rs. */
+export interface LyricsDoc {
+  lines: LyricsLine[];
+  meta: LyricsMeta;
+  offset_ms: number;
+  line_ending: LyricsLineEnding;
+  final_newline: boolean;
+  bom: boolean;
+  /** The encoding_rs name of the source encoding ("UTF-8", "windows-1252", "GBK", ...). */
+  encoding: string;
+  encoding_origin: LyricsEncodingOrigin;
+  /** True when decoding replaced malformed bytes, so a save would not give the same text back. */
+  malformed: boolean;
+  kind: LyricsKind;
+}
+
+/** Where lyrics came from: the `.lrc` beside the file or the file's own tags. */
+export type LyricsSourceKind = "sidecar" | "tags";
+
+/**
+ * One lyrics source of a track. `name` is the sidecar's file name (null for tags), `lang` the ISO 639-2
+ * code a tag frame declares. Mirrors LyricsSourceInfo in dto.rs.
+ */
+export interface LyricsSourceInfo {
+  kind: LyricsSourceKind;
+  name: string | null;
+  lyrics: LyricsKind;
+  lang: string | null;
+}
+
+/**
+ * A track's lyrics from `lyrics_for_track`. `doc` and `source` are null when there are none (also for an
+ * offline folder, a missing file or a track that is not in the library); `others` are the remaining
+ * sources in precedence order; `shared_stem` is true when another audio file in the folder has the same
+ * stem and so the same sidecar. The detected encoding is `doc.encoding` and `doc.encoding_origin`.
+ * Mirrors LyricsView in dto.rs.
+ */
+export interface LyricsView {
+  doc: LyricsDoc | null;
+  source: LyricsSourceInfo | null;
+  others: LyricsSourceInfo[];
+  shared_stem: boolean;
+  editable: boolean;
+}

@@ -410,6 +410,7 @@ pub fn run() {
             intake::push(app.handle(), startup_paths);
 
             app.manage(commands::sandbox_check::SandboxCheck::default());
+            app.manage(lyrics::cache::LyricsCache::default());
 
             // The tray icon and its popup toggle guard, once the state it reads is managed.
             app.manage(TrayState::default());
@@ -589,6 +590,8 @@ pub fn run() {
             commands::restore::plan_restore,
             commands::restore::restore_from_point,
             commands::loudness::loudness_coverage,
+            commands::lyrics::lyrics_for_track,
+            commands::lyrics::lyrics_sources,
             commands::window::show_main_window,
             commands::window::quit_app,
             commands::window::confirm_quit,
