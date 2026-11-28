@@ -8,6 +8,7 @@ import { QuietButton } from "../common/QuietButton";
 import { Tooltip } from "../common/Tooltip/Tooltip";
 import { ProgressLine } from "../scan/ProgressLine";
 import { StaffSpinner } from "../scan/StaffSpinner";
+import { LyricsShiftOffer } from "./LyricsShiftOffer";
 import { TrimUndoConfirm } from "./TrimReplaceDialogs";
 
 // -- State Imports --
@@ -28,18 +29,20 @@ import { useLocale, useT } from "../../i18n";
 import styles from "./TrimStage.module.css";
 
 /**
- * The replace's centered screens: the run, its receipt with Undo trim and its confirm, the receipt of an
- * undo, and a failure with Retry. `reloading` holds the receipts' actions while the analysis rereads
+ * The replace's centered screens: the run, its receipt with Undo trim, the lyrics shift and its confirm,
+ * the receipt of an undo, and a failure with Retry. `reloading` holds the receipts' actions while the analysis rereads
  * the file after a finished write; once it ends, the receipt's primary action takes focus. A failure
  * never rereads, so its actions mount enabled and take focus.
  */
 export function TrimReplaceStage({
   replace,
+  trackId,
   path,
   name,
   reloading,
 }: {
   replace: TrimReplaceFlow;
+  trackId: number;
   path: string;
   name: string;
   reloading: boolean;
@@ -108,6 +111,7 @@ export function TrimReplaceStage({
           {flow.undoFailure ? (
             <p className={styles.warn}>{undoFailureText(t, flow.undoFailure, path, snapshot.size)}</p>
           ) : null}
+          <LyricsShiftOffer trackId={trackId} headSecs={snapshot.headSecs} />
           <div className={styles.actions}>
             {replace.undoAvailable ? (
               <QuietButton onClick={replace.askUndo} disabled={reloading || flow.undo !== "idle"}>

@@ -1,5 +1,5 @@
 /*
- * The IPC command surface for saving a library track's `.lrc` lyrics file and undoing a save.
+ * The IPC command surface for saving a library track's `.lrc` lyrics file, shifting its offset and undoing a save.
  * Each command runs on a blocking thread under the file-write guard and the scan lock, checks its
  * refusals with the lock held, then hands the file to `file_writes::lyrics` on a connection of its
  * own. A save is a compare-and-set: the caller names the bytes it expects to replace by their hash,
@@ -29,11 +29,12 @@ use crate::file_writes::fault::Fault;
 use crate::file_writes::lyrics::{holds_written, save_lyrics, undo_lyrics, written_op, LyricsFile};
 use crate::file_writes::trim::{open_write_conn, TrimFailure, TrimFile, WriteRun};
 use crate::lyrics::cache::LyricsCache;
-use crate::lyrics::content_hash;
 use crate::lyrics::encoding::{read_capped, LyricsError, MAX_LYRICS_BYTES};
-use crate::lyrics::model::LyricsDoc;
-use crate::lyrics::serialize::serialize;
+use crate::lyrics::model::{LyricsDoc, LyricsKind};
+use crate::lyrics::offset::shift;
+use crate::lyrics::serialize::{serialize, Serialized};
 use crate::lyrics::source::sidecar_path;
+use crate::lyrics::{content_hash, parse_bytes};
 use crate::scan::{file_stats_checked, sidecar_lyrics};
 use crate::scan_lock::{acquire_scan_lock, Holder, WRITE_BUSY};
 use crate::state::AppState;
@@ -62,6 +63,37 @@ pub async fn lyrics_save(
             track_id,
             &doc,
             expected_hash.as_deref(),
+            Fault::NONE,
+            &mut changed,
+        );
+        (result, changed)
+    })
+    .await
+    .map_err(|_| "lyrics task failed to run".to_string())?;
+    announce(&app, changed);
+    result
+}
+
+/// Moves every line of the track's synced lyrics file by `ms` (positive is later) through its offset
+/// line, saved as any other lyrics save and undone with `lyrics_undo`. `expected_hash` is the file
+/// the caller read, as for `lyrics_save`; a file that is gone, changed or not synced is refused.
+#[tauri::command]
+pub async fn lyrics_shift(
+    track_id: i64,
+    ms: i64,
+    expected_hash: String,
+    app: AppHandle,
+) -> Result<LyricsSaveResult, String> {
+    let worker = app.clone();
+    let (result, changed) = tauri::async_runtime::spawn_blocking(move || {
+        let state = worker.state::<AppState>();
+        let mut changed = Vec::new();
+        let result = shift_track(
+            &state,
+            &worker.state::<LyricsCache>(),
+            track_id,
+            ms,
+            &expected_hash,
             Fault::NONE,
             &mut changed,
         );
@@ -107,6 +139,52 @@ fn save_track(
     fault: Fault,
     changed: &mut Vec<i64>,
 ) -> Result<LyricsSaveResult, String> {
+    write_sidecar(state, cache, track_id, expected, fault, changed, |_| {
+        Ok(serialize(doc))
+    })
+}
+
+/// The shift behind `lyrics_shift`: the lyrics file as it is on disk, which must hash to `expected`
+/// and hold synced lines, saved again with its offset moved by `ms`.
+fn shift_track(
+    state: &AppState,
+    cache: &LyricsCache,
+    track_id: i64,
+    ms: i64,
+    expected: &str,
+    fault: Fault,
+    changed: &mut Vec<i64>,
+) -> Result<LyricsSaveResult, String> {
+    write_sidecar(
+        state,
+        cache,
+        track_id,
+        Some(expected),
+        fault,
+        changed,
+        |side| {
+            let bytes = side.prior.as_deref().ok_or(TrimFailure::Changed)?;
+            let mut doc = parse_bytes(bytes, None).map_err(lyrics_failure)?;
+            if !matches!(doc.kind, LyricsKind::Synced | LyricsKind::Words) {
+                return Err(TrimFailure::Unavailable("the lyrics are not synced"));
+            }
+            shift(&mut doc, ms);
+            Ok(serialize(&doc))
+        },
+    )
+}
+
+// The write both saves share: the refusals under the locks, the compare-and-set against `expected`,
+// then the engine. `render` turns the file as it is on disk into the bytes to write.
+fn write_sidecar(
+    state: &AppState,
+    cache: &LyricsCache,
+    track_id: i64,
+    expected: Option<&str>,
+    fault: Fault,
+    changed: &mut Vec<i64>,
+    render: impl FnOnce(&LyricsFile) -> Result<Serialized, TrimFailure>,
+) -> Result<LyricsSaveResult, String> {
     // A negative id is a file opened from outside the library, whose folder Plisto never writes.
     if track_id < 0 {
         return Err(TrimFailure::Unavailable("not a library track").to_string());
@@ -120,7 +198,7 @@ fn save_track(
     let audio = locate(&track).map_err(|why| why.to_string())?;
     let side = lyrics_file(&audio).map_err(|why| why.to_string())?;
     check_expected(&side, expected).map_err(|why| why.to_string())?;
-    let out = serialize(doc);
+    let out = render(&side).map_err(|why| why.to_string())?;
     if out.bytes.len() > MAX_LYRICS_BYTES {
         return Err(TrimFailure::Unavailable("the lyrics are larger than 1 MiB").to_string());
     }

@@ -256,6 +256,7 @@ export function TrimBody({
       to: formatDuration(resultSecs),
       startFrame: effective.in,
       endFrame: effective.out,
+      headSecs: effective.in / sampleRate,
     });
   };
 
@@ -288,7 +289,7 @@ export function TrimBody({
   }
 
   if (flow.kind !== "idle" && flow.kind !== "confirming" && replace.snapshot) {
-    return <TrimReplaceStage replace={replace} path={path} name={name} reloading={source.reading} />;
+    return <TrimReplaceStage replace={replace} trackId={trackId} path={path} name={name} reloading={source.reading} />;
   }
 
   return (

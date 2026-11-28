@@ -7,11 +7,16 @@
  */
 
 // -- Library Imports --
+use std::fs::File;
 use std::path::Path;
 
 use lofty::config::{ParseOptions, WriteOptions};
 use lofty::file::{AudioFile, FileType, TaggedFile};
-use lofty::mp4::{Ilst, Mp4File};
+use lofty::id3::v2::Frame;
+use lofty::iff::aiff::AiffFile;
+use lofty::iff::wav::WavFile;
+use lofty::mp4::{AtomIdent, Ilst, Mp4File};
+use lofty::mpeg::MpegFile;
 use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::prelude::{Accessor, ItemKey, TagExt, TaggedFileExt};
 use lofty::probe::Probe;
@@ -197,7 +202,8 @@ pub fn copy_tags(source: &Path, dest: &Path) -> Result<(), TagError> {
 /// None; the track number always lands, each piece being a distinct track. Everything else the source
 /// carried (album, album_artist, year, genre, cover, disc) rides through untouched. A file with no tag
 /// yet (a WAV source that carried none) gets a fresh native tag holding just these fields. An MP4
-/// output is edited as its native `ilst`, so the cover and any other unmapped atom survive.
+/// output is edited as its native `ilst`, so the cover and any other unmapped atom survive. The
+/// source's lyrics are dropped: a piece is a fragment, and the whole song's lines do not fit it.
 pub fn retag_split_segment(
     output: &Path,
     title: Option<&str>,
@@ -207,6 +213,7 @@ pub fn retag_split_segment(
     match open_tags(output)? {
         OpenedTags::Mp4(mut ilst) => {
             overlay_title_artist(&mut ilst, title, artist);
+            drop(ilst.remove(&AtomIdent::Fourcc(*b"\xa9lyr")));
             // `trkn` holds 16-bit numbers; `set_track` keeps an existing total, as the generic path does.
             if let Ok(n) = u16::try_from(track_no) {
                 ilst.set_track(u32::from(n));
@@ -221,11 +228,47 @@ pub fn retag_split_segment(
                 .cloned()
                 .unwrap_or_else(|| Tag::new(tag_type));
             overlay_title_artist(&mut tag, title, artist);
+            tag.remove_key(ItemKey::Lyrics);
+            tag.remove_key(ItemKey::UnsyncLyrics);
             set_text(&mut tag, ItemKey::TrackNumber, Some(track_no.to_string()));
             tag.save_to_path(output, WriteOptions::default())
-                .map_err(|_| TagError::Write)
+                .map_err(|_| TagError::Write)?;
+            drop_synced_lyrics(output, tagged.file_type())
         }
     }
+}
+
+/// Removes the SYLT frames of an ID3v2 tag. The generic tag cannot see them, so its save leaves them in
+/// place. Other formats have none.
+fn drop_synced_lyrics(path: &Path, file_type: FileType) -> Result<(), TagError> {
+    let is_sylt = |f: &Frame<'_>| matches!(f, Frame::Binary(b) if b.id().as_str() == "SYLT");
+    let mut file = File::open(path).map_err(|_| TagError::Read)?;
+    let options = ParseOptions::default();
+    match file_type {
+        FileType::Mpeg => {
+            let mut mpeg = MpegFile::read_from(&mut file, options).map_err(|_| TagError::Read)?;
+            if let Some(tag) = mpeg.id3v2_mut() {
+                tag.retain(|f| !is_sylt(f));
+            }
+            mpeg.save_to_path(path, WriteOptions::default())
+        }
+        FileType::Wav => {
+            let mut wav = WavFile::read_from(&mut file, options).map_err(|_| TagError::Read)?;
+            if let Some(tag) = wav.id3v2_mut() {
+                tag.retain(|f| !is_sylt(f));
+            }
+            wav.save_to_path(path, WriteOptions::default())
+        }
+        FileType::Aiff => {
+            let mut aiff = AiffFile::read_from(&mut file, options).map_err(|_| TagError::Read)?;
+            if let Some(tag) = aiff.id3v2_mut() {
+                tag.retain(|f| !is_sylt(f));
+            }
+            aiff.save_to_path(path, WriteOptions::default())
+        }
+        _ => return Ok(()),
+    }
+    .map_err(|_| TagError::Write)
 }
 
 /// Sets the title (removed when None) and, when Some, the artist, through the `Accessor` that both
@@ -363,7 +406,7 @@ mod tests {
 
     // A minimal valid FLAC: the stream marker and a lone STREAMINFO block, enough for lofty to open
     // and rewrite. No audio frames are needed to parse.
-    fn minimal_flac() -> Vec<u8> {
+    pub(super) fn minimal_flac() -> Vec<u8> {
         let mut v = Vec::new();
         v.extend_from_slice(b"fLaC");
         v.push(0x80);
@@ -649,6 +692,30 @@ mod mp4_tests {
     }
 
     #[test]
+    fn retag_split_segment_on_mp4_drops_the_lyrics_atom_and_the_copy_keeps_it() {
+        let dir = TempDir::new();
+        let source = dir.path.join("src.m4a");
+        write_source(&source, &png_bytes(8, 8));
+        let mut ilst = read_ilst(&source);
+        ilst.insert(Atom::new(
+            AtomIdent::Fourcc(*b"\xa9lyr"),
+            AtomData::UTF8("[00:01.00]one".to_string()),
+        ));
+        ilst.save_to_path(&source, WriteOptions::default()).unwrap();
+        let dest = bare_dest(&dir);
+        copy_tags(&source, &dest).unwrap();
+        assert!(read_ilst(&dest)
+            .get(&AtomIdent::Fourcc(*b"\xa9lyr"))
+            .is_some());
+
+        retag_split_segment(&dest, Some("Piece"), None, 2).unwrap();
+
+        let ilst = read_ilst(&dest);
+        assert!(ilst.get(&AtomIdent::Fourcc(*b"\xa9lyr")).is_none());
+        assert_eq!(ilst.album().as_deref(), Some("Whole Album"));
+    }
+
+    #[test]
     fn retag_split_segment_on_mp4_removes_the_title_on_none() {
         let dir = TempDir::new();
         let source = dir.path.join("src.m4a");
@@ -758,5 +825,115 @@ mod comment_repair_tests {
         dedupe_comments(&mut tag);
         assert_eq!(tag.title().as_deref(), Some("Keep me"));
         assert_eq!(tag.get_strings(ItemKey::Comment).count(), 0);
+    }
+}
+
+#[cfg(test)]
+mod split_lyrics_tests {
+    use super::*;
+    use super::tests::minimal_flac;
+    use crate::lyrics::probe_p2::{minimal_mp3, raw_sylt, raw_uslt, synchsafe};
+    use lofty::id3::v2::Id3v2Tag;
+    use std::fs;
+    use std::path::PathBuf;
+
+    struct Dir(PathBuf);
+
+    impl Dir {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir()
+                .join(format!("plisto_tags_lyrics_{}_{name}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            Dir(dir)
+        }
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn mp3_with_lyrics() -> Vec<u8> {
+        let body = [
+            raw_uslt(4, b"eng", "", "line one\nline two"),
+            raw_sylt(4, 2, "", &[(1000, "one"), (2500, "two")]),
+        ]
+        .concat();
+        let mut file = b"ID3".to_vec();
+        file.extend_from_slice(&[4, 0, 0]);
+        file.extend_from_slice(&synchsafe(body.len()));
+        file.extend(body);
+        file.extend(minimal_mp3());
+        file
+    }
+
+    fn id3(path: &Path) -> Id3v2Tag {
+        let mut file = fs::File::open(path).unwrap();
+        let mpeg = MpegFile::read_from(&mut file, ParseOptions::default()).unwrap();
+        mpeg.id3v2().cloned().unwrap()
+    }
+
+    fn sylt_count(tag: &Id3v2Tag) -> usize {
+        tag.iter()
+            .filter(|f| matches!(f, Frame::Binary(b) if b.id().as_str() == "SYLT"))
+            .count()
+    }
+
+    #[test]
+    fn a_split_piece_drops_the_id3v2_lyrics_and_keeps_the_rest() {
+        let dir = Dir::new("mp3");
+        let source = dir.0.join("src.mp3");
+        let piece = dir.0.join("piece.mp3");
+        fs::write(&source, mp3_with_lyrics()).unwrap();
+        fs::write(&piece, minimal_mp3()).unwrap();
+        let mut tag = id3(&source);
+        tag.set_title("Whole Song".to_string());
+        tag.set_album("Whole Album".to_string());
+        tag.save_to_path(&source, WriteOptions::default()).unwrap();
+
+        copy_tags(&source, &piece).unwrap();
+        assert_eq!(
+            id3(&piece).unsync_text().count(),
+            1,
+            "the copy carries the USLT"
+        );
+
+        retag_split_segment(&piece, Some("Piece"), None, 2).unwrap();
+
+        let kept = id3(&piece);
+        assert_eq!(kept.unsync_text().count(), 0);
+        assert_eq!(sylt_count(&kept), 0);
+        assert_eq!(kept.title().as_deref(), Some("Piece"));
+        assert_eq!(kept.album().as_deref(), Some("Whole Album"));
+    }
+
+    #[test]
+    fn a_split_piece_drops_the_generic_lyrics_items_and_the_cropper_copy_keeps_them() {
+        let dir = Dir::new("flac");
+        let source = dir.0.join("src.flac");
+        let piece = dir.0.join("piece.flac");
+        fs::write(&source, minimal_flac()).unwrap();
+        fs::write(&piece, minimal_flac()).unwrap();
+        let mut tag = Tag::new(TagType::VorbisComments);
+        tag.insert_text(ItemKey::Lyrics, "[00:01.00]one".to_string());
+        tag.insert_text(ItemKey::UnsyncLyrics, "one".to_string());
+        tag.set_album("Whole Album".to_string());
+        tag.save_to_path(&source, WriteOptions::default()).unwrap();
+
+        copy_tags(&source, &piece).unwrap();
+        let cropped = lofty::read_from_path(&piece).unwrap();
+        let tag = cropped.primary_tag().unwrap();
+        assert!(tag.get_string(ItemKey::Lyrics).is_some());
+        assert!(tag.get_string(ItemKey::UnsyncLyrics).is_some());
+
+        retag_split_segment(&piece, Some("Piece"), None, 2).unwrap();
+
+        let split = lofty::read_from_path(&piece).unwrap();
+        let tag = split.primary_tag().unwrap();
+        assert!(tag.get_string(ItemKey::Lyrics).is_none());
+        assert!(tag.get_string(ItemKey::UnsyncLyrics).is_none());
+        assert_eq!(tag.album().as_deref(), Some("Whole Album"));
     }
 }

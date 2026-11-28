@@ -55,6 +55,8 @@ export interface ReplaceSnapshot {
   from: string;
   to: string;
   size: string;
+  /** The seconds the trim cuts from the start, which a synced lyrics file can move back by. */
+  headSecs: number;
   segment: Segment;
   expect: ReplaceExpect;
 }
@@ -170,7 +172,7 @@ export function useTrimReplaceFlow({
 
   const sizeBytes = track?.size_bytes ?? null;
   const ask = useCallback(
-    (next: { from: string; to: string; startFrame: number; endFrame: number }) => {
+    (next: { from: string; to: string; startFrame: number; endFrame: number; headSecs: number }) => {
       if (sizeBytes == null || !expect || runBlocked()) return;
       const segment: Segment = {
         start_frame: next.startFrame,
@@ -179,7 +181,14 @@ export function useTrimReplaceFlow({
         artist: null,
         track_no: null,
       };
-      setSnapshot({ from: next.from, to: next.to, size: formatBytes(sizeBytes), segment, expect });
+      setSnapshot({
+        from: next.from,
+        to: next.to,
+        size: formatBytes(sizeBytes),
+        headSecs: next.headSecs,
+        segment,
+        expect,
+      });
       setFlow({ kind: "confirming" });
     },
     [sizeBytes, expect, runBlocked],

@@ -596,6 +596,8 @@ pub fn run() {
             commands::lyrics_write::lyrics_save,
             #[cfg(windows)]
             commands::lyrics_write::lyrics_undo,
+            #[cfg(windows)]
+            commands::lyrics_write::lyrics_shift,
             commands::window::show_main_window,
             commands::window::quit_app,
             commands::window::confirm_quit,

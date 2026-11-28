@@ -91,6 +91,14 @@
   gap: 4px;
 }
 
+/* The lyrics shift under the receipt: its note and its actions, centered like the receipt. */
+.shift {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
 /* A refused undo, under the receipt it leaves in place. */
 .warn {
   margin: 0;

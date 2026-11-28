@@ -6,10 +6,9 @@
 pub mod cache;
 pub mod encoding;
 pub mod lrc;
-// TODO: drop the dead_code allows once the trim shift calls offset::shift and a caller reads timeline.
+// TODO: drop the dead_code allow once a caller reads timeline.
 #[allow(dead_code)]
 pub mod model;
-#[allow(dead_code)]
 pub mod offset;
 pub mod serialize;
 pub mod source;

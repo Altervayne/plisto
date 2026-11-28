@@ -401,3 +401,186 @@ fn a_save_and_an_undo_drop_the_cached_lyrics_of_the_track() {
     read();
     assert_eq!(reads.get(), 3);
 }
+
+impl Lib {
+    fn shift(&self, track_id: i64, ms: i64, hash: &str) -> Result<LyricsSaveResult, String> {
+        shift_track(
+            &self.state,
+            &self.cache,
+            track_id,
+            ms,
+            hash,
+            Fault::NONE,
+            &mut Vec::new(),
+        )
+    }
+
+    fn hash(&self) -> String {
+        content_hash(&fs::read(self.l.path()).unwrap())
+    }
+}
+
+#[test]
+fn a_shift_moves_the_offset_line_only_and_its_undo_puts_the_file_back() {
+    let lib = Lib::new("cmd_lrc_shift", Some(PRIOR));
+    let mut changed = Vec::new();
+
+    let done = shift_track(
+        &lib.state,
+        &lib.cache,
+        lib.l.f.track_id,
+        -2500,
+        &lib.hash(),
+        Fault::NONE,
+        &mut changed,
+    )
+    .unwrap();
+
+    let doc = parse_bytes(&fs::read(lib.l.path()).unwrap(), None).unwrap();
+    assert_eq!(doc.offset_ms, 2500);
+    let stamps: Vec<_> = doc.lines.iter().flat_map(|l| l.stamps.clone()).collect();
+    assert_eq!(stamps, vec![1000, 2500], "no stamp is rewritten");
+    assert_eq!(changed, vec![lib.l.f.track_id]);
+
+    lib.undo(&done.undo_handle).unwrap();
+    assert_eq!(fs::read(lib.l.path()).unwrap(), PRIOR);
+}
+
+#[test]
+fn a_shift_adds_to_an_existing_offset() {
+    let prior = b"[offset:+500]\r\n[00:01.00]First line\r\n";
+    let lib = Lib::new("cmd_lrc_shift_add", Some(prior));
+
+    lib.shift(lib.l.f.track_id, -1000, &lib.hash()).unwrap();
+
+    let doc = parse_bytes(&fs::read(lib.l.path()).unwrap(), None).unwrap();
+    assert_eq!(doc.offset_ms, 1500);
+}
+
+#[test]
+fn a_shift_is_refused_for_each_reason_and_writes_nothing() {
+    let lib = Lib::new("cmd_lrc_shift_off", Some(PRIOR));
+    let hash = lib.hash();
+    let id = lib.l.f.track_id;
+    db::set_setting(&lib.l.f.conn, "lyricsFiles", "0").unwrap();
+    assert_eq!(lib.shift(id, -1000, &hash), Err("off".to_string()));
+    db::set_setting(&lib.l.f.conn, "lyricsFiles", "1").unwrap();
+
+    assert_eq!(
+        lib.shift(id, -1000, "not-the-hash"),
+        Err("changed".to_string())
+    );
+    assert_eq!(
+        lib.shift(-4, -1000, &hash),
+        Err("unavailable: not a library track".to_string())
+    );
+
+    let writable = fs::metadata(lib.l.path()).unwrap().permissions();
+    let mut locked = writable.clone();
+    locked.set_readonly(true);
+    fs::set_permissions(lib.l.path(), locked).unwrap();
+    let denied = lib.shift(id, -1000, &hash);
+    fs::set_permissions(lib.l.path(), writable).unwrap();
+    assert_eq!(denied, Err("denied".to_string()));
+
+    assert_eq!(fs::read(lib.l.path()).unwrap(), PRIOR);
+    assert_eq!(lib.l.f.staged(), Vec::<String>::new());
+}
+
+#[test]
+fn a_shift_is_refused_without_a_lyrics_file_or_without_synced_lines() {
+    let lib = Lib::new("cmd_lrc_shift_none", None);
+    assert_eq!(
+        lib.shift(lib.l.f.track_id, -1000, "any"),
+        Err("changed".to_string())
+    );
+
+    let plain = b"just words\r\nmore words\r\n";
+    let lib = Lib::new("cmd_lrc_shift_plain", Some(plain));
+    assert_eq!(
+        lib.shift(lib.l.f.track_id, -1000, &lib.hash()),
+        Err("unavailable: the lyrics are not synced".to_string())
+    );
+    assert_eq!(fs::read(lib.l.path()).unwrap(), plain);
+}
+
+#[test]
+fn a_shift_is_refused_for_an_offline_folder_and_a_missing_audio_file() {
+    let lib = Lib::new("cmd_lrc_shift_offline", Some(PRIOR));
+    let hash = lib.hash();
+    let gone = lib.l.f.dir.path.join("unplugged");
+    lib.l
+        .f
+        .conn
+        .execute(
+            "UPDATE roots SET path = ?1 WHERE id = ?2",
+            params![gone.to_string_lossy(), lib.l.f.root_id],
+        )
+        .unwrap();
+    assert_eq!(
+        lib.shift(lib.l.f.track_id, -1000, &hash),
+        Err("offline".to_string())
+    );
+
+    let lib = Lib::new("cmd_lrc_shift_missing", Some(PRIOR));
+    let hash = lib.hash();
+    fs::remove_file(lib.l.f.source()).unwrap();
+    assert_eq!(
+        lib.shift(lib.l.f.track_id, -1000, &hash),
+        Err("missing".to_string())
+    );
+    assert_eq!(fs::read(lib.l.path()).unwrap(), PRIOR);
+}
+
+#[test]
+fn a_shift_drops_the_cached_lyrics_of_the_track() {
+    let lib = Lib::new("cmd_lrc_shift_cache", Some(PRIOR));
+    let key = Key::of(&lib.l.f.source(), "en", None).unwrap();
+    let reads = std::cell::Cell::new(0);
+    let read = || {
+        lib.cache
+            .get_or_read(lib.l.f.track_id, key.clone(), || {
+                reads.set(reads.get() + 1);
+                Ok(Sources::default())
+            })
+            .unwrap()
+    };
+    read();
+    lib.shift(lib.l.f.track_id, -1000, &lib.hash()).unwrap();
+    read();
+    assert_eq!(reads.get(), 2);
+}
+
+#[test]
+fn a_line_stamped_at_ten_seconds_shows_at_eight_after_a_two_second_head_is_trimmed() {
+    let prior = b"[00:10.00]Ten seconds in\r\n";
+    let lib = Lib::new("cmd_lrc_shift_display", Some(prior));
+    // The receipt sends the trimmed head negated, in whole milliseconds.
+    let head_ms = (2.0_f64 * 1000.0).round() as i64;
+
+    lib.shift(lib.l.f.track_id, -head_ms, &lib.hash()).unwrap();
+
+    let doc = parse_bytes(&fs::read(lib.l.path()).unwrap(), None).unwrap();
+    let shown: Vec<i64> = doc.timeline().iter().map(|t| t.time_ms).collect();
+    assert_eq!(shown, vec![8000]);
+}
+
+#[test]
+fn a_shift_of_a_latin_1_file_writes_utf_8_reports_it_and_its_undo_restores_the_bytes() {
+    let prior = b"[ti:Chanson]\r\n[00:10.00]Le caf\xe9 est pr\xeat\r\n";
+    let lib = Lib::new("cmd_lrc_shift_latin1", Some(prior));
+
+    let done = lib.shift(lib.l.f.track_id, -2000, &lib.hash()).unwrap();
+
+    assert!(done.reencoded);
+    let written = fs::read(lib.l.path()).unwrap();
+    let doc = parse_bytes(&written, None).unwrap();
+    assert_eq!(doc.encoding, "UTF-8");
+    assert_eq!(doc.offset_ms, 2000);
+    assert!(std::str::from_utf8(&written)
+        .unwrap()
+        .contains("Le caf\u{e9} est pr\u{ea}t"));
+
+    lib.undo(&done.undo_handle).unwrap();
+    assert_eq!(fs::read(lib.l.path()).unwrap(), prior);
+}
