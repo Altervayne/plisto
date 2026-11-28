@@ -1,14 +1,18 @@
 /*
- * The Track Editor's hold on the library player, one for the whole app since only one trim write runs
- * at a time. Entering the editor captures and pauses the library; leaving restores it, or waits for a
- * write in flight to settle first. A waiting restore is dropped when the player moved since leaving
- * (another track, playing, or the play head moved), so newer playback wins; entering the editor again
- * takes it back. Pure over a player port, so the rules test without React.
+ * The hold on the library player, one for the whole app: only one surface holds at a time, and only one
+ * trim write runs at a time. Entering captures and pauses the library; leaving restores it, or waits for
+ * a write in flight to settle first. A restore is dropped when the player moved since (another track,
+ * playing, or the play head moved), so newer playback wins; entering again takes a waiting one back.
+ * A surface entering while another holds takes the hold over, keeping the one capture. Pure over a
+ * player port, so the rules test without React.
  */
+
+/** The surfaces that hold the library. */
+export type HoldSurface = "trackEditor" | "lyrics";
 
 /** What the hold reads from and does to the player. */
 export interface PlayerPort {
-  read: () => { playing: boolean; trackId: number | null; positionSecs: number };
+  read: () => { playing: boolean; trackId: number | null; positionSecs: number; startSeq: number };
   pause: () => void;
   stop: () => void;
   /** Reseats the library's loaded track at `positionSecs`, playing when `play`. */
@@ -21,16 +25,18 @@ interface Capture {
   hadTrack: boolean;
   trackId: number | null;
   positionSecs: number;
+  startSeq: number;
 }
 
 export interface LibraryHold {
   /**
    * A session became visible: take back a restore still waiting when the player is where the last
-   * session left it, else capture the library afresh.
+   * session left it, else capture the library afresh. Another surface's hold is handed over, capture
+   * kept, and that surface's later leave is ignored.
    */
-  enter: () => void;
+  enter: (surface: HoldSurface) => void;
   /** The session was hidden or closed: stop a sounding preview, then restore now or after the write. */
-  leave: () => void;
+  leave: (surface: HoldSurface) => void;
   /** A write replaced `trackId`'s file; a captured position on it no longer points at the same audio. */
   fileRewritten: (trackId: number) => void;
   /** Holds `work` until it settles. A newer write replaces an older one. */
@@ -50,7 +56,7 @@ interface LeftOn {
 
 export function createLibraryHold(port: PlayerPort): LibraryHold {
   let capture: Capture | null = null;
-  let active = false;
+  let holder: HoldSurface | null = null;
   let pending: Promise<unknown> | null = null;
   // Non-null while a restore waits on the write.
   let leftOn: LeftOn | null = null;
@@ -74,7 +80,7 @@ export function createLibraryHold(port: PlayerPort): LibraryHold {
   const settle = (work: Promise<unknown>) => {
     if (pending !== work) return;
     pending = null;
-    if (!leftOn || active) return;
+    if (!leftOn || holder) return;
     if (unmoved()) restore();
     else {
       capture = null;
@@ -83,7 +89,11 @@ export function createLibraryHold(port: PlayerPort): LibraryHold {
   };
 
   return {
-    enter: () => {
+    enter: (surface) => {
+      if (holder) {
+        holder = surface;
+        return;
+      }
       const stayed = unmoved();
       const now = port.read();
       leftOn = null;
@@ -93,16 +103,24 @@ export function createLibraryHold(port: PlayerPort): LibraryHold {
           hadTrack: now.trackId != null,
           trackId: now.trackId,
           positionSecs: now.positionSecs,
+          startSeq: now.startSeq,
         };
       }
       if (now.playing) port.pause();
-      active = true;
+      holder = surface;
     },
-    leave: () => {
+    leave: (surface) => {
+      if (holder !== surface) return;
       const now = port.read();
       const preview = now.playing && now.trackId == null;
       if (preview) port.stop();
-      active = false;
+      holder = null;
+      // A library track started since the capture: newer playback wins. The start count, not `playing`,
+      // decides, since the pause sent on entering may not have been reported yet.
+      if (now.playing && now.trackId != null && now.startSeq !== capture?.startSeq) {
+        capture = null;
+        return;
+      }
       if (pending) leftOn = { trackId: now.trackId, positionSecs: preview ? null : now.positionSecs };
       else restore();
     },

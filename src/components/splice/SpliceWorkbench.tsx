@@ -14,15 +14,14 @@ import { TrimUnavailable } from "./TrimReplaceStage";
 
 // -- State Imports --
 import { useAppStore, useOfflineRoots, useRoots, useTrack } from "../../state/store";
-import { usePlayerStore } from "../../state/player/store";
+import { appLibraryHold as libraryHold } from "../../state/player/appLibraryHold";
 import { showFileWriteBusy } from "../../state/fileWrites/store";
 
 // -- IPC Imports --
-import { createAnalyzeChannel, getTracksByIds, playerRestoreLibrary, spliceAnalyze } from "../../lib/ipc";
+import { createAnalyzeChannel, getTracksByIds, spliceAnalyze } from "../../lib/ipc";
 
 // -- Utils Imports --
 import { analysisStale, reachBlock } from "../../lib/trimReplace";
-import { createLibraryHold } from "./libraryHold";
 
 // -- Type Imports --
 import type { AnalyzeProgress, WaveformAnalysis } from "../../types";
@@ -52,19 +51,6 @@ function bucketCount(durationSecs: number | null): number {
   const raw = Math.round((durationSecs ?? 0) * BUCKETS_PER_SEC);
   return Math.min(MAX_BUCKETS, Math.max(MIN_BUCKETS, raw));
 }
-
-/** The app's one hold on the library player across editor sessions. */
-const libraryHold = createLibraryHold({
-  read: () => {
-    const { status } = usePlayerStore.getState();
-    return { playing: status.playing, trackId: status.track_id, positionSecs: status.position_secs };
-  },
-  pause: () => usePlayerStore.getState().actions.pause(),
-  stop: () => usePlayerStore.getState().actions.stop(),
-  restore: (positionSecs, play) => {
-    void playerRestoreLibrary(positionSecs, play);
-  },
-});
 
 /**
  * The splice workbench: the Track Editor destination's surface, built on the album pane's
@@ -185,8 +171,8 @@ export function SpliceWorkbench({
   // the sink, so reopening the source is what brings the library back; a resume alone would play silence.
   useEffect(() => {
     if (!active) return;
-    libraryHold.enter();
-    return libraryHold.leave;
+    libraryHold.enter("trackEditor");
+    return () => libraryHold.leave("trackEditor");
   }, [active]);
 
   const reread = useCallback(() => {
