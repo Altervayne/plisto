@@ -165,7 +165,7 @@ pub struct TrimFile {
 }
 
 impl TrimFile {
-    fn name(&self) -> Result<&str, Halt> {
+    pub(super) fn name(&self) -> Result<&str, Halt> {
         self.source
             .file_name()
             .and_then(|n| n.to_str())
@@ -174,7 +174,7 @@ impl TrimFile {
             )))
     }
 
-    fn dir(&self) -> Result<&Path, Halt> {
+    pub(super) fn dir(&self) -> Result<&Path, Halt> {
         self.source
             .parent()
             .ok_or(Halt::Failed(TrimFailure::Unavailable(
@@ -204,7 +204,7 @@ impl<'a> WriteRun<'a> {
 
     // Settles the row of a failed write as recovery does after a crash. Whatever cannot be settled
     // stays for the next launch or scan, and is reported.
-    fn settle(&mut self, file: &TrimFile, op_id: &str) {
+    pub(super) fn settle(&mut self, file: &TrimFile, op_id: &str) {
         let row = journal_rows(self.conn, file.root_id)
             .map(|rows| rows.into_iter().find(|row| row.op_id == op_id));
         let outcome = match row {
@@ -360,12 +360,12 @@ fn stop_if_cancelled(cancelled: &dyn Fn() -> bool) -> Result<(), Halt> {
     Ok(())
 }
 
-fn json<T: serde::Serialize>(value: &T) -> Result<String, Halt> {
+pub(super) fn json<T: serde::Serialize>(value: &T) -> Result<String, Halt> {
     serde_json::to_string(value).map_err(|e| Halt::Failed(TrimFailure::Other(e.to_string())))
 }
 
 /// Replaces `source` with `temp`, keeping the original under `backup`.
-fn swap(source: &Path, temp: &Path, backup: &Path) -> Result<(), Halt> {
+pub(super) fn swap(source: &Path, temp: &Path, backup: &Path) -> Result<(), Halt> {
     let code = match replace(source, temp, backup)? {
         ReplaceOutcome::Replaced => return Ok(()),
         ReplaceOutcome::NothingMoved { code } | ReplaceOutcome::Failed { code } => code,

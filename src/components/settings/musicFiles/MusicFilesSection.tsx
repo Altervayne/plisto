@@ -14,6 +14,8 @@ import { useMusicFilesStatus } from "./useMusicFilesStatus";
 // -- State Imports --
 import {
   TRIM_BACKUP_DAYS,
+  useLyricsFiles,
+  useSetLyricsFiles,
   useSetStampFiles,
   useSetTrimBackupDays,
   useSetTrimReplace,
@@ -73,8 +75,8 @@ function StatLine({
 }
 
 /**
- * The Music files section: the two opt-ins that let Plisto write to the user's files, each with its
- * warning always shown, the backup limit, and the lines that report on past writes. A status line whose
+ * The Music files section: the opt-ins that let Plisto write into the user's music folders, each with
+ * its warning always shown, the backup limit, and the lines that report on past writes. A status line whose
  * read failed is left out, so the section stays usable with the backend quiet. `onUndo` opens the undo
  * of a batch; without it the last-write line reports and offers no Undo.
  */
@@ -87,6 +89,8 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
   const setTrim = useSetTrimReplace();
   const days = useTrimBackupDays();
   const setDays = useSetTrimBackupDays();
+  const lyricsOn = useLyricsFiles();
+  const setLyrics = useSetLyricsFiles();
   const { last, differ, kept } = useMusicFilesStatus(stampOn, trimOn);
 
   const keepLabels: Record<TrimBackupDays, string> = {
@@ -198,6 +202,20 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
             ) : null}
           </>
         ) : null}
+      </SettingRow>
+
+      <SettingRow id="lyricsFiles" className={pageStyles.pref}>
+        <div className={pageStyles.row}>
+          <span className={pageStyles.rowLabel}>{t((d) => d.fileWrites.settings.lyricsLabel)}</span>
+          <span className={pageStyles.control}>
+            <Switch
+              checked={lyricsOn}
+              onChange={setLyrics}
+              label={t((d) => d.fileWrites.settings.lyricsLabel)}
+            />
+          </span>
+        </div>
+        <Note text={t((d) => d.fileWrites.settings.lyricsNote)} />
       </SettingRow>
     </section>
   );

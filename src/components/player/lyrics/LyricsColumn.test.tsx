@@ -56,6 +56,7 @@ const view = (kind: LyricsKind, lines: LyricsLine[], source: LyricsSourceInfo, o
   source,
   others,
   shared_stem: false,
+  sidecar_hash: null,
   editable: true,
 });
 

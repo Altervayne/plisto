@@ -67,6 +67,24 @@ fn a_library_track_reads_its_sidecar() {
     assert_eq!(source.kind, LyricsSourceKind::Sidecar);
     assert_eq!(source.name.as_deref(), Some("song.lrc"));
     assert!(v.others.is_empty() && v.editable && !v.shared_stem);
+    let bytes = b"[00:01.00]one
+[00:02.00]two
+";
+    assert_eq!(v.sidecar_hash, Some(crate::lyrics::content_hash(bytes)));
+}
+
+#[test]
+fn a_sidecar_with_nothing_to_show_still_hands_its_hash() {
+    let dir = Dir::new("blank_sidecar");
+    fs::write(dir.0.join("song.mp3"), b"x").unwrap();
+    fs::write(dir.0.join("song.lrc"), "").unwrap();
+    let (conn, id) = library(&dir.0, "song.mp3", false);
+    let v = view(&conn, &LyricsCache::default(), id);
+    assert!(v.doc.is_none());
+    assert_eq!(v.sidecar_hash, Some(crate::lyrics::content_hash(b"")));
+
+    fs::remove_file(dir.0.join("song.lrc")).unwrap();
+    assert_eq!(view(&conn, &LyricsCache::default(), id).sidecar_hash, None);
 }
 
 #[test]

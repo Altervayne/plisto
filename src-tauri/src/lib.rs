@@ -592,6 +592,10 @@ pub fn run() {
             commands::loudness::loudness_coverage,
             commands::lyrics::lyrics_for_track,
             commands::lyrics::lyrics_sources,
+            #[cfg(windows)]
+            commands::lyrics_write::lyrics_save,
+            #[cfg(windows)]
+            commands::lyrics_write::lyrics_undo,
             commands::window::show_main_window,
             commands::window::quit_app,
             commands::window::confirm_quit,

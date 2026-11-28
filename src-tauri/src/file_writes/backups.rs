@@ -23,7 +23,7 @@ use crate::commands::file_writes::UNFINISHED_WRITES;
 use crate::commands::now_unix;
 use crate::db;
 use crate::db::file_writes::{
-    delete_undo, expired_backups, kept_backups, undo_row, undo_targeted, UndoRow,
+    delete_undo, expired_backups, kept_backups, undo_handle, undo_row, undo_targeted, UndoRow,
 };
 use crate::dto::{KeptBackup, KeptDiscardAllOutcome, KeptState};
 use crate::scan::file_stats_checked;
@@ -212,6 +212,7 @@ pub fn describe(
                 && file_stats_checked(&place.source).ok() == Some((row.post_size, row.post_mtime));
             KeptBackup {
                 undo_id: row.id,
+                undo_handle: undo_handle(row.id, row.backup_name.as_deref().unwrap_or_default()),
                 track_id: row.track_id,
                 root_id: row.root_id,
                 title: row.title,

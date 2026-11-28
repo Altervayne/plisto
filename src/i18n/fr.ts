@@ -880,6 +880,7 @@ export const fr: Dict = {
     addGenre: ["catégorie", "étiquette"],
     stampFiles: ["tags", "écrire les tags", "métadonnées", "id3", "intégrer", "fichiers", "titre", "artiste", "album", "genre"],
     trimReplace: ["rogner", "rognage", "remplacer le fichier", "écraser", "sauvegarde", "original", "opus"],
+    lyricsFiles: ["paroles", "lrc", "fichier annexe", "écrire les paroles", "karaoké", "texte"],
     restorePoints: ["sauvegarde", "annuler", "récupérer", "retour arrière", "restaurer"],
     outputDevice: ["haut-parleurs", "casque", "audio"],
     playHistory: ["réinitialiser", "écoutes", "effacer"],
@@ -2187,6 +2188,8 @@ export const fr: Dict = {
       keptLine: { one: "{{n}} sauvegarde - {size}", other: "{{n}} sauvegardes - {size}" },
       keptNone: "Aucune",
       manage: "Gérer...",
+      lyricsLabel: "Fichiers de paroles",
+      lyricsNote: "Enregistrer des paroles écrit un fichier .lrc à côté du fichier musical. Le fichier audio n'est jamais modifié.",
     },
 
     entry: {

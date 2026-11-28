@@ -32,6 +32,7 @@ const view = (kind: LyricsKind | null): LyricsView => ({
   others: [],
   shared_stem: false,
   editable: true,
+  sidecar_hash: null,
 });
 
 beforeEach(() => {

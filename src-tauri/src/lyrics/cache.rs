@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 
 // -- Local Imports --
 use super::encoding::LyricsError;
-use super::source::{sidecar_path, Found};
+use super::source::{sidecar_path, Sources};
 use crate::scan::file_stats_checked;
 
 /// Tracks kept before the cache starts over. A Player session touches the current and the next track.
@@ -39,7 +39,7 @@ impl Key {
     }
 }
 
-type Entry = (Key, Arc<Vec<Found>>);
+type Entry = (Key, Arc<Sources>);
 
 #[derive(Default)]
 pub struct LyricsCache {
@@ -47,14 +47,22 @@ pub struct LyricsCache {
 }
 
 impl LyricsCache {
+    /// Drops the entry of `track_id`, so the next read goes to the files. A write calls it, since a
+    /// rewrite of the same size in the same second keeps the key.
+    pub fn forget(&self, track_id: i64) {
+        if let Ok(mut entries) = self.entries.lock() {
+            entries.remove(&track_id);
+        }
+    }
+
     /// The sources cached for `track_id` under `key`, else `read`'s result, which is cached on success.
     /// The lock is not held while `read` runs.
     pub fn get_or_read(
         &self,
         track_id: i64,
         key: Key,
-        read: impl FnOnce() -> Result<Vec<Found>, LyricsError>,
-    ) -> Result<Arc<Vec<Found>>, LyricsError> {
+        read: impl FnOnce() -> Result<Sources, LyricsError>,
+    ) -> Result<Arc<Sources>, LyricsError> {
         if let Ok(entries) = self.entries.lock() {
             if let Some((cached, found)) = entries.get(&track_id) {
                 if *cached == key {

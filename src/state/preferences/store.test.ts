@@ -163,6 +163,7 @@ describe("music file write preferences", () => {
     expect(PREF_KEYS.stampFiles).toBe("stampFiles");
     expect(PREF_KEYS.trimReplace).toBe("trimReplace");
     expect(PREF_KEYS.trimBackupDays).toBe("trimBackupDays");
+    expect(PREF_KEYS.lyricsFiles).toBe("lyricsFiles");
   });
 
   it("reads an absent or unknown backup limit as 30 days and keeps the three it offers", () => {

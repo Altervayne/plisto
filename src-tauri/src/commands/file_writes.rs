@@ -40,8 +40,9 @@ pub fn last_file_write(state: State<'_, AppState>) -> Result<Option<LastFileWrit
     read_last_file_write(&conn).map_err(|e| e.to_string())
 }
 
-// The batch with its time in epoch milliseconds. It can be undone while it is not marked undone and
-// one of its files still has what an undo needs: a stamp's prior values or a trim's kept backup.
+// The batch with its time in epoch milliseconds; a lyrics save is never it. It can be undone while
+// it is not marked undone and one of its files still has what an undo needs: a stamp's prior values
+// or a trim's kept backup.
 fn read_last_file_write(conn: &rusqlite::Connection) -> rusqlite::Result<Option<LastFileWrite>> {
     let Some(batch) = last_batch(conn)? else {
         return Ok(None);
@@ -88,12 +89,13 @@ impl Drop for FileWriteRun<'_> {
     }
 }
 
-/// Lets a write of `kind` (`stamp` or `trim`) start: its switch must be on, no export may run and no
-/// other write may be running.
+/// Lets a write of `kind` (`stamp`, `trim` or `lyrics`) start: its switch must be on, no export
+/// may run and no other write may be running.
 pub fn write_guard<'a>(state: &'a AppState, kind: &str) -> Result<FileWriteRun<'a>, WriteRefusal> {
     let key = match kind {
         "stamp" => "stampFiles",
         "trim" => "trimReplace",
+        "lyrics" => "lyricsFiles",
         _ => return Err(WriteRefusal::Off),
     };
     let on = state
@@ -371,5 +373,28 @@ mod tests {
 
         write_trim(&conn, "b", None);
         assert!(!read_last_file_write(&conn).unwrap().unwrap().undoable);
+    }
+
+    #[test]
+    fn a_lyrics_save_is_never_the_last_write() {
+        let conn = db::open_in_memory().unwrap();
+        let trim = write_trim(&conn, "a", Some("b-a"));
+        let lyrics = begin_batch(&conn, "lyrics", Some("Song"), 200).unwrap();
+        conn.execute(
+            "UPDATE file_write_batches SET files_written = 1 WHERE id = ?1",
+            [lyrics],
+        )
+        .unwrap();
+
+        assert_eq!(read_last_file_write(&conn).unwrap().unwrap().batch_id, trim);
+    }
+
+    #[test]
+    fn the_lyrics_guard_reads_its_own_switch() {
+        let state = state();
+        switch_on(&state, "trimReplace");
+        assert_eq!(write_guard(&state, "lyrics").err(), Some(WriteRefusal::Off));
+        switch_on(&state, "lyricsFiles");
+        assert!(write_guard(&state, "lyrics").is_ok());
     }
 }

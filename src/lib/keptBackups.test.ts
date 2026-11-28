@@ -24,6 +24,7 @@ import type { KeptBackup } from "../types";
 
 const backup = (over: Partial<KeptBackup> = {}): KeptBackup => ({
   undoId: 1,
+  undoHandle: "1:.plisto-tmp-bak-0123456789abcdef-song.opus",
   trackId: 10,
   rootId: 3,
   title: "Nuit blanche",

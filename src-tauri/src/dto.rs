@@ -427,8 +427,20 @@ pub struct TrimReplaceJob {
 #[serde(rename_all = "camelCase")]
 pub struct TrimReplaceResult {
     pub undo_id: i64,
+    /// What `trim_undo` is asked with: the id paired with the backup name, so a stale handle never
+    /// reaches a later row that took over the id.
+    pub undo_handle: String,
     pub backup_name: String,
     pub expires_at: Option<i64>,
+}
+
+/// A finished lyrics save: the handle of the undo it can take, and whether the text was converted to
+/// UTF-8 from the encoding it was read in. Mirrors LyricsSaveResult in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsSaveResult {
+    pub undo_handle: String,
+    pub reencoded: bool,
 }
 
 /// Where a kept backup stands: on disk, gone from disk, or on a folder that does not answer.
@@ -446,6 +458,8 @@ pub enum KeptState {
 #[serde(rename_all = "camelCase")]
 pub struct KeptBackup {
     pub undo_id: i64,
+    /// What `trim_undo` is asked with, as on `TrimReplaceResult`.
+    pub undo_handle: String,
     pub track_id: Option<i64>,
     pub root_id: Option<i64>,
     pub title: String,
@@ -1512,7 +1526,8 @@ pub struct LyricsSourceInfo {
 
 /// What `lyrics_for_track` returns: the chosen source's document (None when the track has no lyrics, its
 /// folder is offline or it is not a library track), that source, the others in precedence order, whether
-/// another audio file with the same stem shares the sidecar, and whether the lyrics can be edited.
+/// another audio file with the same stem shares the sidecar, whether the lyrics can be edited, and the
+/// hash of the sidecar's bytes as read, which a save hands back as the file it expects to replace.
 /// Mirrors LyricsView in types.ts.
 #[derive(Debug, Clone, Serialize)]
 pub struct LyricsView {
@@ -1521,4 +1536,5 @@ pub struct LyricsView {
     pub others: Vec<LyricsSourceInfo>,
     pub shared_stem: bool,
     pub editable: bool,
+    pub sidecar_hash: Option<String>,
 }

@@ -71,7 +71,7 @@ export function useKeptBackups() {
     error,
     undo: (backup: KeptBackup) =>
       act(
-        () => trimUndo(backup.undoId).then(() => null),
+        () => trimUndo(backup.undoHandle).then(() => null),
         (error) => undoFailureLine(t, trimFailureOf(error), backup),
       ),
     discard: (backup: KeptBackup) =>

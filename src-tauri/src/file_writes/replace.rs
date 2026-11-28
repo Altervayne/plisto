@@ -2,7 +2,8 @@
  * Replacing a library file with its finished temp through `ReplaceFileW`, with a backup name. The
  * replaced file keeps its creation time, ACL and streams, and the original survives under the backup
  * name. A handle opened with share-delete, as the player's are, follows the original to that name and
- * keeps reading valid bytes. Every path goes in verbatim, so a path past MAX_PATH works.
+ * keeps reading valid bytes. A file with no original is moved in under a name that must still be free.
+ * Every path goes in verbatim, so a path past MAX_PATH works.
  */
 
 // -- Library Imports --
@@ -18,7 +19,9 @@ use windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_UNABLE_TO_MOVE_REPLACEMENT,
     ERROR_UNABLE_TO_MOVE_REPLACEMENT_2, ERROR_UNABLE_TO_REMOVE_REPLACED, WIN32_ERROR,
 };
-use windows::Win32::Storage::FileSystem::{ReplaceFileW, REPLACE_FILE_FLAGS};
+use windows::Win32::Storage::FileSystem::{
+    MoveFileExW, ReplaceFileW, MOVEFILE_WRITE_THROUGH, REPLACE_FILE_FLAGS,
+};
 
 // Antivirus or an indexer can hold a fresh file for a moment, so a held file is retried briefly.
 const ATTEMPTS: u32 = 3;
@@ -106,6 +109,21 @@ pub fn sync_path(path: &Path) -> io::Result<()> {
             Err(e) => return Err(e),
         }
     }
+}
+
+/// Moves `from` to the name `to`, which must not exist: a file found there is never replaced, and the
+/// move fails with error 80 or 183 instead. Write-through, so the move is on disk when this returns.
+pub fn move_new(from: &Path, to: &Path) -> io::Result<()> {
+    let (f, t) = (verbatim(from)?, verbatim(to)?);
+    // SAFETY: both names are NUL-terminated and outlive the call.
+    unsafe {
+        MoveFileExW(
+            PCWSTR(f.as_ptr()),
+            PCWSTR(t.as_ptr()),
+            MOVEFILE_WRITE_THROUGH,
+        )
+    }
+    .map_err(os_error)
 }
 
 fn is_held(e: &io::Error) -> bool {

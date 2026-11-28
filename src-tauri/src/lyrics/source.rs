@@ -25,7 +25,7 @@ use lofty::tag::{ItemKey, Tag};
 use super::encoding::{read_capped, LyricsError, MAX_LYRICS_BYTES};
 use super::lrc::parse_str;
 use super::model::{LyricsDoc, LyricsKind};
-use super::parse_bytes;
+use super::{content_hash, parse_bytes};
 use crate::dto::{LyricsSourceInfo, LyricsSourceKind};
 use crate::normalize::is_audio;
 
@@ -34,6 +34,15 @@ use crate::normalize::is_audio;
 pub struct Found {
     pub info: LyricsSourceInfo,
     pub doc: LyricsDoc,
+}
+
+/// Every lyrics source of a file in display order, and the hash of its sidecar's bytes as read (see
+/// `content_hash`), None when there is no sidecar or it cannot be read. The hash is kept whichever
+/// source is shown first, so a save can tell the sidecar was not touched since.
+#[derive(Debug, Clone, Default)]
+pub struct Sources {
+    pub found: Vec<Found>,
+    pub sidecar_hash: Option<String>,
 }
 
 /// The sidecar beside an audio file: same folder and stem, `.lrc`.
@@ -72,10 +81,15 @@ pub fn read_sources(
     audio: &Path,
     locale: &str,
     forced: Option<&str>,
-) -> Result<Vec<Found>, LyricsError> {
+) -> Result<Sources, LyricsError> {
     let mut found = Vec::new();
-    if let Some(sidecar) = read_sidecar(audio, forced)? {
-        found.push(sidecar);
+    let bytes = sidecar_bytes(audio);
+    if let Some(sidecar) = bytes
+        .as_deref()
+        .map(|b| sidecar_found(audio, b, forced))
+        .transpose()?
+    {
+        found.extend(sidecar);
     }
     let (mut synced, mut plain): (Vec<Found>, Vec<Found>) = read_embedded(audio)
         .into_iter()
@@ -85,14 +99,17 @@ pub fn read_sources(
     prefer_language(&mut plain, locale);
     found.extend(synced);
     found.extend(plain);
-    Ok(found)
+    Ok(Sources {
+        found,
+        sidecar_hash: bytes.as_deref().map(content_hash),
+    })
 }
 
 /// What the sidecar beside `audio` holds, read as `read_sources` reads it. A sidecar that cannot be read
 /// or is over the size cap holds nothing to show.
 pub fn sidecar_kind(audio: &Path) -> LyricsKind {
-    match read_sidecar(audio, None) {
-        Ok(Some(found)) => found.doc.kind,
+    match sidecar_bytes(audio).map(|b| sidecar_found(audio, &b, None)) {
+        Some(Ok(Some(found))) => found.doc.kind,
         _ => LyricsKind::None,
     }
 }
@@ -125,15 +142,19 @@ fn best_kind(found: &[Found]) -> LyricsKind {
         .unwrap_or(LyricsKind::None)
 }
 
-fn read_sidecar(audio: &Path, forced: Option<&str>) -> Result<Option<Found>, LyricsError> {
+// The sidecar's bytes; None when there is none, it cannot be read or it is over the size cap.
+fn sidecar_bytes(audio: &Path) -> Option<Vec<u8>> {
+    let file = File::open(sidecar_path(audio)).ok()?;
+    read_capped(BufReader::new(file)).ok()
+}
+
+fn sidecar_found(
+    audio: &Path,
+    bytes: &[u8],
+    forced: Option<&str>,
+) -> Result<Option<Found>, LyricsError> {
     let path = sidecar_path(audio);
-    let Ok(file) = File::open(&path) else {
-        return Ok(None);
-    };
-    let Ok(bytes) = read_capped(BufReader::new(file)) else {
-        return Ok(None);
-    };
-    let doc = parse_bytes(&bytes, forced)?;
+    let doc = parse_bytes(bytes, forced)?;
     if doc.kind == LyricsKind::None {
         return Ok(None);
     }

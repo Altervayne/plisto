@@ -5,8 +5,8 @@
  * rolls the file back) or the finished state, never half of each. A file Plisto must delete after
  * a write commits is listed in its undo row's `sweep_json` first, so a failed delete is retried
  * by a later sweep instead of being orphaned. Stamp undo rows live until the next stamp batch
- * writes its first file; a superseded row that still lists files loses its undo data and stays
- * until the sweep empties its list.
+ * writes its first file, and a lyrics row until the next save of its file; a superseded row that
+ * still lists files loses its undo data and stays until the sweep empties its list.
  */
 
 // -- Library Imports --
@@ -47,7 +47,8 @@ pub struct BatchRow {
 pub struct JournalRow {
     pub op_id: String,
     pub batch_id: i64,
-    /// `stamp`, `trim`, `stamp_undo` or `trim_undo`.
+    /// `stamp`, `trim`, `lyrics`, or one of them with `_undo`. A `lyrics` row with an empty
+    /// `backup_name` creates a file that did not exist.
     pub kind: String,
     pub root_id: i64,
     pub rel_path: String,
@@ -63,9 +64,10 @@ pub struct JournalRow {
     pub created_at: i64,
 }
 
-/// What a stamp or trim records about a written file. Serialized into `undo_json` when the temp
-/// file is synced, and inserted as an undo row by `finish_file`. A stamp carries `prior_json` and
-/// `written_json`; a trim carries the backup and its expiry.
+/// What a stamp, trim or lyrics write records about a written file. Serialized into `undo_json`
+/// when the temp file is synced, and inserted as an undo row by `finish_file`. A stamp carries
+/// `prior_json` and `written_json`; a trim carries the backup and its expiry; a lyrics write carries
+/// `written_json`, and `prior_json` unless it created the file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UndoDraft {
     pub track_id: Option<i64>,
@@ -253,11 +255,13 @@ pub fn mark_batch_undone(conn: &Connection, batch_id: i64, now: i64) -> rusqlite
     Ok(())
 }
 
-/// The newest batch that wrote at least one file.
+/// The newest batch that wrote at least one file, for the Settings line. Lyrics saves are left out:
+/// their undo lives in the editor.
 pub fn last_batch(conn: &Connection) -> rusqlite::Result<Option<BatchRow>> {
     conn.query_row(
         "SELECT id, kind, started_at, finished_at, files_written, undone_at, label
-         FROM file_write_batches WHERE files_written > 0 ORDER BY id DESC LIMIT 1",
+         FROM file_write_batches WHERE files_written > 0 AND kind != 'lyrics'
+         ORDER BY id DESC LIMIT 1",
         [],
         batch_from_row,
     )
@@ -393,12 +397,13 @@ pub(super) fn repoint_undo_rows(
 
 /// Retires a journal row and records its outcome in one transaction.
 ///
-/// A `stamp` or `trim` row inserts the undo row described by its `undo_json` (an `UndoDraft`) and
-/// counts the file on its batch. On a batch's first written stamp file the previous stamp batches'
-/// undo rows are retired in the same transaction: a row with an empty sweep list is deleted, one
-/// that still lists files loses its undo data and stays until `clear_sweep` empties the list. A
-/// `stamp_undo` or `trim_undo` row marks its target `undone_at` and adds its `undo_json` (an
-/// `UndoMark`) sweep list to it. Nothing is written when the row is missing or its JSON is bad.
+/// A `stamp`, `trim` or `lyrics` row inserts the undo row described by its `undo_json` (an
+/// `UndoDraft`) and counts the file on its batch. On a batch's first written stamp file the previous
+/// stamp batches' undo rows are retired in the same transaction, and a lyrics write retires the
+/// earlier lyrics rows of the same file: a row with an empty sweep list is deleted, one that still
+/// lists files loses its undo data and stays until `clear_sweep` empties the list. An `_undo` row
+/// marks its target `undone_at` and adds its `undo_json` (an `UndoMark`) sweep list to it. Nothing
+/// is written when the row is missing or its JSON is bad.
 pub fn finish_file(conn: &Connection, op_id: &str, now: i64) -> rusqlite::Result<FinishedFile> {
     let tx = conn.unchecked_transaction()?;
     let journal = tx
@@ -415,7 +420,7 @@ pub fn finish_file(conn: &Connection, op_id: &str, now: i64) -> rusqlite::Result
         .ok_or_else(|| misuse(format!("journal row {op_id} has no undo_json")))?;
 
     let finished = match journal.kind.as_str() {
-        "stamp" | "trim" => {
+        "stamp" | "trim" | "lyrics" => {
             let draft: UndoDraft =
                 serde_json::from_str(json).map_err(|e| misuse(format!("undo_json: {e}")))?;
             if journal.kind == "stamp" && (draft.prior_json.is_none() || draft.written_json.is_none())
@@ -430,6 +435,9 @@ pub fn finish_file(conn: &Connection, op_id: &str, now: i64) -> rusqlite::Result
                 )?;
             if first_of_batch {
                 retire_previous_stamp_rows(&tx, journal.batch_id)?;
+            }
+            if journal.kind == "lyrics" {
+                retire_previous_lyrics_rows(&tx, &draft)?;
             }
             tx.execute(
                 "INSERT INTO file_write_undo
@@ -468,7 +476,7 @@ pub fn finish_file(conn: &Connection, op_id: &str, now: i64) -> rusqlite::Result
                 first_of_batch,
             }
         }
-        "stamp_undo" | "trim_undo" => {
+        "stamp_undo" | "trim_undo" | "lyrics_undo" => {
             let mark: UndoMark =
                 serde_json::from_str(json).map_err(|e| misuse(format!("undo_json: {e}")))?;
             let target = journal
@@ -561,6 +569,39 @@ fn retire_previous_stamp_rows(conn: &Connection, batch_id: i64) -> rusqlite::Res
     Ok(())
 }
 
+// The earlier lyrics rows of the file `draft` writes, as for stamps: only the newest save of a file
+// can be undone.
+fn retire_previous_lyrics_rows(conn: &Connection, draft: &UndoDraft) -> rusqlite::Result<()> {
+    const SAME_FILE: &str = "kind = 'lyrics' AND root_id IS ?1 AND rel_path = ?2
+        AND id NOT IN (SELECT target_undo_id FROM file_write_journal WHERE target_undo_id IS NOT NULL)";
+    conn.execute(
+        &format!(
+            "DELETE FROM file_write_undo
+             WHERE {SAME_FILE} AND (sweep_json IS NULL OR sweep_json = '[]')"
+        ),
+        params![draft.root_id, draft.rel_path],
+    )?;
+    conn.execute(
+        &format!(
+            "UPDATE file_write_undo SET prior_json = NULL, written_json = NULL WHERE {SAME_FILE}"
+        ),
+        params![draft.root_id, draft.rel_path],
+    )?;
+    Ok(())
+}
+
+/// The handle an undo is asked for by, `<id>:<token>`: the row id and a token the row holds, so a
+/// stale handle never reaches a later row that took over the id.
+pub fn undo_handle(id: i64, token: &str) -> String {
+    format!("{id}:{token}")
+}
+
+/// A handle read back into its id and token. None for anything else.
+pub fn parse_undo_handle(handle: &str) -> Option<(i64, &str)> {
+    let (id, token) = handle.split_once(':')?;
+    Some((id.parse().ok()?, token)).filter(|(_, token)| !token.is_empty())
+}
+
 /// The undo rows of one batch.
 pub fn undo_rows(conn: &Connection, batch_id: i64) -> rusqlite::Result<Vec<UndoRow>> {
     undo_rows_where(conn, "batch_id = ?1", &[&batch_id])
@@ -647,8 +688,8 @@ pub fn sweep_rows(conn: &Connection) -> rusqlite::Result<Vec<UndoRow>> {
 }
 
 /// Removes the named files from an undo row's sweep list after they were deleted. A row with
-/// nothing left to keep is deleted once its list is empty: a superseded stamp row (its undo data
-/// gone) or an undone trim row.
+/// nothing left to keep is deleted once its list is empty: a superseded stamp or lyrics row (its
+/// undo data gone), or an undone trim or lyrics row.
 pub fn clear_sweep(conn: &Connection, undo_id: i64, deleted: &[String]) -> rusqlite::Result<()> {
     let tx = conn.unchecked_transaction()?;
     let current = tx
@@ -671,7 +712,8 @@ pub fn clear_sweep(conn: &Connection, undo_id: i64, deleted: &[String]) -> rusql
         tx.execute(
             "DELETE FROM file_write_undo
              WHERE id = ?1 AND ((kind = 'stamp' AND prior_json IS NULL AND written_json IS NULL)
-                             OR (kind = 'trim' AND undone_at IS NOT NULL))",
+                             OR (kind = 'trim' AND undone_at IS NOT NULL)
+                             OR (kind = 'lyrics' AND (undone_at IS NOT NULL OR written_json IS NULL)))",
             params![undo_id],
         )?;
     }

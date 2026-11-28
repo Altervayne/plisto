@@ -89,11 +89,12 @@ export const PREF_KEYS = {
   tagAlbumsDismissed: "tag_albums_dismissed",
   // The newest missing_at among the gone tracks when "Not now" was pressed, a number string.
   goneCardDismissed: "gone_card_dismissed",
-  // The two opt-ins to writing into music files, and how long a trim keeps its original. The backend reads
+  // The opt-ins to writing into music folders, and how long a trim keeps its original. The backend reads
   // these same keys by name and refuses a write command while its switch is off.
   stampFiles: "stampFiles",
   trimReplace: "trimReplace",
   trimBackupDays: "trimBackupDays",
+  lyricsFiles: "lyricsFiles",
 } as const;
 
 interface PreferencesStore {
@@ -361,6 +362,15 @@ export const useTrimReplace = (): boolean => usePreference(PREF_KEYS.trimReplace
 export const useSetTrimReplace = (): ((on: boolean) => void) => {
   const setPreference = useSetPreference();
   return (on) => setPreference(PREF_KEYS.trimReplace, on ? "1" : "0");
+};
+
+/** Whether Plisto may write a track's .lrc lyrics file beside it. Persisted, default off. */
+export const useLyricsFiles = (): boolean => usePreference(PREF_KEYS.lyricsFiles) === "1";
+
+/** Flips the lyrics-file opt-in. Best-effort persist like every other pref. */
+export const useSetLyricsFiles = (): ((on: boolean) => void) => {
+  const setPreference = useSetPreference();
+  return (on) => setPreference(PREF_KEYS.lyricsFiles, on ? "1" : "0");
 };
 
 /** How long a replaced file's original is kept. An absent or unknown pref reads 30 days. */

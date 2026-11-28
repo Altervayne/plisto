@@ -38,8 +38,8 @@ impl Lib {
         (done, changed)
     }
 
-    fn undo(&self, undo_id: i64) -> Result<(), String> {
-        undo_track(&self.state, undo_id, Fault::NONE, &mut Vec::new())
+    fn undo(&self, handle: &str) -> Result<(), String> {
+        undo_track(&self.state, handle, Fault::NONE, &mut Vec::new())
     }
 
     fn play(&self, status: PlayerStatus, ids: &[i64]) {
@@ -144,7 +144,7 @@ fn a_write_is_refused_while_off_busy_or_running() {
         "unavailable: trim in place is off"
     );
     assert_eq!(
-        lib.undo(1).unwrap_err(),
+        lib.undo("1:x").unwrap_err(),
         "unavailable: trim in place is off"
     );
     lib.untouched();
@@ -328,15 +328,20 @@ fn an_undo_puts_the_original_back_unless_the_file_changed() {
     let lib = Lib::new("cmd_undo");
     let done = lib.trim(&lib.job()).0.unwrap();
     let mut changed = Vec::new();
-    undo_track(&lib.state, done.undo_id, Fault::NONE, &mut changed).unwrap();
+    undo_track(&lib.state, &done.undo_handle, Fault::NONE, &mut changed).unwrap();
     assert_eq!(changed, vec![lib.f.track_id]);
     lib.untouched();
     assert_eq!(
-        lib.undo(done.undo_id).unwrap_err(),
+        lib.undo(&done.undo_handle).unwrap_err(),
         "unavailable: no kept backup to put back"
     );
 
     let again = lib.trim(&lib.job()).0.unwrap();
+    // The new row can take over the id; the old handle still reaches nothing.
+    assert_eq!(
+        lib.undo(&done.undo_handle).unwrap_err(),
+        "unavailable: no kept backup to put back"
+    );
     let moved = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_500_000_000);
     fs::File::options()
         .write(true)
@@ -344,7 +349,7 @@ fn an_undo_puts_the_original_back_unless_the_file_changed() {
         .unwrap()
         .set_modified(moved)
         .unwrap();
-    assert_eq!(lib.undo(again.undo_id).unwrap_err(), "changed");
+    assert_eq!(lib.undo(&again.undo_handle).unwrap_err(), "changed");
     assert_eq!(lib.f.staged(), vec![again.backup_name]);
 }
 
@@ -353,5 +358,5 @@ fn an_undo_without_its_backup_is_refused_as_missing() {
     let lib = Lib::new("cmd_undo_gone");
     let done = lib.trim(&lib.job()).0.unwrap();
     fs::remove_file(lib.f.root.join(&done.backup_name)).unwrap();
-    assert_eq!(lib.undo(done.undo_id).unwrap_err(), "missing");
+    assert_eq!(lib.undo(&done.undo_handle).unwrap_err(), "missing");
 }

@@ -65,6 +65,7 @@ const viewNamed = (name: string): LyricsView => ({
   others: [],
   shared_stem: false,
   editable: true,
+  sidecar_hash: null,
 });
 
 const render = (trackId: number): LyricsLoad => {

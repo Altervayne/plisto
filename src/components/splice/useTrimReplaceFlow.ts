@@ -254,14 +254,14 @@ export function useTrimReplaceFlow({
 
   const undo = useCallback(() => {
     if (flow.kind !== "done") return;
-    const { undoId } = flow.result;
+    const { undoHandle } = flow.result;
     setFlow((f) => (f.kind === "done" ? { ...f, undo: "running" } : f));
     const work = runWrite({
       busy,
       blocked: undoBlocked,
       stopPreview,
       cancelAsked: () => false,
-      call: () => trimUndo(undoId),
+      call: () => trimUndo(undoHandle),
     }).then((outcome) => {
       if (outcome.kind === "done") {
         setFlow({ kind: "undone" });

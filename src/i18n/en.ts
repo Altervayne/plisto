@@ -872,6 +872,7 @@ export const en = {
     addGenre: ["tag", "category"],
     stampFiles: ["tags", "write tags", "metadata", "id3", "embed", "files", "title", "artist", "album", "genre"],
     trimReplace: ["trim", "crop", "replace file", "overwrite", "backup", "original", "opus"],
+    lyricsFiles: ["lyrics", "lrc", "sidecar", "write lyrics", "karaoke", "words"],
     restorePoints: ["backup", "undo", "recover", "rollback", "snapshot", "restore"],
     outputDevice: ["speakers", "headphones", "audio"],
     playHistory: ["reset", "listening", "clear"],
@@ -2151,6 +2152,8 @@ export const en = {
       keptLine: { one: "{{n}} backup - {size}", other: "{{n}} backups - {size}" },
       keptNone: "None",
       manage: "Manage...",
+      lyricsLabel: "Lyrics files",
+      lyricsNote: "Saving lyrics writes a .lrc file next to the music file. The audio file is never changed.",
     },
 
     // Entry points (scene B).

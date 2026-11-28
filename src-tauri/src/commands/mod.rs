@@ -23,6 +23,8 @@ mod list_query;
 pub mod locate_folder;
 pub mod loudness;
 pub mod lyrics;
+#[cfg(windows)]
+pub mod lyrics_write;
 pub mod missing;
 pub mod organize;
 pub mod player;

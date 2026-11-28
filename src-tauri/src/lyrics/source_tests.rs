@@ -61,7 +61,7 @@ fn times(found: &Found) -> Vec<i64> {
 }
 
 fn read(audio: &Path, locale: &str) -> Vec<Found> {
-    read_sources(audio, locale, None).unwrap()
+    read_sources(audio, locale, None).unwrap().found
 }
 
 #[test]
@@ -264,7 +264,7 @@ fn the_cache_reads_again_when_the_sidecar_size_or_mtime_changes() {
             })
             .unwrap()
     };
-    assert_eq!(get().len(), 1);
+    assert_eq!(get().found.len(), 1);
     get();
     assert_eq!(reads.get(), 1);
 
@@ -280,11 +280,13 @@ fn the_cache_reads_again_when_the_sidecar_size_or_mtime_changes() {
     fs::write(&sidecar, "[00:01.00]one\n[00:02.00]two\n[00:03.00]three\n").unwrap();
     let third = get();
     assert_eq!(reads.get(), 3);
-    assert_eq!(third[0].doc.lines.len(), 3);
+    assert_eq!(third.found[0].doc.lines.len(), 3);
 
     // The sidecar going away.
     fs::remove_file(&sidecar).unwrap();
-    assert!(get().is_empty());
+    let gone = get();
+    assert!(gone.found.is_empty());
+    assert_eq!(gone.sidecar_hash, None);
     assert_eq!(reads.get(), 4);
 }
 

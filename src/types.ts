@@ -1795,6 +1795,8 @@ export interface TrimReplaceJob {
 /** What a trim in place left behind. `expiresAt` is epoch ms, null when kept until discarded. */
 export interface TrimReplaceResult {
   undoId: number;
+  /** The opaque handle `trimUndo` is asked with. */
+  undoHandle: string;
   backupName: string;
   expiresAt: number | null;
 }
@@ -1825,6 +1827,8 @@ export type KeptBackupState = "kept" | "missing" | "offline";
 /** One hidden original kept beside a trimmed file. Times are epoch ms. Mirrors KeptBackup. */
 export interface KeptBackup {
   undoId: number;
+  /** The opaque handle `trimUndo` is asked with. */
+  undoHandle: string;
   trackId: number | null;
   rootId: number | null;
   title: string;
@@ -1945,6 +1949,9 @@ export interface LyricsSourceInfo {
  * offline folder, a missing file or a track that is not in the library); `others` are the remaining
  * sources in precedence order; `shared_stem` is true when another audio file in the folder has the same
  * stem and so the same sidecar. The detected encoding is `doc.encoding` and `doc.encoding_origin`.
+ * `sidecar_hash` is the hash of the lyrics file's bytes as read, even when `doc` comes from the
+ * tags, and null when there is no lyrics file; a save hands it back as the file it expects to
+ * replace.
  * Mirrors LyricsView in dto.rs.
  */
 export interface LyricsView {
@@ -1953,4 +1960,24 @@ export interface LyricsView {
   others: LyricsSourceInfo[];
   shared_stem: boolean;
   editable: boolean;
+  sidecar_hash: string | null;
 }
+
+/**
+ * A finished lyrics save: the opaque handle its undo is asked with, and whether the text was
+ * converted to UTF-8 from the encoding it was read in. Mirrors LyricsSaveResult in dto.rs.
+ */
+export interface LyricsSaveResult {
+  undoHandle: string;
+  reencoded: boolean;
+}
+
+/**
+ * Why a lyrics save or its undo was refused, the lead of the rejection string. `off` is the
+ * Lyrics files switch, which "Allow and save" turns on; `denied` is a read-only lyrics file or
+ * folder;
+ * `changed` is a lyrics file other than the one the view read (changed, appeared or gone), or one
+ * that no longer holds what the save wrote; `unavailable` is a track outside the library. The
+ * others are the TrimFailure kinds, and a busy string passes through as for the trim.
+ */
+export type LyricsWriteFailure = "off" | Exclude<TrimFailure, "inUse">;

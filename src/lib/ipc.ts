@@ -44,6 +44,8 @@ import type {
   LocateFolderOutcome,
   LocateFolderPreview,
   LoudnessCoverage,
+  LyricsDoc,
+  LyricsSaveResult,
   LyricsSourceInfo,
   LyricsView,
   MergeReceipt,
@@ -248,6 +250,24 @@ export function lyricsForTrack(trackId: number, encoding?: string): Promise<Lyri
 /** Every lyrics source of a library track in precedence order, the first being what the Player shows. */
 export function lyricsSources(trackId: number): Promise<LyricsSourceInfo[]> {
   return invoke<LyricsSourceInfo[]>("lyrics_sources", { trackId });
+}
+
+/**
+ * Saves `doc` as the .lrc file beside a library track, replacing or creating it. `expectedHash` is the
+ * view's `sidecar_hash`; any other file there is refused with `changed`. Rejects with a
+ * LyricsWriteFailure, `off` while the Lyrics files switch is off.
+ */
+export function lyricsSave(
+  trackId: number,
+  doc: LyricsDoc,
+  expectedHash: string | null,
+): Promise<LyricsSaveResult> {
+  return invoke<LyricsSaveResult>("lyrics_save", { trackId, doc, expectedHash });
+}
+
+/** Undoes the save behind `handle`. Rejects with `changed` once the file no longer holds what it wrote. */
+export function lyricsUndo(handle: string): Promise<void> {
+  return invoke("lyrics_undo", { undo: handle });
 }
 
 /** The rows for `ids`, shaped exactly as `list_tracks` returns them. Missing ids are left out. */
@@ -1809,9 +1829,12 @@ export function trimReplaceCancel(): Promise<void> {
   return invoke("trim_replace_cancel");
 }
 
-/** Puts the kept original of `undoId` back. Rejects with a TrimFailure, `changed` for an edited file. */
-export function trimUndo(undoId: number): Promise<void> {
-  return invoke("trim_undo", { undoId });
+/**
+ * Puts back the kept original behind `handle`, a trim result's or a kept backup's `undoHandle`. Rejects
+ * with a TrimFailure, `changed` for an edited file.
+ */
+export function trimUndo(handle: string): Promise<void> {
+  return invoke("trim_undo", { undo: handle });
 }
 
 /** Every kept backup with where it stands. A read. */

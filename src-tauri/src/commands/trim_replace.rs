@@ -21,7 +21,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use super::file_writes::{write_guard, WriteRefusal};
 use super::restore_points::point_before;
 use crate::bootlog::BootLog;
-use crate::db::file_writes::{backup_days, undo_row, UndoRow};
+use crate::db::file_writes::{backup_days, parse_undo_handle, undo_handle, undo_row, UndoRow};
 use crate::dto::{LibraryDelta, SplicePhase, SpliceProgress, TrimReplaceJob, TrimReplaceResult};
 use crate::file_writes::attrs::is_read_only;
 use crate::file_writes::fault::Fault;
@@ -88,14 +88,15 @@ fn cancel_write(state: &AppState) {
     }
 }
 
-/// Puts back the original a trim kept, from the editor or from Kept backups.
+/// Puts back the original a trim kept, from the editor or from Kept backups. `undo` is the handle the
+/// trim or the Kept backups list gave.
 #[tauri::command]
-pub async fn trim_undo(undo_id: i64, app: AppHandle) -> Result<(), String> {
+pub async fn trim_undo(undo: String, app: AppHandle) -> Result<(), String> {
     let worker = app.clone();
     let (result, changed) = tauri::async_runtime::spawn_blocking(move || {
         let state = worker.state::<AppState>();
         let mut changed = Vec::new();
-        let result = undo_track(&state, undo_id, Fault::NONE, &mut changed);
+        let result = undo_track(&state, &undo, Fault::NONE, &mut changed);
         (result, changed)
     })
     .await
@@ -155,6 +156,7 @@ fn replace_track(
     progress(tick(SplicePhase::Done, 1, true));
     Ok(TrimReplaceResult {
         undo_id: trimmed.undo_id,
+        undo_handle: undo_handle(trimmed.undo_id, &trimmed.backup_name),
         backup_name: trimmed.backup_name,
         expires_at: trimmed.expires_at.map(|secs| secs * 1000),
     })
@@ -163,7 +165,7 @@ fn replace_track(
 /// The undo behind `trim_undo`.
 fn undo_track(
     state: &AppState,
-    undo_id: i64,
+    handle: &str,
     fault: Fault,
     changed: &mut Vec<i64>,
 ) -> Result<(), String> {
@@ -171,7 +173,7 @@ fn undo_track(
     let _lock = acquire_scan_lock(state, Holder::FileWrite)?;
     let (undo, track) = {
         let conn = index(state)?;
-        undo_target(&conn, undo_id).map_err(|why| why.to_string())?
+        undo_target(&conn, handle).map_err(|why| why.to_string())?
     };
     let file = check_undo(state, &undo, &track).map_err(|why| why.to_string())?;
     let conn = open_write_conn(&state.db_path).map_err(|e| TrimFailure::of_db(&e).to_string())?;
@@ -231,17 +233,20 @@ fn check_trim(
     Ok(file)
 }
 
-// The undo's refusals from the index: no kept backup to put back, or no library track.
-fn undo_target(conn: &Connection, undo_id: i64) -> Result<(UndoRow, LibraryTrack), TrimFailure> {
-    let undo = undo_row(conn, undo_id)
+// The undo's refusals from the index: no kept backup to put back under that handle, whose token is
+// the backup's name, or no library track.
+fn undo_target(conn: &Connection, handle: &str) -> Result<(UndoRow, LibraryTrack), TrimFailure> {
+    let gone = TrimFailure::Unavailable("no kept backup to put back");
+    let (id, token) = parse_undo_handle(handle).ok_or(gone.clone())?;
+    let undo = undo_row(conn, id)
         .map_err(|e| TrimFailure::of_db(&e))?
         .filter(|u| u.kind == "trim" && u.undone_at.is_none() && u.backup_size.is_some())
         .filter(|u| {
             u.backup_name
                 .as_deref()
-                .is_some_and(|n| !n.contains(['\\', '/']))
+                .is_some_and(|n| n == token && !n.contains(['\\', '/']))
         })
-        .ok_or(TrimFailure::Unavailable("no kept backup to put back"))?;
+        .ok_or(gone)?;
     let track = match undo.track_id {
         Some(id) => library_track(conn, id)?,
         None => None,
@@ -272,7 +277,7 @@ fn check_undo(
 }
 
 /// A track row with its root, as the refusals read it.
-struct LibraryTrack {
+pub(super) struct LibraryTrack {
     id: i64,
     root_id: i64,
     root: PathBuf,
@@ -284,7 +289,10 @@ struct LibraryTrack {
     title: String,
 }
 
-fn library_track(conn: &Connection, track_id: i64) -> Result<Option<LibraryTrack>, TrimFailure> {
+pub(super) fn library_track(
+    conn: &Connection,
+    track_id: i64,
+) -> Result<Option<LibraryTrack>, TrimFailure> {
     conn.query_row(
         "SELECT t.root_id, r.path, COALESCE(t.display_path, t.source_path), t.size_bytes, t.mtime,
                 t.duration_secs, t.missing_at IS NOT NULL,
@@ -314,7 +322,7 @@ fn library_track(conn: &Connection, track_id: i64) -> Result<Option<LibraryTrack
 
 // The track's file as it is on disk: refused when the scan flagged it gone, when its folder does
 // not answer, or when the file is not there.
-fn locate(track: &LibraryTrack) -> Result<TrimFile, TrimFailure> {
+pub(super) fn locate(track: &LibraryTrack) -> Result<TrimFile, TrimFailure> {
     if track.missing {
         return Err(TrimFailure::Missing);
     }

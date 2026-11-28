@@ -1,7 +1,8 @@
 /*
  * Recovery of writes a crash or a failed step left half done. Each journal row is settled from what
  * the disk holds: the source, its temp and its backup are read, and the row is rolled back, completed
- * or left for the user. A file an undo row keeps as its backup is never deleted or renamed away. The
+ * or left for the user. A file an undo row keeps as its backup is never deleted or renamed away. A
+ * lyrics file Plisto was creating is removed only while it holds exactly the bytes it wrote. The
  * sweep then deletes the files committed writes listed, each only while its size still matches.
  */
 
@@ -21,6 +22,7 @@ use rusqlite::Connection;
 
 // -- Local Imports --
 use super::attrs::{clear_hidden, set_hidden};
+use super::lyrics::holds_draft;
 use super::replace::{replace, ReplaceOutcome};
 use crate::db;
 use crate::db::file_writes::{
@@ -63,7 +65,9 @@ pub fn recover_row(
     let rel = Path::new(&row.rel_path);
     let inside = rel.components().next().is_some()
         && rel.components().all(|c| matches!(c, Component::Normal(_)));
-    if !inside || !file_name_only(&row.temp_name) || !file_name_only(&row.backup_name) {
+    let creating = row.kind == "lyrics" && row.backup_name.is_empty();
+    let backup_ok = creating || file_name_only(&row.backup_name);
+    if !inside || !file_name_only(&row.temp_name) || !backup_ok {
         eprintln!(
             "[file_writes] holding {}: {:?} or its names leave the folder",
             row.op_id, row.rel_path
@@ -75,6 +79,9 @@ pub fn recover_row(
     let Some(dir) = source.parent().map(Path::to_path_buf) else {
         return Ok(RowOutcome::Held);
     };
+    if creating {
+        return recover_create(conn, &source, &dir.join(&row.temp_name), row);
+    }
     let place = Place {
         temp: dir.join(&row.temp_name),
         backup: dir.join(&row.backup_name),
@@ -102,6 +109,13 @@ pub fn recover_row(
         }
         (true, false, true) if !matches_pre && !place.backup_kept => swap_back(&place),
         (false, _, true) if !place.backup_kept => rename_back(&place),
+        // A lyrics file deleted under a write stays deleted: the finished temp is not moved in.
+        (false, true, false) if row.kind.starts_with("lyrics") => {
+            if !remove(&place.temp) {
+                return Ok(RowOutcome::Held);
+            }
+            RowOutcome::Dropped
+        }
         (false, true, false) if synced && !place.temp_kept => {
             if fs::rename(&place.temp, &place.source).is_err() {
                 return Ok(RowOutcome::Held);
@@ -128,6 +142,35 @@ pub fn recover_row(
         drop_journal(conn, &row.op_id)?;
     }
     Ok(outcome)
+}
+
+// A lyrics file that did not exist before the write. The move from the temp is atomic, so a temp
+// still on disk means it never ran and whatever holds the name is not Plisto's; with the temp gone,
+// the file is removed only while it holds exactly the recorded bytes.
+fn recover_create(
+    conn: &Connection,
+    source: &Path,
+    temp: &Path,
+    row: &JournalRow,
+) -> rusqlite::Result<RowOutcome> {
+    let moved = !temp.exists();
+    if !moved && !remove(temp) {
+        return Ok(RowOutcome::Held);
+    }
+    let ours = moved
+        && row
+            .undo_json
+            .as_deref()
+            .is_some_and(|json| holds_draft(source, json));
+    if ours && !remove(source) {
+        return Ok(RowOutcome::Held);
+    }
+    drop_journal(conn, &row.op_id)?;
+    Ok(if ours {
+        RowOutcome::Restored
+    } else {
+        RowOutcome::Dropped
+    })
 }
 
 // Whether a changed source with no temp or backup left can be taken as the written file. A forward

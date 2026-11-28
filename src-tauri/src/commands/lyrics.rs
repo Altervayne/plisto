@@ -15,7 +15,7 @@ use tauri::{AppHandle, Manager};
 // -- Local Imports --
 use crate::dto::{LyricsSourceInfo, LyricsView};
 use crate::lyrics::cache::{Key, LyricsCache};
-use crate::lyrics::source::{read_sources, shares_stem, Found};
+use crate::lyrics::source::{read_sources, shares_stem, Sources};
 use crate::paths::relative_under;
 use crate::plugins::api::app::{resolve_locale, SETTING_LOCALE};
 use crate::scan::root_reachable;
@@ -32,7 +32,7 @@ struct Located {
 /// What a read found. `editable` is true for any library track, present or not: a save refuses on
 /// its own terms.
 struct Loaded {
-    found: Arc<Vec<Found>>,
+    sources: Arc<Sources>,
     shared_stem: bool,
     editable: bool,
 }
@@ -56,7 +56,12 @@ pub async fn lyrics_sources(
     app: AppHandle,
 ) -> Result<Vec<LyricsSourceInfo>, String> {
     let loaded = load_blocking(track_id, None, app).await?;
-    Ok(loaded.found.iter().map(|f| f.info.clone()).collect())
+    Ok(loaded
+        .sources
+        .found
+        .iter()
+        .map(|f| f.info.clone())
+        .collect())
 }
 
 async fn load_blocking(
@@ -130,7 +135,7 @@ fn load(
     forced: Option<&str>,
 ) -> Result<Loaded, String> {
     let none = || Loaded {
-        found: Arc::new(Vec::new()),
+        sources: Arc::new(Sources::default()),
         shared_stem: false,
         editable: located.library,
     };
@@ -143,24 +148,25 @@ fn load(
     let Some(key) = Key::of(audio, located.locale, forced) else {
         return Ok(none());
     };
-    let found = cache
+    let sources = cache
         .get_or_read(track_id, key, || {
             read_sources(audio, located.locale, forced)
         })
         .map_err(|e| e.to_string())?;
     Ok(Loaded {
-        found,
+        sources,
         shared_stem: shares_stem(audio),
         editable: true,
     })
 }
 
 fn view_of(loaded: &Loaded) -> LyricsView {
-    let first = loaded.found.first();
+    let first = loaded.sources.found.first();
     LyricsView {
         doc: first.map(|f| f.doc.clone()),
         source: first.map(|f| f.info.clone()),
         others: loaded
+            .sources
             .found
             .iter()
             .skip(1)
@@ -168,6 +174,7 @@ fn view_of(loaded: &Loaded) -> LyricsView {
             .collect(),
         shared_stem: loaded.shared_stem,
         editable: loaded.editable,
+        sidecar_hash: loaded.sources.sidecar_hash.clone(),
     }
 }
 

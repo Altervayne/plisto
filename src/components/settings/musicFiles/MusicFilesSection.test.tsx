@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 // The static renderer has no portal target, and the section reads the preferences through a stand-in.
-const prefs = vi.hoisted(() => ({ stamp: false, trim: false, days: "30", stampEnabled: false }));
+const prefs = vi.hoisted(() => ({ stamp: false, trim: false, lyrics: false, days: "30", stampEnabled: false }));
 vi.mock("../../../lib/features", () => ({
   get STAMP_ENABLED() {
     return prefs.stampEnabled;
@@ -17,6 +17,8 @@ vi.mock("../../../state/preferences/store", async (original) => ({
   useSetTrimReplace: () => () => {},
   useTrimBackupDays: () => prefs.days,
   useSetTrimBackupDays: () => () => {},
+  useLyricsFiles: () => prefs.lyrics,
+  useSetLyricsFiles: () => () => {},
 }));
 vi.mock("../../../lib/ipc", () => ({}));
 
@@ -26,20 +28,22 @@ import { MusicFilesSection } from "./MusicFilesSection";
 // -- i18n Imports --
 import { en } from "../../../i18n/en";
 
-const render = (stamp: boolean, trim: boolean, stampEnabled = true) => {
+const render = (stamp: boolean, trim: boolean, stampEnabled = true, lyrics = false) => {
   prefs.stampEnabled = stampEnabled;
   prefs.stamp = stamp;
   prefs.trim = trim;
+  prefs.lyrics = lyrics;
   return renderToStaticMarkup(<MusicFilesSection />);
 };
 
 describe("MusicFilesSection", () => {
-  it("shows both warnings with the switches off, and nothing that needs a switch", () => {
+  it("shows every warning with the switches off, and nothing that needs a switch", () => {
     const html = render(false, false);
     expect(html).toContain(en.fileWrites.settings.stampNote);
     expect(html).toContain(en.fileWrites.settings.trimNote);
-    expect(html.match(/role="switch"/g)).toHaveLength(2);
-    expect(html.match(/aria-checked="false"/g)).toHaveLength(2);
+    expect(html).toContain(en.fileWrites.settings.lyricsNote);
+    expect(html.match(/role="switch"/g)).toHaveLength(3);
+    expect(html.match(/aria-checked="false"/g)).toHaveLength(3);
     expect(html).not.toContain(en.fileWrites.settings.keepLabel);
     expect(html).not.toContain(en.fileWrites.settings.differLabel);
   });
@@ -58,10 +62,18 @@ describe("MusicFilesSection", () => {
     expect(html).not.toContain(en.fileWrites.settings.lastWriteLabel);
   });
 
-  it("stamps both rows for the finder", () => {
+  it("stamps every row for the finder", () => {
     const html = render(false, false);
     expect(html).toContain('data-setting-id="stampFiles"');
     expect(html).toContain('data-setting-id="trimReplace"');
+    expect(html).toContain('data-setting-id="lyricsFiles"');
+  });
+
+  it("keeps the lyrics warning on screen with its switch on", () => {
+    const html = render(false, false, true, true);
+    expect(html).toContain(en.fileWrites.settings.lyricsLabel);
+    expect(html).toContain(en.fileWrites.settings.lyricsNote);
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
   });
 
   it("hides the tag-write rows while the feature is off and keeps the replace ones", () => {
@@ -69,8 +81,9 @@ describe("MusicFilesSection", () => {
     expect(html).not.toContain('data-setting-id="stampFiles"');
     expect(html).not.toContain(en.fileWrites.settings.stampNote);
     expect(html).not.toContain(en.fileWrites.settings.differLabel);
-    expect(html.match(/role="switch"/g)).toHaveLength(1);
+    expect(html.match(/role="switch"/g)).toHaveLength(2);
     expect(html).toContain('data-setting-id="trimReplace"');
+    expect(html).toContain('data-setting-id="lyricsFiles"');
     expect(html).toContain(en.fileWrites.settings.keepLabel);
   });
 });
