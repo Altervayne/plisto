@@ -171,7 +171,9 @@ function PlayerStage({
   const darkOnly = isDarkOnly(shown);
   const scheme = panelScheme(darkOnly);
   const swap = useSchemeSwap(darkOnly);
-  const lyricsShown = usePlayerColumn() === "lyrics" && !useIsStream();
+  const column = usePlayerColumn();
+  const isStream = useIsStream();
+  const lyricsShown = column === "lyrics" && !isStream;
 
   return (
     <PanelSchemeContext.Provider value={scheme}>
