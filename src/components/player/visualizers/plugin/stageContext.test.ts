@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // -- Unit Imports --
-import { measureLayout } from "./stageContext";
+import { hushSignature, measureLayout } from "./stageContext";
 
 /** A stand-in element with a fixed box, optionally marked as the cover anchor. */
 function box(left: number, top: number, width: number, height: number, anchor = false): HTMLElement {
@@ -39,5 +39,26 @@ describe("measureLayout", () => {
     const layout = measureLayout(stage, { coverRef: { current: null } });
     expect(layout.cover).toEqual([640, 400, 1, 1]);
     expect(layout.coverShown).toBe(false);
+  });
+
+  it("takes a hush box by its own rect, skips an absent one, and never reads its words", () => {
+    const wide = box(300, 500, 820, 160);
+    const layout = measureLayout(stage, {
+      coverRef: { current: null },
+      hushBoxRefs: [{ current: wide }, { current: null }],
+    });
+    expect(layout.hush).toEqual([[300, 500, 820, 160]]);
+  });
+
+  it("drops the hush rect once the box is gone, and the signature follows", () => {
+    const ref: { current: HTMLElement | null } = { current: box(300, 500, 820, 160) };
+    const refs = { coverRef: { current: null }, hushBoxRefs: [ref] };
+    const shown = hushSignature(measureLayout(stage, refs));
+    expect(shown).not.toBe("");
+    expect(hushSignature(measureLayout(stage, refs))).toBe(shown);
+    ref.current = null;
+    const gone = measureLayout(stage, refs);
+    expect(gone.hush).toEqual([]);
+    expect(hushSignature(gone)).not.toBe(shown);
   });
 });

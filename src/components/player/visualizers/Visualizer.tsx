@@ -36,6 +36,7 @@ export function Visualizer({
   maskRef,
   floorRef,
   hushRefs,
+  hushBoxRefs,
 }: {
   choice: VisualizerChoice;
   trackId: number;
@@ -44,6 +45,7 @@ export function Visualizer({
   maskRef?: RefObject<HTMLElement | null>;
   floorRef?: RefObject<HTMLElement | null>;
   hushRefs?: readonly RefObject<HTMLElement | null>[];
+  hushBoxRefs?: readonly RefObject<HTMLElement | null>[];
 }) {
   const palette = useCoverPalette(trackId, useStreamArtRev());
   const { coverless } = choice;
@@ -66,6 +68,7 @@ export function Visualizer({
         maskRef={maskRef}
         floorRef={floorRef}
         hushRefs={hushRefs}
+        hushBoxRefs={hushBoxRefs}
         palette={colors}
         reactivity={choice.reactivity}
         pixels={choice.pixels}
@@ -92,6 +95,7 @@ export function Visualizer({
             maskRef={maskRef}
             floorRef={floorRef}
             hushRefs={hushRefs}
+            hushBoxRefs={hushBoxRefs}
             palette={colors}
             pixels={choice.pixels}
             reactivity={choice.reactivity}

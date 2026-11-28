@@ -23,6 +23,8 @@ export interface StageRefs {
   maskRef?: RefObject<HTMLElement | null>;
   floorRef?: RefObject<HTMLElement | null>;
   hushRefs?: readonly RefObject<HTMLElement | null>[];
+  /** Fixed-size boxes whose own rect is the hush, whatever words they hold. */
+  hushBoxRefs?: readonly RefObject<HTMLElement | null>[];
 }
 
 /** What a stage reads its context from, beyond its own slot. */
@@ -79,6 +81,13 @@ export function measureLayout(slot: HTMLElement, refs: StageRefs): VisLayout {
     const box = words.getBoundingClientRect();
     if (box.width > 0 && box.height > 0) hush.push(toStage(box));
   }
+  // A box hushes by its own rect, so the softening never follows the length of its words.
+  for (const ref of refs.hushBoxRefs ?? []) {
+    const el = ref.current;
+    if (!el) continue;
+    const box = el.getBoundingClientRect();
+    if (box.width > 0 && box.height > 0) hush.push(toStage(box));
+  }
   return {
     width: stage.width,
     height: stage.height,
@@ -89,6 +98,11 @@ export function measureLayout(slot: HTMLElement, refs: StageRefs): VisLayout {
     floor: floor ? rel(floor)[1] : null,
     hush,
   };
+}
+
+/** A comparable key of the hush rects, so a still can tell when a box appeared, left or moved. */
+export function hushSignature(layout: VisLayout): string {
+  return layout.hush.map((rect) => rect.join(",")).join("|");
 }
 
 /** The stage colors for a scene that draws `light`, on the ambient ground or the Player's. */

@@ -6,7 +6,7 @@ import type { RefObject } from "react";
 import { createRenderer, type Renderer } from "./gl/renderer";
 import { blendModeFor, registryScene } from "./gl/registryScene";
 import { clamp01 } from "./gl/cozy";
-import { measureLayout } from "./plugin/stageContext";
+import { hushSignature, measureLayout } from "./plugin/stageContext";
 import type { Frame } from "./gl/kit";
 
 // -- State Imports --
@@ -61,6 +61,7 @@ export function GlVisualizer({
   maskRef,
   floorRef,
   hushRefs,
+  hushBoxRefs,
   palette,
   reactivity,
   pixels,
@@ -77,6 +78,8 @@ export function GlVisualizer({
   // The text blocks the layer may quiet itself behind, such as the source line and the title. A stable
   // list: a new one remounts the surface.
   hushRefs?: readonly RefObject<HTMLElement | null>[];
+  // Fixed boxes the layer quiets itself behind by their own rect, such as the lyric box. A stable list.
+  hushBoxRefs?: readonly RefObject<HTMLElement | null>[];
   palette: Float32Array;
   reactivity: Reactivity;
   pixels: ImageBitmap | null;
@@ -129,8 +132,11 @@ export function GlVisualizer({
     };
     canvas.addEventListener("webglcontextlost", onLost);
 
+    let hushSeen = "";
     const measure = () => {
-      r.fit(measureLayout(canvas, { coverRef, maskRef, floorRef, hushRefs }));
+      const layout = measureLayout(canvas, { coverRef, maskRef, floorRef, hushRefs, hushBoxRefs });
+      hushSeen = hushSignature(layout);
+      r.fit(layout);
       backing = tokenRgb(slot, light ? "--surface-2" : "--sunken");
       ground = tokenRgb(slot, ambient ? "--bg" : "--surface");
     };
@@ -206,9 +212,15 @@ export function GlVisualizer({
       themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
       const media = window.matchMedia("(prefers-color-scheme: dark)");
       media.addEventListener("change", still);
+      // A hush box can appear or leave with no resize, so the still repaints when the hush changes.
+      const hushPoll = window.setInterval(() => {
+        const now = measureLayout(canvas, { coverRef, maskRef, floorRef, hushRefs, hushBoxRefs });
+        if (hushSignature(now) !== hushSeen) still();
+      }, 500);
 
       return () => {
         repaintRef.current = null;
+        window.clearInterval(hushPoll);
         ro.disconnect();
         themeObs.disconnect();
         media.removeEventListener("change", still);
@@ -258,7 +270,7 @@ export function GlVisualizer({
       ro.disconnect();
       teardown();
     };
-  }, [ambient, coverRef, maskRef, floorRef, hushRefs]);
+  }, [ambient, coverRef, maskRef, floorRef, hushRefs, hushBoxRefs]);
 
   // Reduced motion repaints its still frame when the kind, palette, cover or layout changes; a no-op while
   // animating.

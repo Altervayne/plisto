@@ -1,0 +1,55 @@
+// -- Framework Imports --
+import { useMemo } from "react";
+import type { RefObject } from "react";
+
+// -- State Imports --
+import { usePlayerColumn } from "../../../state/preferences/store";
+import { buildTimeline } from "../../../state/player/lyricsTimeline";
+import { useLyrics } from "../../../state/player/useLyrics";
+import { useLyricsLine } from "../../../state/player/useLyricsLine";
+
+// -- Type Imports --
+import type { LyricsDoc } from "../../../types";
+
+// -- Style Imports --
+import styles from "./AmbientLyricBox.module.css";
+
+/**
+ * The current and next lyric lines low in the centre of ambient mode. It shows only while the Player's
+ * column is on Lyrics and the track has synced lines; plain lyrics and no lyrics leave the stage as it is.
+ * The box has a fixed width and reserves two lines for each line, so a short or a long line never moves
+ * it, and `boxRef` is its fixed rect for the visualizer hush. It is aria-hidden: the Player's column
+ * carries the text.
+ */
+export function AmbientLyricBox({
+  trackId,
+  boxRef,
+}: {
+  trackId: number;
+  boxRef: RefObject<HTMLDivElement | null>;
+}) {
+  const lyrics = useLyrics(trackId);
+  const onLyrics = usePlayerColumn() === "lyrics";
+  if (!onLyrics || lyrics.shape !== "synced" || !lyrics.doc) return null;
+  return <LyricBoxLines key={trackId} doc={lyrics.doc} boxRef={boxRef} />;
+}
+
+function LyricBoxLines({ doc, boxRef }: { doc: LyricsDoc; boxRef: RefObject<HTMLDivElement | null> }) {
+  const timeline = useMemo(() => buildTimeline(doc), [doc]);
+  const row = useLyricsLine(timeline);
+  if (timeline.rows.length === 0) return null;
+  const { rows } = timeline;
+  // Before the first line the box holds the opening line as the next one.
+  const current = row >= 0 ? rows[row] : null;
+  const next = rows[row + 1] ?? null;
+  return (
+    <div ref={boxRef} className={styles.box} aria-hidden="true">
+      <div key={`c${row}`} className={styles.current} dir="auto">
+        {current?.text}
+      </div>
+      <div key={`n${row}`} className={styles.next} dir="auto">
+        {next?.text}
+      </div>
+    </div>
+  );
+}

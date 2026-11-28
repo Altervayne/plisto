@@ -7,6 +7,7 @@ import { Minimize2, Waves } from "lucide-react";
 
 // -- Component Imports --
 import { Aurora } from "../Aurora";
+import { AmbientLyricBox } from "./AmbientLyricBox";
 import { AmbientTransport } from "./AmbientTransport";
 import { CornerTile } from "./CornerTile";
 import { IconButton } from "../../common/IconButton";
@@ -90,6 +91,9 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
   const seekRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
   const hushRefs = useMemo(() => [textRef], []);
+  // The lyric box's fixed rect, which the visualizer quiets itself behind whatever the line says.
+  const lyricBoxRef = useRef<HTMLDivElement | null>(null);
+  const hushBoxRefs = useMemo(() => [lyricBoxRef], []);
   const [hint, setHint] = useState(true);
   const [toast, setToast] = useState<{
     label: string;
@@ -182,6 +186,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
           coverRef={anchorRef}
           floorRef={seekRef}
           hushRefs={hushRefs}
+          hushBoxRefs={hushBoxRefs}
         />
         <LegibilityScrim active={shown !== "off"} floorRef={seekRef} ambient faded={faded} />
 
@@ -189,6 +194,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
           <span ref={anchorRef} className={styles.anchor} data-cover-anchor="" aria-hidden="true" />
         </div>
         <CornerTile trackId={trackId} coverSrc={coverSrc} faded={faded} textRef={textRef} />
+        <AmbientLyricBox trackId={trackId} boxRef={lyricBoxRef} />
 
         <div className={styles.pill} data-gone={hint ? undefined : ""} aria-hidden={!hint}>
           <kbd className={styles.kbd}>{t((d) => d.shortcuts.keys.esc)}</kbd>
