@@ -139,7 +139,7 @@ function start(config) {
       return node;
     };
     const nodes = layout.hush.map((rect) => box("hush", rect));
-    if (!kindOf().decl.fillsStage) nodes.push(box("cover", layout.cover, layout.radius));
+    if (!kindOf().decl.fillsStage && layout.coverShown) nodes.push(box("cover", layout.cover, layout.radius));
     if (state.guides) {
       nodes.push(box("guide", layout.cover, layout.radius));
       if (layout.mask) nodes.push(box("guide", layout.mask));

@@ -1,6 +1,6 @@
 /*
- * The page side of a plugin frame's context: the stage geometry and the stage colors, measured the way the
- * built-in WebGL surface measures them, so a plugin kind draws around the same cover, mask and text.
+ * The page side of a plugin frame's context: the stage geometry and the stage colors. The built-in WebGL
+ * surface measures through the same function, so a plugin kind draws around the same cover, mask and text.
  */
 
 // -- Framework Imports --
@@ -39,6 +39,7 @@ const NO_LAYOUT: VisLayout = {
   height: 0,
   cover: [0, 0, 1, 1],
   radius: 0,
+  coverShown: false,
   mask: null,
   floor: null,
   hush: [],
@@ -50,6 +51,14 @@ function tokenRgb(el: HTMLElement, token: string): VisRgb {
   el.style.color = `var(${token})`;
   const m = getComputedStyle(el).color.match(/[\d.]+/g);
   return m && m.length >= 3 ? [Number(m[0]) / 255, Number(m[1]) / 255, Number(m[2]) / 255] : [0, 0, 0];
+}
+
+/**
+ * Whether `el` is a real cover tile. A stage that shows no tile where the scenes frame themselves hands over an
+ * invisible anchor marked `data-cover-anchor`, which reads as no cover shown.
+ */
+function isCoverShown(el: HTMLElement | null): boolean {
+  return el != null && !el.hasAttribute("data-cover-anchor");
 }
 
 /** The stage geometry relative to `slot`, which fills the stage. */
@@ -75,6 +84,7 @@ export function measureLayout(slot: HTMLElement, refs: StageRefs): VisLayout {
     height: stage.height,
     cover: cover ? rel(cover) : [stage.width / 2, stage.height / 2, 1, 1],
     radius: cover ? parseFloat(getComputedStyle(cover).borderTopLeftRadius) || 0 : 0,
+    coverShown: isCoverShown(cover),
     mask: mask ? rel(mask) : null,
     floor: floor ? rel(floor)[1] : null,
     hush,

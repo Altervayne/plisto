@@ -8,6 +8,8 @@
 //   node tools/visualizer-lab.mjs port-nets [--kind K] [--theme T] [--layout L] [--from S] [--for S]
 //     [--react R] [--track N]  (each fixture played through the runtime: meter, frame ms)
 //   node tools/visualizer-lab.mjs thumb [OUT_DIR] [--kind K]
+//   node tools/visualizer-lab.mjs still OUT_DIR [--kind K] [--theme T] [--layout L]
+//     (composed rest stills, <kind>-<layout>-<theme>.webp; layouts default to ambient-side, ambient-corner, ambient-anchor)
 //   node tools/visualizer-lab.mjs bench [--kind K] [--ref K] [--theme T] [--layout L]
 //   node tools/visualizer-lab.mjs steps  --kind K [--theme T] [--layout L] [--from S] [--for S] [--react R] [--track N]
 //   node tools/visualizer-lab.mjs flash [--kind K] [--red 0|1] [--theme T] [--layout L] [--from S] [--for S] [--react R] [--track N]
@@ -15,7 +17,8 @@
 //   node tools/visualizer-lab.mjs calm   --kind K [--theme T] [--layout L]
 //   node tools/visualizer-lab.mjs view [--kind K] [--theme T] [--layout L]    Prints the URL to open.
 // Measures take --scene ID (a scene module the registry does not hold; --dark marks it dark-only, --fine says it
-// draws from the 128-band spectrum) in place of --kind. Layouts are player, ambient and ambient-side; the measures default to player and ambient-side.
+// draws from the 128-band spectrum) in place of --kind. Layouts are player, ambient, ambient-side, ambient-corner and
+// ambient-anchor; the measures default to player and ambient-side.
 // --from and --for set the song seconds a steps or flash run reads (default: the drop from 34 s, for 10 s).
 // --track N plays the dumped real track .ai/lab-tracks/N.json in place of the song (from and for then read
 // track seconds, default 0 s for 10 s).
@@ -125,6 +128,15 @@ async function main() {
       writeFileSync(join(dir, `${row.kind}-${row.theme}.webp`), bytes);
     }
     console.error(`${rows.length} thumbnails in ${dir}`);
+  } else if (mode === "still") {
+    if (!positional[0]) throw new Error("still needs an output folder");
+    const rows = await runLab(labUrl());
+    mkdirSync(positional[0], { recursive: true });
+    for (const row of rows) {
+      const bytes = Buffer.from(row.dataUrl.split(",")[1], "base64");
+      writeFileSync(join(positional[0], `${row.kind}-${row.layout}-${row.theme}.webp`), bytes);
+    }
+    console.error(`${rows.length} stills in ${positional[0]}`);
   } else if (mode === "bench") {
     printBench(await runLab(labUrl()));
   } else if (mode === "port-nets") {
@@ -135,7 +147,7 @@ async function main() {
   } else if (mode === "view") {
     console.log(labUrl());
   } else {
-    const modes = "hash|port|examples|port-nets|thumb|bench|steps|flash|level|calm|view";
+    const modes = "hash|port|examples|port-nets|thumb|still|bench|steps|flash|level|calm|view";
     console.error(`usage: visualizer-lab.mjs ${modes} [options]`);
     process.exit(1);
   }

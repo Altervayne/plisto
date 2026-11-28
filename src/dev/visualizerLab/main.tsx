@@ -1,11 +1,14 @@
 /*
  * The visualizer render lab. A dev-only page that draws the GL kinds through the real renderer from a
- * fixed scene. Query params: mode=view|hash|port|examples|port-nets|thumb|bench|flash|steps|level|calm,
+ * fixed scene. Query params: mode=view|hash|port|examples|port-nets|thumb|still|bench|flash|steps|level|calm,
  * kind (one GL kind; absent means all of them, except view, which takes glass), scene=<id> (a scene module
  * the registry does not hold, drawn in place of kind; dark=1 marks it dark-only), theme=light|dark and
- * layout=player|ambient|ambient-side (absent means player and ambient for hash, and player and
- * ambient-side for the measures; view takes player). ambient-side is the app's ambient stage: cover
- * left, words right. Every non-view mode writes its result as JSON into <pre id="out"> and sets
+ * layout=player|ambient|ambient-side|ambient-corner|ambient-anchor (absent means player and ambient for
+ * hash, and player and ambient-side for the measures; view takes player). ambient-side is the app's ambient
+ * stage with the cover left and the words right; ambient-corner and ambient-anchor put a small tile and the
+ * words top-left, with the scenes framed on the tile or on an invisible anchor at the side layout's cover
+ * size. Still mode returns one composed rest still per kind and layout (absent: ambient-side, ambient-corner
+ * and ambient-anchor) as a data URL. Every non-view mode writes its result as JSON into <pre id="out"> and sets
  * body[data-done]. Thumb mode also takes
  * kind=ridge: the Canvas 2D ridge, drawn by its real component. Port mode returns hash's rows for the plugin
  * fixtures (plugin-kit/visualizers/fixtures) drawn through the runtime bundle; kind=ridge there is the
@@ -51,6 +54,7 @@ import { SONG_SECONDS, createLabSong } from "./labSong";
 import { createLabReplay, loadTrack, type LoadedTrack } from "./labReplay";
 import { blendOf, darkOnlyOf, loadScene, openLab, type LabScene } from "./labSceneModule";
 import { runThumb } from "./labThumbs";
+import { STILL_LAYOUTS, runStills } from "./labStills";
 import { readPixels, sha256 } from "./labPixels";
 import { runExamples } from "./labExamples";
 import { runPort } from "./labPort";
@@ -279,6 +283,8 @@ async function main() {
         });
       case "thumb":
         return runThumb(scene, pickThumbKinds(), pickThemes());
+      case "still":
+        return runStills(scene, pickKinds(GL_KINDS), pickThemes(), pickLayoutIds(params.get("layout"), STILL_LAYOUTS));
       case "bench":
         return runBench({
           scene,

@@ -560,7 +560,7 @@ describe("stepCircuitBoard", () => {
 
 describe("layoutCircuitModules", () => {
   const SIZE = { w: 1400, h: 900, dpr: 1 };
-  const geo = (cover: [number, number, number, number]): Geometry => ({ cover, radius: 16, mask: null, floor: 120, hush: [[40, 700, 300, 120]] });
+  const geo = (cover: [number, number, number, number]): Geometry => ({ cover, radius: 16, coverShown: true, mask: null, floor: 120, hush: [[40, 700, 300, 120]] });
   // A placed module's half size in css px: its design size at the scale the layout chose.
   const halfOf = (a: Float32Array, i: number) => [[54, 33], [54, 39], [56, 30], [56, 26]][i].map((v) => v * a[i * 4 + 3]);
 
@@ -618,8 +618,8 @@ describe("layoutCircuitModules", () => {
 
   // The lab's Player and ambient-side stages in GL px, y up: cover, floor (the transport's top) and the text zones.
   const STAGES = {
-    player: { size: { w: 1000, h: 680, dpr: 1 }, ambient: false, geo: { cover: [330, 250, 340, 340], radius: 16, mask: null, floor: 80, hush: [[300, 202, 400, 28], [320, 176, 360, 20]] } },
-    "ambient-side": { size: { w: 1280, h: 800, dpr: 1 }, ambient: true, geo: { cover: [170, 275, 400, 400], radius: 20, mask: null, floor: 143, hush: [[650, 390, 440, 171]] } },
+    player: { size: { w: 1000, h: 680, dpr: 1 }, ambient: false, geo: { cover: [330, 250, 340, 340], radius: 16, coverShown: true, mask: null, floor: 80, hush: [[300, 202, 400, 28], [320, 176, 360, 20]] } },
+    "ambient-side": { size: { w: 1280, h: 800, dpr: 1 }, ambient: true, geo: { cover: [170, 275, 400, 400], radius: 20, coverShown: true, mask: null, floor: 143, hush: [[650, 390, 440, 171]] } },
   } as const;
   const stageGeo = (id: keyof typeof STAGES) => STAGES[id].geo as unknown as Geometry;
   const NAMES = ["DSP", "REG", "SYS", "IO"];

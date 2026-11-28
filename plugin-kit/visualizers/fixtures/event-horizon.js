@@ -47,6 +47,7 @@ const FRAME_AMBIENT = { at: [[1.12, -0.12], [1.12, -0.12]], r: [0.5, 0.5], roll:
 const FS = `${SCENE_PRELUDE}${COSMIC_COMMON}
 uniform vec4 uHole;
 uniform float uMirror;
+uniform float uCoverShown;
 uniform float uD;
 uniform float uEl;
 uniform float uSpin;
@@ -319,9 +320,9 @@ void main() {
   float b = max(uD * sa, 1e-3);
   float fwB = max(fwidth(b), 1e-5);
 
-  // The cover tile is opaque: skip the trace under it (a few pixels inside its edge, so the quads that straddle
-  // the cut stay hidden).
-  if (sdRound(fc - coverCenter(), uCover.zw * 0.5 - 4.0 * uDpr, uRadius) < 0.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  // A real cover tile is opaque: skip the trace under it (a few pixels inside its edge, so the quads that
+  // straddle the cut stay hidden). An invisible anchor reserves nothing.
+  if (uCoverShown > 0.5 && sdRound(fc - coverCenter(), uCover.zw * 0.5 - 4.0 * uDpr, uRadius) < 0.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
 
   // The disc's plane, tilted and precessing with the bass.
   vec3 n = normalize(vec3(sin(uTilt) * cos(uPrec), cos(uTilt), NOD * sin(uTilt) * sin(uPrec)));
@@ -558,6 +559,9 @@ function pose(out, plunged, cam) {
 }
 const EVENT_HORIZON_PROGRAM = { name: "event-horizon", vs: FS_VS, fs: FS };
 const EVENT_HORIZON_PROGRAMS = [EVENT_HORIZON_PROGRAM];
+function reservesCover(geo) {
+    return geo.coverShown;
+}
 function createEventHorizon(kit) {
     const st = createEventHorizonState();
     const rng = createRng(0xe4e);
@@ -583,6 +587,7 @@ function createEventHorizon(kit) {
             hole[3] = frame.roll;
             kit.set4(p, "uHole", hole);
             kit.set1(p, "uMirror", frame.side);
+            kit.set1(p, "uCoverShown", reservesCover(kit.geo) ? 1 : 0);
             kit.set1(p, "uD", D_FAR + (D_NEAR - D_FAR) * st.cam);
             kit.set1(p, "uEl", EL_HIGH + (EL_LOW - EL_HIGH) * st.cam);
             kit.set1(p, "uSpin", st.spin);

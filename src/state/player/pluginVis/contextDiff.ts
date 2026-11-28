@@ -16,6 +16,7 @@ function layoutEq(a: VisLayout, b: VisLayout): boolean {
     a.width === b.width &&
     a.height === b.height &&
     a.radius === b.radius &&
+    a.coverShown === b.coverShown &&
     a.floor === b.floor &&
     rectEq(a.cover, b.cover) &&
     rectEq(a.mask, b.mask) &&

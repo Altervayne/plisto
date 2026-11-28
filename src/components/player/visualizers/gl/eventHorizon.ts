@@ -23,7 +23,7 @@ import { FS_VS } from "./shaders";
 import { easeEnvelope } from "../../../../state/player/visualSignal";
 
 // -- Type Imports --
-import type { Candidate, Frame, Kit, ProgramSource, Rect } from "./kit";
+import type { Candidate, Frame, Geometry, Kit, ProgramSource, Rect } from "./kit";
 import type { VisualSignal } from "../../../../state/player/visualSignal";
 
 // The song's own mean of the eased level, s; the mean starts no lower and no higher than the prime band.
@@ -109,6 +109,7 @@ const FRAME_AMBIENT: Framing = { at: [[1.12, -0.12], [1.12, -0.12]], r: [0.5, 0.
 const FS = `${SCENE_PRELUDE}${COSMIC_COMMON}
 uniform vec4 uHole;
 uniform float uMirror;
+uniform float uCoverShown;
 uniform float uD;
 uniform float uEl;
 uniform float uSpin;
@@ -381,9 +382,9 @@ void main() {
   float b = max(uD * sa, 1e-3);
   float fwB = max(fwidth(b), 1e-5);
 
-  // The cover tile is opaque: skip the trace under it (a few pixels inside its edge, so the quads that straddle
-  // the cut stay hidden).
-  if (sdRound(fc - coverCenter(), uCover.zw * 0.5 - 4.0 * uDpr, uRadius) < 0.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  // A real cover tile is opaque: skip the trace under it (a few pixels inside its edge, so the quads that
+  // straddle the cut stay hidden). An invisible anchor reserves nothing.
+  if (uCoverShown > 0.5 && sdRound(fc - coverCenter(), uCover.zw * 0.5 - 4.0 * uDpr, uRadius) < 0.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
 
   // The disc's plane, tilted and precessing with the bass.
   vec3 n = normalize(vec3(sin(uTilt) * cos(uPrec), cos(uTilt), NOD * sin(uTilt) * sin(uPrec)));
@@ -684,6 +685,11 @@ const EVENT_HORIZON_PROGRAM: ProgramSource = { name: "event-horizon", vs: FS_VS,
 /** The programs event-horizon compiles, for warming the shader cache ahead of the stage. */
 export const EVENT_HORIZON_PROGRAMS: readonly ProgramSource[] = [EVENT_HORIZON_PROGRAM];
 
+/** Whether the trace leaves the cover rect black: only under a real tile, which hides it anyway. */
+export function reservesCover(geo: Pick<Geometry, "coverShown">): boolean {
+  return geo.coverShown;
+}
+
 export function createEventHorizon(kit: Kit): Candidate {
   const st = createEventHorizonState();
   // One seed per surface: the clumps land the same way on every run.
@@ -713,6 +719,7 @@ export function createEventHorizon(kit: Kit): Candidate {
       hole[3] = frame.roll;
       kit.set4(p, "uHole", hole);
       kit.set1(p, "uMirror", frame.side);
+      kit.set1(p, "uCoverShown", reservesCover(kit.geo) ? 1 : 0);
       kit.set1(p, "uD", D_FAR + (D_NEAR - D_FAR) * st.cam);
       kit.set1(p, "uEl", EL_HIGH + (EL_LOW - EL_HIGH) * st.cam);
       kit.set1(p, "uSpin", st.spin);

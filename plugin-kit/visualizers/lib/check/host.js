@@ -16,6 +16,7 @@ const LAYOUT = {
   height: 680,
   cover: [330, 90, 340, 340],
   radius: 16,
+  coverShown: true,
   mask: [160, 40, 680, 480],
   floor: 600,
   hush: [

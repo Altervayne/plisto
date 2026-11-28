@@ -25,6 +25,7 @@ export const LAYOUTS = {
       height: 680,
       cover: [330, 90, 340, 340],
       radius: 16,
+      coverShown: true,
       mask: [160, 40, 680, 480],
       floor: 600,
       hush: [
@@ -41,9 +42,26 @@ export const LAYOUTS = {
       height: 680,
       cover: [330, 90, 340, 340],
       radius: 16,
+      coverShown: true,
       mask: null,
       floor: null,
       hush: [],
+    },
+  },
+  // The full-screen stage with the small corner tile: the cover rect is an invisible anchor at a full
+  // cover's size above the chrome, so nothing hides what a scene draws there.
+  anchor: {
+    label: "Ambient, anchor",
+    ambient: true,
+    layout: {
+      width: 1000,
+      height: 680,
+      cover: [330, 95, 340, 340],
+      radius: 20,
+      coverShown: false,
+      mask: null,
+      floor: 537,
+      hush: [[144, 38, 240, 88]],
     },
   },
   compact: {
@@ -54,6 +72,7 @@ export const LAYOUTS = {
       height: 420,
       cover: [220, 40, 200, 200],
       radius: 12,
+      coverShown: true,
       mask: [100, 10, 440, 300],
       floor: 360,
       hush: [[180, 260, 280, 24]],
@@ -67,6 +86,7 @@ export const LAYOUTS = {
       height: 720,
       cover: [40, 60, 340, 340],
       radius: 16,
+      coverShown: true,
       mask: [10, 20, 400, 460],
       floor: 640,
       hush: [
@@ -150,6 +170,7 @@ function layoutEq(a, b) {
     a.width === b.width &&
     a.height === b.height &&
     a.radius === b.radius &&
+    a.coverShown === b.coverShown &&
     a.floor === b.floor &&
     rectEq(a.cover, b.cover) &&
     rectEq(a.mask, b.mask) &&

@@ -18,6 +18,8 @@ export type Rect = [number, number, number, number];
 export interface Geometry {
   cover: Rect;
   radius: number;
+  // Whether a real cover tile sits on the cover rect; false for an invisible anchor that only frames the scenes.
+  coverShown: boolean;
   // The rect the layer feathers off outside; null draws the whole stage.
   mask: Rect | null;
   // The height of the element the layer rests on, such as the seek bar's top edge; null for none.
@@ -142,7 +144,7 @@ export function createKit(gl: WebGL2RenderingContext, compile: Compile = syncCom
   const floatOk = gl.getExtension("EXT_color_buffer_float") != null;
   const programs = new Map<string, Program>();
   const size = { w: 1, h: 1, dpr: 1 };
-  const geo: Geometry = { cover: [0, 0, 1, 1], radius: 16, mask: null, floor: null, hush: [] };
+  const geo: Geometry = { cover: [0, 0, 1, 1], radius: 16, coverShown: true, mask: null, floor: null, hush: [] };
   const hush = new Float32Array(HUSH_SLOTS * 4);
 
   const quad = gl.createVertexArray();

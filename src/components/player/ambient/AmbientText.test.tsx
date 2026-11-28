@@ -9,19 +9,45 @@ import { streamNowFixture } from "../../../state/player/streamFixtures";
 // -- Type Imports --
 import type { StreamNow } from "../../../types";
 
-const h = vi.hoisted(() => ({ now: null as StreamNow | null }));
+const h = vi.hoisted(() => ({
+  now: null as StreamNow | null,
+  from: null as { kind: "album"; id: number; label: string } | null,
+}));
 
 vi.mock("../../../state/player/store", () => ({
-  usePlayingFrom: () => null,
+  usePlayingFrom: () => h.from,
   useSeatedStream: () => h.now,
 }));
-vi.mock("../../../state/organize/store", () => ({ useAlbum: () => undefined }));
-vi.mock("../useTrackDisplay", () => ({ useTrackDisplay: () => ({ title: null, artist: null }) }));
+vi.mock("../../../state/organize/store", () => ({ useAlbum: () => ({ year: 2021 }) }));
+vi.mock("../useTrackDisplay", () => ({ useTrackDisplay: () => ({ title: "Paper Lanterns", artist: "Harbor Lights" }) }));
 
 const render = (faded = false) => renderToStaticMarkup(<AmbientText trackId={-41} faded={faded} />);
 
 beforeEach(() => {
   h.now = streamNowFixture();
+  h.from = null;
+});
+
+describe("AmbientText for a track from an album", () => {
+  beforeEach(() => {
+    h.now = null;
+    h.from = { kind: "album", id: 7, label: "Low Tide" };
+  });
+
+  it("shows the source, the title, the artist and the album with its year", () => {
+    const html = render();
+    expect(html).toContain("Paper Lanterns");
+    expect(html).toContain("Harbor Lights");
+    expect(html).toContain("Low Tide \u00b7 2021");
+  });
+
+  it("fades the source and album lines with the chrome, and keeps the title and artist", () => {
+    expect(render()).not.toContain("data-faded");
+    const faded = render(true);
+    expect(faded.match(/data-faded/g)).toHaveLength(2);
+    expect(faded).toMatch(/<h1[^>]*>Paper Lanterns<\/h1>/);
+    expect(faded).not.toMatch(/<h1[^>]*data-faded/);
+  });
 });
 
 describe("AmbientText with a stream seated", () => {

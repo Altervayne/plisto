@@ -1,0 +1,40 @@
+// -- Test Imports --
+import { describe, expect, it } from "vitest";
+
+// -- Unit Imports --
+import { fitGeometry, type Layout } from "./renderer";
+
+// -- Type Imports --
+import type { Geometry } from "./kit";
+
+const blank = (): Geometry => ({ cover: [0, 0, 1, 1], radius: 16, coverShown: true, mask: null, floor: null, hush: [] });
+
+describe("fitGeometry", () => {
+  it("puts the anchor in kit.geo.cover, in GL pixels, and carries that no tile is shown", () => {
+    const layout: Layout = {
+      width: 1280,
+      height: 800,
+      cover: [440, 125, 400, 400],
+      radius: 20,
+      coverShown: false,
+      mask: null,
+      floor: 657,
+      hush: [[170, 45, 300, 104]],
+    };
+    const geo = blank();
+    fitGeometry(geo, layout, 1600, 2);
+    expect(geo.cover).toEqual([880, 1600 - 525 * 2, 800, 800]);
+    expect(geo.radius).toBe(40);
+    expect(geo.coverShown).toBe(false);
+    expect(geo.floor).toBe(1600 - 657 * 2);
+    expect(geo.hush).toEqual([[340, 1600 - 149 * 2, 600, 208]]);
+  });
+
+  it("writes into the same geometry object, which the kit's uniforms read", () => {
+    const geo = blank();
+    const before = geo;
+    fitGeometry(geo, { width: 10, height: 10, cover: [1, 1, 2, 2], radius: 0, coverShown: true, mask: null, floor: null, hush: [] }, 10, 1);
+    expect(geo).toBe(before);
+    expect(geo.coverShown).toBe(true);
+  });
+});

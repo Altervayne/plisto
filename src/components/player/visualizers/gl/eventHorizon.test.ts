@@ -16,6 +16,7 @@ import {
   WAVE_BASE,
   WAVE_MID,
   createEventHorizonState,
+  reservesCover,
   stepEventHorizon,
   type EventHorizonState,
 } from "./eventHorizon";
@@ -255,5 +256,15 @@ describe("stepEventHorizon", () => {
     };
     expect(run(7)).toEqual(run(7));
     expect(run(7)).not.toEqual(run(8));
+  });
+});
+
+describe("reservesCover", () => {
+  it("leaves the rect black only under a real cover tile", () => {
+    expect(reservesCover({ coverShown: true })).toBe(true);
+  });
+
+  it("traces through an invisible anchor, so no black square shows at the stage centre", () => {
+    expect(reservesCover({ coverShown: false })).toBe(false);
   });
 });

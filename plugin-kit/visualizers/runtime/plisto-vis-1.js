@@ -739,7 +739,7 @@ ${settings}
     const floatOk = gl.getExtension("EXT_color_buffer_float") != null;
     const programs = /* @__PURE__ */ new Map();
     const size = { w: 1, h: 1, dpr: 1 };
-    const geo = { cover: [0, 0, 1, 1], radius: 16, mask: null, floor: null, hush: [] };
+    const geo = { cover: [0, 0, 1, 1], radius: 16, coverShown: true, mask: null, floor: null, hush: [] };
     const hush = new Float32Array(HUSH_SLOTS * 4);
     const quad = gl.createVertexArray();
     const quadVbo = gl.createBuffer();
@@ -1695,6 +1695,15 @@ ${settings}
   const MODE_INDEX = { light: 0, ink: 1, image: 2 };
   const MAX_DPR = 2;
   const AMBIENT_VIGNETTE = 0.35;
+  function fitGeometry(geo, layout, h, dpr) {
+    const toGl = (r) => [r[0] * dpr, h - (r[1] + r[3]) * dpr, r[2] * dpr, r[3] * dpr];
+    geo.cover = toGl(layout.cover);
+    geo.radius = layout.radius * dpr;
+    geo.coverShown = layout.coverShown;
+    geo.mask = layout.mask ? toGl(layout.mask) : null;
+    geo.floor = layout.floor != null ? h - layout.floor * dpr : null;
+    geo.hush = layout.hush.map(toGl);
+  }
   function createRenderer(canvas, resolve, compile = syncCompile) {
     const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
     if (!gl) return null;
@@ -1735,12 +1744,7 @@ ${settings}
         canvas.height = h;
         resizeTargets();
       }
-      const toGl = (r) => [r[0] * dpr, h - (r[1] + r[3]) * dpr, r[2] * dpr, r[3] * dpr];
-      kit.geo.cover = toGl(layout.cover);
-      kit.geo.radius = layout.radius * dpr;
-      kit.geo.mask = layout.mask ? toGl(layout.mask) : null;
-      kit.geo.floor = layout.floor != null ? h - layout.floor * dpr : null;
-      kit.geo.hush = layout.hush.map(toGl);
+      fitGeometry(kit.geo, layout, h, dpr);
     };
     const bloomChain = (T, src, threshold) => {
       const { gl: g } = kit;

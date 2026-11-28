@@ -3,13 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 // -- Icon Imports --
-import { Minimize2, Music, Waves } from "lucide-react";
+import { Minimize2, Waves } from "lucide-react";
 
 // -- Component Imports --
 import { Aurora } from "../Aurora";
-import { AmbientText } from "./AmbientText";
 import { AmbientTransport } from "./AmbientTransport";
-import { Cover } from "../../common/Cover/Cover";
+import { CornerTile } from "./CornerTile";
 import { IconButton } from "../../common/IconButton";
 import { LegibilityScrim } from "../LegibilityScrim";
 import { SeekBar } from "../SeekBar";
@@ -56,14 +55,17 @@ const HINT_MS = 3000;
 const TOAST_MS = 1500;
 
 /**
- * Ambient mode: the now-playing track over the whole screen in OS full-screen, cover left and title
- * right, with the aurora and the picked visualizer filling the stage. The chrome (seek, transport,
+ * Ambient mode: the now-playing track over the whole screen in OS full-screen, a small cover and the title
+ * top-left, with the aurora and the picked visualizer filling the stage. The chrome (seek, transport,
  * volume, up next) and the exit control fade after a few idle seconds; the title and artist stay. Escape
  * or the exit control leaves, restoring the window; V cycles the visualizer and the waves button opens the
- * picker sheet, which floats above the chrome, lifts the cover and words, and keeps the chrome awake.
+ * picker sheet, which floats above the chrome, lifts the anchor, and keeps the chrome awake.
  *
  * `trackId` is the track on show, which outlives the queue: when the last track ends the stage stays on
  * it in its paused look. The app beneath goes inert while the stage is up, so focus never wanders under it.
+ *
+ * The visualizers and the aurora frame themselves on an invisible anchor at a full cover's size in the middle
+ * of the stage, not on the corner tile, which sits over the stage like the chrome.
  */
 export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () => void }) {
   const stream = useSeatedStream();
@@ -71,7 +73,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
   const { cover, coverFor, loading } = useTrackCover(trackId, false, stream?.art_rev ?? 0);
   const artStatus = coverStatus(trackId, coverFor, loading, cover != null);
   const coverSrc = cover?.src ?? null;
-  // The stage carries the dip's opacity for the visualizer and the cover crossfade.
+  // The stage carries the dip's opacity for the visualizer.
   const stageRef = useRef<HTMLDivElement | null>(null);
   const choice = useVisualizerChoice(coverSrc, artStatus, trackId, stageRef, "ambient");
   const { shown, picked } = choice;
@@ -83,7 +85,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
   const allowed = useVisualizersAllowed();
   const { faded, wake } = useAmbientIdle(sheetOpen);
   const t = useT();
-  const coverRef = useRef<HTMLSpanElement | null>(null);
+  const anchorRef = useRef<HTMLSpanElement | null>(null);
   // The seek bar the visualizer rests on, and the words it quiets itself behind.
   const seekRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
@@ -132,6 +134,8 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
     const name = kindName(next, t);
     const label = name + (setAside ? t((d) => d.player.visualizerToastSuffix) : "");
     setToast((was) => ({ label, name, kind: next, id: (was?.id ?? 0) + 1, gone: false }));
+    // The name takes the hint's place at the top centre.
+    setHint(false);
     wake();
   };
 
@@ -142,11 +146,6 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
   const darkOnly = isDarkOnly(shown);
   const scheme = panelScheme(darkOnly);
   const swap = useSchemeSwap(darkOnly);
-  // Liquid and Dot cover draw the art themselves, under a clear tile over the cover.
-  let drawnTile: string | null = null;
-  if (shown === "liquid") drawnTile = styles.liquidTile;
-  else if (shown === "dot-cover") drawnTile = styles.dotTile;
-
   // Until the flash notice is acknowledged the button is inert; its tooltip points to the Player's notice.
   const waves = (
     <IconButton
@@ -175,34 +174,23 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
         onPointerMove={wake}
         onPointerDown={wake}
       >
-        <Aurora trackId={trackId} coverRef={coverRef} coverless={artStatus === "coverless"} eased />
+        <Aurora trackId={trackId} coverRef={anchorRef} coverless={artStatus === "coverless"} eased />
         <Visualizer
           choice={choice}
           trackId={trackId}
           ambient
-          coverRef={coverRef}
+          coverRef={anchorRef}
           floorRef={seekRef}
           hushRefs={hushRefs}
         />
         <LegibilityScrim active={shown !== "off"} floorRef={seekRef} ambient faded={faded} />
 
         <div className={styles.body} data-lifted={sheetOpen ? "" : undefined}>
-          <span ref={coverRef} className={styles.cover}>
-            <span className={styles.coverArt} data-drawn={drawnTile ? "" : undefined}>
-              {coverSrc ? (
-                <Cover src={coverSrc} alt="" />
-              ) : (
-                <span className={styles.noCover} aria-hidden="true">
-                  <Music size={72} strokeWidth={1.2} />
-                </span>
-              )}
-            </span>
-            {drawnTile ? <span className={drawnTile} aria-hidden="true" /> : null}
-          </span>
-          <AmbientText trackId={trackId} faded={faded} textRef={textRef} />
+          <span ref={anchorRef} className={styles.anchor} data-cover-anchor="" aria-hidden="true" />
         </div>
+        <CornerTile trackId={trackId} coverSrc={coverSrc} faded={faded} textRef={textRef} />
 
-        <div className={styles.pill} data-place="hint" data-gone={hint ? undefined : ""} aria-hidden={!hint}>
+        <div className={styles.pill} data-gone={hint ? undefined : ""} aria-hidden={!hint}>
           <kbd className={styles.kbd}>{t((d) => d.shortcuts.keys.esc)}</kbd>
           {t((d) => d.player.ambientExitHint)}
         </div>
@@ -210,7 +198,6 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
           <div
             key={toast.id}
             className={styles.pill}
-            data-place="toast"
             data-gone={toast.gone ? "" : undefined}
             role="status"
           >

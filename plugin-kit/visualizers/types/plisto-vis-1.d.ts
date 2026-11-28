@@ -93,6 +93,8 @@ declare namespace plistoVis {
     height: number;
     cover: VisRect;
     radius: number;
+    // Whether a real cover tile sits on the cover rect; false for an invisible anchor that only frames the scene.
+    coverShown: boolean;
     // The rect the layer feathers off outside; null draws the whole stage.
     mask: VisRect | null;
     // The top edge of the element the layer rests on, or null for none.
@@ -149,6 +151,7 @@ declare namespace plistoVis {
   interface Geometry {
     cover: Rect;
     radius: number;
+    coverShown: boolean;
     mask: Rect | null;
     floor: number | null;
     hush: Rect[];

@@ -32,6 +32,7 @@ const LAYOUT: VisLayout = {
   height: STAGE_H,
   cover: [(STAGE_W - COVER) / 2, (STAGE_H - COVER) / 2 - 24, COVER, COVER],
   radius: 10,
+  coverShown: true,
   mask: null,
   floor: null,
   hush: [],

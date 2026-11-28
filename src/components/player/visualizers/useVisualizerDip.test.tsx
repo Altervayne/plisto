@@ -253,7 +253,7 @@ describe("plugin dips", () => {
 
 describe("plugin dips on the mount clock", () => {
   const context: VisContext = {
-    layout: { width: 100, height: 80, cover: [10, 10, 40, 40], radius: 0, mask: null, floor: null, hush: [] },
+    layout: { width: 100, height: 80, cover: [10, 10, 40, 40], radius: 0, coverShown: true, mask: null, floor: null, hush: [] },
     palette: new Float32Array(9),
     cover: null,
     colors: { ground: [0, 0, 0], backing: [0, 0, 0], ink: [1, 1, 1] },

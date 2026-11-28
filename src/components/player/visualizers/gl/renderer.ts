@@ -12,6 +12,7 @@ import {
   createKit,
   type Candidate,
   type Frame,
+  type Geometry,
   type Kit,
   type Rect,
   type Target,
@@ -48,6 +49,8 @@ export interface Layout {
   height: number;
   cover: Rect;
   radius: number;
+  // Whether a real cover tile sits on the cover rect; false for an invisible anchor that only frames the scenes.
+  coverShown: boolean;
   mask: Rect | null;
   // The top edge of the element the layer rests on, or null for none.
   floor: number | null;
@@ -79,6 +82,20 @@ interface Targets {
 const MAX_DPR = 2;
 // The corner darkening ambient applies unless a candidate sets its own.
 const AMBIENT_VIGNETTE = 0.35;
+
+/**
+ * Writes `layout` into the kit's geometry in place, for a backing `h` device pixels tall. GL rects measure
+ * from the bottom-left in device pixels.
+ */
+export function fitGeometry(geo: Geometry, layout: Layout, h: number, dpr: number): void {
+  const toGl = (r: Rect): Rect => [r[0] * dpr, h - (r[1] + r[3]) * dpr, r[2] * dpr, r[3] * dpr];
+  geo.cover = toGl(layout.cover);
+  geo.radius = layout.radius * dpr;
+  geo.coverShown = layout.coverShown;
+  geo.mask = layout.mask ? toGl(layout.mask) : null;
+  geo.floor = layout.floor != null ? h - layout.floor * dpr : null;
+  geo.hush = layout.hush.map(toGl);
+}
 
 /**
  * Opens a WebGL2 context on `canvas`, or returns null when WebGL2 is unavailable. `compile` is handed to
@@ -131,13 +148,7 @@ export function createRenderer<K extends string = GlKind>(
       canvas.height = h;
       resizeTargets();
     }
-    // GL rects measure from the bottom-left in device pixels.
-    const toGl = (r: Rect): Rect => [r[0] * dpr, h - (r[1] + r[3]) * dpr, r[2] * dpr, r[3] * dpr];
-    kit.geo.cover = toGl(layout.cover);
-    kit.geo.radius = layout.radius * dpr;
-    kit.geo.mask = layout.mask ? toGl(layout.mask) : null;
-    kit.geo.floor = layout.floor != null ? h - layout.floor * dpr : null;
-    kit.geo.hush = layout.hush.map(toGl);
+    fitGeometry(kit.geo, layout, h, dpr);
   };
 
   const bloomChain = (T: Targets, src: Target, threshold: number) => {

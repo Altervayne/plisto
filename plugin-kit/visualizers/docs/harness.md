@@ -35,7 +35,7 @@ guides" outlines the cover, the mask and the floor.
 | Playing | `playing` in the tick. A paused track keeps `drive`, so a kind that must hold still reads this |
 | Theme | `context.light` and the stage `colors`. A `dark_only` kind sees `light: false` and a dark stage |
 | Reactivity | `context.reactivity` and the signal: Calm zeroes the motion channel (`drive`, `beat`, the motion and hit envelopes, `surge`, `cut`) and counts no beat, Balanced passes it, Lively raises it by 1.6 |
-| Layout | `context.layout` and `context.ambient`: Player, Ambient (no mask or floor), Compact, Portrait |
+| Layout | `context.layout` and `context.ambient`: Player, Ambient (no mask or floor), Ambient anchor (`coverShown` false: the cover rect is an invisible anchor, no tile drawn), Compact, Portrait |
 | Reduced motion | `context.reducedMotion`. Use "Show the still" for the picture a reduced-motion user gets |
 | Flash meter | Sends the runtime's meter switch. Off, the readout says "meter off" |
 | Simulate a hidden slot | Withholds ticks as Plisto does when the slot is not visible. The held ticks fold into one |

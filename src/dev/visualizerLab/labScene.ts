@@ -6,7 +6,7 @@
 
 // -- Local Imports --
 import type { Layout } from "../../components/player/visualizers/gl/renderer";
-import type { Frame } from "../../components/player/visualizers/gl/kit";
+import type { Frame, Rect } from "../../components/player/visualizers/gl/kit";
 
 // -- State Imports --
 import { restSignal } from "../../state/player/visualSignal";
@@ -15,10 +15,10 @@ import { restSignal } from "../../state/player/visualSignal";
 import { paletteFloats } from "../../components/player/visualizers/visualizerPalette";
 
 export type LabTheme = "light" | "dark";
-export type LabLayoutId = "player" | "ambient" | "ambient-side";
+export type LabLayoutId = "player" | "ambient" | "ambient-side" | "ambient-corner" | "ambient-anchor";
 
 /** Every layout id, in the order a run lists them. */
-export const LAB_LAYOUT_IDS: readonly LabLayoutId[] = ["player", "ambient", "ambient-side"];
+export const LAB_LAYOUT_IDS: readonly LabLayoutId[] = ["player", "ambient", "ambient-side", "ambient-corner", "ambient-anchor"];
 
 /** Whether a layout is an ambient stage, which sits on the base ground and draws the visualizer full-bleed. */
 export function isAmbientLayout(id: LabLayoutId): boolean {
@@ -81,6 +81,7 @@ const PLAYER: LabLayout = {
   height: 680,
   cover: [330, 90, 340, 340],
   radius: 16,
+  coverShown: true,
   // The hero column the visualizer feathers off outside.
   mask: [160, 40, 680, 480],
   floor: 600,
@@ -96,6 +97,7 @@ const AMBIENT: LabLayout = {
   height: 800,
   cover: [470, 180, 340, 340],
   radius: 16,
+  coverShown: true,
   mask: null,
   floor: 730,
   hush: [
@@ -121,10 +123,56 @@ const AMBIENT_SIDE: LabLayout = {
   height: 800,
   cover: [170, 125, 400, 400],
   radius: 20,
+  coverShown: true,
   mask: null,
   floor: 657,
   hush: [[650, 239, 440, 171]],
 };
+
+/*
+ * The app's ambient stage at 1280 x 800 with the corner tile: the cover (13vh, 12 px radius) and the title
+ * block sit top-left at 6vh and 5.6vh, and the chrome along the foot is unchanged.
+ * - Tile: 104 px at x 48, y 45.
+ * - Hush: the title block beside the tile, after the 17.6 px gap (2.2vh): about 300 x 104 px for a one-line
+ *   26 px title with the source label, artist and album lines.
+ * - ambient-corner: the scenes frame themselves on the tile.
+ * - ambient-anchor: the scenes frame themselves on an invisible anchor at the side layout's cover size, centred
+ *   in the space above the chrome, and the tile is drawn over the stage like the chrome.
+ */
+const CORNER_TILE: Rect = [48, 45, 104, 104];
+const CORNER_RADIUS = 12;
+const CORNER_HUSH: Rect = [170, 45, 300, 104];
+
+const AMBIENT_CORNER: LabLayout = {
+  id: "ambient-corner",
+  width: 1280,
+  height: 800,
+  cover: CORNER_TILE,
+  radius: CORNER_RADIUS,
+  coverShown: true,
+  mask: null,
+  floor: 657,
+  hush: [CORNER_HUSH],
+};
+
+const AMBIENT_ANCHOR: LabLayout = {
+  id: "ambient-anchor",
+  width: 1280,
+  height: 800,
+  cover: [440, 125, 400, 400],
+  radius: 20,
+  coverShown: false,
+  mask: null,
+  floor: 657,
+  hush: [CORNER_HUSH],
+};
+
+/** Where a layout's visible cover tile sits: its cover rect, or the corner tile when the cover rect is an anchor. */
+export function tileOf(id: LabLayoutId): { rect: Rect; radius: number } {
+  if (id === "ambient-anchor") return { rect: CORNER_TILE, radius: CORNER_RADIUS };
+  const { cover, radius } = LAB_LAYOUTS[id];
+  return { rect: cover, radius };
+}
 
 // The thumbnail stage: the ambient stage scaled to 680 x 424 (twice the 340 x 212 still), with the cover
 // shrunk to 30% of the height around the ambient cover's centre, so the visualizer carries the picture.
@@ -141,12 +189,19 @@ export const THUMB_LAYOUT: LabLayout = {
     THUMB_COVER,
   ],
   radius: 10,
+  coverShown: true,
   mask: null,
   floor: AMBIENT.floor === null ? null : Math.round(AMBIENT.floor * THUMB_SCALE),
   hush: AMBIENT.hush.map(([x, y, w, h]): LabLayout["cover"] => [x * THUMB_SCALE, y * THUMB_SCALE, w * THUMB_SCALE, h * THUMB_SCALE]),
 };
 
-export const LAB_LAYOUTS: Record<LabLayoutId, LabLayout> = { player: PLAYER, ambient: AMBIENT, "ambient-side": AMBIENT_SIDE };
+export const LAB_LAYOUTS: Record<LabLayoutId, LabLayout> = {
+  player: PLAYER,
+  ambient: AMBIENT,
+  "ambient-side": AMBIENT_SIDE,
+  "ambient-corner": AMBIENT_CORNER,
+  "ambient-anchor": AMBIENT_ANCHOR,
+};
 
 /** Paints the reference cover, a sunset gradient with a sun disc, onto a square canvas. */
 export function paintCover(size: number): HTMLCanvasElement {

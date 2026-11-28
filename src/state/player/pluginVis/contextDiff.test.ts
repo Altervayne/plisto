@@ -9,6 +9,7 @@ function context(over: Partial<VisContext> = {}): VisContext {
       height: 600,
       cover: [10, 20, 100, 100],
       radius: 8,
+      coverShown: true,
       mask: null,
       floor: 500,
       hush: [[1, 2, 3, 4]],
@@ -53,6 +54,7 @@ describe("createContextTracker", () => {
     expect(keys(tracker.diff({ ...base, layout: { ...wide, hush: [[1, 2, 3, 5]] } }))).toEqual(["layout"]);
     const masked: VisContext["layout"] = { ...wide, hush: [[1, 2, 3, 5]], mask: [0, 0, 1, 1] };
     expect(keys(tracker.diff({ ...base, layout: masked }))).toEqual(["layout"]);
+    expect(keys(tracker.diff({ ...base, layout: { ...base.layout, coverShown: false } }))).toEqual(["layout"]);
     const palette = Float32Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9);
     expect(keys(tracker.diff({ ...base, palette }))).toEqual(["palette"]);
     expect(keys(tracker.diff({ ...base, colors: { ...base.colors, ink: [0, 0, 0] } }))).toEqual(["colors"]);

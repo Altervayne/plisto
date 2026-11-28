@@ -90,6 +90,7 @@ export const MEANINGS = {
   "VisLayout.height": "The stage height.",
   "VisLayout.cover": "The cover's rect: left, top, width, height.",
   "VisLayout.radius": "The cover's corner radius.",
+  "VisLayout.coverShown": "True when a real cover tile sits on the cover rect. False when the rect is an invisible anchor that only frames the scene: nothing hides what is drawn there.",
   "VisLayout.mask": "The rect the layer feathers off outside, or null to draw the whole stage.",
   "VisLayout.floor": "The top edge of the element the layer rests on, or null for none.",
   "VisLayout.hush": "Rects of text blocks the layer may soften behind, so labels stay readable.",

@@ -66,6 +66,18 @@ test("theme, reactivity, reduced motion, layout and settings land on the VisCont
   assert.equal(buildContext(decl, controls(), null).ambient, false);
 });
 
+test("the anchor preset hands over an invisible cover rect, and the tracker sees the switch", () => {
+  const decl = declOf("level-glow");
+  const ctx = buildContext(decl, controls({ layout: "anchor" }), null);
+  assert.equal(ctx.ambient, true);
+  assert.equal(ctx.layout.coverShown, false);
+  assert.equal(buildContext(decl, controls({ layout: "ambient" }), null).layout.coverShown, true);
+  const settings = defaultSettings(decl);
+  const tracker = createContextTracker(buildContext(decl, controls({ layout: "ambient", settings }), null));
+  const moved = tracker.diff(buildContext(decl, controls({ layout: "anchor", settings }), null));
+  assert.deepEqual(Object.keys(moved), ["layout"]);
+});
+
 test("the cover reaches a kind only when it needs one", () => {
   const cover = { close() {} };
   assert.equal(buildContext(declOf("lake"), controls(), cover).cover, cover);

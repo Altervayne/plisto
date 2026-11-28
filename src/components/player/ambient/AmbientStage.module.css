@@ -1,7 +1,7 @@
 /* Ambient mode: a fixed layer over the whole window, above the app and below tooltips and menus, on
- * the app's own ambient ground. Cover left, words right, chrome along the foot. Sizes scale with the
- * screen height, so a large full-screen display keeps the composition rather than shrinking it to a
- * corner. Everything that fades rides one data-faded flag and one transition. */
+ * the app's own ambient ground. A small cover and the words top-left, chrome along the foot, and the
+ * visualizer owns the rest. Sizes scale with the screen height, so a large full-screen display keeps the
+ * composition. Everything that fades rides one data-faded flag and one transition. */
 .stage {
   position: fixed;
   inset: 0;
@@ -16,84 +16,48 @@
   cursor: none;
 }
 
-/* The cover and the words, centred in the space above the chrome. */
+/* The anchor's box: the space above the chrome. */
 .body {
   position: absolute;
   inset: 0 0 150px 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(48px, 10vh, 120px);
-  padding-right: 20px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
   transition: bottom 0.28s var(--ease-cover);
 }
 
-/* The open sheet takes the space above the chrome, so the cover and words rise clear of it. */
+/* The open sheet takes the space above the chrome, so the anchor and the scenes framed on it rise clear. */
 .body[data-lifted] {
   bottom: 372px;
 }
 
-/* The cover, the one object of the stage. Its radius is read by the visualizers so their cover-shaped
- * work lines up, and it reaches the tile inside through --r-md. */
-.cover {
+/* The visualizers' cover: never drawn, at the size and radius a full cover would have, so the scenes framed
+ * in cover widths keep their scale while the visualizer owns the middle of the stage. */
+.anchor {
   --r-md: 20px;
-  position: relative;
+  width: clamp(240px, 50vh, 560px);
+  aspect-ratio: 1;
+  border-radius: var(--r-md);
+  visibility: hidden;
+}
+
+/* The corner tile: the cover and the words top-left, like a broadcast tag. */
+.corner {
+  position: absolute;
+  top: clamp(28px, 5.6vh, 64px);
+  left: clamp(32px, 6vh, 72px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.2vh, 24px);
+}
+
+.tile {
   display: block;
   flex: none;
-  width: clamp(240px, 50vh, 560px);
+  width: clamp(96px, 13vh, 160px);
   border-radius: var(--r-md);
   --cover-shadow: var(--shadow-pop);
-}
-
-.coverArt {
-  display: block;
-  border-radius: inherit;
-}
-
-/* Under a drawn-art tile the real cover stays beneath at the inverse of the dip, so the art never blinks
- * out while the visualizer drawing it fades. The tile carries the shadow meanwhile. */
-.coverArt[data-drawn] {
-  opacity: calc(1 - var(--viz-dip, 1));
-  --cover-shadow: none;
-}
-
-/* Liquid draws the art itself under this clear tile, which keeps the cover's shadow and edge. The edge
- * fades with the dip, handing over to the cover's own. */
-.liquidTile {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: var(--shadow-pop);
-}
-
-.liquidTile::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
-    inset 0 -46px 60px -34px rgba(0, 0, 0, 0.34);
-  opacity: var(--viz-dip, 1);
-}
-
-/* Dot cover draws the matrix on its own backing under this clear tile, which keeps the shadow and a faint
- * edge. */
-.dotTile {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: var(--shadow-pop);
-}
-
-.dotTile::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--veil);
-  opacity: var(--viz-dip, 1);
 }
 
 /* No art: the quiet recess the empty Player uses, with a music glyph. */
@@ -112,7 +76,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  max-width: clamp(320px, 55vh, 620px);
+  max-width: clamp(240px, 48vh, 560px);
   min-width: 0;
   text-align: left;
   filter: var(--text-halo-filter);
@@ -128,13 +92,13 @@
 
 .title {
   margin: 0;
-  font-size: clamp(32px, 5.75vh, 64px);
+  font-size: clamp(22px, 3.3vh, 40px);
   font-weight: 680;
   line-height: 1.08;
   letter-spacing: -0.025em;
   color: var(--ink);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   /* The tight line height leaves descenders below the last line box, where the clamp's clip would cut
@@ -350,10 +314,13 @@
   color: var(--ink);
 }
 
-/* The transient pills: the exit hint centred at the top on entry, the visualizer name top left. */
+/* The transient pills, centred at the top where the corner tile and the exit control leave room: the exit
+ * hint on entry, then the visualizer name, which dismisses the hint. */
 .pill {
   position: absolute;
   top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 5;
   display: flex;
   align-items: center;
@@ -366,15 +333,6 @@
   font-size: 12.5px;
   pointer-events: none;
   transition: opacity 0.5s var(--ease-standard);
-}
-
-.pill[data-place="hint"] {
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.pill[data-place="toast"] {
-  left: 28px;
 }
 
 .pill[data-gone] {

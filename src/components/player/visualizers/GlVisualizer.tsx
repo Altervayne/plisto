@@ -3,10 +3,11 @@ import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 // -- Local Imports --
-import { createRenderer, type Layout, type Renderer } from "./gl/renderer";
+import { createRenderer, type Renderer } from "./gl/renderer";
 import { blendModeFor, registryScene } from "./gl/registryScene";
 import { clamp01 } from "./gl/cozy";
-import type { Frame, Rect } from "./gl/kit";
+import { measureLayout } from "./plugin/stageContext";
+import type { Frame } from "./gl/kit";
 
 // -- State Imports --
 import { usePlayerStore } from "../../../state/player/store";
@@ -129,32 +130,7 @@ export function GlVisualizer({
     canvas.addEventListener("webglcontextlost", onLost);
 
     const measure = () => {
-      const stage = canvas.getBoundingClientRect();
-      const toStage = (b: DOMRect): Rect => [b.left - stage.left, b.top - stage.top, b.width, b.height];
-      const rel = (el: HTMLElement): Rect => toStage(el.getBoundingClientRect());
-      const cover = coverRef.current;
-      const mask = maskRef?.current ?? null;
-      const floor = floorRef?.current ?? null;
-      // A text block's box can span its column, so the hush takes the extent of the words inside it.
-      const hush: Rect[] = [];
-      for (const ref of hushRefs ?? []) {
-        const el = ref.current;
-        if (!el) continue;
-        const words = document.createRange();
-        words.selectNodeContents(el);
-        const box = words.getBoundingClientRect();
-        if (box.width > 0 && box.height > 0) hush.push(toStage(box));
-      }
-      const layout: Layout = {
-        width: stage.width,
-        height: stage.height,
-        cover: cover ? rel(cover) : [stage.width / 2, stage.height / 2, 1, 1],
-        radius: cover ? parseFloat(getComputedStyle(cover).borderTopLeftRadius) || 0 : 0,
-        mask: mask ? rel(mask) : null,
-        floor: floor ? rel(floor)[1] : null,
-        hush,
-      };
-      r.fit(layout);
+      r.fit(measureLayout(canvas, { coverRef, maskRef, floorRef, hushRefs }));
       backing = tokenRgb(slot, light ? "--surface-2" : "--sunken");
       ground = tokenRgb(slot, ambient ? "--bg" : "--surface");
     };
