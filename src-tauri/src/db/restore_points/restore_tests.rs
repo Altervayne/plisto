@@ -53,9 +53,9 @@ fn int(v: i64) -> Value {
 // rows as well as bring them back.
 fn wreck(conn: &Connection) {
     conn.execute_batch(
-        "DELETE FROM track_ratings; DELETE FROM track_visualizers; DELETE FROM track_covers;
-         DELETE FROM track_genres; DELETE FROM genres; DELETE FROM track_edits; DELETE FROM playlist_tracks;
-         DELETE FROM playlists; DELETE FROM album_tracks; DELETE FROM albums;
+        "DELETE FROM album_twin_dismissals; DELETE FROM track_ratings; DELETE FROM track_visualizers;
+         DELETE FROM track_covers; DELETE FROM track_genres; DELETE FROM genres; DELETE FROM track_edits;
+         DELETE FROM playlist_tracks; DELETE FROM playlists; DELETE FROM album_tracks; DELETE FROM albums;
          INSERT INTO albums (id, title, created_at, updated_at) VALUES (40, 'Since', 1, 1);
          INSERT INTO genres (id, name, name_key, created_at) VALUES (7, 'Rock', 'rock', 1);",
     )
@@ -404,6 +404,32 @@ fn unmatched_tracks_and_emptied_albums_are_counted() {
 }
 
 #[test]
+fn a_dismissal_naming_an_album_not_recreated_is_dropped() {
+    let dir = scratch("dismissal_dropped");
+    let mut conn = db::open_in_memory().unwrap();
+    seed(&conn);
+    add_track(&conn, 7, 2, &walk(ETE, &["H.mp3"]), true);
+    conn.execute_batch(
+        "INSERT INTO albums (id, title, created_at, updated_at) VALUES (3, 'Record', 1, 1), (4, 'Record', 1, 1);
+         INSERT INTO album_tracks (album_id, track_id, track_no) VALUES (3, 6, 1), (4, 7, 1);
+         INSERT INTO album_twin_dismissals (album_lo, album_hi, dismissed_at) VALUES
+            (1, 3, 91), (3, 4, 92), (1, 4, 93);",
+    )
+    .unwrap();
+    let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
+    conn.execute_batch("DELETE FROM tracks WHERE id = 6; DELETE FROM album_twin_dismissals;")
+        .unwrap();
+
+    let applied = apply(&mut conn, &point, &dir.0, 2000);
+    assert_eq!(applied.summary.albums_not_recreated, 1);
+    assert_eq!(
+        rows(&conn, "SELECT * FROM album_twin_dismissals ORDER BY album_lo, album_hi"),
+        vec![vec![int(1), int(2), int(90)], vec![int(1), int(4), int(93)]],
+        "only the pairs of recreated albums come back"
+    );
+}
+
+#[test]
 fn an_unmatched_playlist_track_is_listed_under_its_playlist() {
     let dir = scratch("unmatched_playlist");
     let mut conn = db::open_in_memory().unwrap();
@@ -475,14 +501,14 @@ fn a_newer_format_is_refused_and_nothing_changes() {
     let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
     Connection::open(&point)
         .unwrap()
-        .execute("UPDATE meta SET format = 3", [])
+        .execute("UPDATE meta SET format = 4", [])
         .unwrap();
     wreck(&conn);
     let wrecked = whole_state(&conn);
 
-    assert!(matches!(plan(&conn, &point), Err(RestoreError::Newer { format: 3 })));
+    assert!(matches!(plan(&conn, &point), Err(RestoreError::Newer { format: 4 })));
     let err = refused(&mut conn, &point, &dir.0);
-    assert!(matches!(err, RestoreError::Newer { format: 3 }));
+    assert!(matches!(err, RestoreError::Newer { format: 4 }));
     assert_eq!(err.refusal(), Some("newer"));
     assert_eq!(whole_state(&conn), wrecked);
     assert_eq!(names_in(&dir.0), vec!["rp-1000-daily.sqlite"], "no before-restore point");
@@ -691,7 +717,7 @@ fn a_write_that_fails_partway_leaves_the_library_unchanged() {
             [],
         )
         .unwrap();
-        let hash = super::format::content_hash(&edit, "main", 2).unwrap();
+        let hash = super::format::content_hash(&edit, "main", 3).unwrap();
         edit.execute("UPDATE meta SET content_hash = ?1", params![hash]).unwrap();
     }
     let loaded = load_point(&point).unwrap();

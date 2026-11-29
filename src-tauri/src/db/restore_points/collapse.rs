@@ -5,7 +5,8 @@
  * several point tracks matched one live track, that track keeps the membership first by (album id,
  * track number, point id), the edits, cover, visualizer and rating of the lowest point id, the union of
  * their genres, and every playlist slot. An album left with no member is not recreated unless the point
- * held it empty. Only the tables the point holds are rebuilt. Pure.
+ * held it empty, and a twin dismissal is kept only while both its albums are. Only the tables the point
+ * holds are rebuilt. Pure.
  */
 
 // -- Library Imports --
@@ -51,6 +52,9 @@ pub(super) fn rebuild(
     summary.albums_not_recreated = not_recreated.len() as i64;
     summary.albums = count_kind(point.table("albums"), &albums, ALBUM_KIND);
     summary.singles = count_kind(point.table("albums"), &albums, SINGLE_KIND);
+    let dismissals = point
+        .held("album_twin_dismissals")
+        .map(|rows| recreated_pairs(rows, point.table("albums"), &albums));
     let playlists = remap.with_covers(point.table("playlists"));
     summary.playlists = playlists.len() as i64;
     let (slots, dropped) = remap.slots(&not_recreated);
@@ -83,6 +87,9 @@ pub(super) fn rebuild(
         let ratings = remap.first_wins(rows);
         summary.rated_tracks = Some(ratings.len() as i64);
         built.insert("track_ratings", ratings);
+    }
+    if let Some(rows) = dismissals {
+        built.insert("album_twin_dismissals", rows);
     }
     let tables = tables_of(point.meta.format)
         .map(|t| {
@@ -264,6 +271,19 @@ impl Remap<'_> {
         }
         out
     }
+}
+
+// The dismissal rows whose two albums are among the recreated `albums`.
+fn recreated_pairs(dismissals: &Rows, point_albums: &Rows, albums: &[Vec<Value>]) -> Vec<Vec<Value>> {
+    let id = point_albums.col("id");
+    let recreated: HashSet<i64> = albums.iter().filter_map(|r| int(&r[id])).collect();
+    let (lo, hi) = (dismissals.col("album_lo"), dismissals.col("album_hi"));
+    dismissals
+        .rows
+        .iter()
+        .filter(|r| [lo, hi].iter().all(|&at| int(&r[at]).is_some_and(|a| recreated.contains(&a))))
+        .cloned()
+        .collect()
 }
 
 fn count_kind(albums: &Rows, rows: &[Vec<Value>], kind: &str) -> i64 {

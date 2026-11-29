@@ -1,13 +1,13 @@
-// Points written in format 1, before ratings. The schema, captured tables and content hash below are
-// frozen copies of that format, so a format-1 point is built here exactly as it was written, whatever
-// the current format holds.
+// Points written in format 1, before ratings, and the builder the older formats share. The schema,
+// captured tables and content hash below are frozen copies of that format, so a format-1 point is built
+// here exactly as it was written, whatever the current format holds.
 
 use std::path::{Path, PathBuf};
 
 use rusqlite::types::ValueRef;
 use rusqlite::{params, Connection};
 
-use super::format::content_hash;
+use super::format::{content_hash, DATA_TABLES};
 use super::tests::{add_track, rows, seed, temp_dir, walk, whole_state, MAIN};
 use super::*;
 use crate::db;
@@ -114,8 +114,8 @@ CREATE TABLE restore_point.track_visualizers (
     updated_at INTEGER NOT NULL
 );";
 
-// (name, columns, key) of every table format 1 captures, in its hash order.
-const FORMAT_1_TABLES: &[(&str, &[&str], &str)] = &[
+// Every table format 1 captures, in its hash order.
+const FORMAT_1_TABLES: &[FrozenTable] = &[
     (
         "albums",
         &[
@@ -193,14 +193,37 @@ const FORMAT_1_TABLES: &[(&str, &[&str], &str)] = &[
     ),
 ];
 
-// The format-1 content hash of `schema`.
-fn format_1_hash(conn: &Connection, schema: &str) -> String {
+// (name, columns, key) of a captured table as a past format holds it.
+pub(super) type FrozenTable = (&'static str, &'static [&'static str], &'static str);
+
+/// A past format as it was written: its schema batches in order, its captured tables in hash order,
+/// and the meta it records.
+pub(super) struct Frozen {
+    pub format: i64,
+    pub app_version: &'static str,
+    pub schema_version: i64,
+    pub schema_sql: Vec<&'static str>,
+    pub tables: Vec<FrozenTable>,
+}
+
+pub(super) fn format_1() -> Frozen {
+    Frozen {
+        format: 1,
+        app_version: "2.8.0",
+        schema_version: 24,
+        schema_sql: vec![FORMAT_1_SCHEMA_SQL],
+        tables: FORMAT_1_TABLES.to_vec(),
+    }
+}
+
+// The content hash of `schema` over `tables`, computed the way every format so far hashes.
+pub(super) fn frozen_hash(conn: &Connection, schema: &str, tables: &[FrozenTable]) -> String {
     fn feed_bytes(hasher: &mut blake3::Hasher, bytes: &[u8]) {
         hasher.update(&(bytes.len() as u64).to_le_bytes());
         hasher.update(bytes);
     }
     let mut hasher = blake3::Hasher::new();
-    for (name, columns, key) in FORMAT_1_TABLES {
+    for (name, columns, key) in tables {
         hasher.update(&[0xfe]);
         feed_bytes(&mut hasher, name.as_bytes());
         let sql = format!(
@@ -239,10 +262,10 @@ fn format_1_hash(conn: &Connection, schema: &str) -> String {
     hasher.finalize().to_hex().to_string()
 }
 
-// A format-1 point of the library on `conn`, as `rp-<now_ms>-daily.sqlite` in `dir`. Its rows come from
-// a current point taken into a subfolder, less what format 1 never held: the ratings, and the identity
-// rows only the ratings name.
-fn format_1_point(conn: &Connection, dir: &Path, now_ms: i64) -> PathBuf {
+// A point of `frozen`'s format of the library on `conn`, as `rp-<now_ms>-daily.sqlite` in `dir`. Its
+// rows come from a current point taken into a subfolder, less the tables that format never held and the
+// identity rows only those tables name. Its meta copies the current one, column by column.
+pub(super) fn frozen_point(conn: &Connection, dir: &Path, now_ms: i64, frozen: &Frozen) -> PathBuf {
     let source_dir = dir.join("source");
     let taken = take(conn, &source_dir, Reason::Daily, None, now_ms)
         .unwrap()
@@ -262,8 +285,10 @@ fn format_1_point(conn: &Connection, dir: &Path, now_ms: i64) -> PathBuf {
             params![source_dir.join(&taken.file).to_str().unwrap()],
         )
         .unwrap();
-    build.execute_batch(FORMAT_1_SCHEMA_SQL).unwrap();
-    for (name, columns, _) in FORMAT_1_TABLES {
+    for sql in &frozen.schema_sql {
+        build.execute_batch(sql).unwrap();
+    }
+    for (name, columns, _) in &frozen.tables {
         let columns = columns.join(", ");
         build
             .execute(
@@ -274,31 +299,35 @@ fn format_1_point(conn: &Connection, dir: &Path, now_ms: i64) -> PathBuf {
             )
             .unwrap();
     }
-    let named = FORMAT_1_TABLES
+    let named = frozen
+        .tables
         .iter()
         .filter(|(_, columns, _)| columns.contains(&"track_id"))
         .map(|(name, _, _)| format!("SELECT track_id FROM src.{name}"))
         .collect::<Vec<_>>()
         .join(" UNION ");
+    let meta_columns = build
+        .prepare("SELECT name FROM pragma_table_info('meta', 'restore_point')")
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .unwrap()
+        .join(", ");
     build
         .execute_batch(&format!(
             "INSERT INTO restore_point.roots SELECT * FROM src.roots;
              INSERT INTO restore_point.tracks SELECT * FROM src.tracks WHERE id IN ({named});
              INSERT INTO restore_point.covers SELECT * FROM src.covers;
-             INSERT INTO restore_point.meta (
-                 id, format, app_version, schema_version, created_at, reason, detail, albums, singles,
-                 playlists, filed_tracks, edited_tracks, genre_tracks, content_hash
-             )
-             SELECT id, 1, '2.8.0', 24, created_at, reason, detail, albums, singles, playlists,
-                    filed_tracks, edited_tracks, genre_tracks, ''
-             FROM src.meta;"
+             INSERT INTO restore_point.meta ({meta_columns}) SELECT {meta_columns} FROM src.meta;"
         ))
         .unwrap();
-    let hash = format_1_hash(&build, "restore_point");
+    let hash = frozen_hash(&build, "restore_point", &frozen.tables);
     build
         .execute(
-            "UPDATE restore_point.meta SET content_hash = ?1",
-            params![hash],
+            "UPDATE restore_point.meta
+             SET format = ?1, app_version = ?2, schema_version = ?3, content_hash = ?4",
+            params![frozen.format, frozen.app_version, frozen.schema_version, hash],
         )
         .unwrap();
     build
@@ -307,7 +336,11 @@ fn format_1_point(conn: &Connection, dir: &Path, now_ms: i64) -> PathBuf {
     path
 }
 
-fn ratings(conn: &Connection) -> Vec<Vec<rusqlite::types::Value>> {
+fn format_1_point(conn: &Connection, dir: &Path, now_ms: i64) -> PathBuf {
+    frozen_point(conn, dir, now_ms, &format_1())
+}
+
+pub(super) fn ratings(conn: &Connection) -> Vec<Vec<rusqlite::types::Value>> {
     rows(conn, "SELECT * FROM track_ratings ORDER BY track_id")
 }
 
@@ -316,7 +349,7 @@ fn the_format_1_hash_is_computed_as_before() {
     let conn = db::open_in_memory().unwrap();
     seed(&conn);
     assert!(!ratings(&conn).is_empty(), "the fixture rates a track");
-    let frozen = format_1_hash(&conn, "main");
+    let frozen = frozen_hash(&conn, "main", &format_1().tables);
     assert_eq!(content_hash(&conn, "main", 1).unwrap(), frozen);
     assert_ne!(content_hash(&conn, "main", 2).unwrap(), frozen);
 }
@@ -373,8 +406,13 @@ fn a_format_1_restore_leaves_ratings_untouched() {
     assert_eq!(applied.summary.rated_tracks, None);
     assert_eq!(ratings(&conn), rated);
     let restored = whole_state(&conn);
-    let ratings_at = restored.len() - 1;
-    assert_eq!(restored[..ratings_at], original[..ratings_at]);
+    for ((table, now), then) in DATA_TABLES.iter().zip(&restored).zip(&original) {
+        match table.name {
+            "track_ratings" => {}
+            "album_twin_dismissals" => assert!(now.is_empty(), "the dismissals cascade with the albums"),
+            _ => assert_eq!(now, then, "{}", table.name),
+        }
+    }
 
     // The point saved before the restore is current, so restoring it brings back the same ratings.
     conn.execute("DELETE FROM track_ratings", []).unwrap();

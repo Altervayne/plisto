@@ -1,8 +1,9 @@
 /*
  * Restore points: small SQLite files holding the library's organization (albums and singles,
- * membership, playlists and their slots, track edits, genres, per-track covers and visualizers, and
- * ratings), written into their own folder beside the database and never into it. A point is built
- * from the database, never from what the frontend shows. Points are kept in one ring per reason.
+ * membership, playlists and their slots, track edits, genres, per-track covers and visualizers,
+ * ratings, and dismissed album twins), written into their own folder beside the database and never
+ * into it. A point is built from the database, never from what the frontend shows. Points are kept in
+ * one ring per reason.
  */
 
 // -- Module Declarations --
@@ -11,6 +12,8 @@ mod due;
 mod format;
 #[cfg(test)]
 mod format1_tests;
+#[cfg(test)]
+mod format2_tests;
 mod list;
 mod load;
 mod matching;

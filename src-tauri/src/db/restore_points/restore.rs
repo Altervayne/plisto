@@ -1,11 +1,12 @@
 /*
  * Restoring a point: the library's organization is replaced by the point's, never merged, in the tables
- * the point holds; a table its format predates, such as ratings in a format-1 point, is left as it is.
- * The point is read and checked whole into memory first, with no library lock needed, and every apply
- * rebuilds its plan inside its own write transaction rather than trusting an earlier dry run. Before
- * the write, a point of the library as it is goes into the restore ring; that point is the undo, and
- * when it cannot be saved nothing is written. The point being restored is in memory by then, so the
- * ring's prune may remove it.
+ * the point holds; a table its format predates, such as ratings in a format-1 point, is left as it is,
+ * save the album twin dismissals, which cascade away with the albums they name. The point is read and
+ * checked whole into memory first, with no library lock needed, and every apply rebuilds its plan
+ * inside its own write transaction rather than trusting an earlier dry run. Before the write, a point
+ * of the library as it is goes into the restore ring; that point is the undo, and when it cannot be
+ * saved nothing is written. The point being restored is in memory by then, so the ring's prune may
+ * remove it.
  */
 
 // -- Library Imports --
@@ -179,8 +180,8 @@ fn plan(conn: &Connection, data: &PointData) -> rusqlite::Result<Rebuilt> {
     Ok(rebuilt)
 }
 
-// Empties the captured tables, dependents first so no delete cascades, then inserts the rebuilt rows
-// parents first.
+// Empties the captured tables, dependents first, then inserts the rebuilt rows parents first. A point
+// that predates the album twin dismissals leaves them out, so the albums delete cascades them away.
 fn write(conn: &Connection, tables: &[(&DataTable, Vec<Vec<Value>>)]) -> rusqlite::Result<()> {
     for (table, _) in tables.iter().rev() {
         conn.execute(&format!("DELETE FROM {}", table.name), [])?;

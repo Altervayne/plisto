@@ -1,10 +1,11 @@
 /*
- * Restore point file format 2. A point is its own small SQLite file with no foreign keys: the
+ * Restore point file format 3. A point is its own small SQLite file with no foreign keys: the
  * organization tables under their live names and columns, one identity row per track and cover they
  * reference, every root, and a one-row `meta`. The format is versioned apart from the schema, and a
  * reader checks `meta.format` before anything else, so that column stays in every later format. A
  * format only adds tables and meta columns, so an older point is read, hashed and restored over the
- * tables it holds alone.
+ * tables it holds alone, save that a format-1 or format-2 restore clears the live album twin
+ * dismissals through the albums cascade.
  */
 
 // -- Library Imports --
@@ -18,7 +19,7 @@ use crate::normalize::normalize_path_key;
 use crate::paths::relative_under;
 
 /// The format this build writes, and the newest it reads.
-pub const FORMAT_VERSION: i64 = 2;
+pub const FORMAT_VERSION: i64 = 3;
 
 /// The folder beside the database that holds the points.
 pub const DIR_NAME: &str = "restore-points";
@@ -222,6 +223,15 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         cover_column: None,
         since: 2,
     },
+    // Last, so a restore empties it before `albums` and fills it after.
+    DataTable {
+        name: "album_twin_dismissals",
+        columns: &["album_lo", "album_hi", "dismissed_at"],
+        key: "album_lo, album_hi",
+        track_column: None,
+        cover_column: None,
+        since: 3,
+    },
 ];
 
 /// Live tables a point leaves out, with the reason. `tracks`, `roots` and `covers` appear in a point
@@ -248,7 +258,7 @@ pub(super) const EXCLUDED_TABLES: &[(&str, &str)] = &[
 pub(super) const EXCLUDED_COLUMNS: &[(&str, &str, &str)] = &[];
 
 // The point schema, created in the attached file before the copy. Column types and primary keys
-// mirror the live tables, so a copied value keeps its stored type; the two composite keys are WITHOUT
+// mirror the live tables, so a copied value keeps its stored type; the composite keys are WITHOUT
 // ROWID so their key is the table rather than a second copy beside it. A track identity row holds one
 // path, read by `track_paths`.
 pub(super) const SCHEMA_SQL: &str = "
@@ -360,6 +370,12 @@ CREATE TABLE restore_point.track_ratings (
     favourite_at INTEGER,
     updated_at   INTEGER NOT NULL
 );
+CREATE TABLE restore_point.album_twin_dismissals (
+    album_lo     INTEGER NOT NULL,
+    album_hi     INTEGER NOT NULL,
+    dismissed_at INTEGER NOT NULL,
+    PRIMARY KEY (album_lo, album_hi)
+) WITHOUT ROWID;
 ";
 
 /// The one path a track identity row stores: its real-case path below its root, with `path_key` None,

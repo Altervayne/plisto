@@ -789,6 +789,22 @@ pub struct DismissedPair {
     pub track_hi: i64,
 }
 
+/// Two albums the user marked as not twins, lower id first. Mirrors AlbumPair in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumPair {
+    pub album_lo: i64,
+    pub album_hi: i64,
+}
+
+/// A whole `album_twin_dismissals` row, as a merge records it to put it back on undo.
+#[allow(dead_code)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumTwinDismissal {
+    pub album_lo: i64,
+    pub album_hi: i64,
+    pub dismissed_at: i64,
+}
+
 /// A playlist slot or play row a merge re-pointed at the keeper, with the track it held before.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeMovedRow {

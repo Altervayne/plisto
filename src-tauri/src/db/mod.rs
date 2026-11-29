@@ -7,6 +7,7 @@
 
 // -- Module Declarations --
 mod album_numbering;
+mod album_twin_dismissals;
 mod duplicates;
 mod export_ledger;
 pub(crate) mod file_writes;
@@ -22,6 +23,9 @@ pub(crate) mod scan_issues;
 mod tag_albums;
 mod visualizer_defaults;
 
+pub use album_twin_dismissals::{
+    dismiss_album_twins, list_album_twin_dismissals, undismiss_album_twins,
+};
 pub use duplicates::{
     dismiss_duplicates, list_duplicate_dismissals, merge_duplicates, merge_rating_rows,
     undismiss_duplicates, undo_merge_duplicates,
@@ -2715,7 +2719,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 25);
+        assert_eq!(version, 26);
 
         for table in [
             "tracks",
@@ -2737,6 +2741,7 @@ mod tests {
             "duplicate_dismissals",
             "track_visualizers",
             "track_ratings",
+            "album_twin_dismissals",
         ] {
             let found: i64 = conn
                 .query_row(
@@ -2807,7 +2812,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 25);
+        assert_eq!(version, 26);
     }
 
     #[test]

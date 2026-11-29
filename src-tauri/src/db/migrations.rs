@@ -14,7 +14,7 @@ use std::time::Instant;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 // The latest schema version. user_version below this triggers the migrations up to it.
-const LATEST_VERSION: i64 = 25;
+const LATEST_VERSION: i64 = 26;
 
 // Version 1: the sole `tracks` table plus a single-row `meta` holding the active workspace.
 // No tag-column indexes; UNIQUE(source_path) is the only one and doubles as the upsert key.
@@ -592,6 +592,22 @@ CREATE TABLE track_ratings (
 );
 ";
 
+// Version 26: dismissed album twins. `album_twin_dismissals` holds each pair of albums the user said are
+// not the same album, stored once as (lower id, higher id) like `duplicate_dismissals`; the CHECK rules
+// out a reversed or self pair. Both album FKs CASCADE, so deleting either album drops its pairs, and the
+// `album_hi` index covers the lookup the primary key does not left-prefix. A new table only, so every
+// existing row is untouched and the set starts empty.
+const MIGRATION_V26: &str = "
+CREATE TABLE album_twin_dismissals (
+    album_lo     INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+    album_hi     INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+    dismissed_at INTEGER NOT NULL,
+    PRIMARY KEY (album_lo, album_hi),
+    CHECK (album_lo < album_hi)
+) WITHOUT ROWID;
+CREATE INDEX idx_album_twin_dismissals_hi ON album_twin_dismissals(album_hi);
+";
+
 // The whole-database copy written beside the file before a schema bump.
 const PRE_MIGRATION_BACKUP: &str = "plisto.pre-migration-backup.sqlite";
 
@@ -654,6 +670,7 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<MigrationReport> {
             22 => migrate_v23(conn)?,
             23 => migrate_v24(conn)?,
             24 => migrate_v25(conn)?,
+            25 => migrate_v26(conn)?,
             _ => unreachable!("no migration defined for user_version {version}"),
         }
         version += 1;
@@ -763,6 +780,15 @@ fn migrate_v25(conn: &Connection) -> rusqlite::Result<()> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     tx.execute_batch(MIGRATION_V25)?;
     tx.pragma_update(None, "user_version", 25)?;
+    tx.commit()
+}
+
+/// Adds `album_twin_dismissals` in one transaction, so a failed step leaves the v25 schema whole and the
+/// version unbumped.
+fn migrate_v26(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(MIGRATION_V26)?;
+    tx.pragma_update(None, "user_version", 26)?;
     tx.commit()
 }
 
@@ -2362,6 +2388,66 @@ mod tests {
         assert_eq!(count(&conn, "SELECT COUNT(*) FROM track_ratings"), 0, "the row cascades");
     }
 
+    // ---- v26 album twin dismissals ----
+
+    /// A v25 library with albums gains an empty `album_twin_dismissals`: every album and membership
+    /// survives, the CHECK refuses a reversed or self pair, the FK an unknown album, and deleting an
+    /// album cascades its pairs.
+    #[test]
+    fn v25_db_with_albums_gains_twin_dismissals_with_nothing_lost() {
+        let conn = v23_db_with_batches();
+        migrate_v24(&conn).unwrap();
+        migrate_v25(&conn).unwrap();
+        insert_track(&conn, 2, Some(1));
+        conn.execute_batch(
+            "INSERT INTO albums (id, title, created_at, updated_at) VALUES
+                (1, 'Record', 0, 0), (2, 'Record', 0, 0), (3, 'Other', 0, 0);
+             INSERT INTO album_tracks (album_id, track_id, track_no) VALUES (1, 1, 1), (2, 2, 1);",
+        )
+        .unwrap();
+        let album_dump = |conn: &Connection| -> Vec<(i64, Option<String>)> {
+            conn.prepare("SELECT id, title FROM albums ORDER BY id")
+                .unwrap()
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap()
+        };
+        let albums = album_dump(&conn);
+        let members = numbering(&conn);
+
+        let report = migrate(&conn).unwrap();
+
+        assert_eq!((report.from, report.to), (25, LATEST_VERSION));
+        assert_eq!(album_dump(&conn), albums, "every album survives");
+        assert_eq!(numbering(&conn), members, "the membership is untouched");
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM album_twin_dismissals"), 0);
+
+        let insert = |lo: i64, hi: i64| {
+            conn.execute(
+                "INSERT INTO album_twin_dismissals (album_lo, album_hi, dismissed_at) VALUES (?1, ?2, 5)",
+                rusqlite::params![lo, hi],
+            )
+        };
+        assert!(insert(2, 1).is_err(), "a reversed pair is refused");
+        assert!(insert(2, 2).is_err(), "a self pair is refused");
+        assert!(insert(1, 9).is_err(), "an unknown album is refused");
+        insert(1, 2).unwrap();
+        insert(1, 3).unwrap();
+        insert(2, 3).unwrap();
+
+        conn.execute("DELETE FROM albums WHERE id = 2", []).unwrap();
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM album_twin_dismissals WHERE album_lo = 1 AND album_hi = 3"),
+            1
+        );
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM album_twin_dismissals"),
+            1,
+            "the deleted album's pairs cascade"
+        );
+    }
+
     /// A file-backed library behind the latest version gets a copy beside it holding the old rows.
     #[test]
     fn a_bump_copies_the_old_database() {
@@ -2648,6 +2734,7 @@ mod tests {
 
         let expected = [
             "album_tracks",
+            "album_twin_dismissals",
             "albums",
             "covers",
             "duplicate_dismissals",

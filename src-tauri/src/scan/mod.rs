@@ -1328,6 +1328,7 @@ mod tests {
             let conn = Connection::open(&db_path).unwrap();
             conn.execute_batch(
                 "DROP TABLE track_ratings;
+                 DROP TABLE album_twin_dismissals;
                  ALTER TABLE tracks DROP COLUMN raw_rating;
                  ALTER TABLE tracks DROP COLUMN added_at;
                  ALTER TABLE tracks DROP COLUMN lyrics_tags;
