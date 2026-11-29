@@ -10,11 +10,11 @@ import type { BoxSize, BoxType } from "./boxCatalog";
 describe("seedLayout", () => {
   it("seeds the organizer landing with the covers, unsorted, missing-metadata, and lyrics-missing boxes", () => {
     expect(seedLayout("organizer")).toEqual([
+      { type: "lyricsMissing", size: "1x1" },
       { type: "missingCovers", size: "1x1" },
       { type: "unsortedStat", size: "1x1" },
       { type: "unsortedPreview", size: "2x1" },
       { type: "missingMetadata", size: "1x1" },
-      { type: "lyricsMissing", size: "1x1" },
     ]);
   });
 
@@ -30,13 +30,13 @@ describe("seedLayout", () => {
 
   it("seeds the both landing with the stats, the play-history previews, and the suggestions", () => {
     expect(seedLayout("both")).toEqual([
+      { type: "lyricsMissing", size: "1x1" },
       { type: "missingCovers", size: "1x1" },
       { type: "unsortedStat", size: "1x1" },
       { type: "unsortedPreview", size: "2x1" },
       { type: "recentlyPlayed", size: "2x1" },
       { type: "mostPlayed", size: "2x1" },
       { type: "missingMetadata", size: "1x1" },
-      { type: "lyricsMissing", size: "1x1" },
       { type: "playNext", size: "2x1" },
       { type: "moreFromArtist", size: "2x1" },
       { type: "favourites", size: "2x1" },

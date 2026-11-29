@@ -48,13 +48,13 @@ interface BoxSpec {
 
 /** The placed box order, walked to build a mode's default seed. */
 export const BOX_ORDER: readonly BoxType[] = [
+  "lyricsMissing",
   "missingCovers",
   "unsortedStat",
   "unsortedPreview",
   "recentlyPlayed",
   "mostPlayed",
   "missingMetadata",
-  "lyricsMissing",
   "playNext",
   "moreFromArtist",
   "favourites",
