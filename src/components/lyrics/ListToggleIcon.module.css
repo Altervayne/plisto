@@ -1,0 +1,5 @@
+/* The divider's round caps reach the frame's outer edge, and below 24px their antialiased ends show as a
+ * bump past the frame. Flat caps end inside the frame's stroke. */
+.icon path:first-of-type {
+  stroke-linecap: butt;
+}

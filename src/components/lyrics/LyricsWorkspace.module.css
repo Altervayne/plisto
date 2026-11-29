@@ -1,16 +1,50 @@
 /* The destination: the track list on the left, the editor's pane filling the rest, on the shared ground. */
 /* Inset by the main region's content rhythm, as the library walls and the Track Editor are. */
+/* Collapsing closes the list's column and the gap after it in one motion, as the app's rail closes. */
 .view {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  display: flex;
-  gap: 26px;
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: 26px;
   padding: 4px 30px 24px 20px;
+  transition:
+    grid-template-columns var(--dur-slow) var(--ease-standard),
+    column-gap var(--dur-slow) var(--ease-standard);
+}
+
+.view[data-collapsed] {
+  grid-template-columns: 0 minmax(0, 1fr);
+  column-gap: 0;
+}
+
+/* The closing column clips the list at its full width, so it wipes rather than reflows, and fades it
+ * in the same motion. The clip margin keeps focus rings and row veils at the edge whole. */
+.listClip {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: clip;
+  overflow-clip-margin: 6px;
+  transition: opacity var(--dur-slow) var(--ease-standard);
+}
+
+.view[data-collapsed] .listClip {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view,
+  .listClip {
+    transition: none;
+  }
 }
 
 .list {
-  flex: 0 0 330px;
+  flex: none;
+  width: 330px;
   min-height: 0;
   display: flex;
   flex-direction: column;

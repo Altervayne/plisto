@@ -90,22 +90,27 @@ describe("doors and visits", () => {
   });
 });
 
+// A collapsed list stays mounted but inert in a closed column; the expand slot opens in the header.
+const listShut = (html: string) => /data-collapsed=""><div class="[^"]*" inert="">/.test(html);
+const expandShown = (html: string) =>
+  /data-shown=""><button[^>]*aria-label="Show the track list"/.test(html);
+
 describe("the collapsible track list", () => {
   it("shows the list with its collapse control while open", () => {
     openLyrics(1);
     const html = render();
     expect(html).toContain('role="listbox"');
     expect(html).toContain('aria-label="Hide the track list"');
-    expect(html).not.toContain("Show the track list");
+    expect(listShut(html)).toBe(false);
+    expect(expandShown(html)).toBe(false);
   });
 
   it("gives the pane the whole width when collapsed, with the expand control in its header", () => {
     h.collapsed = true;
     openLyrics(1);
     const html = render();
-    expect(html).not.toContain('role="listbox"');
-    expect(html).not.toContain("Hide the track list");
-    expect(html).toContain('aria-label="Show the track list"');
+    expect(listShut(html)).toBe(true);
+    expect(expandShown(html)).toBe(true);
   });
 
   it("keeps the collapsed choice when a door lands on a track", () => {
@@ -115,7 +120,7 @@ describe("the collapsible track list", () => {
     openLyrics(2);
     const html = render();
     expect(state().selectedId).toBe(2);
-    expect(html).not.toContain('role="listbox"');
+    expect(listShut(html)).toBe(true);
     expect(h.setCollapsed).not.toHaveBeenCalled();
   });
 
@@ -123,6 +128,7 @@ describe("the collapsible track list", () => {
     h.collapsed = true;
     const html = render();
     expect(html).toContain('role="listbox"');
+    expect(listShut(html)).toBe(false);
     expect(html).not.toContain("Show the track list");
   });
 });

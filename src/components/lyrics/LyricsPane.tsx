@@ -1,10 +1,11 @@
 // -- Icon Imports --
-import { ChevronLeft, ChevronRight, PanelLeftOpen } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 // -- Component Imports --
 import { Cover } from "../common/Cover/Cover";
 import { IconButton } from "../common/IconButton";
 import { Tooltip } from "../common/Tooltip";
+import { ListToggleIcon } from "./ListToggleIcon";
 import { LyricsEditor } from "./editor/LyricsEditor";
 
 // -- Hook Imports --
@@ -34,8 +35,8 @@ interface PaneProps {
 }
 
 /**
- * The selected track's header: cover, names, its place in the list, the Previous and Next steps, and the
- * control that shows the list again while it is collapsed.
+ * The selected track's header: the control that shows the list again while it is collapsed, cover, names,
+ * its place in the list, and the Previous and Next steps.
  */
 function PaneHead({
   entry,
@@ -54,6 +55,18 @@ function PaneHead({
   const expand = t((d) => d.lyricsWorkspace.expandList);
   return (
     <div className={styles.head}>
+      {/* At the edge the list slides out from, grown in with the list's collapse. */}
+      <span
+        className={styles.expand}
+        data-shown={onExpand ? "" : undefined}
+        inert={onExpand == null || undefined}
+      >
+        <Tooltip label={expand}>
+          <IconButton ref={expandRef} aria-label={expand} onClick={() => onExpand?.()}>
+            <ListToggleIcon open />
+          </IconButton>
+        </Tooltip>
+      </span>
       <span className={styles.cover} aria-hidden="true">
         <Cover src={thumb} />
       </span>
@@ -76,13 +89,6 @@ function PaneHead({
           <ChevronRight size={18} strokeWidth={1.8} />
         </IconButton>
       </Tooltip>
-      {onExpand ? (
-        <Tooltip label={expand}>
-          <IconButton ref={expandRef} aria-label={expand} onClick={onExpand}>
-            <PanelLeftOpen size={18} strokeWidth={1.8} />
-          </IconButton>
-        </Tooltip>
-      ) : null}
     </div>
   );
 }

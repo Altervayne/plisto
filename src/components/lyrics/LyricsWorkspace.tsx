@@ -1,12 +1,10 @@
 // -- Framework Imports --
 import { useEffect, useMemo, useRef, useState } from "react";
 
-// -- Icon Imports --
-import { PanelLeftClose } from "lucide-react";
-
 // -- Component Imports --
 import { IconButton } from "../common/IconButton";
 import { Tooltip } from "../common/Tooltip";
+import { ListToggleIcon } from "./ListToggleIcon";
 import { LyricsChips } from "./LyricsChips";
 import { LyricsPane } from "./LyricsPane";
 import { LyricsSearch } from "./LyricsSearch";
@@ -76,7 +74,8 @@ function emptyFor(typed: string | null, filter: LyricsFilter | null, t: Translat
  * first and the chips filter its result, so their counts always describe the list that would show. A door
  * from elsewhere lands here with its track selected and the search and chip cleared (the store applies it).
  * The list collapses so the pane takes the width; the choice is a preference, so a door keeps it. With no
- * track selected the list always shows, since the expand control lives in the track's header.
+ * track selected the list always shows, since the expand control lives in the track's header. A
+ * collapsed list stays mounted and inert, so it can slide shut and open again.
  */
 export function LyricsWorkspace() {
   const t = useT();
@@ -155,8 +154,8 @@ export function LyricsWorkspace() {
   };
 
   return (
-    <div className={styles.view}>
-      {collapsed ? null : (
+    <div className={styles.view} data-collapsed={collapsed ? "" : undefined}>
+      <div className={styles.listClip} inert={collapsed || undefined}>
         <div className={styles.list}>
           <div className={styles.head}>
             <h1 className={styles.title}>{t((d) => d.lyricsWorkspace.title)}</h1>
@@ -172,7 +171,7 @@ export function LyricsWorkspace() {
                       setFocusTo("expand");
                     }}
                   >
-                    <PanelLeftClose size={18} strokeWidth={1.8} />
+                    <ListToggleIcon open={false} />
                   </IconButton>
                 </Tooltip>
               </span>
@@ -191,7 +190,7 @@ export function LyricsWorkspace() {
             onSelect={onSelect}
           />
         </div>
-      )}
+      </div>
       <LyricsPane
         entry={selected}
         position={position}

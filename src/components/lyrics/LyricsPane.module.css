@@ -14,6 +14,34 @@
   gap: 14px;
 }
 
+/* Closed, the slot takes no room and gives back the head's gap after it; it opens with the list's own
+ * collapse, so the header slides right as the list leaves. */
+.expand {
+  flex: none;
+  display: flex;
+  width: 0;
+  margin-right: -14px;
+  opacity: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+  transition:
+    width var(--dur-slow) var(--ease-standard),
+    margin-right var(--dur-slow) var(--ease-standard),
+    opacity var(--dur-slow) var(--ease-standard);
+}
+
+.expand[data-shown] {
+  width: 34px;
+  margin-right: 0;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expand {
+    transition: none;
+  }
+}
+
 .cover {
   --cover-radius: 8px;
   --cover-shadow: none;
