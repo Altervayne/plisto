@@ -7,6 +7,7 @@
 
 // -- Library Imports --
 use std::collections::HashMap;
+use std::panic;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,6 +26,7 @@ use crate::audio::{
 };
 use crate::covers::InFlightGuard;
 use crate::db;
+use crate::lyrics::source::{embedded_order, read_embedded, Found};
 use crate::model::RawTags;
 use crate::state::AppState;
 
@@ -331,12 +333,28 @@ fn read_in_process(
     }
     let (title, artist) = ad_hoc_display(source_path, &raw);
     let cover = crate::commands::covers::cache_ad_hoc_cover(covers_dir, guard, source_path);
+    let path = PathBuf::from(source_path);
+    let lyrics = lyrics_in_process(&path, Duration::from_millis(TAG_WALL_MS), read_embedded);
     let track = AdHocTrack {
         title,
         artist,
         cover,
+        path: Some(path),
+        lyrics,
     };
     Ok((track, ad_hoc_gain(source_path, &raw)))
+}
+
+/// The first embedded lyrics source `read` finds in the file at `path`, within `wait`. A read that does
+/// not answer in time or panics leaves the file without lyrics, never unreadable.
+fn lyrics_in_process(path: &Path, wait: Duration, read: fn(&Path) -> Vec<Found>) -> Option<Found> {
+    let path = path.to_path_buf();
+    run_within(wait, move || {
+        panic::catch_unwind(|| embedded_order(read(&path), None).into_iter().next())
+            .ok()
+            .flatten()
+    })
+    .flatten()
 }
 
 /// The levelling gain a file's own ReplayGain tags give, 0 dB when untagged. There is no stored
@@ -639,12 +657,39 @@ mod tests {
         assert_eq!(title, "track01");
     }
 
+    fn sung(_: &Path) -> Vec<Found> {
+        crate::lyrics::source::tag_source("[00:01.00]one", None)
+            .into_iter()
+            .collect()
+    }
+
+    fn panics(_: &Path) -> Vec<Found> {
+        panic!("a hostile lyrics frame")
+    }
+
+    fn stalls(_: &Path) -> Vec<Found> {
+        std::thread::sleep(Duration::from_secs(5));
+        sung(Path::new(""))
+    }
+
+    #[test]
+    fn an_in_process_lyrics_read_that_panics_or_stalls_costs_only_the_lyrics() {
+        let path = Path::new("/music/song.mp3");
+        let wait = Duration::from_millis(300);
+        let found = lyrics_in_process(path, wait, sung).expect("the lyrics read");
+        assert_eq!(found.doc.kind, crate::lyrics::model::LyricsKind::Synced);
+        assert!(lyrics_in_process(path, wait, panics).is_none());
+        assert!(lyrics_in_process(path, wait, stalls).is_none());
+    }
+
     // A bare ad-hoc track carrying only a title, enough to key it in the stash and queue.
     fn track(title: &str) -> AdHocTrack {
         AdHocTrack {
             title: title.to_string(),
             artist: None,
             cover: None,
+            path: None,
+            lyrics: None,
         }
     }
 

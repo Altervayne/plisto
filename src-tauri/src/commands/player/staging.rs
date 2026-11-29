@@ -1,9 +1,10 @@
 /*
- * Staging files opened from outside the library: each file's tags, gain and cover are read in one
- * decode helper for the whole burst, so this process parses no byte of them, and the cover is cached
- * from the thumbnails the helper scaled. Only when no helper can be set up here are files read
- * in-process. A file the helper faults on, whose tags are not read in time, or whose staging panics,
- * is dropped and the burst goes on; a cover that fails only leaves the file without one.
+ * Staging files opened from outside the library: each file's tags, gain, cover and embedded lyrics are
+ * read in one decode helper for the whole burst, so this process parses none of their bytes but the
+ * bounded lyrics text the helper answers with, and the cover is cached from the thumbnails the helper
+ * scaled. Only when no helper can be set up here are files read in-process. A file the helper faults
+ * on, whose tags are not read in time, or whose staging panics, is dropped and the burst goes on; a
+ * cover or lyrics read that fails only leaves the file without one.
  *
  * A folder is looked at only for a readable file with no picture of its own, and once per burst.
  */
@@ -19,10 +20,11 @@ use super::{ad_hoc_display, ad_hoc_gain, read_in_process};
 use crate::adhoc::AdHocTrack;
 use crate::audio::stream::isolate::bounded::run_within;
 use crate::audio::stream::isolate::inspect::{
-    InspectBurst, InspectedFile, Inspection, TAG_WALL_MS,
+    InspectBurst, InspectedFile, InspectedLyrics, Inspection, TAG_WALL_MS,
 };
 use crate::commands::covers::{cache_inspected_cover, AD_HOC_EDGES};
 use crate::covers::{discover_adjacent_images, InFlightGuard};
+use crate::lyrics::source::{tag_source, Found};
 use crate::model::RawTags;
 
 #[cfg(test)]
@@ -133,7 +135,7 @@ fn read_ad_hoc_track(
     source_path: &str,
 ) -> Result<(AdHocTrack, f32), String> {
     let path = Path::new(source_path);
-    let file = match burst.read_tags(path) {
+    let mut file = match burst.read_tags(path) {
         Inspection::Read(file) => file,
         Inspection::InProcess => return read_in_process(covers_dir, guard, source_path),
         Inspection::Unreadable | Inspection::Faulted | Inspection::Slow | Inspection::Dropped => {
@@ -152,14 +154,22 @@ fn read_ad_hoc_track(
             .and_then(|image| burst.cover(Some(&image)))
     };
     let cover = cover.and_then(|cover| cache_inspected_cover(covers_dir, guard, cover));
+    let lyrics = file.lyrics.take().and_then(stashed_lyrics);
     let raw = raw_tags(file);
     let (title, artist) = ad_hoc_display(source_path, &raw);
     let track = AdHocTrack {
         title,
         artist,
         cover,
+        path: Some(path.to_path_buf()),
+        lyrics,
     };
     Ok((track, ad_hoc_gain(source_path, &raw)))
+}
+
+/// The lyrics source the stash keeps, from the helper's answer.
+fn stashed_lyrics(lyrics: InspectedLyrics) -> Option<Found> {
+    tag_source(&lyrics.text, lyrics.lang)
 }
 
 /// The raw tags the display and gain read, from the helper's answer.

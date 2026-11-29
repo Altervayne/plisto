@@ -245,7 +245,7 @@ impl<R: Read> Payload<'_, R> {
         Ok(())
     }
 
-    fn array<const N: usize>(&mut self) -> Result<[u8; N], WireError> {
+    pub(super) fn array<const N: usize>(&mut self) -> Result<[u8; N], WireError> {
         let mut buf = [0u8; N];
         self.fill(&mut buf)?;
         Ok(buf)
@@ -304,6 +304,21 @@ impl<R: Read> Payload<'_, R> {
             samples.extend(words.iter().map(|w| sanitize(f32::from_le_bytes(*w))));
         }
         Ok(samples)
+    }
+
+    /// The payload bytes not read yet.
+    pub(super) fn left(&self) -> u32 {
+        self.left
+    }
+
+    /// Reads past the rest of the payload through a fixed buffer, keeping nothing.
+    pub(super) fn skip_rest(&mut self) -> Result<(), WireError> {
+        let mut buf = [0u8; 4096];
+        while self.left > 0 {
+            let len = (self.left as usize).min(buf.len());
+            self.fill(&mut buf[..len])?;
+        }
+        Ok(())
     }
 
     pub(super) fn finish(self) -> Result<(), WireError> {

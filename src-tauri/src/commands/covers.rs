@@ -1991,6 +1991,8 @@ mod tests {
                 title: "T".to_string(),
                 artist: None,
                 cover: Some(cover.clone()),
+                path: None,
+                lyrics: None,
             },
         );
 

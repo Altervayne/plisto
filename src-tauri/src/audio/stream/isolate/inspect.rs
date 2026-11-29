@@ -1,6 +1,7 @@
 /*
- * Tags and covers of files the user opened, read in a decode helper so no byte of them is parsed in
- * this process. One helper answers every file of a staging burst in turn, in two steps per file: the
+ * Tags, covers and embedded lyrics of files the user opened, read in a decode helper so this process
+ * parses none of their bytes; it parses only the lyrics text the helper answers with, bounded by the
+ * frame. One helper answers every file of a staging burst in turn, in two steps per file: the
  * tags first, then the cover, each under its own CPU budget and wall-clock limit. A cover that fails
  * in any way costs only the cover. A tag step that runs out of time on main's own read drops the
  * file without blaming it: slow storage is not a hostile file. After two such files in a row the
@@ -33,7 +34,7 @@ use crate::audio::stream::SPIN_CPU_MS;
 mod serve;
 
 // -- Re-exports --
-pub use super::wire::{InspectedCover, InspectedFile, Thumb};
+pub use super::wire::{InspectedCover, InspectedFile, InspectedLyrics, Thumb};
 pub(super) use serve::serve;
 pub use serve::COVER_PIXELS_MAX;
 

@@ -70,7 +70,7 @@ const SYNCED = [
   line("an untimed line"),
 ];
 
-const render = () => renderToStaticMarkup(<LyricsColumn trackId={7} />);
+const render = (trackId = 7) => renderToStaticMarkup(<LyricsColumn trackId={trackId} />);
 
 beforeEach(() => {
   h.row = 1;
@@ -144,6 +144,24 @@ describe("LyricsColumn", () => {
     expect(render()).not.toContain("data-pencil");
     h.load = lyricsLoadOf(null);
     expect(render()).not.toContain("data-pencil");
+  });
+
+  it("shows an opened file's lyrics with no door to edit them", () => {
+    h.load = lyricsLoadOf({ ...view("synced", SYNCED, { ...SIDECAR, kind: "tags", name: null }), editable: false });
+    const html = render(-3);
+    expect(html).toContain("drifting where the harbour bends");
+    expect(html).toContain("From the file&#x27;s tags");
+    expect(html).not.toContain("data-pencil");
+  });
+
+  it("says an opened file with no lyrics is read-only, with no Add lyrics door", () => {
+    h.load = lyricsLoadOf(null);
+    const html = render(-3);
+    expect(html).toContain("No lyrics for this track");
+    expect(html).toContain("Files opened from outside the library are read-only.");
+    expect(html).not.toContain("Add lyrics");
+    expect(html).not.toContain("<button");
+    expect(render()).toContain("Add lyrics");
   });
 
   it("keeps the plate empty while the lyrics load", () => {

@@ -16,6 +16,7 @@ fn tags() -> Inspected {
         track_peak: Some("0.98".into()),
         duration_secs: Some(201.5),
         has_picture: true,
+        lyrics: None,
     })
 }
 
@@ -169,13 +170,14 @@ fn image_sizes_out_of_bounds_are_refused_before_the_pixels() {
 
 #[test]
 fn tags_answers_have_a_bounded_length_and_known_tags() {
-    // The longest legal tags answer is far below the frame cap, and one byte past it is refused
-    // from the header.
+    // A tags answer with its lyrics may fill the frame cap; one byte past it is refused from the
+    // header.
     let max = *super::super::inspect::INSPECTED_LEN.end();
-    assert!(matches!(
+    assert_eq!(max, WIRE_FRAME_MAX);
+    assert_eq!(
         helper_err(header(INSPECTED, max + 1)).0,
-        WireError::BadLength { .. }
-    ));
+        WireError::TooLarge(max + 1)
+    );
     assert!(matches!(
         helper_err(raw(INSPECTED, &[2])).0,
         WireError::BadTag { tag: 2, .. }

@@ -8,7 +8,11 @@
  */
 
 // -- Library Imports --
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
+
+// -- Local Imports --
+use crate::lyrics::source::Found;
 
 /// The next ad-hoc id to hand out. Starts at -1 and only decreases, so an id is never a positive
 /// library rowid and never repeats within a session.
@@ -40,12 +44,15 @@ pub struct AdHocCover {
 /// One ad-hoc track's now-playing display. `title` already carries the filename-stem fallback, so it
 /// is never empty; `artist` is None when the file carries no artist tag; `cover` is None when neither
 /// the file nor its folder held art. Stashed under a negative id so the sentinel fan-out names the
-/// current track without the DB.
+/// current track without the DB. `path` is the opened file, None for a stream item; `lyrics` is the
+/// first source the file's tags held when it was opened.
 #[derive(Clone)]
 pub struct AdHocTrack {
     pub title: String,
     pub artist: Option<String>,
     pub cover: Option<AdHocCover>,
+    pub path: Option<PathBuf>,
+    pub lyrics: Option<Found>,
 }
 
 #[cfg(test)]

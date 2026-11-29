@@ -9,6 +9,7 @@
 use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use lofty::config::ParseOptions;
 use lofty::file::{AudioFile, FileType, TaggedFile, TaggedFileExt};
@@ -26,6 +27,7 @@ use super::encoding::{read_capped, LyricsError, MAX_LYRICS_BYTES};
 use super::lrc::parse_str;
 use super::model::{LyricsDoc, LyricsKind};
 use super::{content_hash, parse_bytes};
+use crate::audio::stream::isolate::bounded::run_within;
 use crate::dto::{LyricsSourceInfo, LyricsSourceKind};
 use crate::normalize::is_audio;
 
@@ -95,18 +97,71 @@ pub fn read_sources(
             .as_ref()
             .and_then(|doc| sidecar_found(audio, doc)),
     );
-    let (mut synced, mut plain): (Vec<Found>, Vec<Found>) = read_embedded(audio)
-        .into_iter()
-        .filter(|f| f.doc.kind != LyricsKind::None)
-        .partition(|f| matches!(f.doc.kind, LyricsKind::Synced | LyricsKind::Words));
-    prefer_language(&mut synced, locale);
-    prefer_language(&mut plain, locale);
-    found.extend(synced);
-    found.extend(plain);
+    found.extend(embedded_order(read_embedded(audio), Some(locale)));
     Ok(Sources {
         found,
         sidecar_doc,
         sidecar_hash: bytes.as_deref().map(content_hash),
+    })
+}
+
+/// The lyrics sources of a file opened from outside the library: the sidecar beside it, read within
+/// `wait`, then `embedded`, the source its tags held when it was opened. Neither the sidecar's document
+/// nor its hash is kept, so nothing can save over it. A sidecar that does not answer in time is no source.
+pub fn read_opened(
+    audio: &Path,
+    embedded: Option<Found>,
+    forced: Option<&str>,
+    wait: Duration,
+) -> Result<Sources, LyricsError> {
+    let beside = audio.to_path_buf();
+    let bytes = run_within(wait, move || sidecar_bytes(&beside)).flatten();
+    let sidecar = bytes
+        .as_deref()
+        .map(|b| parse_bytes(b, forced))
+        .transpose()?;
+    let mut found: Vec<Found> = sidecar
+        .as_ref()
+        .and_then(|doc| sidecar_found(audio, doc))
+        .into_iter()
+        .collect();
+    found.extend(embedded.filter(|f| f.doc.kind != LyricsKind::None));
+    Ok(Sources {
+        found,
+        ..Sources::default()
+    })
+}
+
+/// Embedded sources in display order: synced before plain, each side in the app language first when
+/// `locale` is given, then in file order. A source with nothing to show is dropped.
+pub fn embedded_order(found: Vec<Found>, locale: Option<&str>) -> Vec<Found> {
+    let (mut synced, mut plain): (Vec<Found>, Vec<Found>) = found
+        .into_iter()
+        .filter(|f| f.doc.kind != LyricsKind::None)
+        .partition(|f| matches!(f.doc.kind, LyricsKind::Synced | LyricsKind::Words));
+    if let Some(locale) = locale {
+        prefer_language(&mut synced, locale);
+        prefer_language(&mut plain, locale);
+    }
+    synced.extend(plain);
+    synced
+}
+
+/// A source read from a tag field: `text` parsed, with its language code. None when the text is over
+/// the lyrics size cap.
+pub fn tag_source(text: &str, lang: Option<String>) -> Option<Found> {
+    if text.len() > MAX_LYRICS_BYTES {
+        return None;
+    }
+    let doc = parse_str(text);
+    Some(Found {
+        info: LyricsSourceInfo {
+            kind: LyricsSourceKind::Tags,
+            name: None,
+            lyrics: doc.kind,
+            lang,
+        },
+        doc,
     })
 }
 
@@ -121,24 +176,30 @@ pub fn sidecar_kind(audio: &Path) -> LyricsKind {
 /// The best kind the generic tags of a parsed file hold, read as `read_sources` reads a file with no
 /// ID3v2 tag.
 pub fn tags_kind(tagged: &TaggedFile) -> LyricsKind {
-    best_kind(&tagged.tags().iter().flat_map(generic_sources).collect::<Vec<_>>())
+    best_kind(&tags_sources(tagged))
 }
 
-/// The best kind the ID3v2 tag of a parsed MP3 holds, its SYLT frame units sized by the audio. None when
-/// the file has no ID3v2 tag.
-pub fn mpeg_kind(mpeg: &MpegFile) -> Option<LyricsKind> {
-    Some(best_kind(&tag_sources(
+/// The lyrics sources the generic tags of a parsed file hold, in file order.
+pub fn tags_sources(tagged: &TaggedFile) -> Vec<Found> {
+    tagged.tags().iter().flat_map(generic_sources).collect()
+}
+
+/// The lyrics sources the ID3v2 tag of a parsed MP3 holds, its SYLT frame units sized by the audio. None
+/// when the file has no ID3v2 tag.
+pub fn mpeg_sources(mpeg: &MpegFile) -> Option<Vec<Found>> {
+    Some(tag_sources(
         mpeg.id3v2()?,
         Some(frame_size(mpeg.properties())),
-    )))
+    ))
 }
 
-/// The best kind the ID3v2 tag of a parsed WAV or AIFF file holds. None when there is no such tag.
-pub fn id3_kind(tag: Option<&Id3v2Tag>) -> Option<LyricsKind> {
-    Some(best_kind(&tag_sources(tag?, None)))
+/// The lyrics sources the ID3v2 tag of a parsed WAV or AIFF file holds. None when there is no such tag.
+pub fn id3_tag_sources(tag: Option<&Id3v2Tag>) -> Option<Vec<Found>> {
+    Some(tag_sources(tag?, None))
 }
 
-fn best_kind(found: &[Found]) -> LyricsKind {
+/// The best kind of several sources, `LyricsKind::None` when there are none.
+pub fn best_kind(found: &[Found]) -> LyricsKind {
     found
         .iter()
         .map(|f| f.doc.kind)
@@ -189,19 +250,7 @@ fn prefer_language(found: &mut [Found], locale: &str) {
 
 // Text over the lyrics size cap is no source, not a truncated one.
 fn embedded(text: &str, lang: Option<[u8; 3]>) -> Option<Found> {
-    if text.len() > MAX_LYRICS_BYTES {
-        return None;
-    }
-    let doc = parse_str(text);
-    Some(Found {
-        info: LyricsSourceInfo {
-            kind: LyricsSourceKind::Tags,
-            name: None,
-            lyrics: doc.kind,
-            lang: lang_label(lang),
-        },
-        doc,
-    })
+    tag_source(text, lang_label(lang))
 }
 
 // Three ASCII letters other than the "no language" marker, else None.
@@ -211,7 +260,8 @@ fn lang_label(lang: Option<[u8; 3]>) -> Option<String> {
     ok.then(|| String::from_utf8_lossy(&l).to_ascii_lowercase())
 }
 
-fn read_embedded(audio: &Path) -> Vec<Found> {
+/// Every embedded lyrics source of the file at `audio`, in file order.
+pub fn read_embedded(audio: &Path) -> Vec<Found> {
     let options = ParseOptions::new().read_cover_art(false);
     let Ok(probe) = Probe::open(audio) else {
         return Vec::new();

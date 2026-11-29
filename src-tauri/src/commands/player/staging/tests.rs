@@ -9,9 +9,11 @@ use std::time::Duration;
 
 use super::*;
 use crate::audio::stream::isolate::file::{file_key, use_test_session};
+use crate::audio::stream::isolate::inspect::tests::lyrics::{lyrical_m4a, SYNCED};
 use crate::audio::stream::isolate::inspect::tests::{png, tagged_m4a, TempDir};
 use crate::audio::stream::isolate::test_faults::{InspectFault, MARKED_TITLE};
 use crate::covers::{ensure_thumb, scale_thumb, scaled_cover_key, thumb_cache_path};
+use crate::lyrics::model::LyricsKind;
 
 const WAIT: Duration = Duration::from_secs(15);
 
@@ -265,4 +267,38 @@ fn a_folder_that_never_lists_has_no_image_beside_and_the_file_still_stages() {
     assert_eq!(folders.listed, 1);
     assert_eq!(session.launches(), 1);
     drop(release);
+}
+
+#[test]
+fn an_opened_file_is_stashed_with_its_path_and_its_embedded_lyrics() {
+    let session = use_test_session(WAIT);
+    let covers = TempDir::new("staging_lyrics_covers");
+    let music = TempDir::new("staging_lyrics_music");
+    let sung = music.path.join("sung.m4a");
+    lyrical_m4a(&sung, "Sung", SYNCED, None);
+    let bare = music.path.join("bare.m4a");
+    tagged_m4a(&bare, "Bare", "B", None);
+
+    let staged = stage(&covers.path, &[&sung, &bare]);
+    let (_, track, _) = &staged[0];
+    assert_eq!(track.path.as_deref(), Some(sung.as_path()));
+    let lyrics = track.lyrics.as_ref().expect("the tags' lyrics are stashed");
+    assert_eq!(lyrics.doc.kind, LyricsKind::Synced);
+    assert!(staged[1].1.lyrics.is_none());
+    assert_eq!(
+        session.launches(),
+        1,
+        "the lyrics step shares the burst's helper"
+    );
+
+    // Read in-process the same way when no helper can be set up.
+    let session = use_test_session(WAIT);
+    session.fail_setup.store(true, Ordering::Release);
+    let staged = stage(&covers.path, &[&sung]);
+    let lyrics = staged[0]
+        .1
+        .lyrics
+        .as_ref()
+        .expect("the in-process read finds them");
+    assert_eq!(lyrics.doc.kind, LyricsKind::Synced);
 }

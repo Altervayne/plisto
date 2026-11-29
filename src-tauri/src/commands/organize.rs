@@ -1049,6 +1049,8 @@ mod tests {
                 title: "Ad Hoc Title".to_string(),
                 artist: Some("Ad Hoc Artist".to_string()),
                 cover: None,
+                path: None,
+                lyrics: None,
             },
         );
 

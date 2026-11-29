@@ -2,8 +2,9 @@
  * A track's lyrics for the Player surfaces. A track is fetched when it starts, and the next track in the
  * queue is fetched ahead, so a gapless change shows its first line on time. Fetches go through one small
  * cache shared by every surface; an entry made at the previous start or later is reused, an older one is
- * fetched again so a sidecar edited outside the app shows on a later play. Streams and opened files
- * (negative ids) have no lyrics here. A failed fetch reads as none and is not cached.
+ * fetched again so a sidecar edited outside the app shows on a later play. A file opened from outside the
+ * library (a negative id) is fetched like a library track and comes back read-only; a stream item has no
+ * lyrics here. A failed fetch reads as none and is not cached.
  *
  * A track's lyrics source can be picked from the foot menu. The pick lives here, in memory, for one track:
  * a change of track drops it. Each source of a track is cached on its own.
@@ -75,7 +76,7 @@ export const lyricsSelectors = {
 };
 
 /**
- * Fetches a library track's lyrics through the cache. `startSeq` is the engine's start count at the call;
+ * Fetches a track's lyrics through the cache. `startSeq` is the engine's start count at the call;
  * `source` picks one of the track's sources, the first when absent.
  */
 export function fetchLyrics(trackId: number, startSeq: number, source?: number): Promise<LyricsView | null> {
@@ -109,9 +110,9 @@ export function lyricsLoadOf(view: LyricsView | null): LyricsLoad {
   return { shape: doc.kind === "plain" ? "plain" : "synced", view, doc };
 }
 
-/** A library id the engine can have lyrics for: not a stream item, not an opened file. */
+/** An id the engine can have lyrics for: a library track or an opened file, not a stream item. */
 function lyricsId(trackId: number | null, isStream: boolean): number | null {
-  return trackId != null && trackId > 0 && !isStream ? trackId : null;
+  return trackId != null && !isStream ? trackId : null;
 }
 
 /** The lyrics of `trackId`, fetched on each track start, with the next queue track fetched ahead. */

@@ -23,16 +23,16 @@ use lofty::probe::Probe;
 
 // -- Lyrics Imports --
 use crate::lyrics::model::LyricsKind;
-use crate::lyrics::source::{id3_kind, mpeg_kind};
+use crate::lyrics::source::{best_kind, id3_tag_sources, mpeg_sources, tags_sources, Found};
 
 /// A parsed audio file plus the embedded pictures it carries.
 pub struct ArtFile {
     tagged: TaggedFile,
     // Set for MP4-family files only; None means read the pictures from the primary tag.
     mp4_pictures: Option<Vec<Picture>>,
-    // The lyrics kind of an MP3, WAV or AIFF file's ID3v2 tag, read before the generic conversion
+    // The lyrics sources of an MP3, WAV or AIFF file's ID3v2 tag, read before the generic conversion
     // drops its SYLT frames. None for other files and for one with no ID3v2 tag.
-    id3_lyrics: Option<LyricsKind>,
+    id3_lyrics: Option<Vec<Found>>,
 }
 
 impl ArtFile {
@@ -43,7 +43,16 @@ impl ArtFile {
 
     /// The lyrics kind of the file's ID3v2 tag, None when it has none.
     pub fn id3_lyrics(&self) -> Option<LyricsKind> {
-        self.id3_lyrics
+        self.id3_lyrics.as_deref().map(best_kind)
+    }
+
+    /// Every embedded lyrics source, in file order: the ID3v2 tag's when there is one, else the
+    /// generic tags'.
+    pub fn lyrics_sources(&self) -> Vec<Found> {
+        match &self.id3_lyrics {
+            Some(found) => found.clone(),
+            None => tags_sources(&self.tagged),
+        }
     }
 
     /// Every embedded picture, in file order.
@@ -77,7 +86,7 @@ pub fn read_with_art(path: &Path) -> Result<ArtFile, FileParseError> {
 /// `read_with_art` over any reader, with the format the probe names. The formats whose generic
 /// conversion loses something are read through their own file types first.
 pub fn read_art_from<R: Read + Seek>(probe: Probe<R>) -> Result<ArtFile, FileParseError> {
-    let plain = |tagged: TaggedFile, id3_lyrics: Option<LyricsKind>| ArtFile {
+    let plain = |tagged: TaggedFile, id3_lyrics: Option<Vec<Found>>| ArtFile {
         tagged,
         mp4_pictures: None,
         id3_lyrics,
@@ -87,18 +96,18 @@ pub fn read_art_from<R: Read + Seek>(probe: Probe<R>) -> Result<ArtFile, FilePar
     match file_type {
         Some(FileType::Mpeg) => {
             let file = MpegFile::read_from(&mut probe.into_inner(), options)?;
-            let kind = mpeg_kind(&file);
-            Ok(plain(file.into(), kind))
+            let lyrics = mpeg_sources(&file);
+            Ok(plain(file.into(), lyrics))
         }
         Some(FileType::Wav) => {
             let file = WavFile::read_from(&mut probe.into_inner(), options)?;
-            let kind = id3_kind(file.id3v2());
-            Ok(plain(file.into(), kind))
+            let lyrics = id3_tag_sources(file.id3v2());
+            Ok(plain(file.into(), lyrics))
         }
         Some(FileType::Aiff) => {
             let file = AiffFile::read_from(&mut probe.into_inner(), options)?;
-            let kind = id3_kind(file.id3v2());
-            Ok(plain(file.into(), kind))
+            let lyrics = id3_tag_sources(file.id3v2());
+            Ok(plain(file.into(), lyrics))
         }
         Some(FileType::Mp4) => {
             let file = Mp4File::read_from(&mut probe.into_inner(), options)?;

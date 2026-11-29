@@ -7,6 +7,7 @@ use std::io::{self, Cursor, Read};
 use std::sync::atomic::Ordering;
 
 mod inspect;
+mod lyrics;
 mod reader;
 
 /// A reader that counts the bytes it hands out.

@@ -29,6 +29,7 @@ use crate::audio::PcmChunk;
 mod decode;
 mod encode;
 mod inspect;
+mod lyrics;
 
 // -- Re-exports --
 pub use decode::{HelperReader, MainReader};
@@ -36,6 +37,7 @@ pub use inspect::{
     check_edges, Cover, Inspect, Inspected, InspectedCover, InspectedFile, Thumb, EDGE_MAX,
     SOURCE_EDGE_MAX, TEXT_MAX,
 };
+pub use lyrics::{InspectedLyrics, LYRICS_MAX};
 
 /// The largest payload either side may send.
 pub const WIRE_FRAME_MAX: u32 = 1 << 20;
@@ -241,6 +243,8 @@ pub enum WireError {
         width: u32,
         height: u32,
     },
+    /// A lyrics section that fails its checks. Only the encoder reports it: the reader drops the lyrics.
+    BadLyrics,
 }
 
 // The legal payload lengths of each main-to-helper kind; None for a kind this direction never has.

@@ -1,9 +1,10 @@
 /*
  * The inspecting helper's side. For each `Inspect` it runs the tag read the library scan runs, over
- * bytes main serves a read at a time, and keeps the file's own picture; a `Cover` then decodes that
- * picture, else the image main offers beside the file, scaled to each edge asked for exactly as the
- * cover cache scales it, so main only encodes the pixels it receives. The image header is read
- * first, and an image over `COVER_PIXELS_MAX` is never decoded.
+ * bytes main serves a read at a time, answers with the first lyrics source the tags hold, and keeps
+ * the file's own picture; a `Cover` then decodes that picture, else the image main offers beside the
+ * file, scaled to each edge asked for exactly as the cover cache scales it, so main only encodes the
+ * pixels it receives. The image header is read first, and an image over `COVER_PIXELS_MAX` is never
+ * decoded.
  *
  * Main's frames are read on a thread of their own: the answers to reads go to the byte sources, the
  * requests to the answering loop. When main's pipe closes the loop ends and the helper exits. A panic
@@ -12,6 +13,7 @@
 
 // -- Library Imports --
 use std::io::{BufReader, Read};
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::thread;
 
@@ -24,10 +26,12 @@ use lofty::probe::Probe;
 use crate::audio::stream::isolate::helper::{send, Outlet, EXIT_FAILED, EXIT_OK};
 use crate::audio::stream::isolate::remote_source::RemoteSource;
 use crate::audio::stream::isolate::wire::{
-    Cover, HelperFrame, Inspect, Inspected, InspectedCover, InspectedFile, MainFrame, MainReader,
-    ReadSource, Thumb, READ_MAX, SOURCE_EDGE_MAX, TEXT_MAX,
+    Cover, HelperFrame, Inspect, Inspected, InspectedCover, InspectedFile, InspectedLyrics,
+    MainFrame, MainReader, ReadSource, Thumb, READ_MAX, SOURCE_EDGE_MAX, TEXT_MAX,
 };
-use crate::covers::{read_art_from, read_image_dimensions, scale_thumb};
+use crate::covers::{read_art_from, read_image_dimensions, scale_thumb, ArtFile};
+use crate::lyrics::serialize::serialize;
+use crate::lyrics::source::embedded_order;
 use crate::scan::raw_from_art;
 
 /// The most pixels a cover may have to be decoded. A 10,000 x 10,000 RGBA PNG and a baseline JPEG
@@ -148,8 +152,28 @@ fn read_tags(
         track_peak: raw.rg_track_peak.map(clip),
         duration_secs: raw.duration_secs.filter(|d| d.is_finite() && *d >= 0.0),
         has_picture: picture.is_some(),
+        lyrics: first_lyrics(&art),
     };
     (Inspected::Read(file), picture)
+}
+
+// The first lyrics source the parsed tags hold, with no language preferred. None when there is none,
+// or its read fails in any way, panics included: the tags are answered all the same.
+fn first_lyrics(art: &ArtFile) -> Option<InspectedLyrics> {
+    panic::catch_unwind(AssertUnwindSafe(|| {
+        let found = embedded_order(art.lyrics_sources(), None)
+            .into_iter()
+            .next()?;
+        let text = String::from_utf8(serialize(&found.doc).bytes).ok()?;
+        InspectedLyrics {
+            kind: found.doc.kind,
+            lang: found.info.lang,
+            text,
+        }
+        .checked()
+    }))
+    .ok()
+    .flatten()
 }
 
 // The image beside the file, whole.

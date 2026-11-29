@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   stateAt: 0,
   effects: [] as (Effect | undefined)[],
   effectAt: 0,
+  stream: false,
 }));
 
 // State and effects persist across renders by call order; an effect reruns in place when its dependencies
@@ -44,7 +45,7 @@ vi.mock("react", async (orig) => ({
 vi.mock("./store", () => ({
   usePlayerStore: (select: (s: unknown) => unknown) =>
     select({ status: { start_seq: 3, queue_index: 0, stream: null }, queue: [] }),
-  streamSelectors: { isStream: () => false },
+  streamSelectors: { isStream: () => h.stream },
 }));
 vi.mock("../../lib/ipc", () => ({ lyricsForTrack: vi.fn() }));
 
@@ -96,5 +97,20 @@ describe("useLyrics", () => {
 
     expect(shown).toEqual([undefined, undefined, "B.lrc", "B.lrc"]);
     expect(shown).not.toContain("A.lrc");
+  });
+
+  it("fetches an opened file's lyrics, and none for a stream item", async () => {
+    vi.mocked(lyricsForTrack).mockResolvedValue({ ...viewNamed("Opened.lrc"), editable: false });
+    render(-4);
+    expect(vi.mocked(lyricsForTrack)).toHaveBeenLastCalledWith(-4);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(render(-4).view?.source?.name).toBe("Opened.lrc");
+
+    vi.mocked(lyricsForTrack).mockClear();
+    h.stream = true;
+    expect(render(-5).shape).toBe("none");
+    expect(vi.mocked(lyricsForTrack)).not.toHaveBeenCalled();
+    h.stream = false;
   });
 });

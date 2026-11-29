@@ -371,6 +371,8 @@ mod win {
                     title: "Ad Hoc".to_string(),
                     artist: Some("Artist".to_string()),
                     cover: None,
+                    path: None,
+                    lyrics: None,
                 },
             );
 

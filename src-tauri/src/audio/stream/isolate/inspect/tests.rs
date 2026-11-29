@@ -21,6 +21,7 @@ use crate::covers::scale_thumb;
 use crate::covers::test_support::{minimal_mp4, png_picture};
 
 mod limits;
+pub(crate) mod lyrics;
 mod steps;
 
 const EDGES: [u32; 2] = [128, 512];

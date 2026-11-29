@@ -243,3 +243,53 @@ fn a_shown_sidecar_is_not_repeated_as_its_own_doc() {
     assert_eq!(v.source.unwrap().kind, LyricsSourceKind::Sidecar);
     assert!(v.sidecar_doc.is_none());
 }
+
+// The view of an opened file at `audio` whose tags held `embedded`.
+fn opened_view(audio: PathBuf, embedded: Option<&str>) -> LyricsView {
+    let embedded = embedded.and_then(|text| crate::lyrics::source::tag_source(text, None));
+    view_of(&load_opened(Some((audio, embedded)), None).unwrap(), None)
+}
+
+// No document, hash or door that a save could take.
+fn assert_read_only(v: &LyricsView) {
+    assert!(!v.editable && !v.shared_stem);
+    assert!(v.sidecar_hash.is_none() && v.sidecar_doc.is_none());
+}
+
+#[test]
+fn an_opened_file_reads_its_sidecar_read_only() {
+    let dir = Dir::new("opened_sidecar");
+    fs::write(dir.0.join("song.mp3"), b"x").unwrap();
+    fs::write(dir.0.join("song.lrc"), "[00:01.00]one\n").unwrap();
+    let v = opened_view(dir.0.join("song.mp3"), Some("Only words"));
+    assert_eq!(v.doc.as_ref().unwrap().kind, LyricsKind::Synced);
+    assert_eq!(v.source.as_ref().unwrap().kind, LyricsSourceKind::Sidecar);
+    assert_eq!(v.others.len(), 1, "the tags come after the sidecar");
+    assert_read_only(&v);
+}
+
+#[test]
+fn an_opened_file_with_no_sidecar_shows_what_its_tags_held() {
+    let dir = Dir::new("opened_tags");
+    fs::write(dir.0.join("song.mp3"), b"x").unwrap();
+    let v = opened_view(dir.0.join("song.mp3"), Some("[00:02.00]two\n"));
+    assert_eq!(v.doc.as_ref().unwrap().kind, LyricsKind::Synced);
+    assert_eq!(v.source.as_ref().unwrap().kind, LyricsSourceKind::Tags);
+    assert!(v.others.is_empty());
+    assert_read_only(&v);
+}
+
+#[test]
+fn an_opened_file_with_no_lyrics_and_a_stream_item_read_as_none() {
+    let dir = Dir::new("opened_none");
+    fs::write(dir.0.join("song.mp3"), b"x").unwrap();
+    // A sidecar holding only tag lines has nothing to show.
+    fs::write(dir.0.join("song.lrc"), "[ti:Song]\n").unwrap();
+    let v = opened_view(dir.0.join("song.mp3"), None);
+    assert!(v.doc.is_none() && v.source.is_none());
+    assert_read_only(&v);
+
+    let stream = view_of(&load_opened(None, None).unwrap(), None);
+    assert!(stream.doc.is_none());
+    assert_read_only(&stream);
+}

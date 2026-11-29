@@ -420,6 +420,8 @@ pub(super) fn publish(link: &dyn StreamLink, item: &Item) {
         title,
         artist,
         cover: item.cover.clone(),
+        path: None,
+        lyrics: None,
     };
     link.stash(item.id, Some(track));
     link.now(Some(&item.snapshot()));

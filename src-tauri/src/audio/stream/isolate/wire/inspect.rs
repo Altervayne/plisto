@@ -1,10 +1,11 @@
 /*
  * The frames of an inspecting helper, two steps per file. `Inspect` asks for one file's tags and
- * `Inspected` answers it, saying whether the file carries a picture; `Cover` then asks for the cover,
- * the file's own picture or the image main offers beside it, and `Covered` answers it. A cover crosses
- * as two thumbnails of RGB8 pixels, already scaled, never as the picture's own bytes, so main decodes
- * nothing a file carries. Every size is checked before the pixels it governs are read, and `Cover`
- * refuses a pair of edges whose largest answer would not fit one frame.
+ * `Inspected` answers it, saying whether the file carries a picture, and ends with its lyrics section
+ * (`lyrics.rs`). `Cover` then asks for the cover, the file's own picture or the image main offers
+ * beside it, and `Covered` answers it. A cover crosses as two thumbnails of RGB8 pixels, already
+ * scaled, never as the picture's own bytes, so main decodes no image a file carries. Every size is
+ * checked before the pixels it governs are read, and `Cover` refuses a pair of edges whose largest
+ * answer would not fit one frame.
  */
 
 // -- Library Imports --
@@ -14,6 +15,7 @@ use std::ops::RangeInclusive;
 // -- Local Imports --
 use super::decode::{read_hint, Payload};
 use super::encode::{push_option, put_hint};
+use super::lyrics::{put_lyrics, read_lyrics, InspectedLyrics};
 use super::*;
 
 /// The longest tag text an `Inspected` carries, in bytes.
@@ -29,8 +31,11 @@ pub const SOURCE_EDGE_MAX: u32 = 65_535;
 pub(super) const INSPECT_LEN: RangeInclusive<u32> = 9..=(2 + HINT_MAX as u32 + 8);
 // Image flag and length, two edges.
 pub(super) const COVER_LEN: RangeInclusive<u32> = 9..=17;
-// Answer tag, four texts with their flags and lengths, duration flag and value, picture flag.
-pub(super) const INSPECTED_LEN: RangeInclusive<u32> = 1..=(1 + 4 * (3 + TEXT_MAX as u32) + 9 + 1);
+// Answer tag, four texts with their flags and lengths, duration flag and value, picture flag: an
+// answer's size before its lyrics section.
+pub(super) const TAGS_MAX: u32 = 1 + 4 * (3 + TEXT_MAX as u32) + 9 + 1;
+// The lyrics' share is checked against the length the section declares.
+pub(super) const INSPECTED_LEN: RangeInclusive<u32> = 1..=WIRE_FRAME_MAX;
 
 // Cover flag and source size: an answer's size before its thumbnails.
 const COVERED_HEAD: usize = 1 + 8;
@@ -54,7 +59,8 @@ pub enum Inspected {
     Read(InspectedFile),
 }
 
-/// A readable file's tags, as their raw text, and whether it carries a picture of its own.
+/// A readable file's tags, as their raw text, whether it carries a picture of its own, and the first
+/// lyrics source its tags hold.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InspectedFile {
     pub title: Option<String>,
@@ -63,6 +69,7 @@ pub struct InspectedFile {
     pub track_peak: Option<String>,
     pub duration_secs: Option<f64>,
     pub has_picture: bool,
+    pub lyrics: Option<InspectedLyrics>,
 }
 
 /// The cover of the file last inspected: its own picture, else the image main serves as
@@ -180,7 +187,7 @@ pub(super) fn put_inspected(out: &mut Vec<u8>, inspected: &Inspected) -> Result<
     let duration = file.duration_secs.map(check_duration).transpose()?;
     push_option(out, duration.map(f64::to_le_bytes));
     out.push(u8::from(file.has_picture));
-    Ok(())
+    put_lyrics(out, &file.lyrics)
 }
 
 pub(super) fn read_inspected<R: Read>(p: &mut Payload<'_, R>) -> Result<Inspected, WireError> {
@@ -201,6 +208,7 @@ pub(super) fn read_inspected<R: Read>(p: &mut Payload<'_, R>) -> Result<Inspecte
         track_peak,
         duration_secs,
         has_picture: p.flag("picture")?,
+        lyrics: read_lyrics(p)?,
     }))
 }
 

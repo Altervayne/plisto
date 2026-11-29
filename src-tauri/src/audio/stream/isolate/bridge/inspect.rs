@@ -11,7 +11,8 @@
  * main's own read takes is main's, not the helper's, but it counts against the wall limit: a read
  * stuck on slow storage ends the step, and the byte server is left with it. A helper that sits with
  * no read outstanding and the CPU of an idle one for the step's quiet time is taken for hung. The
- * memory cap is an opened file's. A cover is checked against the edges asked for on top of the codec's own checks.
+ * memory cap is an opened file's. A cover is checked against the edges asked for on top of the
+ * codec's own checks.
  */
 
 // -- Library Imports --

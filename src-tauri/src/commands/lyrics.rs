@@ -1,21 +1,26 @@
 /*
- * The IPC commands that read a library track's lyrics. File reads run on a blocking thread, and the
- * index is locked only to read the track's row and the app language. Anything that is not a readable
- * library file (a negative id, a missing track, an offline folder, a vanished file) reads as no lyrics,
- * not an error; only an unknown encoding label is rejected.
+ * The IPC commands that read a track's lyrics. File reads run on a blocking thread, and the index is
+ * locked only to read the track's row and the app language. A file opened from outside the library
+ * (a negative id) shows its sidecar and the lyrics its tags held when it opened, read-only and never
+ * cached. Anything else that is not a readable library file (a stream item, a missing track, an
+ * offline folder, a vanished file) reads as no lyrics, not an error; only an unknown encoding label is
+ * rejected.
  */
 
 // -- Library Imports --
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use rusqlite::{params, Connection, OptionalExtension};
 use tauri::{AppHandle, Manager};
 
 // -- Local Imports --
+use crate::adhoc::is_ad_hoc;
+use crate::audio::stream::isolate::file::FILE_OPEN_MS;
 use crate::dto::{LyricsSourceInfo, LyricsSourceKind, LyricsView};
 use crate::lyrics::cache::{Key, LyricsCache};
-use crate::lyrics::source::{read_sources, shares_stem, Sources};
+use crate::lyrics::source::{read_opened, read_sources, shares_stem, Found, Sources};
 use crate::paths::relative_under;
 use crate::plugins::api::app::{resolve_locale, SETTING_LOCALE};
 use crate::scan::root_reachable;
@@ -30,7 +35,7 @@ struct Located {
 }
 
 /// What a read found. `editable` is true for any library track, present or not: a save refuses on
-/// its own terms.
+/// its own terms. It is false for an opened file.
 struct Loaded {
     sources: Arc<Sources>,
     shared_stem: bool,
@@ -73,6 +78,15 @@ async fn load_blocking(
 ) -> Result<Loaded, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
+        if is_ad_hoc(track_id) {
+            let opened = state
+                .ad_hoc
+                .lock()
+                .map_err(|_| "player is unavailable".to_string())?
+                .get(&track_id)
+                .and_then(|track| Some((track.path.clone()?, track.lyrics.clone())));
+            return load_opened(opened, encoding.as_deref());
+        }
         let located = {
             let conn = state
                 .db
@@ -159,6 +173,29 @@ fn load(
         sources,
         shared_stem: shares_stem(audio),
         editable: true,
+    })
+}
+
+// A file opened from outside the library, from its stash entry: its path and the lyrics its tags held.
+// A stream item or a dropped entry has no file and reads as no lyrics.
+fn load_opened(
+    opened: Option<(PathBuf, Option<Found>)>,
+    forced: Option<&str>,
+) -> Result<Loaded, String> {
+    let sources = match opened {
+        Some((audio, embedded)) => read_opened(
+            &audio,
+            embedded,
+            forced,
+            Duration::from_millis(FILE_OPEN_MS),
+        )
+        .map_err(|e| e.to_string())?,
+        None => Sources::default(),
+    };
+    Ok(Loaded {
+        sources: Arc::new(sources),
+        shared_stem: false,
+        editable: false,
     })
 }
 
