@@ -751,6 +751,32 @@ export const fr: Dict = {
     trimming: "Rognage en cours",
     trimFailed: "Le rognage n'a pas abouti. Votre fichier source n'a pas été touché.",
     trimAgain: "Rogner un autre",
+    picker: {
+      writeRunning: "Une écriture est en cours. Ouvrez un autre fichier quand elle sera terminée.",
+    },
+    switch: {
+      trimTitle: "Abandonner votre rognage ?",
+      discardAndOpen: "Abandonner et ouvrir",
+      editCuts: {
+        one: "Vous avez placé {{n}} découpe à la main dans {title}.",
+        other: "Vous avez placé {{n}} découpes à la main dans {title}.",
+      },
+      editCutsTouched: "Vous avez modifié les découpes de {title}.",
+      editBars: "Vous avez déplacé les barres de rognage dans {title}.",
+      editTrimSettings: "Vous avez modifié les réglages du rognage de {title}.",
+      dropForOther: {
+        one: "Elle sera perdue si vous ouvrez {next}.",
+        other: "Ces modifications seront perdues si vous ouvrez {next}.",
+      },
+      dropForTrim: {
+        one: "Elle sera perdue si vous l'ouvrez pour en rogner le silence.",
+        other: "Elles seront perdues si vous l'ouvrez pour en rogner le silence.",
+      },
+      dropForSplit: "Ces modifications seront perdues si vous l'ouvrez pour le découper en pistes.",
+      fileUnchanged: "Le fichier lui-même n'est pas modifié.",
+      runningSplit: "Un découpage est en cours",
+      runningTrim: "Un rognage est en cours",
+    },
   },
 
   files: {
@@ -875,6 +901,8 @@ export const fr: Dict = {
     },
     locateNoMatch:
       "{folder} ne ressemble pas à {name}. Choisissez le répertoire qui contient les mêmes sous-répertoires et fichiers qu'avant.",
+    locateNearby: "{folder} ne ressemble pas à {name}, mais {suggestion} oui. Vouliez-vous dire {suggestion} ?",
+    locateNearbyUse: "Vérifier {suggestion}",
     locateSame: "{name} pointe déjà ici. Rebranchez le disque, ou choisissez son nouvel emplacement.",
     locateOverlap: "{folder} chevauche {other}, déjà dans votre audiothèque.",
     locateUnreadable:

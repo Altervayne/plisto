@@ -41,7 +41,6 @@ vi.mock("../../state/shell/store", () => ({
   useLyricsTarget: () => null,
   useOpenTool: () => null,
   usePluginPageRequest: () => null,
-  useSetOpenTool: () => () => {},
   useSetFavouritesOpen: () => () => {},
   useSetPluginRoute: () => () => {},
   useSettingsRequest: () => 0,

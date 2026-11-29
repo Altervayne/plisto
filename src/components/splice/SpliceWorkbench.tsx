@@ -1,9 +1,8 @@
 // -- Framework Imports --
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 // -- Component Imports --
 import { CenteredStage } from "../common/CenteredStage";
-import { ConfirmDialog } from "../common/ConfirmDialog/ConfirmDialog";
 import { QuietButton } from "../common/QuietButton";
 import { ProgressLine } from "../scan/ProgressLine";
 import { StaffSpinner } from "../scan/StaffSpinner";
@@ -16,6 +15,7 @@ import { TrimUnavailable } from "./TrimReplaceStage";
 import { useAppStore, useOfflineRoots, useRoots, useTrack } from "../../state/store";
 import { appLibraryHold as libraryHold } from "../../state/player/appLibraryHold";
 import { showFileWriteBusy } from "../../state/fileWrites/store";
+import { closeEditor, editorGuard } from "../../state/trackEditor/editorGuard";
 
 // -- IPC Imports --
 import { createAnalyzeChannel, getTracksByIds, spliceAnalyze } from "../../lib/ipc";
@@ -27,6 +27,8 @@ import { analysisStale, reachBlock } from "../../lib/trimReplace";
 import type { AnalyzeProgress, WaveformAnalysis } from "../../types";
 import type { ReplaceExpect } from "../../lib/trimReplace";
 import type { TrimSource } from "./useTrimReplaceFlow";
+import type { ToolSession } from "../../state/shell/store";
+import type { EditorEdit, EditorRun } from "../../state/trackEditor/editorGuard";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -58,20 +60,13 @@ function bucketCount(durationSecs: number | null): number {
  * splitter's cut surface or the cropper's stub. On mount it analyzes the source into a waveform that
  * drives the body; the session outlives navigating off the destination, so analysis runs once per file,
  * and again after a finished trim or undo, or on Reread. The library pause keys on `active`, the
- * destination's visibility, not the mount. While a write runs, Back says so instead of closing.
+ * destination's visibility, not the mount. Every close goes through the editor guard, which the body
+ * tells about its unsaved edit and its running write.
  */
-export function SpliceWorkbench({
-  verb,
-  trackId,
-  active,
-  onClose,
-}: {
-  verb: "split" | "trim";
-  trackId: number;
-  active: boolean;
-  onClose: () => void;
-}) {
+export function SpliceWorkbench({ session, active }: { session: ToolSession; active: boolean }) {
   const t = useT();
+  const { verb, seq } = session;
+  const trackId = session.source.kind === "track" ? session.source.trackId : -1;
   const track = useTrack(trackId);
   const roots = useRoots();
   const offlineRootIds = useOfflineRoots();
@@ -79,8 +74,6 @@ export function SpliceWorkbench({
   const [phase, setPhase] = useState<Phase>("opening");
   const [analysis, setAnalysis] = useState<WaveformAnalysis | null>(null);
   const [progress, setProgress] = useState<AnalyzeProgress | null>(null);
-  const [confirmingClose, setConfirmingClose] = useState(false);
-  const [holdingClose, setHoldingClose] = useState(false);
   // Bumped to reread the file; `reading` covers the reread.
   const [analysisRun, setAnalysisRun] = useState(0);
   const [reading, setReading] = useState(false);
@@ -90,24 +83,24 @@ export function SpliceWorkbench({
   const [lagging, setLagging] = useState<ReplaceExpect | null>(null);
   const [rereadFailed, setRereadFailed] = useState(false);
 
-  // Back holds a write in flight, but the shell can still end the session (another file opened in the
-  // editor). The write goes on; the app-wide busy pill says so.
+  // The guard blocks a switch while a write runs; should the session end anyway, the write goes on and
+  // the app-wide busy pill says so. The release clears only this session's edit and running state.
   useEffect(
     () => () => {
+      editorGuard.release(seq);
       if (libraryHold.busy()) showFileWriteBusy();
     },
-    [],
+    [seq],
   );
 
-  // The body writes here whenever it holds an unsaved hand edit. Back then guards the close over it,
-  // while an untouched auto-seeded state - the splitter's seeded cuts or the cropper's detected trim -
-  // closes straight away.
-  const dirtyRef = useRef(false);
-  const requestClose = useCallback(() => {
-    if (libraryHold.busy()) setHoldingClose(true);
-    else if (dirtyRef.current) setConfirmingClose(true);
-    else onClose();
-  }, [onClose]);
+  // The body reports an unsaved hand edit and a running write, stamped with this session.
+  const onEdit = useCallback((edit: EditorEdit | null) => editorGuard.publishEdit(seq, edit), [seq]);
+  const onRunning = useCallback((run: EditorRun | null) => editorGuard.publishRunning(seq, run), [seq]);
+
+  // A failed first read lets the same file and verb open again as a fresh session.
+  useEffect(() => {
+    if (phase === "open-error") editorGuard.publishFailed(seq);
+  }, [phase, seq]);
 
   // The analysis, once per mounted session and again on each reread. The source outlives navigating
   // off the destination, so this never re-runs while the editor is merely hidden. Only the first read
@@ -122,7 +115,7 @@ export function SpliceWorkbench({
     // would re-run the analysis.
     const stored = useAppStore.getState().tracks.find((r) => r.id === trackId);
     if (first && !stored) {
-      onClose();
+      closeEditor();
       return;
     }
 
@@ -165,7 +158,7 @@ export function SpliceWorkbench({
     return () => {
       cancelled = true;
     };
-  }, [trackId, onClose, analysisRun]);
+  }, [trackId, analysisRun]);
 
   // The library pause, keyed on the destination's visibility rather than the mount. A preview clears
   // the sink, so reopening the source is what brings the library back; a resume alone would play silence.
@@ -215,7 +208,7 @@ export function SpliceWorkbench({
             <h1 className={styles.title}>{t((d) => d.splice.reading)}</h1>
             <ProgressLine value={value} />
             <div className={styles.foot}>
-              <QuietButton onClick={onClose}>{t((d) => d.splice.cancel)}</QuietButton>
+              <QuietButton onClick={closeEditor}>{t((d) => d.splice.cancel)}</QuietButton>
             </div>
           </div>
         </CenteredStage>
@@ -228,8 +221,8 @@ export function SpliceWorkbench({
   if (phase === "open-error" && track && reach) {
     return (
       <div className={styles.view}>
-        <WorkbenchHeader verb={verb} filename={track.filename} ext={track.ext} onBack={onClose} />
-        <TrimUnavailable block={reach} onBack={onClose} />
+        <WorkbenchHeader verb={verb} filename={track.filename} ext={track.ext} onBack={closeEditor} />
+        <TrimUnavailable block={reach} onBack={closeEditor} />
       </div>
     );
   }
@@ -240,7 +233,7 @@ export function SpliceWorkbench({
         <CenteredStage>
           <div className={styles.centered}>
             <p className={styles.error}>{t((d) => d.splice.openError)}</p>
-            <QuietButton onClick={onClose}>{t((d) => d.splice.close)}</QuietButton>
+            <QuietButton onClick={closeEditor}>{t((d) => d.splice.close)}</QuietButton>
           </div>
         </CenteredStage>
       </div>
@@ -249,7 +242,7 @@ export function SpliceWorkbench({
 
   return (
     <div className={styles.view}>
-      <WorkbenchHeader verb={verb} filename={track.filename} ext={track.ext} onBack={requestClose} />
+      <WorkbenchHeader verb={verb} filename={track.filename} ext={track.ext} onBack={closeEditor} />
       {rereadFailed && !reading ? (
         <p className={styles.rereadError} role="alert">
           {t((d) => d.fileWrites.trim.rereadFailed)}{" "}
@@ -263,8 +256,9 @@ export function SpliceWorkbench({
           analysis={analysis}
           path={track.source_path}
           ext={track.ext}
-          dirtyRef={dirtyRef}
-          onRequestClose={requestClose}
+          onEdit={onEdit}
+          onRunning={onRunning}
+          onRequestClose={closeEditor}
         />
       ) : (
         <TrimBody
@@ -273,30 +267,12 @@ export function SpliceWorkbench({
           name={track.filename}
           ext={track.ext}
           trackId={trackId}
-          dirtyRef={dirtyRef}
           source={source}
-          onRequestClose={requestClose}
+          onEdit={onEdit}
+          onRunning={onRunning}
+          onRequestClose={closeEditor}
         />
       )}
-      <ConfirmDialog
-        open={confirmingClose}
-        prompt={t((d) => d.splice.discardConfirm)}
-        confirmLabel={t((d) => d.splice.discard)}
-        cancelLabel={t((d) => d.splice.keepEditing)}
-        onConfirm={onClose}
-        onClose={() => setConfirmingClose(false)}
-        destructive
-      />
-      <ConfirmDialog
-        open={holdingClose}
-        title={t((d) => d.fileWrites.trim.runningTitle)}
-        prompt={t((d) => d.fileWrites.busy)}
-        confirmLabel={t((d) => d.common.dismiss)}
-        cancelLabel={t((d) => d.common.dismiss)}
-        onConfirm={() => {}}
-        onClose={() => setHoldingClose(false)}
-        hideCancel
-      />
     </div>
   );
 }

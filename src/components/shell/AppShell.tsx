@@ -27,6 +27,7 @@ import { ExportView } from "../export/ExportView";
 import { LyricsWorkspace } from "../lyrics/LyricsWorkspace";
 import { SettingsView } from "../settings/SettingsView";
 import { SpliceWorkbench } from "../splice/SpliceWorkbench";
+import { EditorSwitchHost } from "../splice/EditorSwitchHost";
 import { StaffSpinner } from "../scan/StaffSpinner";
 import { EmptyState } from "../common/EmptyState";
 import { QuietButton } from "../common/QuietButton";
@@ -178,7 +179,6 @@ export function AppShell({
     openPlaylistId,
     setOpenPlaylistId,
     openTool,
-    closeTool,
   } = useShellNavigation({ standalone, sidebarExpanded, noLibrary });
   const segment = useCollectionSegment();
   const fullAlbumId = useCollectionFullAlbumId();
@@ -444,19 +444,10 @@ export function AppShell({
         {/* The Track Editor's workbench. It stays mounted while a session holds, so navigating off and
             back keeps the in-progress edit whole. Off the destination it is hidden, not torn down;
             `active` follows that visibility so the library pauses on entry and restores on leave. Keyed
-            on the session so a different file is a fresh mount. */}
+            on the session's open count so every applied open is a fresh mount. */}
         {openTool != null ? (
-          <div
-            key={`${openTool.verb}:${openTool.trackId}`}
-            className={styles.toolLayer}
-            hidden={mode !== "editor"}
-          >
-            <SpliceWorkbench
-              verb={openTool.verb}
-              trackId={openTool.trackId}
-              active={mode === "editor"}
-              onClose={closeTool}
-            />
+          <div key={openTool.seq} className={styles.toolLayer} hidden={mode !== "editor"}>
+            <SpliceWorkbench session={openTool} active={mode === "editor"} />
           </div>
         ) : null}
 
@@ -497,6 +488,7 @@ export function AppShell({
         />
         <ScanIssuesHost />
         <FileWritesHost />
+        <EditorSwitchHost />
         <PluginConfirmHost />
 
         {/* The offer to start without plugins, shown while the runtime is held after an unclean exit. */}

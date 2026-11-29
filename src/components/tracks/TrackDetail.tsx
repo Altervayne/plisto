@@ -17,7 +17,8 @@ import { RatingField } from "../rating/RatingField";
 
 // -- State Imports --
 import { useEditTrack, useTrack } from "../../state/store";
-import { openLyrics, useSetOpenTool } from "../../state/shell/store";
+import { openLyrics } from "../../state/shell/store";
+import { openInEditor } from "../../state/trackEditor/editorGuard";
 
 // -- Utils Imports --
 import { canSplice } from "../../lib/splice";
@@ -147,7 +148,6 @@ export function TrackDetail({
 }) {
   const live = useTrack(track.id) ?? track;
   const editTrack = useEditTrack();
-  const setOpenTool = useSetOpenTool();
   const t = useT();
 
   useEffect(() => {
@@ -213,14 +213,14 @@ export function TrackDetail({
   const spliceButtons = (
     <div className={styles.spliceGroup}>
       <QuietButton
-        onClick={() => setOpenTool({ verb: "split", trackId: live.id })}
+        onClick={() => openInEditor("split", { kind: "track", trackId: live.id })}
         disabled={!spliceable}
       >
         <Scissors size={15} strokeWidth={1.8} />
         <span>{t((d) => d.splice.split)}</span>
       </QuietButton>
       <QuietButton
-        onClick={() => setOpenTool({ verb: "trim", trackId: live.id })}
+        onClick={() => openInEditor("trim", { kind: "track", trackId: live.id })}
         disabled={!spliceable}
       >
         <Crop size={15} strokeWidth={1.8} />

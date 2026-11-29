@@ -1,8 +1,7 @@
 /*
- * The shell UI store: the one open tool session. A track row deep in any library view opens the
- * splice workbench by setting it here, so no callback threads up through the grid, the peek, and the
- * album pane to reach the shell. The workbench overlays the main region while a session holds;
- * clearing it closes the workbench.
+ * The shell UI store: the one open tool session. The editor guard is its only writer, so a track row
+ * deep in any library view opens the splice workbench without a callback threading up to the shell.
+ * The workbench overlays the main region while a session holds; clearing it closes the workbench.
  */
 
 // -- Library Imports --
@@ -35,10 +34,18 @@ export interface LyricsTarget {
   seq: number;
 }
 
-/** The open tool session: which verb the workbench runs, over which track. */
+/** The file an editor session works on: a library track, or a file outside the library. */
+export type EditorSource = { kind: "track"; trackId: number } | { kind: "file"; path: string };
+
+/**
+ * The open tool session: which verb the workbench runs, over which source. `seq` grows with every
+ * applied open, so reopening the same file is a fresh mount; `focusLane` asks the body to focus its lane.
+ */
 export interface ToolSession {
   verb: "split" | "trim";
-  trackId: number;
+  source: EditorSource;
+  seq: number;
+  focusLane: boolean;
 }
 
 /** Which lens the History destination opens on: the deduped recently-played list, the most-played
@@ -48,7 +55,6 @@ export type HistoryLens = "recent" | "most" | "timeline";
 
 interface ShellStore {
   openTool: ToolSession | null;
-  setOpenTool: (tool: ToolSession | null) => void;
   // The lens the History destination lands on. A Home See-all sets it before navigating, so the two
   // previews route to their matching lens; the destination seeds its own local lens from it.
   historyLens: HistoryLens;
@@ -123,7 +129,6 @@ export interface PluginPageRequest {
 
 const useShellStore = create<ShellStore>((set, get) => ({
   openTool: null,
-  setOpenTool: (openTool) => set({ openTool }),
   historyLens: "recent",
   setHistoryLens: (historyLens) => set({ historyLens }),
   favouritesOpen: false,
@@ -216,6 +221,11 @@ export function openPluginFamily(id: string): void {
   useShellStore.getState().openPluginFamily(id);
 }
 
+/** Sets the open tool session. The editor guard alone calls this; every door goes through the guard. */
+export function applyOpenTool(session: ToolSession | null): void {
+  useShellStore.setState({ openTool: session });
+}
+
 /** Opens Settings, optionally on a target, from outside React. */
 export function openSettings(opts?: OpenSettingsOptions): void {
   useShellStore.getState().openSettings(opts);
@@ -244,8 +254,6 @@ export function requestPluginPage(id: string, route: string | null): void {
 // -- Selectors (narrow: one value or one stable setter each) --
 
 export const useOpenTool = (): ToolSession | null => useShellStore((s) => s.openTool);
-export const useSetOpenTool = (): ((tool: ToolSession | null) => void) =>
-  useShellStore((s) => s.setOpenTool);
 
 export const useHistoryLens = (): HistoryLens => useShellStore((s) => s.historyLens);
 export const useSetHistoryLens = (): ((lens: HistoryLens) => void) =>

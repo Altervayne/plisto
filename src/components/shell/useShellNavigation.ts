@@ -23,7 +23,6 @@ import {
   useOpenTool,
   usePluginPageRequest,
   useSetFavouritesOpen,
-  useSetOpenTool,
   useSetPluginRoute,
   useSettingsRequest,
 } from "../../state/shell/store";
@@ -61,7 +60,6 @@ export interface ShellNavigation {
   openPlaylistId: number | null;
   setOpenPlaylistId: Dispatch<SetStateAction<number | null>>;
   openTool: ToolSession | null;
-  closeTool: () => void;
 }
 
 export function useShellNavigation({
@@ -118,8 +116,6 @@ export function useShellNavigation({
   // persists across nav: the workbench stays mounted while a session holds, hidden off the destination.
   // Closing the session clears it and leaves the empty state showing on the destination.
   const openTool = useOpenTool();
-  const setOpenTool = useSetOpenTool();
-  const closeTool = useCallback(() => setOpenTool(null), [setOpenTool]);
 
   // The one way into any destination. A Collection target sets its segment (and any pane) in the store,
   // which remembers it, then lands on the destination.
@@ -255,6 +251,5 @@ export function useShellNavigation({
     openPlaylistId,
     setOpenPlaylistId,
     openTool,
-    closeTool,
   };
 }

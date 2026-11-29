@@ -749,6 +749,29 @@ export const en = {
     trimming: "Trimming",
     trimFailed: "The trim didn't finish. Your source file is untouched.",
     trimAgain: "Trim another",
+    picker: {
+      writeRunning: "A write is running. Open another file when it finishes.",
+    },
+    switch: {
+      trimTitle: "Discard your trim?",
+      discardAndOpen: "Discard and open",
+      editCuts: {
+        one: "You placed {{n}} cut by hand in {title}.",
+        other: "You placed {{n}} cuts by hand in {title}.",
+      },
+      editCutsTouched: "You edited the cuts in {title}.",
+      editBars: "You moved the trim bars in {title}.",
+      editTrimSettings: "You changed the trim settings in {title}.",
+      dropForOther: { one: "Opening {next} drops it.", other: "Opening {next} drops them." },
+      dropForTrim: {
+        one: "Opening it to trim silence drops it.",
+        other: "Opening it to trim silence drops them.",
+      },
+      dropForSplit: "Opening it to split into tracks drops them.",
+      fileUnchanged: "The file itself is not changed.",
+      runningSplit: "A split is running",
+      runningTrim: "A trim is running",
+    },
   },
 
   files: {
@@ -870,6 +893,8 @@ export const en = {
     },
     locateNoMatch:
       "{folder} does not look like {name}. Pick the folder that holds the same folders and files as before.",
+    locateNearby: "{folder} does not look like {name}, but {suggestion} does. Did you mean {suggestion}?",
+    locateNearbyUse: "Check {suggestion}",
     locateSame: "{name} already points here. Reconnect the drive, or choose where it lives now.",
     locateOverlap: "{folder} overlaps {other}, already in your library.",
     locateUnreadable: "Can't read {folder} right now. Check the drive is connected and try again.",

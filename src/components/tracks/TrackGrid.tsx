@@ -63,7 +63,7 @@ import {
 } from "../../state/playlists/store";
 import { usePlayerActions, usePlayerEnabled } from "../../state/player/store";
 import { announceAfterBlock } from "../../state/player/queueToast";
-import { useSetOpenTool } from "../../state/shell/store";
+import { openInEditor } from "../../state/trackEditor/editorGuard";
 import { useViewKeys } from "../../state/shell/viewKeys";
 import { openStampSheet } from "../../state/fileWrites/store";
 import { useStampFiles } from "../../state/preferences/store";
@@ -347,7 +347,6 @@ export function TrackGrid({
   const createPlaylist = useCreatePlaylist();
   const albumsGate = useWriteGate("albums");
   const playlistsGate = useWriteGate("playlists");
-  const setOpenTool = useSetOpenTool();
   const stampFiles = useStampFiles();
   // A flat list is not a container, so playing from it plays just that track; the source tag still
   // names where it came from.
@@ -425,14 +424,14 @@ export function TrackGrid({
       {
         icon: <Scissors size={16} strokeWidth={1.8} />,
         label: t((d) => d.splice.split),
-        onSelect: () => setOpenTool({ verb: "split", trackId: track.id }),
+        onSelect: () => openInEditor("split", { kind: "track", trackId: track.id }),
         disabled: !spliceable,
         tooltip: spliceTip,
       },
       {
         icon: <Crop size={16} strokeWidth={1.8} />,
         label: t((d) => d.splice.trim),
-        onSelect: () => setOpenTool({ verb: "trim", trackId: track.id }),
+        onSelect: () => openInEditor("trim", { kind: "track", trackId: track.id }),
         disabled: !spliceable,
         tooltip: spliceTip,
       },

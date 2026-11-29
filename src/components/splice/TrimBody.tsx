@@ -1,6 +1,5 @@
 // -- Framework Imports --
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { MutableRefObject } from "react";
 
 // -- Component Imports --
 import { WaveformLane } from "./WaveformLane";
@@ -42,6 +41,7 @@ import { formatDuration } from "../../lib/format";
 // -- Type Imports --
 import type { WaveformAnalysis } from "../../types";
 import type { WaveformLaneHandle, ZoomState } from "./WaveformLane";
+import type { EditorEdit, EditorRun } from "../../state/trackEditor/editorGuard";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -83,8 +83,9 @@ export function TrimBody({
   name,
   ext,
   trackId,
-  dirtyRef,
   source,
+  onEdit,
+  onRunning,
   onRequestClose,
 }: {
   analysis: WaveformAnalysis;
@@ -92,8 +93,9 @@ export function TrimBody({
   name: string;
   ext: string;
   trackId: number;
-  dirtyRef?: MutableRefObject<boolean>;
   source: TrimSource;
+  onEdit: (edit: EditorEdit | null) => void;
+  onRunning: (run: EditorRun | null) => void;
   onRequestClose: () => void;
 }) {
   const t = useT();
@@ -200,12 +202,20 @@ export function TrimBody({
   // The trim surface shows while neither save is past its confirm.
   const editing = newFile.phase === "editing" && (flow.kind === "idle" || flow.kind === "confirming");
 
-  // Publish the close-guard signal: an unsaved edit on the trim surface arms it, and so does one kept
-  // behind a failed replace, which Back would otherwise drop.
+  // Report to the editor guard: an unsaved edit on the trim surface arms it, and so does one kept behind
+  // a failed replace, which a close would otherwise drop. A new-file run, a replace or its undo blocks
+  // any switch until it ends.
   const guarded = editing || flow.kind === "failed";
+  const armed = guarded && touched;
   useEffect(() => {
-    if (dirtyRef) dirtyRef.current = guarded && touched;
-  }, [dirtyRef, guarded, touched]);
+    onEdit(armed ? { kind: "trim", barsMoved: handMoved } : null);
+  }, [onEdit, armed, handMoved]);
+  let running: EditorRun | null = null;
+  if (newFile.phase === "running") running = "trim";
+  else if (flow.kind === "running" || (flow.kind === "done" && flow.undo === "running")) running = "replace";
+  useEffect(() => {
+    onRunning(running);
+  }, [onRunning, running]);
 
   const onMoveIn = useCallback(
     (frame: number) => {

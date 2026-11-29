@@ -1,6 +1,6 @@
 // -- Framework Imports --
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CSSProperties, MutableRefObject } from "react";
+import type { CSSProperties } from "react";
 
 // -- Icon Imports --
 import { FileMusic, MapPin, MousePointer2, ScanLine, Scissors } from "lucide-react";
@@ -59,6 +59,7 @@ import type {
   WaveformAnalysis,
 } from "../../types";
 import type { WaveformLaneHandle, ZoomState } from "./WaveformLane";
+import type { EditorEdit, EditorRun } from "../../state/trackEditor/editorGuard";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -98,13 +99,15 @@ export function SplitBody({
   analysis,
   path,
   ext,
-  dirtyRef,
+  onEdit,
+  onRunning,
   onRequestClose,
 }: {
   analysis: WaveformAnalysis;
   path: string;
   ext: string;
-  dirtyRef?: MutableRefObject<boolean>;
+  onEdit: (edit: EditorEdit | null) => void;
+  onRunning: (run: EditorRun | null) => void;
   onRequestClose: () => void;
 }) {
   const t = useT();
@@ -195,10 +198,16 @@ export function SplitBody({
     };
   }, [storedDestination]);
 
-  // Publish the close-guard signal: only an unsaved hand edit on the editing surface arms it.
+  // Report to the editor guard: only an unsaved hand edit on the editing surface arms it, and a run
+  // blocks any switch until it ends.
+  const armed = subPhase === "editing" && touched;
+  const handCuts = model.markers.filter((m) => m.origin === "manual").length;
   useEffect(() => {
-    if (dirtyRef) dirtyRef.current = subPhase === "editing" && touched;
-  }, [dirtyRef, subPhase, touched]);
+    onEdit(armed ? { kind: "cuts", handCuts } : null);
+  }, [onEdit, armed, handCuts]);
+  useEffect(() => {
+    onRunning(subPhase === "running" ? "split" : null);
+  }, [onRunning, subPhase]);
 
   const markTouched = useCallback(() => setTouched(true), []);
 
