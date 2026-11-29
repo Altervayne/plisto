@@ -1066,15 +1066,18 @@ export interface RatingPrior {
 
 /**
  * One track's rating as a single surface shows it: resolved whole stars (0 for unrated), whether they come
- * from the file, the heart, and whether the track can be rated. Mirrors TrackRating in dto.rs.
+ * from the file, the heart, and why the track cannot be rated (null when it can). Mirrors TrackRating in dto.rs.
  */
 export interface TrackRating {
   track_id: number;
   stars: number;
   from_file: boolean;
   favourite: boolean;
-  ratable: boolean;
+  unratable: Unratable | null;
 }
+
+/** Why a track cannot be rated: its file is flagged gone, or it has no library row. Mirrors Unratable in dto.rs. */
+export type Unratable = "missing" | "not_in_library";
 
 /** One track's stored visualizer default. Mirrors TrackVisualizer in dto.rs. */
 export interface TrackVisualizer {

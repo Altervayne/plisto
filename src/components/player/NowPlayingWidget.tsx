@@ -147,9 +147,9 @@ function WidgetBody({ trackId }: { trackId: number }) {
   // A library track's heart stays neutral and inert until its first read lands.
   const pending = inLibrary && read == null;
   const reasonText = useReasonText();
-  const heartReason = reasonText(
-    ratableReason(trackId, stream, inLibrary ? { id: trackId, missing_at: read && !read.ratable ? 1 : null } : null),
-  );
+  // A read with no library row counts as outside the library, matching the main window.
+  const readTrack = read && read.unratable !== "not_in_library" ? { id: trackId, missing_at: read.unratable ? 1 : null } : null;
+  const heartReason = reasonText(ratableReason(trackId, stream, inLibrary ? readTrack : null));
 
   const lines = stream ? streamLines(stream) : null;
   const wait = stream ? waitingPhase(stream.state) : null;

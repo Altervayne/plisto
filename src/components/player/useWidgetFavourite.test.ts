@@ -20,7 +20,7 @@ const rating = (favourite: boolean): TrackRating => ({
   stars: 0,
   from_file: false,
   favourite,
-  ratable: true,
+  unratable: null,
 });
 
 // Fake sources: a mutable stored value, the event handler and the focus handler the test fires.

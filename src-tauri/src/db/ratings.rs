@@ -12,7 +12,7 @@ use std::collections::HashSet;
 use rusqlite::{params, Connection, OptionalExtension};
 
 // -- Type Imports --
-use crate::dto::{RatingField, RatingPrior, RatingRow, TrackRating};
+use crate::dto::{RatingField, RatingPrior, RatingRow, TrackRating, Unratable};
 
 /// The highest star count.
 const MAX_STARS: u8 = 5;
@@ -137,7 +137,7 @@ pub fn restore_ratings(
 }
 
 /// One track's rating as a single surface shows it. An opened file or a track no longer indexed reads
-/// as unrated and not ratable; a gone track shows its rating but is not ratable.
+/// as unrated and not in the library; a gone track shows its rating but is not ratable.
 pub fn track_rating(conn: &Connection, track_id: i64) -> rusqlite::Result<TrackRating> {
     let found = if track_id > 0 {
         conn.query_row(
@@ -158,14 +158,24 @@ pub fn track_rating(conn: &Connection, track_id: i64) -> rusqlite::Result<TrackR
     } else {
         None
     };
-    let (ratable, raw, user, favourite) = found.unwrap_or((false, None, None, None));
+    let (unratable, raw, user, favourite) = match found {
+        Some((present, raw, user, favourite)) => {
+            let reason = if present {
+                None
+            } else {
+                Some(Unratable::Missing)
+            };
+            (reason, raw, user, favourite)
+        }
+        None => (Some(Unratable::NotInLibrary), None, None, None),
+    };
     let stars = resolved_stars(user, raw);
     Ok(TrackRating {
         track_id,
         stars: stars.unwrap_or(0),
         from_file: user.is_none() && stars.is_some(),
         favourite: favourite.unwrap_or(false),
-        ratable,
+        unratable,
     })
 }
 
@@ -514,11 +524,41 @@ mod tests {
         .unwrap();
 
         let read = |id| track_rating(&conn, id).unwrap();
-        let shape = |r: TrackRating| (r.stars, r.from_file, r.favourite, r.ratable);
-        assert_eq!(shape(read(from_file)), (4, true, false, true));
-        assert_eq!(shape(read(user)), (2, false, true, true));
-        assert_eq!(shape(read(gone)), (0, false, true, false));
-        assert_eq!(shape(read(-7)), (0, false, false, false));
-        assert_eq!(shape(read(999)), (0, false, false, false));
+        let shape = |r: TrackRating| (r.stars, r.from_file, r.favourite, r.unratable);
+        assert_eq!(shape(read(from_file)), (4, true, false, None));
+        assert_eq!(shape(read(user)), (2, false, true, None));
+        assert_eq!(
+            shape(read(gone)),
+            (0, false, true, Some(Unratable::Missing))
+        );
+    }
+
+    #[test]
+    fn track_rating_says_missing_for_a_flagged_gone_row() {
+        let conn = db::open_in_memory().unwrap();
+        let id = insert_track(&conn, "/m/a.mp3");
+        conn.execute(
+            "UPDATE tracks SET missing_at = 5 WHERE id = ?1",
+            params![id],
+        )
+        .unwrap();
+        assert_eq!(
+            track_rating(&conn, id).unwrap().unratable,
+            Some(Unratable::Missing)
+        );
+    }
+
+    #[test]
+    fn track_rating_says_not_in_library_without_a_row_or_a_positive_id() {
+        let conn = db::open_in_memory().unwrap();
+        let id = insert_track(&conn, "/m/a.mp3");
+        conn.execute("DELETE FROM tracks WHERE id = ?1", params![id])
+            .unwrap();
+        for absent in [id, 999, 0, -7] {
+            assert_eq!(
+                track_rating(&conn, absent).unwrap().unratable,
+                Some(Unratable::NotInLibrary)
+            );
+        }
     }
 }

@@ -1003,16 +1003,26 @@ pub struct RatingPrior {
     pub after: RatingRow,
 }
 
+/// Why a track cannot be rated. Mirrors Unratable in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Unratable {
+    /// Indexed, but its file is flagged gone.
+    Missing,
+    /// No library row: an opened file or a track since removed.
+    NotInLibrary,
+}
+
 /// One track's rating as a single surface shows it: resolved whole stars (0 for unrated), whether they
-/// come from the file, the heart, and whether the track can be rated at all. Mirrors TrackRating in
-/// types.ts.
+/// come from the file, the heart, and why the track cannot be rated (None when it can). Mirrors
+/// TrackRating in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TrackRating {
     pub track_id: i64,
     pub stars: u8,
     pub from_file: bool,
     pub favourite: bool,
-    pub ratable: bool,
+    pub unratable: Option<Unratable>,
 }
 
 /// One track's stored visualizer default. Mirrors TrackVisualizer in types.ts.

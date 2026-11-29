@@ -43,6 +43,15 @@ vi.mock("../../i18n", async (orig) => {
   const real = await orig<typeof import("../../i18n")>();
   return { ...real, useT: () => real.createT("en") };
 });
+// The tooltip label is the only place the disabled reason surfaces; expose it as text.
+vi.mock("../common/Tooltip/Tooltip", () => ({
+  Tooltip: ({ label, children }: { label: string; children: React.ReactNode }) => (
+    <>
+      <i data-tip={label} />
+      {children}
+    </>
+  ),
+}));
 vi.mock("../../lib/appWindow", () => ({ onWindowMoved: () => Promise.resolve(() => {}) }));
 vi.mock("../tracks/useTrackCover", () => ({ useTrackCover: () => ({ cover: null }) }));
 vi.mock("./useTrackDisplay", () => ({ useTrackDisplay: () => ({ title: null, artist: null }) }));
@@ -90,7 +99,7 @@ const rating = (over: Partial<TrackRating> = {}): TrackRating => ({
   stars: 0,
   from_file: false,
   favourite: false,
-  ratable: true,
+  unratable: null,
   ...over,
 });
 
@@ -123,7 +132,7 @@ describe("NowPlayingWidget favourite heart", () => {
   });
 
   it("disables the heart for a file that is gone, a stream and an opened file", () => {
-    h.read = rating({ ratable: false });
+    h.read = rating({ unratable: "missing" });
     expect(heartTag(render())).toContain('aria-disabled="true"');
     h.read = null;
     h.id = -41;
@@ -131,6 +140,15 @@ describe("NowPlayingWidget favourite heart", () => {
     h.now = streamNowFixture();
     h.id = 7;
     expect(heartTag(render())).toContain('aria-disabled="true"');
+  });
+
+  it("says the source file is missing for a gone track and not in the library for a deleted one", () => {
+    h.read = rating({ unratable: "missing" });
+    expect(render()).toContain('data-tip="Source file is missing"');
+    h.read = rating({ unratable: "not_in_library" });
+    const html = render();
+    expect(html).toContain('data-tip="Not in your library"');
+    expect(html).not.toContain("Source file is missing");
   });
 
   it("shows no heart when nothing is playing", () => {
