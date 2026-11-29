@@ -32,7 +32,7 @@ function clamp01(v: number): number {
  *
  * `listenedOnly` swaps the whole bar for the listened time, for an item that cannot be scrubbed (a plugin
  * stream with no known length or no seek). `note` is one static word: between the two times when
- * scrubbing, or in place of the listened time when not.
+ * scrubbing, or in place of the listened time when not. `mark` shades a span of the track, in seconds.
  */
 export function SeekBar({
   position,
@@ -40,12 +40,14 @@ export function SeekBar({
   onSeek,
   listenedOnly = false,
   note = null,
+  mark = null,
 }: {
   position: number;
   duration: number;
   onSeek: (secs: number) => void;
   listenedOnly?: boolean;
   note?: string | null;
+  mark?: { from: number; to: number } | null;
 }) {
   const t = useT();
   const railRef = useRef<HTMLDivElement>(null);
@@ -56,6 +58,10 @@ export function SeekBar({
   const known = duration > 0;
   const value = scrubbing ?? position;
   const pct = known ? clamp01(value / duration) * 100 : 0;
+  const markStyle =
+    known && mark
+      ? { left: `${clamp01(mark.from / duration) * 100}%`, width: `${clamp01((mark.to - mark.from) / duration) * 100}%` }
+      : null;
 
   // The seconds under the pointer, from its x within the rail.
   const secsFromPointer = (e: PointerEvent<HTMLDivElement>): number => {
@@ -141,6 +147,7 @@ export function SeekBar({
         onKeyDown={onKeyDown}
       >
         <div className={styles.track}>
+          {markStyle ? <div className={styles.mark} style={markStyle} /> : null}
           <div className={styles.fill} />
         </div>
         <div className={styles.handle} aria-hidden="true" />

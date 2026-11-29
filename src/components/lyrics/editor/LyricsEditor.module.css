@@ -13,6 +13,12 @@
   border-radius: var(--r-md);
 }
 
+/* The containing block of the screen-reader-only spans in the lines. Without it they would be placed
+ * against the scroll area's outer box, escape its clipping and stretch the window's document. */
+.scroll {
+  position: relative;
+}
+
 .note {
   display: flex;
   align-items: center;

@@ -26,7 +26,7 @@ const rows = (offsetMs = 0) =>
   );
 
 const render = (at: number, offsetMs = 0) =>
-  renderToStaticMarkup(<TimingList rows={rows(offsetMs)} at={at} offsetMs={offsetMs} listRef={null} onPick={() => {}} />);
+  renderToStaticMarkup(<TimingList rows={rows(offsetMs)} at={at} offsetMs={offsetMs} listRef={null} scrollRef={{ current: null }} onPick={() => {}} />);
 
 describe("TimingList", () => {
   it("is a listbox in the timing scope with the highlighted line as its active option", () => {

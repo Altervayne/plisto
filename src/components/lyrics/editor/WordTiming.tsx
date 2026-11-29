@@ -1,6 +1,6 @@
 // -- Framework Imports --
 import { useEffect, useId } from "react";
-import type { Ref } from "react";
+import type { Ref, RefObject } from "react";
 
 // -- Icon Imports --
 import { AudioLines } from "lucide-react";
@@ -9,6 +9,7 @@ import { AudioLines } from "lucide-react";
 import { WordPanel } from "./WordPanel";
 
 // -- Utils Imports --
+import { keepInView } from "./keepInView";
 import { stampLabel } from "../../../lib/lyrics/draftModel";
 import { unitKind, unitsOf } from "../../../lib/lyrics/wordMarks";
 
@@ -52,12 +53,15 @@ export function WordTiming({
   transport,
   offsetMs,
   listRef,
+  scrollRef,
   onRefocus,
 }: {
   session: WordSession;
   transport: LyricsTransport;
   offsetMs: number;
   listRef: Ref<HTMLDivElement>;
+  /** The scroll viewport the list sits in, the only element its active option scrolls. */
+  scrollRef: RefObject<HTMLDivElement | null>;
   onRefocus: () => void;
 }) {
   const t = useT();
@@ -66,7 +70,7 @@ export function WordTiming({
   const { rows, at, units, stale, seeds } = session;
 
   useEffect(() => {
-    document.getElementById(optionId(at))?.scrollIntoView({ block: "nearest" });
+    keepInView(scrollRef.current, document.getElementById(optionId(at)));
   }, [at]);
 
   return (

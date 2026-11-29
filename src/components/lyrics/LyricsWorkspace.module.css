@@ -1,10 +1,12 @@
 /* The destination: the track list on the left, the editor's pane filling the rest, on the shared ground. */
+/* Inset by the main region's content rhythm, as the library walls and the Track Editor are. */
 .view {
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
   gap: 26px;
+  padding: 4px 30px 24px 20px;
 }
 
 .list {
@@ -34,6 +36,11 @@
   font-size: 12.5px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+}
+
+.collapse {
+  align-self: center;
+  margin-left: auto;
 }
 
 .note {

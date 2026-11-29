@@ -1,5 +1,5 @@
 // -- Icon Imports --
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, PanelLeftOpen } from "lucide-react";
 
 // -- Component Imports --
 import { Cover } from "../common/Cover/Cover";
@@ -11,6 +11,7 @@ import { LyricsEditor } from "./editor/LyricsEditor";
 import { useTrackThumb } from "../covers/useTrackThumb";
 
 // -- Type Imports --
+import type { RefObject } from "react";
 import type { LyricsEntry } from "../../state/lyrics/listModel";
 
 // -- i18n Imports --
@@ -27,15 +28,30 @@ interface PaneProps {
   onStep: (step: -1 | 1) => void;
   /** Grows when a selection should put the caret in the lyrics text. */
   focusAsk: number;
+  /** Shows the collapsed track list again; null while the list shows. */
+  onExpand: (() => void) | null;
+  expandRef: RefObject<HTMLButtonElement | null>;
 }
 
-/** The selected track's header: cover, names, its place in the list and the Previous and Next steps. */
-function PaneHead({ entry, position, canPrevious, canNext, onStep }: PaneProps & { entry: LyricsEntry }) {
+/**
+ * The selected track's header: cover, names, its place in the list, the Previous and Next steps, and the
+ * control that shows the list again while it is collapsed.
+ */
+function PaneHead({
+  entry,
+  position,
+  canPrevious,
+  canNext,
+  onStep,
+  onExpand,
+  expandRef,
+}: PaneProps & { entry: LyricsEntry }) {
   const t = useT();
   const thumb = useTrackThumb(entry.id);
   const by = [entry.artist, entry.album].filter(Boolean).join(" \u00b7 ");
   const previous = t((d) => d.lyricsWorkspace.previousTrack);
   const next = t((d) => d.lyricsWorkspace.nextTrack);
+  const expand = t((d) => d.lyricsWorkspace.expandList);
   return (
     <div className={styles.head}>
       <span className={styles.cover} aria-hidden="true">
@@ -60,6 +76,13 @@ function PaneHead({ entry, position, canPrevious, canNext, onStep }: PaneProps &
           <ChevronRight size={18} strokeWidth={1.8} />
         </IconButton>
       </Tooltip>
+      {onExpand ? (
+        <Tooltip label={expand}>
+          <IconButton ref={expandRef} aria-label={expand} onClick={onExpand}>
+            <PanelLeftOpen size={18} strokeWidth={1.8} />
+          </IconButton>
+        </Tooltip>
+      ) : null}
     </div>
   );
 }

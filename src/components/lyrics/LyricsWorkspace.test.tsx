@@ -15,8 +15,19 @@ import { openLyrics } from "../../state/shell/store";
 import type { TrackRow } from "../../types";
 
 // A server render reads a store's initial state, so the library is handed in by the hook.
-const h = vi.hoisted(() => ({ tracks: [] as unknown[] }));
+const h = vi.hoisted(() => ({ tracks: [] as unknown[], collapsed: false, setCollapsed: vi.fn() }));
 vi.mock("../../state/store", () => ({ useTracks: () => h.tracks }));
+vi.mock("../../state/preferences/store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../state/preferences/store")>()),
+  useLyricsListCollapsed: () => h.collapsed,
+  useSetLyricsListCollapsed: () => h.setCollapsed,
+}));
+vi.mock("./editor/LyricsEditor", () => ({ LyricsEditor: () => null }));
+// The selection is read live, so a render shows the track a door landed on.
+vi.mock("../../state/lyrics/workspace", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../state/lyrics/workspace")>();
+  return { ...real, useLyricsSelectedId: () => real.useLyricsWorkspace.getState().selectedId };
+});
 vi.mock("../common/Tooltip", () => ({ Tooltip: ({ children }: { children: ReactNode }) => children }));
 vi.mock("../covers/useTrackThumb", () => ({ useTrackThumb: () => null }));
 
@@ -43,6 +54,8 @@ const render = () =>
 
 beforeEach(() => {
   h.tracks = [track(1, "Harbour Lights"), track(2, "Paper Lanterns")];
+  h.collapsed = false;
+  h.setCollapsed.mockReset();
   state().reset();
 });
 
@@ -74,5 +87,42 @@ describe("doors and visits", () => {
     state().reset();
     render();
     expect(state().selectedId).toBeNull();
+  });
+});
+
+describe("the collapsible track list", () => {
+  it("shows the list with its collapse control while open", () => {
+    openLyrics(1);
+    const html = render();
+    expect(html).toContain('role="listbox"');
+    expect(html).toContain('aria-label="Hide the track list"');
+    expect(html).not.toContain("Show the track list");
+  });
+
+  it("gives the pane the whole width when collapsed, with the expand control in its header", () => {
+    h.collapsed = true;
+    openLyrics(1);
+    const html = render();
+    expect(html).not.toContain('role="listbox"');
+    expect(html).not.toContain("Hide the track list");
+    expect(html).toContain('aria-label="Show the track list"');
+  });
+
+  it("keeps the collapsed choice when a door lands on a track", () => {
+    h.collapsed = true;
+    openLyrics(1);
+    render();
+    openLyrics(2);
+    const html = render();
+    expect(state().selectedId).toBe(2);
+    expect(html).not.toContain('role="listbox"');
+    expect(h.setCollapsed).not.toHaveBeenCalled();
+  });
+
+  it("shows the list with nothing selected, where the pane has no expand control", () => {
+    h.collapsed = true;
+    const html = render();
+    expect(html).toContain('role="listbox"');
+    expect(html).not.toContain("Show the track list");
   });
 });

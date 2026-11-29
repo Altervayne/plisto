@@ -3,9 +3,7 @@ import { Pause, Play, Square } from "lucide-react";
 
 // -- Component Imports --
 import { QuietButton } from "../../common/QuietButton";
-
-// -- Utils Imports --
-import { formatDuration } from "../../../lib/format";
+import { SeekBar } from "../../player/SeekBar";
 
 // -- Type Imports --
 import type { LyricsTransport as Transport } from "./useLyricsTransport";
@@ -19,10 +17,11 @@ import styles from "./LyricsTransport.module.css";
 const ICON = { size: 15, strokeWidth: 1.8, "aria-hidden": true } as const;
 
 /**
- * The editor's transport: Play and Pause on the main player, Preview and Stop on a preview, and the play
- * head over the length. The button keeps its own Enter and Space, so it never stamps.
+ * The editor's transport: Play and Pause on the main player, Preview and Stop on a preview, and the seek
+ * bar with the play head and the length. The button and the bar keep their own keys, so they never stamp.
+ * `onPointerSeek` runs once a pointer seek ends, so the timing list can take focus back.
  */
-export function LyricsTransport({ transport }: { transport: Transport }) {
+export function LyricsTransport({ transport, onPointerSeek }: { transport: Transport; onPointerSeek?: () => void }) {
   const t = useT();
   const { source, sounding } = transport;
   let label: string;
@@ -40,8 +39,12 @@ export function LyricsTransport({ transport }: { transport: Transport }) {
         {icon}
         <span>{label}</span>
       </QuietButton>
-      <span className={`${styles.elapsed} tabular`}>
-        {formatDuration(transport.shownSecs)} / {formatDuration(transport.durationSecs)}
+      <span className={styles.seek} onPointerUp={onPointerSeek}>
+        <SeekBar
+          position={transport.shownSecs}
+          duration={transport.durationSecs}
+          onSeek={(secs) => transport.seekTo(secs * 1000)}
+        />
       </span>
     </span>
   );

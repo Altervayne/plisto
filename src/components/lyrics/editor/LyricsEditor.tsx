@@ -104,6 +104,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
   const [mode, setMode] = useState<EditorMode>("text");
   const [pass, setPass] = useState<TimingPassName>("lines");
   const listRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const [announcement, setAnnouncement] = useState<{ text: string; seq: number } | null>(null);
   const announce = useCallback(
     (text: string) => setAnnouncement((a) => ({ text, seq: (a?.seq ?? 0) + 1 })),
@@ -198,10 +199,11 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     if (next === "lines") leaveWords();
     setPass(next);
     if (next === "words") words.open(row ?? timing.rows[timing.at]?.row ?? -1, unit);
-    listRef.current?.focus();
+    listRef.current?.focus({ preventScroll: true });
   };
+  // The lists keep their active line in view themselves, so focusing one never scrolls.
   useEffect(() => {
-    if (timingOn) listRef.current?.focus();
+    if (timingOn) listRef.current?.focus({ preventScroll: true });
   }, [timingOn, wordsOn]);
 
   const untimed = model ? untimedWords(model) : [];
@@ -236,6 +238,11 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     draft.requestExit(() => {});
   };
 
+  // A pointer seek hands focus back to the timing list, so Enter stamps at once; the keys keep the bar.
+  const refocusList = () => {
+    if (timingOn) listRef.current?.focus({ preventScroll: true });
+  };
+
   const keepEditing = () => {
     draft.cancelExit();
     const back = lastFocus.current;
@@ -257,7 +264,8 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         transport={transport}
         offsetMs={model.offsetMs}
         listRef={listRef}
-        onRefocus={() => listRef.current?.focus()}
+        scrollRef={scrollRef}
+        onRefocus={() => listRef.current?.focus({ preventScroll: true })}
       />
     );
   } else if (timingOn) {
@@ -267,6 +275,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         at={timing.at}
         offsetMs={model.offsetMs}
         listRef={listRef}
+        scrollRef={scrollRef}
         onPick={timing.pick}
       />
     );
@@ -314,17 +323,20 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         transport={transport}
         title={entry.title}
         onResume={() => {
-          if (timingOn) listRef.current?.focus();
+          if (timingOn) listRef.current?.focus({ preventScroll: true });
           else setBodyFocus((n) => n + 1);
         }}
+        onPointerSeek={refocusList}
         transportSlot={
           wordsOn ? (
             <WordTransport
               transport={transport}
+              loop={words.loop}
               onToggle={() => {
                 words.toggleLoop();
-                listRef.current?.focus();
+                listRef.current?.focus({ preventScroll: true });
               }}
+              onPointerSeek={refocusList}
             />
           ) : undefined
         }
@@ -351,7 +363,9 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         onDismiss={draft.dismissOutcome}
         onReload={() => draft.requestExit(() => void useLyricsDraft.getState().reload())}
       />
-      <ScrollArea className={styles.main}>{body}</ScrollArea>
+      <ScrollArea className={styles.main} contentClassName={styles.scroll} viewportRef={scrollRef}>
+        {body}
+      </ScrollArea>
       {reach == null ? (
         <EditorFoot
           name={name}

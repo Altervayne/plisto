@@ -67,6 +67,8 @@ export const PREF_KEYS = {
   playerColumn: "player_column",
   // "1" when the ambient lyric box is in karaoke mode; absent reads off.
   ambientKaraoke: "ambient_karaoke",
+  // "1" when the Lyrics workspace's track list is collapsed; absent reads open.
+  lyricsListCollapsed: "lyrics_list_collapsed",
   // The resume-on-launch blob: the library queue, current track, position, volume and repeat.
   playerResume: "player_resume",
   // Whether the startup update check runs; only an explicit "0" turns it off.
@@ -338,6 +340,15 @@ export const useAmbientKaraoke = (): boolean => usePreference(PREF_KEYS.ambientK
 export const useSetAmbientKaraoke = (): ((on: boolean) => void) => {
   const setPreference = useSetPreference();
   return (on) => setPreference(PREF_KEYS.ambientKaraoke, on ? "1" : "0");
+};
+
+/** Whether the Lyrics workspace's track list is collapsed. Open by default: only an explicit "1" collapses it. */
+export const useLyricsListCollapsed = (): boolean => usePreference(PREF_KEYS.lyricsListCollapsed) === "1";
+
+/** Persists the track list's collapse. Best-effort like every other pref. */
+export const useSetLyricsListCollapsed = (): ((collapsed: boolean) => void) => {
+  const setPreference = useSetPreference();
+  return (collapsed) => setPreference(PREF_KEYS.lyricsListCollapsed, collapsed ? "1" : "0");
 };
 
 /** How long a trim in place keeps the original: 7 or 30 days, or until the user discards it. */

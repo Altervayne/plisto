@@ -12,6 +12,7 @@ import { playerPreview } from "../../../lib/ipc";
 
 // -- Utils Imports --
 import { headFrom, onMove, onStart, onStatus, onStop, startOf } from "./previewHead";
+import { seekTransport } from "./transportSeek";
 
 // -- Type Imports --
 import type { PreviewHead } from "./previewHead";
@@ -32,6 +33,8 @@ export interface LyricsTransport {
   stopPreview: () => boolean;
   /** Moves the play head: a seek on the main player, a stopped preview's start otherwise. */
   moveTo: (ms: number) => void;
+  /** Seeks to `ms`: the main player, a sounding preview from there, or a stopped preview's start. */
+  seekTo: (ms: number) => void;
   /** Plays `fromMs` to `toMs`: a seek and play on the main player, a preview of that span otherwise. */
   playRange: (fromMs: number, toMs: number) => void;
   /** Stops what sounds: Stop on a preview, Pause on the main player. */
@@ -43,8 +46,9 @@ export interface LyricsTransport {
 /**
  * The editor's transport. With no hold and the track the main player's current one, it drives the main
  * player and reads its clock. Otherwise it previews the file from the play head under the Lyrics hold,
- * taken on the first play. A preview cannot seek or pause: Stop ends it and leaves the play head where it
- * stopped, and the next play is a new preview from there, or from the top once the head reached the end.
+ * taken on the first play. A preview cannot pause: Stop ends it and leaves the play head where it stopped,
+ * and the next play is a new preview from there, or from the top once the head reached the end. A seek
+ * while it sounds is a new preview from the seek point.
  * While a preview sounds the engine reports the file's own position with no track, so the same lyrics
  * clock runs on it between statuses. `playRange` plays one span, as the Words pass loops a line: a seek on
  * the main player, a preview of just that span under the same hold otherwise.
@@ -125,6 +129,22 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
     [seek, stopPreview, update],
   );
 
+  const seekTo = useCallback(
+    (ms: number) => {
+      if (!head.current) return;
+      const { source: from, sounding: on, fileMs: length } = live.current;
+      const next = seekTransport({ source: from, sounding: on, head: head.current, fileMs: length }, ms, {
+        seek,
+        take: () => useLyricsHold.getState().take(),
+        preview: (fromSecs, toSecs) => {
+          if (path) void playerPreview(path, fromSecs, toSecs).catch(() => {});
+        },
+      });
+      if (next !== head.current) update(next);
+    },
+    [seek, update, path],
+  );
+
   const playRange = useCallback(
     (fromMs: number, toMs: number) => {
       const from = Math.max(0, fromMs);
@@ -152,5 +172,5 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
   const isSounding = useCallback(() => live.current.sounding, []);
 
   const shownSecs = source === "main" || sounding ? status.position_secs : headMs / 1000;
-  return { source, sounding, shownSecs, durationSecs, positionMs, toggle, stopPreview, moveTo, playRange, halt, isSounding };
+  return { source, sounding, shownSecs, durationSecs, positionMs, toggle, stopPreview, moveTo, seekTo, playRange, halt, isSounding };
 }

@@ -1,11 +1,12 @@
 // -- Framework Imports --
 import { useEffect, useId } from "react";
-import type { Ref } from "react";
+import type { Ref, RefObject } from "react";
 
 // -- Component Imports --
 import { Kbd } from "./Kbd";
 
 // -- Utils Imports --
+import { keepInView } from "./keepInView";
 import { stampLabel } from "../../../lib/lyrics/draftModel";
 
 // -- Type Imports --
@@ -28,12 +29,15 @@ export function TimingList({
   at,
   offsetMs,
   listRef,
+  scrollRef,
   onPick,
 }: {
   rows: readonly TimingRow[];
   at: number;
   offsetMs: number;
   listRef: Ref<HTMLDivElement>;
+  /** The scroll viewport the list sits in, the only element its active option scrolls. */
+  scrollRef: RefObject<HTMLDivElement | null>;
   onPick: (index: number) => void;
 }) {
   const t = useT();
@@ -41,7 +45,7 @@ export function TimingList({
   const optionId = (i: number) => `${base}-${i}`;
 
   useEffect(() => {
-    document.getElementById(optionId(at))?.scrollIntoView({ block: "nearest" });
+    keepInView(scrollRef.current, document.getElementById(optionId(at)));
   }, [at, rows.length]);
 
   return (

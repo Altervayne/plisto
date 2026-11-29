@@ -17,3 +17,9 @@
   color: var(--ink-3);
   white-space: nowrap;
 }
+
+/* The seek bar beside the play control, with the play head and the length under it. */
+.seek {
+  flex: none;
+  width: 260px;
+}

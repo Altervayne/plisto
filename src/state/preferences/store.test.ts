@@ -1,5 +1,9 @@
 // -- Library Imports --
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+
+// -- Framework Imports --
+import { createElement } from "react";
 
 // -- IPC Imports --
 import { getSetting, setSetting } from "../../lib/ipc";
@@ -15,6 +19,7 @@ import {
   persistVisualizerCatalog,
   selectCatalogUnreadable,
   usePreferencesStore,
+  useSetLyricsListCollapsed,
 } from "./store";
 
 vi.mock("../../lib/ipc", () => ({ getSetting: vi.fn(), setSetting: vi.fn() }));
@@ -232,5 +237,40 @@ describe("ambient karaoke preference", () => {
     await vi.advanceTimersByTimeAsync(20000);
     await done;
     expect(usePreferencesStore.getState().values[PREF_KEYS.ambientKaraoke]).toBe("1");
+  });
+});
+
+describe("lyrics list collapse preference", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(getSetting).mockReset();
+    vi.mocked(setSetting).mockReset();
+    vi.mocked(setSetting).mockResolvedValue(undefined);
+    usePreferencesStore.setState({ values: {}, failedKeys: new Set(), loaded: false });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("toggles under its own key and reads it back at the next launch", async () => {
+    let setCollapsed: (collapsed: boolean) => void = () => {};
+    function Probe() {
+      setCollapsed = useSetLyricsListCollapsed();
+      return null;
+    }
+    renderToStaticMarkup(createElement(Probe));
+    setCollapsed(true);
+    expect(setSetting).toHaveBeenCalledWith("lyrics_list_collapsed", "1");
+    setCollapsed(false);
+    expect(setSetting).toHaveBeenLastCalledWith("lyrics_list_collapsed", "0");
+    setCollapsed(true);
+
+    vi.mocked(getSetting).mockImplementation(async (key) => (key === "lyrics_list_collapsed" ? "1" : null));
+    usePreferencesStore.setState({ values: {}, failedKeys: new Set(), loaded: false });
+    const done = usePreferencesStore.getState().loadPreferences();
+    await vi.advanceTimersByTimeAsync(20000);
+    await done;
+    expect(usePreferencesStore.getState().values[PREF_KEYS.lyricsListCollapsed]).toBe("1");
   });
 });

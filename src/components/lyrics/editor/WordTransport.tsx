@@ -6,6 +6,7 @@ import { Pause, Play, Square } from "lucide-react";
 
 // -- Component Imports --
 import { QuietButton } from "../../common/QuietButton";
+import { SeekBar } from "../../player/SeekBar";
 
 // -- Hook Imports --
 import { usePlayFrame } from "./usePlayFrame";
@@ -26,10 +27,22 @@ const ICON = { size: 15, strokeWidth: 1.8, "aria-hidden": true } as const;
 
 /**
  * The Words pass transport: "Loop the line", then Pause on the main player or Stop on a preview as the
- * Lines pass names them, and the play head to the hundredth, as the stamps show it. The button keeps its
- * own Enter and Space, so it never stamps.
+ * Lines pass names them, the play head to the hundredth, as the stamps show it, and the seek bar over the
+ * whole song with the looped line's span shaded. The button and the bar keep their own keys, so they never
+ * stamp. `onPointerSeek` runs once a pointer seek ends, so the list can take focus back.
  */
-export function WordTransport({ transport, onToggle }: { transport: LyricsTransport; onToggle: () => void }) {
+export function WordTransport({
+  transport,
+  loop,
+  onToggle,
+  onPointerSeek,
+}: {
+  transport: LyricsTransport;
+  /** The looped line's span, in play time ms. */
+  loop: { fromMs: number; toMs: number } | null;
+  onToggle: () => void;
+  onPointerSeek: () => void;
+}) {
   const t = useT();
   const headRef = useRef<HTMLSpanElement | null>(null);
   const { sounding, source } = transport;
@@ -54,6 +67,14 @@ export function WordTransport({ transport, onToggle }: { transport: LyricsTransp
         <span>{label}</span>
       </QuietButton>
       <span ref={headRef} className={`${styles.elapsed} tabular`} />
+      <span className={styles.seek} onPointerUp={onPointerSeek}>
+        <SeekBar
+          position={transport.shownSecs}
+          duration={transport.durationSecs}
+          onSeek={(secs) => transport.seekTo(secs * 1000)}
+          mark={loop ? { from: loop.fromMs / 1000, to: loop.toMs / 1000 } : null}
+        />
+      </span>
     </span>
   );
 }

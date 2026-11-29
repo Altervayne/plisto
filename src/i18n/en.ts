@@ -1549,6 +1549,8 @@ export const en = {
     previousTrack: "Previous track",
     nextTrack: "Next track",
     position: "{{n}} of {{total}}",
+    collapseList: "Hide the track list",
+    expandList: "Show the track list",
     editLyrics: "Edit lyrics...",
     editLyricsLabel: "Edit lyrics",
     addLyrics: "Add lyrics",

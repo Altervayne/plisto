@@ -1567,6 +1567,8 @@ export const fr: Dict = {
     previousTrack: "Piste précédente",
     nextTrack: "Piste suivante",
     position: "{{n}} sur {{total}}",
+    collapseList: "Masquer la liste des pistes",
+    expandList: "Afficher la liste des pistes",
     editLyrics: "Modifier les paroles...",
     editLyricsLabel: "Modifier les paroles",
     addLyrics: "Ajouter des paroles",

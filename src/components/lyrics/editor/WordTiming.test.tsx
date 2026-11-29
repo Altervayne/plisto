@@ -32,6 +32,7 @@ const transport: LyricsTransport = {
   toggle: () => {},
   stopPreview: () => false,
   moveTo: () => {},
+  seekTo: () => {},
   playRange: () => {},
   halt: () => {},
   isSounding: () => false,
@@ -83,7 +84,7 @@ const LINES = [
 
 const render = (at: number, cur: number) =>
   renderToStaticMarkup(
-    <WordTiming session={session(LINES, at, cur)} transport={transport} offsetMs={0} listRef={null} onRefocus={() => {}} />,
+    <WordTiming session={session(LINES, at, cur)} transport={transport} offsetMs={0} listRef={null} scrollRef={{ current: null }} onRefocus={() => {}} />,
   );
 
 describe("WordTiming", () => {

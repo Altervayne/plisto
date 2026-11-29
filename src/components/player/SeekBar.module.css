@@ -33,13 +33,23 @@
   width: 100%;
   height: 4px;
   border-radius: var(--pill);
+  position: relative;
   background: var(--veil);
   overflow: hidden;
+}
+
+/* A marked span of the track, under the elapsed fill. */
+.mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--veil-2);
 }
 
 /* The elapsed fill, driven by --pct off the rail. The soft width transition follows the engine's
  * ticks; a drag kills it so the thumb snaps to the pointer with no lag. */
 .fill {
+  position: relative;
   height: 100%;
   border-radius: var(--pill);
   background: var(--accent);

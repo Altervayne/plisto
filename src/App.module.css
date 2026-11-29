@@ -1,9 +1,12 @@
 /* The window frame: the title bar over the content, filling the viewport in one column. The content
- * region owns the remaining height so every screen scrolls within it, never past the window. */
+ * region owns the remaining height so every screen scrolls within it, never past the window. The frame
+ * clips rather than hides: anything that overflows it can neither grow the document nor be scrolled into
+ * view, which would push the whole app up. */
 .frame {
   height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: clip;
 }
 
 .content {

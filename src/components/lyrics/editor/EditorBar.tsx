@@ -31,6 +31,7 @@ export function EditorBar({
   title,
   onResume,
   transportSlot,
+  onPointerSeek,
 }: {
   mode: EditorMode;
   onMode: (mode: EditorMode) => void;
@@ -41,6 +42,8 @@ export function EditorBar({
   title: string;
   onResume: () => void;
   transportSlot?: ReactNode;
+  /** Runs once a pointer seek on the transport ends. */
+  onPointerSeek?: () => void;
 }) {
   const t = useT();
   return (
@@ -68,7 +71,7 @@ export function EditorBar({
       ) : null}
       <span className={styles.grow} />
       <HoldLine source={transport.source} title={title} onResume={onResume} />
-      {transportSlot ?? <LyricsTransport transport={transport} />}
+      {transportSlot ?? <LyricsTransport transport={transport} onPointerSeek={onPointerSeek} />}
     </div>
   );
 }
