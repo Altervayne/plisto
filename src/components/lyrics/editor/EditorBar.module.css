@@ -1,4 +1,11 @@
-/* The editor's top line; it wraps under a narrow pane, the hold line taking the slack. */
+/* The mode line over the transport. */
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* The mode line; it wraps under a narrow pane, the hold line taking the slack. */
 .bar {
   display: flex;
   flex-wrap: wrap;

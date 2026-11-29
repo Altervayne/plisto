@@ -1,7 +1,7 @@
-/* The editor's transport: a quiet play control and the play head, on the ground with no frame. */
+/* The editor's transport: a quiet play control and the play head, on the ground with no frame, across the
+ * pane's whole width. */
 .transport {
-  flex: none;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 12px;
 }
@@ -18,8 +18,8 @@
   white-space: nowrap;
 }
 
-/* The seek bar beside the play control, with the play head and the length under it. */
+/* The seek bar takes the width the controls leave, with the play head and the length under it. */
 .seek {
-  flex: none;
-  width: 260px;
+  flex: 1;
+  min-width: 0;
 }

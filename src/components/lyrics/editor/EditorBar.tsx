@@ -18,9 +18,10 @@ import styles from "./EditorBar.module.css";
 export type EditorMode = "text" | "timing";
 
 /**
- * The editor's top line: the Text and Timing switch, "Not saved", then what the editor's audio does to the
- * user's music and the transport, or `transportSlot` in its place. Timing is off until the draft has a
- * line to time. `onResume` hands focus back once "Resume my music" leaves with its button.
+ * The editor's top: a line with the Text and Timing switch, "Not saved" and what the editor's audio does
+ * to the user's music, then the transport across the whole width, or `transportSlot` in its place, so the
+ * seek bar is as long as the pane allows. Timing is off until the draft has a line to time. `onResume`
+ * hands focus back once "Resume my music" leaves with its button.
  */
 export function EditorBar({
   mode,
@@ -28,7 +29,6 @@ export function EditorBar({
   canTime,
   dirty,
   transport,
-  title,
   onResume,
   transportSlot,
   onPointerSeek,
@@ -38,8 +38,6 @@ export function EditorBar({
   canTime: boolean;
   dirty: boolean;
   transport: Transport;
-  /** The selected track's title, named while timing runs on the main player. */
-  title: string;
   onResume: () => void;
   transportSlot?: ReactNode;
   /** Runs once a pointer seek on the transport ends. */
@@ -47,30 +45,32 @@ export function EditorBar({
 }) {
   const t = useT();
   return (
-    <div className={styles.bar}>
-      <SegmentedControl
-        small
-        label={t((d) => d.lyricsEditor.modeLabel)}
-        value={mode}
-        onChange={onMode}
-        segments={[
-          { value: "text", label: t((d) => d.lyricsEditor.modeText) },
-          {
-            value: "timing",
-            label: t((d) => d.lyricsEditor.modeTiming),
-            disabled: !canTime,
-            hint: canTime ? undefined : t((d) => d.lyricsEditor.timingNeedsLines),
-          },
-        ]}
-      />
-      {dirty ? (
-        <span className={styles.dirty}>
-          <i aria-hidden="true" />
-          {t((d) => d.lyricsEditor.notSaved)}
-        </span>
-      ) : null}
-      <span className={styles.grow} />
-      <HoldLine source={transport.source} title={title} onResume={onResume} />
+    <div className={styles.top}>
+      <div className={styles.bar}>
+        <SegmentedControl
+          small
+          label={t((d) => d.lyricsEditor.modeLabel)}
+          value={mode}
+          onChange={onMode}
+          segments={[
+            { value: "text", label: t((d) => d.lyricsEditor.modeText) },
+            {
+              value: "timing",
+              label: t((d) => d.lyricsEditor.modeTiming),
+              disabled: !canTime,
+              hint: canTime ? undefined : t((d) => d.lyricsEditor.timingNeedsLines),
+            },
+          ]}
+        />
+        {dirty ? (
+          <span className={styles.dirty}>
+            <i aria-hidden="true" />
+            {t((d) => d.lyricsEditor.notSaved)}
+          </span>
+        ) : null}
+        <span className={styles.grow} />
+        <HoldLine source={transport.source} onResume={onResume} />
+      </div>
       {transportSlot ?? <LyricsTransport transport={transport} onPointerSeek={onPointerSeek} />}
     </div>
   );

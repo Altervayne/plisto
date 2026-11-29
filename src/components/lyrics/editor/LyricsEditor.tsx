@@ -321,7 +321,6 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         canTime={phase === "ready" && reach == null && timing.rows.length > 0}
         dirty={dirty}
         transport={transport}
-        title={entry.title}
         onResume={() => {
           if (timingOn) listRef.current?.focus({ preventScroll: true });
           else setBodyFocus((n) => n + 1);

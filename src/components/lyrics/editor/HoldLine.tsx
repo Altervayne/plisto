@@ -26,18 +26,16 @@ function useTitle(id: number | null): string | null {
 }
 
 /**
- * What the editor's audio does to the user's music. Timing on the main player names its track. Under the
- * hold it says what comes back on leaving Lyrics, with "Resume my music" to end the hold now when there is
+ * What the editor's audio does to the user's music; timing on the main player says nothing, as Play and
+ * Pause already tell it apart from a preview. Under the hold it says what comes back on leaving Lyrics, with "Resume my music" to end the hold now when there is
  * music to resume; a track the user started meanwhile keeps playing. Before the hold, music playing
  * keeps playing until the first Preview. `onResume` runs once "Resume my music" ended the hold.
  */
 export function HoldLine({
   source,
-  title,
   onResume,
 }: {
   source: TransportSource;
-  title: string;
   onResume: () => void;
 }) {
   const t = useT();
@@ -47,12 +45,10 @@ export function HoldLine({
   const heldTitle = useTitle(held?.trackId ?? null);
   const playingTitle = useTitle(status.track_id);
 
+  if (source === "main") return null;
   let text: string | null = null;
   let good = false;
-  if (source === "main") {
-    text = t((d) => d.lyricsEditor.onPlayer, { song: title });
-    good = true;
-  } else if (held) {
+  if (held) {
     const song = held.plugin || heldTitle || "";
     if (held.kind === "dropped") {
       text = t((d) => d.lyricsEditor.heldDropped, { song });

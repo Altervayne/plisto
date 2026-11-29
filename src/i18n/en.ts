@@ -1677,7 +1677,6 @@ export const en = {
     stop: "Stop",
     play: "Play",
     pause: "Pause",
-    onPlayer: "Timing on the player: {song}",
     holdBefore: "{song} keeps playing until you press Preview.",
     heldPlaying: "{song} is paused. It resumes when you leave Lyrics.",
     heldPaused: "{song} was paused. It stays paused when you leave Lyrics.",

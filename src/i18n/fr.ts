@@ -1701,7 +1701,6 @@ export const fr: Dict = {
     stop: "Arrêter",
     play: "Lecture",
     pause: "Pause",
-    onPlayer: "Synchronisation sur le lecteur : {song}",
     holdBefore: "{song} continue jusqu'à ce que vous lanciez l'aperçu.",
     heldPlaying: "{song} est en pause. La lecture reprend quand vous quittez Paroles.",
     heldPaused: "{song} était en pause. Elle le reste quand vous quittez Paroles.",
