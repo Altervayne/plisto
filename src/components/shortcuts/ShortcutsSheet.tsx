@@ -95,6 +95,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
                 </div>
               ))}
             </dl>
+            {group.note ? <p className={styles.note}>{t(group.note)}</p> : null}
           </section>
         ))}
       </div>

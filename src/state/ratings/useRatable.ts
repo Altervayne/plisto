@@ -34,6 +34,16 @@ export function ratableReason(
   return track.missing_at == null ? null : "gone";
 }
 
+/** Whether the Ctrl rating keys can act: the player is on and its current track can be rated. */
+export function playingRatable(
+  playerEnabled: boolean,
+  currentId: number | null,
+  seatedStream: unknown,
+  track: Pick<TrackRow, "id" | "missing_at"> | null | undefined,
+): boolean {
+  return playerEnabled && ratableReason(currentId, seatedStream, track) == null;
+}
+
 /** The tooltip text for a reason; null when the track can be rated. */
 export function useReasonText(): (reason: RatableReason | null) => string | undefined {
   const t = useT();

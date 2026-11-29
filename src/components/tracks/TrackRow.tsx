@@ -6,6 +6,7 @@ import { Tooltip } from "../common/Tooltip/Tooltip";
 import { ContextMenu, useContextMenu } from "../common/ContextMenu";
 import { HeartButton } from "../rating/HeartButton";
 import { RatingCell } from "../rating/RatingCell";
+import { globalSelection, rowRatingKeyHandler } from "../rating/rowRatingKeyHandler";
 
 // -- Icon Imports --
 import { Play } from "lucide-react";
@@ -104,6 +105,7 @@ export function TrackRow({
   const t = useT();
   const locale = useLocale();
   const menu = useContextMenu();
+  const ratingKeys = rowRatingKeyHandler(track.id, { getSelection: globalSelection });
 
   // The source is gone: the triangle greys and the click is dead, with the reason carried on hover. The
   // stars and the heart go inert with the same reason.
@@ -133,6 +135,7 @@ export function TrackRow({
       onClick={() => onSelect(track)}
       onContextMenu={buildMenu ? menu.onContextMenu : undefined}
       onKeyDown={(e) => {
+        ratingKeys(e);
         // Only the row itself opens the peek; a key on one of its controls stays with that control.
         if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {

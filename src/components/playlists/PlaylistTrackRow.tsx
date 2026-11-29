@@ -7,6 +7,7 @@ import { Tooltip } from "../common/Tooltip/Tooltip";
 import { ContextMenu, useContextMenu } from "../common/ContextMenu";
 import { HeartButton } from "../rating/HeartButton";
 import { RatingCell } from "../rating/RatingCell";
+import { rowRatingKeyHandler } from "../rating/rowRatingKeyHandler";
 
 // -- Icon Imports --
 import { GripVertical, Play, X } from "lucide-react";
@@ -56,6 +57,7 @@ export function PlaylistTrackRow({
   buildMenu?: () => MenuEntry[];
 }) {
   const live = useTrack(slot.track_id);
+  const ratingKeys = rowRatingKeyHandler(slot.track_id);
   const t = useT();
   const menu = useContextMenu();
 
@@ -99,6 +101,7 @@ export function PlaylistTrackRow({
       data-dragging={isDragging ? "" : undefined}
       data-peeked={peeked ? "" : undefined}
       onContextMenu={buildMenu ? menu.onContextMenu : undefined}
+      onKeyDown={ratingKeys}
     >
       <button
         type="button"

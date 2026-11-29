@@ -6,10 +6,13 @@ import { usePlayerStore } from "../../state/player/store";
 import { resolveStream, showsPause, skipAllowed } from "../../state/player/streamView";
 import { SEEK_STEP, VOLUME_STEP, nudgeSeek, nudgeVolume } from "../../state/player/nudge";
 import { activeViewKeys } from "../../state/shell/viewKeys";
+import { rateableTracks, heartTracks, rateTracks } from "../../state/ratings/applyRating";
+import { loadedTrack } from "../../state/ratings/useTrackRating";
+import { playingRatable } from "../../state/ratings/useRatable";
 
 // -- Utils Imports --
 import { inLyricsTiming, inTextEntry, menuOpen, modalOpen } from "../../lib/keyScope";
-import { resolveShortcut } from "./resolveShortcut";
+import { resolveRatingKey, resolveShortcut } from "./resolveShortcut";
 
 /** What the shell knows and does for the app-wide keys. */
 export interface ShellShortcuts {
@@ -56,6 +59,12 @@ export function useShellShortcuts(shell: ShellShortcuts): void {
         lyricsTiming: inLyricsTiming(active),
         focusVisible: keyboardFocused(active),
         playback: s.playerEnabled && status.track_id != null,
+        ratable: playingRatable(
+          s.playerEnabled,
+          status.track_id,
+          stream,
+          status.track_id == null ? null : loadedTrack(status.track_id),
+        ),
         canGoBack: s.onBack != null,
         canSelectAll: view?.selectAll != null,
       });
@@ -109,6 +118,13 @@ export function useShellShortcuts(shell: ShellShortcuts): void {
         case "shortcuts":
           s.openShortcuts();
           break;
+        case "ratePlaying": {
+          const key = resolveRatingKey(e);
+          const tracks = rateableTracks(status.track_id == null ? [] : [status.track_id]);
+          if (key?.kind === "stars") void rateTracks(tracks, key.stars);
+          else if (key) void heartTracks(tracks);
+          break;
+        }
       }
     };
     window.addEventListener("keydown", onKey);

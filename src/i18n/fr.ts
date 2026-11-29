@@ -1582,6 +1582,15 @@ export const fr: Dict = {
     selectAll: "Tout sélectionner",
     goBack: "Revenir ou fermer",
     showShortcuts: "Afficher les raccourcis",
+    ratePlaying: "Noter la piste en lecture",
+    clearPlaying: "Effacer sa note",
+    favouritePlaying: "Basculer le cœur de la piste en lecture",
+    ratings: "Notes",
+    rateRow: "Noter la ligne active",
+    clearRow: "Effacer sa note",
+    favouriteRow: "Basculer le cœur de la ligne active",
+    ratingsNote:
+      "Les touches agissent sur la ligne active, ou sur toute la sélection quand cette ligne en fait partie. Les chiffres suivent la touche physique : ils fonctionnent en AZERTY et sur le pavé numérique.",
     keys: {
       ctrl: "Ctrl",
       shift: "Maj",

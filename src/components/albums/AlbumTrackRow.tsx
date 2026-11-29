@@ -11,6 +11,7 @@ import { Tooltip } from "../common/Tooltip/Tooltip";
 import { ContextMenu, useContextMenu } from "../common/ContextMenu";
 import { HeartButton } from "../rating/HeartButton";
 import { RatingCell } from "../rating/RatingCell";
+import { rowRatingKeyHandler } from "../rating/rowRatingKeyHandler";
 
 // -- Icon Imports --
 import { ArrowUpToLine, GripVertical, Play } from "lucide-react";
@@ -69,6 +70,7 @@ export function AlbumTrackRow({
   onOpen,
   onPlay,
   buildMenu,
+  getSelection,
 }: {
   row: AlbumTrackRowData;
   displayNo: number;
@@ -81,7 +83,10 @@ export function AlbumTrackRow({
   onOpen?: () => void;
   onPlay?: () => void;
   buildMenu?: () => MenuEntry[];
+  // The drawer's own selection, read when a rating key lands.
+  getSelection?: () => ReadonlySet<number>;
 }) {
+  const ratingKeys = rowRatingKeyHandler(row.track_id, { getSelection });
   const commit = useCommitTrackOverrides();
   const t = useT();
   const menu = useContextMenu();
@@ -168,6 +173,7 @@ export function AlbumTrackRow({
       data-selecting={selecting ? "" : undefined}
       data-peeked={peeked ? "" : undefined}
       onContextMenu={buildMenu ? menu.onContextMenu : undefined}
+      onKeyDown={ratingKeys}
     >
       <button
         type="button"

@@ -1564,6 +1564,15 @@ export const en = {
     selectAll: "Select all",
     goBack: "Go back or close",
     showShortcuts: "Show shortcuts",
+    ratePlaying: "Rate the playing track",
+    clearPlaying: "Clear its rating",
+    favouritePlaying: "Toggle the heart on the playing track",
+    ratings: "Ratings",
+    rateRow: "Rate the focused row",
+    clearRow: "Clear its rating",
+    favouriteRow: "Toggle the heart on the focused row",
+    ratingsNote:
+      "The keys act on the focused row, or on the whole selection when that row is part of it. Numbers follow the physical key, so they work on AZERTY and on the keypad.",
     keys: {
       ctrl: "Ctrl",
       shift: "Shift",

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { resolveShortcut, resolveTimingKey, resolveWordKey } from "./resolveShortcut";
+import { resolveRatingKey, resolveShortcut, resolveTimingKey, resolveWordKey } from "./resolveShortcut";
 
 // -- Type Imports --
 import type { ShortcutKey, ShortcutScope } from "./resolveShortcut";
@@ -11,6 +11,7 @@ import type { ShortcutKey, ShortcutScope } from "./resolveShortcut";
 function press(key: string, mods: Partial<ShortcutKey> = {}): ShortcutKey {
   return {
     key,
+    code: "",
     ctrlKey: false,
     metaKey: false,
     shiftKey: false,
@@ -29,6 +30,7 @@ function scope(over: Partial<ShortcutScope> = {}): ShortcutScope {
     lyricsTiming: false,
     focusVisible: false,
     playback: true,
+    ratable: true,
     canGoBack: false,
     canSelectAll: true,
     ...over,
@@ -316,5 +318,72 @@ describe("resolveWordKey", () => {
 describe("resolveWordKey on AZERTY", () => {
   it("opens a split on '/' typed with Shift", () => {
     expect(resolveWordKey(press("/", shift))).toBe("split");
+  });
+});
+
+describe("resolveShortcut: the rating keys", () => {
+  // A French layout: the unshifted number row types a symbol, and Shift gives the digit.
+  const digit = (n: number, mods: Partial<ShortcutKey> = {}, key = String(n)) =>
+    press(key, { code: `Digit${n}`, ...mods });
+
+  it("resolves Ctrl+digit by code, whatever the character typed", () => {
+    expect(resolveShortcut(digit(1, ctrl, "&"), scope())).toBe("ratePlaying");
+    expect(resolveShortcut(digit(0, ctrl, "à"), scope())).toBe("ratePlaying");
+    expect(resolveShortcut(digit(5, meta, "("), scope())).toBe("ratePlaying");
+  });
+
+  it("resolves the keypad digits while NumLock types them", () => {
+    expect(resolveShortcut(press("3", { ...ctrl, code: "Numpad3" }), scope())).toBe("ratePlaying");
+    expect(resolveShortcut(press("0", { ...ctrl, code: "Numpad0" }), scope())).toBe("ratePlaying");
+  });
+
+  it("leaves the keypad to navigation with NumLock off", () => {
+    expect(resolveShortcut(press("Insert", { ...ctrl, code: "Numpad0" }), scope())).toBeNull();
+    expect(resolveShortcut(press("ArrowLeft", { ...ctrl, code: "Numpad4" }), scope())).toBe("prev");
+    expect(resolveShortcut(press("End", { ...ctrl, code: "Numpad1" }), scope())).toBeNull();
+    expect(resolveRatingKey({ key: "ArrowDown", code: "Numpad2", shiftKey: false })).toBeNull();
+  });
+
+  it("resolves Ctrl+L by the letter, in either case", () => {
+    expect(resolveShortcut(press("l", { ...ctrl, code: "KeyL" }), scope())).toBe("ratePlaying");
+    expect(resolveShortcut(press("L", { ...ctrl, code: "KeyL" }), scope())).toBe("ratePlaying");
+    expect(resolveShortcut(press("l", { ...ctrl, code: "KeyM" }), scope())).toBe("ratePlaying");
+    expect(resolveShortcut(press("m", { ...ctrl, code: "KeyL" }), scope())).toBeNull();
+    expect(resolveShortcut(press("L", { ...ctrl, ...shift, code: "KeyL" }), scope())).toBeNull();
+  });
+
+  it("ignores Shift on the digits", () => {
+    expect(resolveShortcut(digit(2, { ...ctrl, ...shift }), scope())).toBe("ratePlaying");
+  });
+
+  it("ignores digits 6-9 and a bare digit", () => {
+    expect(resolveShortcut(digit(6, ctrl), scope())).toBeNull();
+    expect(resolveShortcut(digit(9, ctrl), scope())).toBeNull();
+    expect(resolveShortcut(digit(1), scope())).toBeNull();
+    expect(resolveShortcut(press("l", { code: "KeyL" }), scope())).toBeNull();
+  });
+
+  it("ignores AltGr, which arrives as Ctrl+Alt", () => {
+    expect(resolveShortcut(digit(1, { ...ctrl, altKey: true }), scope())).toBeNull();
+    expect(resolveShortcut(press("l", { ...ctrl, altKey: true, code: "KeyL" }), scope())).toBeNull();
+  });
+
+  it("yields to typing, overlays and a consumed key", () => {
+    expect(resolveShortcut(digit(1, ctrl), scope({ typing: true }))).toBeNull();
+    expect(resolveShortcut(digit(1, ctrl), scope({ overlay: true }))).toBeNull();
+    expect(resolveShortcut(digit(1, { ...ctrl, defaultPrevented: true }), scope())).toBeNull();
+  });
+
+  it("does nothing while the playing track cannot be rated", () => {
+    expect(resolveShortcut(digit(1, ctrl), scope({ ratable: false }))).toBeNull();
+    expect(resolveShortcut(press("l", { ...ctrl, code: "KeyL" }), scope({ ratable: false }))).toBeNull();
+  });
+
+  it("resolves a rating key to its meaning", () => {
+    expect(resolveRatingKey({ key: "&", code: "Digit1", shiftKey: false })).toEqual({ kind: "stars", stars: 1 });
+    expect(resolveRatingKey({ key: "0", code: "Numpad0", shiftKey: false })).toEqual({ kind: "stars", stars: 0 });
+    expect(resolveRatingKey({ key: "L", code: "KeyL", shiftKey: false })).toEqual({ kind: "heart" });
+    expect(resolveRatingKey({ key: "l", code: "KeyL", shiftKey: true })).toBeNull();
+    expect(resolveRatingKey({ key: "7", code: "Digit7", shiftKey: false })).toBeNull();
   });
 });

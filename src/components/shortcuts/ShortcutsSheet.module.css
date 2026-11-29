@@ -177,3 +177,12 @@
   font-weight: 600;
   color: var(--ink-2);
 }
+
+/* -- Group note -- */
+
+.note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}

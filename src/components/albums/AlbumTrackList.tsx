@@ -584,6 +584,7 @@ function DiscRows({
           onOpen={onOpenTrack ? () => onOpenTrack(row.track_id) : undefined}
           onPlay={onPlay ? () => onPlay(row.track_id) : undefined}
           buildMenu={() => buildMenu(row)}
+          getSelection={() => selected}
         />
       ))}
     </div>

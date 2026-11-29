@@ -1,8 +1,9 @@
 /*
  * The app-wide key map: one keydown plus where focus and the shell stand, resolved to the shortcut it
  * fires, or null to leave the key alone. Keys match on `key`, not `code`, so a shortcut follows the
- * printed key on any layout. Meta counts as Ctrl. The two Lyrics timing passes have their own small maps
- * beside it.
+ * printed key on any layout. The one exception is the rating digits, which match on `code` because
+ * Ctrl+digit types a symbol on AZERTY. Meta counts as Ctrl. The two Lyrics timing passes and the rating
+ * keys have their own small maps beside it.
  */
 
 /** A shortcut the shell carries out. `swallow` consumes the key and does nothing. */
@@ -21,11 +22,13 @@ export type ShortcutAction =
   | "volumeDown"
   | "selectAll"
   | "back"
-  | "shortcuts";
+  | "shortcuts"
+  | "ratePlaying";
 
 /** The keydown fields the map reads. */
 export interface ShortcutKey {
   key: string;
+  code: string;
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
@@ -47,6 +50,8 @@ export interface ShortcutScope {
   focusVisible: boolean;
   // The player is on and holds a track.
   playback: boolean;
+  // The playing track is a present library track a rating can reach.
+  ratable: boolean;
   // An album or playlist full pane is open.
   canGoBack: boolean;
   // The current view registered a select-all.
@@ -57,7 +62,8 @@ export interface ShortcutScope {
  * Resolves a key to its shortcut. Ctrl+K and Ctrl+F reach through a field and are swallowed under an
  * overlay so the webview's own accelerators never fire. Undo and redo yield only to a field and to the
  * Lyrics timing list, which also owns Space and Escape while it has focus. Every other shortcut yields
- * to a field, an overlay, a key a surface already consumed, and Alt (AltGr arrives as Ctrl+Alt). The
+ * to a field, an overlay, a key a surface already consumed, and Alt (AltGr arrives as Ctrl+Alt). Ctrl
+ * with a rating key rates the playing track, and only while that track can be rated. The
  * workbench owns Space, the arrows and Escape while its session shows.
  */
 export function resolveShortcut(e: ShortcutKey, scope: ShortcutScope): ShortcutAction | null {
@@ -78,6 +84,7 @@ export function resolveShortcut(e: ShortcutKey, scope: ShortcutScope): ShortcutA
   if (mod && !e.shiftKey && key === "a") return scope.canSelectAll ? "selectAll" : null;
   if (scope.editorSession) return null;
 
+  if (mod && scope.ratable && resolveRatingKey(e) != null) return "ratePlaying";
   if (key === "Escape") return !mod && !e.shiftKey && scope.canGoBack ? "back" : null;
   if (!scope.playback) return null;
 
@@ -93,6 +100,22 @@ export function resolveShortcut(e: ShortcutKey, scope: ShortcutScope): ShortcutA
     if (key === "ArrowLeft") return "seekBack";
   }
   return null;
+}
+
+/** What a rating key does: set stars (0 clears) or toggle the heart. */
+export type RatingKey = { kind: "stars"; stars: number } | { kind: "heart" };
+
+/**
+ * Resolves a rating key whatever the modifiers: the digits 0-5 by `code` on the number row (Shift
+ * ignored) and on the keypad only while it types a digit, L by `key` (the letter, no Shift). A keypad
+ * key with NumLock off is a navigation key and never rates. The caller decides which modifiers it accepts.
+ */
+export function resolveRatingKey(e: Pick<ShortcutKey, "key" | "code" | "shiftKey">): RatingKey | null {
+  const row = /^Digit([0-5])$/.exec(e.code);
+  if (row) return { kind: "stars", stars: Number(row[1]) };
+  const pad = /^Numpad([0-5])$/.exec(e.code);
+  if (pad && e.key === pad[1]) return { kind: "stars", stars: Number(pad[1]) };
+  return !e.shiftKey && e.key.toLowerCase() === "l" ? { kind: "heart" } : null;
 }
 
 /** A key the Lyrics timing list acts on. */

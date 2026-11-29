@@ -11,7 +11,7 @@ import type { Translate } from "../../i18n";
 type NamedKey = keyof Dict["shortcuts"]["keys"];
 
 /** One key cap: a named key, or a letter or glyph printed as is. */
-export type KeyCap = NamedKey | "K" | "F" | "A" | "Z" | "Y" | "?";
+export type KeyCap = NamedKey | "K" | "F" | "A" | "Z" | "Y" | "L" | "?" | "0" | "1-5";
 
 /** The keys held together for one shortcut, in press order. */
 export type Combo = readonly KeyCap[];
@@ -38,6 +38,12 @@ export const COMBOS = {
   selectAll: ["ctrl", "A"],
   undo: ["ctrl", "Z"],
   redo: ["ctrl", "Y"],
+  ratePlaying: ["ctrl", "1-5"],
+  clearPlaying: ["ctrl", "0"],
+  favouritePlaying: ["ctrl", "L"],
+  rateRow: ["1-5"],
+  clearRow: ["0"],
+  favouriteRow: ["L"],
 } as const satisfies Record<string, Combo>;
 
 /** One sheet row: what the shortcut does and its keys. */
@@ -48,8 +54,10 @@ export interface ShortcutRow {
 
 /** One sheet group. `playback` groups hide while the player is off, as their keys do nothing then. */
 export interface ShortcutGroup {
-  id: "playback" | "navigation" | "editing";
+  id: "playback" | "ratings" | "navigation" | "editing";
   label: (d: Dict) => string;
+  // A line of context printed under the rows.
+  note?: (d: Dict) => string;
   rows: ShortcutRow[];
 }
 
@@ -65,6 +73,19 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { label: (d) => d.shortcuts.back, combo: COMBOS.seekBack },
       { label: (d) => d.shortcuts.volumeUp, combo: COMBOS.volumeUp },
       { label: (d) => d.shortcuts.volumeDown, combo: COMBOS.volumeDown },
+      { label: (d) => d.shortcuts.ratePlaying, combo: COMBOS.ratePlaying },
+      { label: (d) => d.shortcuts.clearPlaying, combo: COMBOS.clearPlaying },
+      { label: (d) => d.shortcuts.favouritePlaying, combo: COMBOS.favouritePlaying },
+    ],
+  },
+  {
+    id: "ratings",
+    label: (d) => d.shortcuts.ratings,
+    note: (d) => d.shortcuts.ratingsNote,
+    rows: [
+      { label: (d) => d.shortcuts.rateRow, combo: COMBOS.rateRow },
+      { label: (d) => d.shortcuts.clearRow, combo: COMBOS.clearRow },
+      { label: (d) => d.shortcuts.favouriteRow, combo: COMBOS.favouriteRow },
     ],
   },
   {

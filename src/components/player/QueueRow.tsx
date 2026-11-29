@@ -8,6 +8,7 @@ import { GripVertical, Pause, Play, X } from "lucide-react";
 // -- Component Imports --
 import { NowPlayingBars } from "./NowPlayingBars";
 import { HeartButton } from "../rating/HeartButton";
+import { rowRatingKeyHandler } from "../rating/rowRatingKeyHandler";
 
 // -- State Imports --
 import { useRateable } from "../../state/ratings/useTrackRating";
@@ -71,6 +72,7 @@ export function QueueRow({
 }) {
   const shown = title === "" ? unknownLabel : title;
   const rateable = useRateable(trackId);
+  const ratingKeys = rowRatingKeyHandler(trackId, { heartOnly: true });
   const draggable = state === "next";
 
   // Every row registers for stable geometry, but only up-next rows lift and drag; the played and now
@@ -90,6 +92,7 @@ export function QueueRow({
       data-dim={dim ? "" : undefined}
       data-dragging={isDragging ? "" : undefined}
       data-rating-host=""
+      onKeyDown={ratingKeys}
     >
       {draggable ? (
         <button
