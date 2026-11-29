@@ -31,8 +31,8 @@ use crate::dto::{
 use crate::file_writes::settle::settle_before_move;
 use crate::library_sync::SyncCmd;
 use crate::relocate::{
-    check_sample, classify_target, pick_sample, rank_candidates, verdict, SampleResult, Target,
-    Verdict, VERIFY_DEADLINE,
+    check_sample, classify_target, nearby_folder, pick_sample, rank_candidates, verdict,
+    SampleResult, Target, Verdict, VERIFY_DEADLINE,
 };
 use crate::scan::{self, ScanRoot};
 use crate::scan_lock::{acquire_scan_lock, Holder};
@@ -49,6 +49,7 @@ enum Staged {
         total: i64,
         rows: Vec<RootTrackPath>,
         old_path: String,
+        roots: Vec<(i64, String)>,
     },
 }
 
@@ -244,21 +245,29 @@ async fn assess(state: &AppState, root_id: i64, new_path: &str) -> Result<Reloca
         let conn = state.db.lock().map_err(|_| INDEX_UNAVAILABLE.to_string())?;
         stage(&conn, root_id, new_path)
     };
-    let (total, rows, old_path) = match staged {
+    let (total, rows, old_path, roots) = match staged {
         Staged::Answer(preview) => return Ok(preview),
         Staged::Verify {
             total,
             rows,
             old_path,
-        } => (total, rows, old_path),
+            roots,
+        } => (total, rows, old_path, roots),
     };
     let new_root = PathBuf::from(new_path);
-    let checked = tauri::async_runtime::spawn_blocking(move || {
-        verify_move(&rows, Path::new(&old_path), &new_root)
+    let (checked, nearby) = tauri::async_runtime::spawn_blocking(move || {
+        let checked = verify_move(&rows, Path::new(&old_path), &new_root);
+        let nearby = match checked {
+            Some(found) if reads_as_no_match(found) => {
+                suggest_nearby(&rows, (root_id, &old_path), &roots, &new_root)
+            }
+            _ => None,
+        };
+        (checked, nearby)
     })
     .await
     .map_err(|_| "relocate check failed to run".to_string())?;
-    Ok(judge_move(total, checked))
+    Ok(judge_move(total, checked, nearby))
 }
 
 /// The database half of the check: where `new_path` stands against the roots, and for a merge the
@@ -286,6 +295,7 @@ fn read_stage(conn: &Connection, root_id: i64, new_path: &str) -> Result<Staged,
                     total: rows.len() as i64,
                     rows,
                     old_path,
+                    roots,
                 }
             }
         },
@@ -342,7 +352,31 @@ fn verify_move(rows: &[RootTrackPath], old_root: &Path, new_root: &Path) -> Opti
     ))
 }
 
-fn judge_move(total: i64, checked: Option<SampleResult>) -> RelocatePreview {
+/// Whether a finished sample reads as a folder that does not hold the root.
+fn reads_as_no_match(found: SampleResult) -> bool {
+    verdict(found.sampled, found.matched, found.timed_out) == Verdict::NoMatch
+}
+
+/// The folder one level above or below a refused pick that holds the root. Reuses the move's sample
+/// and reads only the pick, its parent and its direct subfolders.
+fn suggest_nearby(
+    rows: &[RootTrackPath],
+    root: (i64, &str),
+    roots: &[(i64, String)],
+    picked: &Path,
+) -> Option<String> {
+    let sample = pick_sample(rows, Path::new(root.1));
+    nearby_folder(&sample, picked, root, roots, Instant::now() + VERIFY_DEADLINE)
+        .map(|folder| folder.to_string_lossy().into_owned())
+}
+
+/// Turns a finished sample into the preview. A no-match pick with a `nearby` folder that holds the
+/// root answers with that folder instead of a bare refusal.
+fn judge_move(
+    total: i64,
+    checked: Option<SampleResult>,
+    nearby: Option<String>,
+) -> RelocatePreview {
     let Some(found) = checked else {
         return RelocatePreview::Refused {
             reason: RelocateRefusal::Unreadable,
@@ -358,9 +392,12 @@ fn judge_move(total: i64, checked: Option<SampleResult>) -> RelocatePreview {
                 partial: read == Verdict::Partial,
             }
         }
-        Verdict::NoMatch => RelocateRefusal::NoMatch {
-            sampled: found.sampled,
-            matched: found.matched,
+        Verdict::NoMatch => match nearby {
+            Some(folder) => RelocateRefusal::Nearby { folder },
+            None => RelocateRefusal::NoMatch {
+                sampled: found.sampled,
+                matched: found.matched,
+            },
         },
         Verdict::Inconclusive => RelocateRefusal::Inconclusive,
     };
@@ -470,6 +507,7 @@ mod tests {
                 total,
                 rows,
                 old_path,
+                ..
             } => {
                 assert_eq!((total, rows.len()), (2, 2));
                 assert_eq!(old_path, OLD);
@@ -532,7 +570,7 @@ mod tests {
     #[test]
     fn judging_a_move_follows_the_sample() {
         assert_eq!(
-            judge_move(100, found(48, 48, false)),
+            judge_move(100, found(48, 48, false), None),
             RelocatePreview::Move {
                 total: 100,
                 sampled: 48,
@@ -541,7 +579,7 @@ mod tests {
             }
         );
         assert_eq!(
-            judge_move(100, found(48, 30, false)),
+            judge_move(100, found(48, 30, false), None),
             RelocatePreview::Move {
                 total: 100,
                 sampled: 48,
@@ -550,17 +588,27 @@ mod tests {
             }
         );
         assert_eq!(
-            refusal(judge_move(100, found(48, 5, false))),
+            refusal(judge_move(100, found(48, 5, false), None)),
             RelocateRefusal::NoMatch {
                 sampled: 48,
                 matched: 5
             }
         );
         assert_eq!(
-            refusal(judge_move(100, found(4, 4, true))),
+            refusal(judge_move(100, found(4, 4, true), None)),
             RelocateRefusal::Inconclusive
         );
-        assert_eq!(refusal(judge_move(100, None)), RelocateRefusal::Unreadable);
+        assert_eq!(refusal(judge_move(100, None, None)), RelocateRefusal::Unreadable);
+        assert_eq!(
+            refusal(judge_move(100, found(48, 5, false), Some("/Music".into()))),
+            RelocateRefusal::Nearby {
+                folder: "/Music".into()
+            }
+        );
+        assert!(matches!(
+            judge_move(100, found(48, 48, false), Some("/Music".into())),
+            RelocatePreview::Move { .. }
+        ));
     }
 
     #[test]

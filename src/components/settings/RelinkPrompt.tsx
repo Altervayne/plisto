@@ -9,7 +9,7 @@ import { useRelinkOffer, useResolveRelink } from "../../state/store";
 import type { RelinkChoice } from "../../state/store";
 
 // -- Local Imports --
-import { folderName, refusalLine } from "./locateCopy";
+import { folderName, plainRefusalLine } from "./locateCopy";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -43,8 +43,8 @@ export function RelinkPrompt() {
     const name = folderName(offer.candidate.path);
     const folder = offer.path;
     const result = await resolve(choice);
-    if (result?.kind === "refused") setNotice(refusalLine(t, result.reason, name, folder));
-    else if (result?.kind === "busy") setNotice(refusalLine(t, { code: "busy", by: result.by }, name, folder));
+    if (result?.kind === "refused") setNotice(plainRefusalLine(t, result.reason, name, folder));
+    else if (result?.kind === "busy") setNotice(plainRefusalLine(t, { code: "busy", by: result.by }, name, folder));
   };
 
   return (

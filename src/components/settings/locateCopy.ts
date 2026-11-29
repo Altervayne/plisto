@@ -28,6 +28,8 @@ export function refusalLine(
   switch (reason.code) {
     case "no_match":
       return t((d) => d.settings.locateNoMatch, { name, folder });
+    case "nearby":
+      return t((d) => d.settings.locateNearby, { name, folder, suggestion: reason.folder });
     case "same":
       return t((d) => d.settings.locateSame, { name });
     case "overlap":
@@ -53,6 +55,16 @@ export function refusalLine(
     case "busy":
       return reason.by === "fileWrite" ? t((d) => d.fileWrites.busy) : t((d) => d.settings.locateBusy);
   }
+}
+
+/** The folder a nearby refusal suggests, or null for any other refusal. */
+export function nearbyFolder(reason: LocateRefusal): string | null {
+  return reason.code === "nearby" ? reason.folder : null;
+}
+
+/** A refusal as a line with no action behind it: a nearby suggestion reads as a plain no-match. */
+export function plainRefusalLine(t: Translate, reason: LocateRefusal, name: string, folder: string): string {
+  return refusalLine(t, reason.code === "nearby" ? { code: "no_match", sampled: 0, matched: 0 } : reason, name, folder);
 }
 
 /** Whether retrying the same folder can change a refusal, as opposed to picking another one. */

@@ -28,6 +28,7 @@ export interface GoneActions {
   locate: (rootId: number, name: string) => void;
   confirm: (rootId: number) => void;
   retry: (rootId: number) => void;
+  check: (rootId: number, folder: string) => void;
   dismiss: (rootId: number) => void;
   /** The folder flow behind a subfolder's Locate, keyed by the group's folded id. */
   folder: {
@@ -136,6 +137,7 @@ export function GoneContent({
       removeBlocked
       onConfirm={() => actions.confirm(id)}
       onRetry={() => actions.retry(id)}
+      onCheck={(folder) => actions.check(id, folder)}
       onDismiss={() => actions.dismiss(id)}
     />
   ));
@@ -175,6 +177,7 @@ export function GoneContent({
           onRescan={() => actions.rescan(root.id)}
           onConfirm={() => actions.confirm(root.id)}
           onRetry={() => actions.retry(root.id)}
+          onCheck={(folder) => actions.check(root.id, folder)}
           onDismiss={() => actions.dismiss(root.id)}
         />
       ))}
@@ -191,6 +194,7 @@ export function GoneContent({
           onRemove={() => actions.remove(idsOf(tracks))}
           onConfirm={() => actions.confirm(root.id)}
           onRetry={() => actions.retry(root.id)}
+          onCheck={(folder) => actions.check(root.id, folder)}
           onDismiss={() => actions.dismiss(root.id)}
         />
       ))}

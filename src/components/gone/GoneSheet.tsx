@@ -172,6 +172,7 @@ export function GoneSheet({
     locate: locate.start,
     confirm: locate.confirm,
     retry: locate.recheck,
+    check: locate.check,
     dismiss: locate.dismiss,
     folder: {
       start: (group) => {

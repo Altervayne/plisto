@@ -260,6 +260,62 @@ pub fn verdict(sampled: u32, matched: u32, timed_out: bool) -> Verdict {
     }
 }
 
+// A nearby folder is probed with this many of the sample's tracks, spread across it.
+const NEARBY_PROBE: usize = 12;
+
+// Only this many entries of a refused pick are read when looking for a subfolder.
+const NEARBY_MAX_ENTRIES: usize = 2000;
+
+/// The subfolders of `dir` among its first `NEARBY_MAX_ENTRIES` entries, in name order.
+fn child_dirs(dir: &Path) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .take(NEARBY_MAX_ENTRIES)
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|entry| entry.path())
+        .collect();
+    dirs.sort();
+    dirs
+}
+
+/// Looks one level either side of `picked`, a folder whose sample did not match: its parent first (the
+/// pick was one level too deep), then its subfolders (one level too shallow). A folder is offered when
+/// it stands apart from every root and a spread probe of `sample` reads as accepted there. Stops at
+/// `deadline`; never walks below the subfolders it tries.
+pub fn nearby_folder(
+    sample: &[SampleRow],
+    picked: &Path,
+    root: (i64, &str),
+    all: &[(i64, String)],
+    deadline: Instant,
+) -> Option<PathBuf> {
+    if sample.is_empty() {
+        return None;
+    }
+    let probe_len = sample.len().min(NEARBY_PROBE);
+    let probe: Vec<SampleRow> = (0..probe_len)
+        .map(|i| sample[i * sample.len() / probe_len].clone())
+        .collect();
+
+    picked
+        .parent()
+        .map(Path::to_path_buf)
+        .into_iter()
+        .chain(std::iter::once(picked).flat_map(child_dirs))
+        .find(|candidate| {
+            if Instant::now() >= deadline {
+                return false;
+            }
+            if classify_target(root, all, &candidate.to_string_lossy()) != Target::Fresh {
+                return false;
+            }
+            let checked = check_sample(&probe, candidate, deadline);
+            verdict(checked.sampled, checked.matched, checked.timed_out) == Verdict::Accept
+        })
+}
+
 /// Ranks the roots in `candidates` (each with its tracks) by how much of it sits in `new_root`, best
 /// fraction first, ties by root id. A root only counts when `new_root` stands apart from every root in
 /// `all` and its sample reads as accepted or partial. One `deadline` serves every candidate.
@@ -703,5 +759,64 @@ mod tests {
         );
         let ids: Vec<i64> = ranked.iter().map(|c| c.root_id).collect();
         assert_eq!(ids, vec![1, 2]);
+    }
+
+    // The sample rows of `n` tracks filed under Rock/.
+    fn rock_sample(n: usize) -> Vec<SampleRow> {
+        (0..n)
+            .map(|i| sample_row(&format!("Rock/t{i:02}.mp3"), 5))
+            .collect()
+    }
+
+    fn write_rock(top: &Path, n: usize) {
+        fs::create_dir_all(top.join("Rock")).unwrap();
+        for i in 0..n {
+            fs::write(top.join("Rock").join(format!("t{i:02}.mp3")), b"12345").unwrap();
+        }
+    }
+
+    fn lone_root() -> (i64, String) {
+        (1, at("gone1"))
+    }
+
+    #[test]
+    fn nearby_folder_offers_the_parent_of_a_pick_one_level_too_deep() {
+        let dir = TempDir::new("relocate_nearby_deep");
+        write_rock(&dir.path.join("Music"), 20);
+        let picked = dir.path.join("Music").join("Rock");
+        let root = lone_root();
+        let found = nearby_folder(&rock_sample(20), &picked, (root.0, &root.1), std::slice::from_ref(&root), far());
+        assert_eq!(found, Some(dir.path.join("Music")));
+    }
+
+    #[test]
+    fn nearby_folder_offers_a_subfolder_of_a_pick_one_level_too_shallow() {
+        let dir = TempDir::new("relocate_nearby_shallow");
+        write_rock(&dir.path.join("Music"), 20);
+        fs::create_dir(dir.path.join("Other")).unwrap();
+        let root = lone_root();
+        let found = nearby_folder(&rock_sample(20), &dir.path, (root.0, &root.1), std::slice::from_ref(&root), far());
+        assert_eq!(found, Some(dir.path.join("Music")));
+    }
+
+    #[test]
+    fn nearby_folder_offers_nothing_when_no_neighbour_holds_the_tracks() {
+        let dir = TempDir::new("relocate_nearby_none");
+        fs::create_dir_all(dir.path.join("Music").join("Jazz")).unwrap();
+        let picked = dir.path.join("Music");
+        let root = lone_root();
+        let found = nearby_folder(&rock_sample(20), &picked, (root.0, &root.1), std::slice::from_ref(&root), far());
+        assert_eq!(found, None);
+    }
+
+    #[test]
+    fn nearby_folder_skips_a_neighbour_that_overlaps_another_root() {
+        let dir = TempDir::new("relocate_nearby_overlap");
+        write_rock(&dir.path.join("Music"), 20);
+        let picked = dir.path.join("Music").join("Rock");
+        let root = lone_root();
+        let all = vec![root.clone(), (2, dir.path.join("Music").to_string_lossy().into_owned())];
+        let found = nearby_folder(&rock_sample(20), &picked, (root.0, &root.1), &all, far());
+        assert_eq!(found, None);
     }
 }

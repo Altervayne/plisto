@@ -154,6 +154,7 @@ export function FolderRow({ root }: { root: Root }) {
         step={locate.step}
         onConfirm={locate.confirm}
         onRetry={locate.recheck}
+        onCheck={locate.checkFolder}
         onDismiss={locate.dismiss}
       />
 

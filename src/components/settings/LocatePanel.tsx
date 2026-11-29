@@ -2,7 +2,7 @@
 import { QuietButton } from "../common/QuietButton";
 
 // -- Local Imports --
-import { retryable, stepLine } from "./locateCopy";
+import { nearbyFolder, retryable, stepLine } from "./locateCopy";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -16,7 +16,8 @@ import styles from "./LocatePanel.module.css";
 /**
  * The inline step line under a folder row: what the Locate flow is doing or asking, with the choices
  * that fit the step. Checking offers Cancel; a confirm offers the use action and Cancel; a refusal that
- * a retry can change offers Try again; a refusal or receipt closes with Dismiss. The running step is
+ * a retry can change offers Try again; a nearby refusal offers to check the folder it suggests; a
+ * refusal or receipt closes with Dismiss. The running step is
  * silent, since the blocking overlay speaks for it, unless the apply can be stopped (`onStop`): then it
  * names the folder being updated and offers Cancel. `locked` holds the use action and Try again while
  * another apply runs.
@@ -26,6 +27,7 @@ export function LocatePanel({
   locked = false,
   onConfirm,
   onRetry,
+  onCheck,
   onDismiss,
   onStop,
 }: {
@@ -33,6 +35,7 @@ export function LocatePanel({
   locked?: boolean;
   onConfirm: () => void;
   onRetry: () => void;
+  onCheck?: (folder: string) => void;
   onDismiss: () => void;
   onStop?: () => void;
 }) {
@@ -40,6 +43,7 @@ export function LocatePanel({
   const stoppable = step.kind === "running" && onStop != null;
   const line = stoppable ? t((d) => d.gone.updating, { name: step.name }) : stepLine(t, step);
   if (line == null) return null;
+  const nearby = step.kind === "refused" ? nearbyFolder(step.reason) : null;
 
   return (
     <div className={styles.panel} role="status">
@@ -49,6 +53,11 @@ export function LocatePanel({
           {step.plan.kind === "merge"
             ? t((d) => d.settings.mergeAction)
             : t((d) => d.settings.locateUse)}
+        </QuietButton>
+      ) : null}
+      {nearby != null && onCheck ? (
+        <QuietButton onClick={() => onCheck(nearby)} disabled={locked}>
+          {t((d) => d.settings.locateNearbyUse, { suggestion: nearby })}
         </QuietButton>
       ) : null}
       {step.kind === "refused" && retryable(step.reason) ? (

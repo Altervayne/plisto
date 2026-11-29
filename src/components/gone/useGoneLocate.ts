@@ -111,6 +111,11 @@ export function useGoneLocate() {
       const step = steps[rootId];
       if (step && "folder" in step) void flowFor(rootId).check(step.name, step.folder);
     },
+    /** Checks `folder` for a root, under the name its flow began with. */
+    check: (rootId: number, folder: string) => {
+      const step = steps[rootId];
+      if (step && "folder" in step) void flowFor(rootId).check(step.name, folder);
+    },
     confirm: (rootId: number) => void flowFor(rootId).confirm(),
     dismiss: (rootId: number) => flowFor(rootId).cancel(),
   };

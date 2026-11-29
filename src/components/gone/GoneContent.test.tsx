@@ -42,6 +42,7 @@ const actions: GoneActions = {
   locate: vi.fn(),
   confirm: vi.fn(),
   retry: vi.fn(),
+  check: vi.fn(),
   dismiss: vi.fn(),
   folder: { start: vi.fn(), confirm: vi.fn(), retry: vi.fn(), dismiss: vi.fn(), stop: vi.fn() },
   rescan: vi.fn(),

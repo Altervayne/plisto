@@ -11,7 +11,7 @@ import { Tooltip } from "../common/Tooltip/Tooltip";
 import { GoneStaffs } from "./GoneStaffs";
 
 // -- Utils Imports --
-import { retryable, stepLine } from "../settings/locateCopy";
+import { nearbyFolder, retryable, stepLine } from "../settings/locateCopy";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -60,6 +60,8 @@ export interface GoneBlockProps {
   onRemove?: () => void;
   onConfirm: () => void;
   onRetry: () => void;
+  /** Checks another folder, such as the one a nearby refusal suggests; absent for a folder flow, which never suggests one. */
+  onCheck?: (folder: string) => void;
   onDismiss: () => void;
   /** Present when the running step can be stopped early; the step then offers Cancel. */
   onStop?: () => void;
@@ -80,6 +82,7 @@ export function GoneBlock(props: GoneBlockProps) {
       ? stepLine(t, { ...step, folder: PATH_MARK })
       : null;
   const folder = folderStep ? step.folder : path;
+  const nearby = step.kind === "refused" ? nearbyFolder(step.reason) : null;
 
   if (step.kind !== "idle") {
     const waiting = step.kind === "checking" || step.kind === "running";
@@ -104,6 +107,11 @@ export function GoneBlock(props: GoneBlockProps) {
                 ? t((d) => d.settings.mergeAction)
                 : t((d) => d.settings.locateUse)}
             </PrimaryButton>
+          ) : null}
+          {nearby != null && props.onCheck ? (
+            <QuietButton onClick={() => props.onCheck?.(nearby)} disabled={locked}>
+              {t((d) => d.settings.locateNearbyUse, { suggestion: nearby })}
+            </QuietButton>
           ) : null}
           {step.kind === "refused" && retryable(step.reason) ? (
             <QuietButton onClick={props.onRetry} disabled={locked}>

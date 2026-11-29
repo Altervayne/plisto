@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { folderName, refusalLine, removePrompt, retryable, stepLine } from "./locateCopy";
+import { folderName, nearbyFolder, plainRefusalLine, refusalLine, removePrompt, retryable, stepLine } from "./locateCopy";
 
 // -- i18n Imports --
 import { createT } from "../../i18n";
@@ -178,6 +178,14 @@ describe("locate copy", () => {
     expect(retryable({ code: "busy" })).toBe(false);
   });
 
+  it("names the suggested folder and does not offer a plain retry for it", () => {
+    const t = createT("en");
+    const reason = { code: "nearby", folder: "E:\\Music" } as const;
+    const line = refusalLine(t, reason, "Music", "E:\\Music\\Rock");
+    expect(line).toContain("Did you mean E:\\Music?");
+    expect(retryable(reason)).toBe(false);
+  });
+
   it("words a busy refusal by what holds the lock", () => {
     const t = createT("en");
     expect(refusalLine(t, { code: "busy", by: "fileWrite" }, "n", "f")).toBe(en.fileWrites.busy);
@@ -232,5 +240,21 @@ describe("remove prompt", () => {
     expect(line).toBe(
       "Removing it permanently drops its 120 tracks, with their albums and play history.",
     );
+  });
+});
+
+describe("nearby suggestions", () => {
+  const nearby = { code: "nearby", folder: "E:\\Music" } as const;
+
+  it("reads the suggested folder only from a nearby refusal", () => {
+    expect(nearbyFolder(nearby)).toBe("E:\\Music");
+    expect(nearbyFolder({ code: "no_match", sampled: 1, matched: 0 })).toBeNull();
+  });
+
+  it("words a nearby refusal as a plain no-match where there is no button", () => {
+    const t = createT("en");
+    const line = plainRefusalLine(t, nearby, "Music", "E:\\Music\\Rock");
+    expect(line).not.toContain("Did you mean");
+    expect(line).toBe(refusalLine(t, { code: "no_match", sampled: 0, matched: 0 }, "Music", "E:\\Music\\Rock"));
   });
 });

@@ -221,6 +221,7 @@ export type RelocateRefusal =
   | { code: 'overlap'; other: string }
   | { code: 'unreadable' }
   | { code: 'no_match'; sampled: number; matched: number }
+  | { code: 'nearby'; folder: string }
   | { code: 'inconclusive' }
   | { code: 'failed'; message: string };
 
@@ -480,6 +481,12 @@ export interface DismissedPair {
   track_hi: number;
 }
 
+/** Two albums marked as not twins, lower id first. Mirrors AlbumPair in dto.rs. */
+export interface AlbumPair {
+  album_lo: number;
+  album_hi: number;
+}
+
 /** A playlist slot or play row a merge re-pointed, with the track it held before. Mirrors MergeMovedRow. */
 export interface MergeMovedRow {
   id: number;
@@ -649,6 +656,8 @@ export interface ExportConfig {
   changed_only: boolean;
   // Copies each track's .lrc sidecar beside its exported audio; absent, the sidecars are copied.
   lyrics?: boolean;
+  // Drops an empty .nomedia beside each exported cover; absent, the marker is written.
+  nomedia?: boolean;
 }
 
 /** The stage a running export is in. Mirrors ExportPhase in dto.rs. */

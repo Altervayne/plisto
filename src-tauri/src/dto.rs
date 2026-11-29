@@ -95,6 +95,8 @@ pub enum RelocateRefusal {
     Overlap { other: String },
     Unreadable,
     NoMatch { sampled: u32, matched: u32 },
+    /// The picked folder does not match, but the folder one level up or down does.
+    Nearby { folder: String },
     Inconclusive,
     Failed { message: String },
 }
@@ -1170,6 +1172,10 @@ pub struct ExportConfig {
     // caller turns it off; a caller that omits it keeps the sidecars.
     #[serde(default = "default_true")]
     pub lyrics: bool,
+    // Drops an empty `.nomedia` beside each exported cover so Android's gallery skips it. On unless a
+    // caller turns it off; the marker is never part of the export record.
+    #[serde(default = "default_true")]
+    pub nomedia: bool,
 }
 
 /// The serde default for the include-albums/singles flags: on, so a caller that sends only a
