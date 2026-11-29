@@ -195,7 +195,8 @@ export const useRetryPreference = () => usePreferencesStore((s) => s.retryPrefer
 /** Whether the trim-bar hint is still due: prefs have loaded and no drag has retired it. */
 export const useTrimHintDue = (): boolean => {
   const loaded = usePreferencesLoaded();
-  return loaded && usePreference(PREF_KEYS.trimHintSeen) !== "1";
+  const seen = usePreference(PREF_KEYS.trimHintSeen);
+  return loaded && seen !== "1";
 };
 
 /** Retires the trim-bar hint for good. A no-op once retired, so a drag does not rewrite the pref per step. */
