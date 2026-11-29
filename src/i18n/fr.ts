@@ -508,7 +508,7 @@ export const fr: Dict = {
     sets: { one: "{{n}} groupe", other: "{{n}} groupes" },
     files: { one: "{{n}} fichier", other: "{{n}} fichiers" },
     safety:
-      "En garder une ne supprime ni ne modifie aucun fichier. Garder celle-ci y transfère playlists et écoutes ; les autres copies passent dans Non triées. Pour vous en débarrasser, utilisez Aller au fichier et supprimez-la là-bas - la bibliothèque suit d'elle-même.",
+      "En garder une ne supprime ni ne modifie aucun fichier. Garder celle-ci y transfère playlists et écoutes et y réunit les notes ; les autres copies passent dans Non triées. Pour vous en débarrasser, utilisez Aller au fichier et supprimez-la là-bas - la bibliothèque suit d'elle-même.",
     empty: "Aucun doublon possible - chaque morceau n'existe qu'en un seul fichier.",
     emptyResolved: "Plus aucun doublon possible.",
     identical: "Copie identique",
@@ -520,9 +520,9 @@ export const fr: Dict = {
     played: { one: "Écoutée {{n}} fois", other: "Écoutée {{n}} fois" },
     scanSummary: { one: "{{n}} doublon possible", other: "{{n}} doublons possibles" },
     kept: {
-      one: "{filename} conservée. Playlists et écoutes y ont été transférées ; l'autre copie est dans Non triées.",
+      one: "{filename} conservée. Playlists et écoutes y ont été transférées, notes réunies ; l'autre copie est dans Non triées.",
       other:
-        "{filename} conservée. Playlists et écoutes y ont été transférées ; les autres copies sont dans Non triées.",
+        "{filename} conservée. Playlists et écoutes y ont été transférées, notes réunies ; les autres copies sont dans Non triées.",
     },
   },
 
@@ -796,9 +796,9 @@ export const fr: Dict = {
     locate: "Localiser...",
     locateChecking: "Vérification de {folder}...",
     locateConfirm: {
-      one: "{{n}} piste sur {{total}} vérifiées retrouvée dans {folder}. Utiliser ce répertoire ? Albums, playlists et écoutes suivent. Cela ne modifie pas vos fichiers.",
+      one: "{{n}} piste sur {{total}} vérifiées retrouvée dans {folder}. Utiliser ce répertoire ? Albums, playlists, écoutes et notes suivent. Cela ne modifie pas vos fichiers.",
       other:
-        "{{n}} pistes sur {{total}} vérifiées retrouvées dans {folder}. Utiliser ce répertoire ? Albums, playlists et écoutes suivent. Cela ne modifie pas vos fichiers.",
+        "{{n}} pistes sur {{total}} vérifiées retrouvées dans {folder}. Utiliser ce répertoire ? Albums, playlists, écoutes et notes suivent. Cela ne modifie pas vos fichiers.",
     },
     locatePartial:
       "Les pistes introuvables restent marquées absentes et reviennent si leurs fichiers réapparaissent.",
@@ -821,9 +821,9 @@ export const fr: Dict = {
       "Impossible de relocaliser {name} : une écriture dans certains de ses fichiers n'est pas terminée. Plisto a laissé le dossier à sa place.",
     locateBusy: "Une analyse est déjà en cours. Réessayez quand elle sera terminée.",
     locateMerge: {
-      one: "{folder} est déjà dans votre audiothèque ({{n}} piste). Le fusionner dans {name} ? Les albums, playlists et écoutes de {name} sont conservés ; ce que vous avez ajouté dans {folder} y est transféré. Cela ne modifie pas vos fichiers.",
+      one: "{folder} est déjà dans votre audiothèque ({{n}} piste). Le fusionner dans {name} ? Les albums, playlists, écoutes et notes de {name} sont conservés ; ce que vous avez ajouté dans {folder} y est transféré. Cela ne modifie pas vos fichiers.",
       other:
-        "{folder} est déjà dans votre audiothèque ({{n}} pistes). Le fusionner dans {name} ? Les albums, playlists et écoutes de {name} sont conservés ; ce que vous avez ajouté dans {folder} y est transféré. Cela ne modifie pas vos fichiers.",
+        "{folder} est déjà dans votre audiothèque ({{n}} pistes). Le fusionner dans {name} ? Les albums, playlists, écoutes et notes de {name} sont conservés ; ce que vous avez ajouté dans {folder} y est transféré. Cela ne modifie pas vos fichiers.",
     },
     locateMergeReplaced: {
       one: "{{n}} album créé depuis le déplacement est remplacé.",
@@ -831,18 +831,18 @@ export const fr: Dict = {
     },
     locateHint: "Il semble se trouver maintenant dans {folder}.",
     locateFolderConfirm: {
-      one: "{{n}} piste absente sur {{total}} retrouvée dans {folder}. Utiliser ce répertoire ? Albums, playlists et écoutes suivent. Cela ne modifie pas vos fichiers.",
+      one: "{{n}} piste absente sur {{total}} retrouvée dans {folder}. Utiliser ce répertoire ? Albums, playlists, écoutes et notes suivent. Cela ne modifie pas vos fichiers.",
       other:
-        "{{n}} pistes absentes sur {{total}} retrouvées dans {folder}. Utiliser ce répertoire ? Albums, playlists et écoutes suivent. Cela ne modifie pas vos fichiers.",
+        "{{n}} pistes absentes sur {{total}} retrouvées dans {folder}. Utiliser ce répertoire ? Albums, playlists, écoutes et notes suivent. Cela ne modifie pas vos fichiers.",
     },
     locateFolderNested: {
       one: "Le total inclut {{n}} piste d'un sous-répertoire.",
       other: "Le total inclut {{n}} pistes de sous-répertoires.",
     },
     locateFolderMerged: {
-      one: "{{n}} piste qu'une analyse a déjà ajoutée là est fusionnée avec son homologue absente, en conservant albums, playlists et écoutes.",
+      one: "{{n}} piste qu'une analyse a déjà ajoutée là est fusionnée avec son homologue absente, en conservant albums, playlists, écoutes et notes.",
       other:
-        "{{n}} pistes qu'une analyse a déjà ajoutées là sont fusionnées avec leurs homologues absentes, en conservant albums, playlists et écoutes.",
+        "{{n}} pistes qu'une analyse a déjà ajoutées là sont fusionnées avec leurs homologues absentes, en conservant albums, playlists, écoutes et notes.",
     },
     locateFolderDone: {
       one: "{{n}} piste pointe désormais vers {folder}.",
@@ -907,7 +907,7 @@ export const fr: Dict = {
 
   relink: {
     title: "Cela ressemble à {name}, déplacé",
-    body: "{folder} contient {{n}} des {{total}} pistes vérifiées de {name}. Reliez-le pour conserver ses albums, playlists et écoutes.",
+    body: "{folder} contient {{n}} des {{total}} pistes vérifiées de {name}. Reliez-le pour conserver ses albums, playlists, écoutes et notes.",
     action: "Relier",
     asNew: "Ajouter comme nouveau répertoire",
   },
@@ -2242,7 +2242,7 @@ export const fr: Dict = {
     likely: "Probablement déplacé",
     likelyLine: "{path} ({tracks}) est absent. Il a sans doute été déplacé.",
     likelyMore:
-      "Localisez-le pour que la bibliothèque pointe vers le nouvel emplacement. Albums, playlists et écoutes suivent.",
+      "Localisez-le pour que la bibliothèque pointe vers le nouvel emplacement. Albums, playlists, écoutes et notes suivent.",
     locateFolder: "Localiser le répertoire",
     locateSubfolder: "Localiser le sous-répertoire",
     removeGroup: "Retirer de la bibliothèque",

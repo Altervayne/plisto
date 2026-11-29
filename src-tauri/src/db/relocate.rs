@@ -661,6 +661,7 @@ mod tests {
             dump(conn, "track_genres", "track_id, genre_id"),
             dump(conn, "track_covers", "track_id"),
             dump(conn, "duplicate_dismissals", "track_lo, track_hi"),
+            dump(conn, "track_ratings", "track_id"),
         ]
     }
 
@@ -1854,5 +1855,91 @@ mod tests {
             Err(RelocateError::PendingWrites)
         ));
         assert_eq!(root_of(&conn, root).unwrap().0, NEW);
+    }
+
+    // ---- Ratings and first-seen stamps ----
+
+    // Writes a rating row as given; a heart is `heart_at`.
+    fn rate(conn: &Connection, track_id: i64, stars: Option<i64>, heart_at: Option<i64>) {
+        conn.execute(
+            "INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, 1)",
+            params![track_id, stars, heart_at.is_some(), heart_at],
+        )
+        .unwrap();
+    }
+
+    fn rating_of(conn: &Connection, id: i64) -> Option<(Option<i64>, Option<i64>)> {
+        conn.query_row(
+            "SELECT stars, favourite_at FROM track_ratings WHERE track_id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .unwrap()
+    }
+
+    #[test]
+    fn merge_carries_a_rating_row_only_into_a_track_without_one() {
+        let mut conn = db::open_in_memory().unwrap();
+        let fx = merge_fixture(&mut conn);
+        // Both rated: the kept row wins whole, heart and all. Absorbed only: it moves. Kept only: it stays.
+        rate(&conn, fx.o[0], Some(2), None);
+        rate(&conn, fx.n[0], Some(5), Some(9));
+        rate(&conn, fx.n[1], Some(4), None);
+        rate(&conn, fx.o[2], Some(1), Some(3));
+        conn.execute(
+            "UPDATE tracks SET raw_rating = ?2 WHERE id = ?1",
+            params![fx.o[0], 2],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE tracks SET raw_rating = ?2 WHERE id = ?1",
+            params![fx.n[0], 4],
+        )
+        .unwrap();
+
+        merge_root(&mut conn, fx.keep, fx.absorb, 50).unwrap();
+
+        assert_eq!(rating_of(&conn, fx.o[0]), Some((Some(2), None)));
+        assert_eq!(rating_of(&conn, fx.o[1]), Some((Some(4), None)));
+        assert_eq!(rating_of(&conn, fx.o[2]), Some((Some(1), Some(3))));
+        assert_eq!(dump(&conn, "track_ratings", "track_id").len(), 3);
+        assert_eq!(
+            one(
+                &conn,
+                "SELECT raw_rating FROM tracks WHERE id = ?1",
+                fx.o[0]
+            ),
+            4,
+            "the file rating rides the scan columns"
+        );
+    }
+
+    #[test]
+    fn merge_keeps_the_earlier_first_seen_stamp_of_a_pair_and_none_is_earliest() {
+        let mut conn = db::open_in_memory().unwrap();
+        let fx = merge_fixture(&mut conn);
+        let stamp = "UPDATE tracks SET added_at = ?2 WHERE id = ?1";
+        conn.execute(stamp, params![fx.o[0], 100]).unwrap();
+        conn.execute(stamp, params![fx.n[0], 50]).unwrap();
+        conn.execute(stamp, params![fx.n[1], 70]).unwrap();
+        conn.execute(stamp, params![fx.o[2], 60]).unwrap();
+
+        merge_root(&mut conn, fx.keep, fx.absorb, 50).unwrap();
+
+        let added = |id: i64| -> Option<i64> {
+            conn.query_row(
+                "SELECT added_at FROM tracks WHERE id = ?1",
+                params![id],
+                |r| r.get(0),
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            [added(fx.o[0]), added(fx.o[1]), added(fx.o[2])],
+            [Some(50), None, None],
+            "a track seen before stamps were kept stays unstamped"
+        );
     }
 }

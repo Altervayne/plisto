@@ -23,8 +23,8 @@ mod tag_albums;
 mod visualizer_defaults;
 
 pub use duplicates::{
-    dismiss_duplicates, list_duplicate_dismissals, merge_duplicates, undismiss_duplicates,
-    undo_merge_duplicates,
+    dismiss_duplicates, list_duplicate_dismissals, merge_duplicates, merge_rating_rows,
+    undismiss_duplicates, undo_merge_duplicates,
 };
 pub use export_ledger::{
     clear_export_ledger, export_ledger, export_ledger_last, record_export_files,

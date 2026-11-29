@@ -514,6 +514,17 @@ export interface MergeReceipt {
   album_stamps: MergeAlbumStamp[];
   dismissed: DismissedPair[];
   inherited_visualizer: string | null;
+  ratings: MergeRatings | null;
+}
+
+/**
+ * The rating rows a merge changed: the keeper's row before (null when it had none) and after, and every
+ * discard row it deleted. Mirrors MergeRatings in dto.rs.
+ */
+export interface MergeRatings {
+  keeper_prior: RatingRow | null;
+  keeper_after: RatingRow;
+  discards: RatingRow[];
 }
 
 /** The per-track override patch: a full-set replace, a null clears a column. Mirrors TrackOverride. */

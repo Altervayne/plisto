@@ -812,8 +812,8 @@ pub struct MergeAlbumStamp {
 
 /// Everything one duplicate merge wrote. It travels to the frontend and back, so the undo replays
 /// exactly these rows. `dismissed` holds only the pairs the merge inserted, not those already there.
-/// `inherited_visualizer` is the track default the keeper took from a discard, if any; a receipt
-/// without it reads as none. Mirrors MergeReceipt in types.ts.
+/// `inherited_visualizer` is the track default the keeper took from a discard, if any, and `ratings`
+/// the rating rows it changed; a receipt without either reads as none. Mirrors MergeReceipt in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeReceipt {
     pub keeper_id: i64,
@@ -825,6 +825,17 @@ pub struct MergeReceipt {
     pub dismissed: Vec<DismissedPair>,
     #[serde(default)]
     pub inherited_visualizer: Option<String>,
+    #[serde(default)]
+    pub ratings: Option<MergeRatings>,
+}
+
+/// The rating rows a merge changed: the keeper's row before (None when it had none) and after, and every
+/// discard row it deleted. Mirrors MergeRatings in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MergeRatings {
+    pub keeper_prior: Option<RatingRow>,
+    pub keeper_after: RatingRow,
+    pub discards: Vec<RatingRow>,
 }
 
 /// The per-track override patch for one membership row: a full-set replace of its overrides and

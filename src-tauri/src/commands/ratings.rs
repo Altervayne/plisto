@@ -13,7 +13,7 @@ use crate::dto::{RatingPrior, RatingRow, TrackRating};
 use crate::state::AppState;
 
 /// The event every rating write emits, carrying the written rows.
-const RATINGS_EVENT: &str = "library:ratings";
+pub(super) const RATINGS_EVENT: &str = "library:ratings";
 
 /// Sets the user's stars on each present library track in `track_ids`; 0 clears the rating, so the
 /// file's own no longer shows. Returns each touched track's row before and after.

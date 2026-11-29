@@ -118,6 +118,7 @@ fn whole_state(conn: &Connection) -> Vec<Vec<Vec<Value>>> {
         dump(conn, "track_covers", "track_id"),
         dump(conn, "duplicate_dismissals", "track_lo, track_hi"),
         dump(conn, "scan_issues", "id"),
+        dump(conn, "track_ratings", "track_id"),
     ]
 }
 
@@ -657,4 +658,47 @@ fn a_locate_of_5k_gone_tracks_is_timed() {
     assert_eq!(count("SELECT COUNT(*) FROM tracks"), 5000);
     assert_eq!(count("SELECT COUNT(*) FROM album_tracks"), 2500);
     assert_eq!(count("SELECT COUNT(*) FROM plays"), 5000);
+}
+
+// ---- Ratings ----
+
+#[test]
+fn a_subfolder_fold_carries_the_scans_rating_and_keeps_the_first_seen_stamp() {
+    let mut conn = db::open_in_memory().unwrap();
+    let fx = fixture(&conn, &new());
+    conn.execute(
+        "INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at)
+         VALUES (?1, 4, 1, 9, 1), (?2, 2, 0, NULL, 1)",
+        params![fx.n, fx.t[0]],
+    )
+    .unwrap();
+    let stamp = "UPDATE tracks SET added_at = ?2 WHERE id = ?1";
+    conn.execute(stamp, params![fx.t[1], 10]).unwrap();
+    conn.execute(stamp, params![fx.n, 80]).unwrap();
+
+    let plan = plan_at(&conn, &fx, &new());
+    locate_folder(&mut conn, &plan, 50).unwrap();
+
+    let rating = |id: i64| -> (i64, bool) {
+        conn.query_row(
+            "SELECT stars, favourite FROM track_ratings WHERE track_id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        rating(fx.t[1]),
+        (4, true),
+        "the row in Disc 2 folds onto the gone track"
+    );
+    assert_eq!(
+        rating(fx.t[0]),
+        (2, false),
+        "a relinked track keeps its own"
+    );
+    assert_eq!(
+        one(&conn, "SELECT added_at FROM tracks WHERE id = ?1", fx.t[1]),
+        10
+    );
 }

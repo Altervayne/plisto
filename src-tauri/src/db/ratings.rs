@@ -216,7 +216,7 @@ fn is_ratable(conn: &Connection, id: i64) -> rusqlite::Result<bool> {
 }
 
 /// The state of a track with no row: following the file, no heart.
-fn empty_row(track_id: i64, now: i64) -> RatingRow {
+pub(super) fn empty_row(track_id: i64, now: i64) -> RatingRow {
     RatingRow {
         track_id,
         stars: None,
@@ -227,7 +227,7 @@ fn empty_row(track_id: i64, now: i64) -> RatingRow {
 }
 
 /// Upserts `row`, or deletes it when it follows the file and holds no heart.
-fn store(conn: &Connection, row: &RatingRow) -> rusqlite::Result<()> {
+pub(super) fn store(conn: &Connection, row: &RatingRow) -> rusqlite::Result<()> {
     if row.stars.is_none() && !row.favourite {
         conn.execute(
             "DELETE FROM track_ratings WHERE track_id = ?1",

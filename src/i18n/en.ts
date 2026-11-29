@@ -507,7 +507,7 @@ export const en = {
     sets: { one: "{{n}} set", other: "{{n}} sets" },
     files: { one: "{{n}} file", other: "{{n}} files" },
     safety:
-      "Keeping one doesn't delete or change any file. Keep this one moves playlists and plays onto it; the other copies go to Unsorted. To get rid of one, use Go to file and delete it there - the library catches up on its own.",
+      "Keeping one doesn't delete or change any file. Keep this one moves playlists and plays onto it and combines ratings; the other copies go to Unsorted. To get rid of one, use Go to file and delete it there - the library catches up on its own.",
     empty: "No possible duplicates - each song lives in one file.",
     emptyResolved: "No possible duplicates left.",
     identical: "Identical copy",
@@ -519,8 +519,8 @@ export const en = {
     played: { one: "Played {{n}} time", other: "Played {{n}} times" },
     scanSummary: { one: "{{n}} possible duplicate", other: "{{n}} possible duplicates" },
     kept: {
-      one: "Kept {filename}. Playlists and plays moved onto it; the other copy is in Unsorted.",
-      other: "Kept {filename}. Playlists and plays moved onto it; the other copies are in Unsorted.",
+      one: "Kept {filename}. Playlists and plays moved onto it, ratings combined; the other copy is in Unsorted.",
+      other: "Kept {filename}. Playlists and plays moved onto it, ratings combined; the other copies are in Unsorted.",
     },
   },
 
@@ -793,9 +793,9 @@ export const en = {
     locate: "Locate...",
     locateChecking: "Checking {folder}...",
     locateConfirm: {
-      one: "Found {{n}} of {{total}} checked tracks in {folder}. Use this folder? Albums, playlists and plays move with it. This doesn't change your files.",
+      one: "Found {{n}} of {{total}} checked tracks in {folder}. Use this folder? Albums, playlists, plays and ratings move with it. This doesn't change your files.",
       other:
-        "Found {{n}} of {{total}} checked tracks in {folder}. Use this folder? Albums, playlists and plays move with it. This doesn't change your files.",
+        "Found {{n}} of {{total}} checked tracks in {folder}. Use this folder? Albums, playlists, plays and ratings move with it. This doesn't change your files.",
     },
     locatePartial: "Tracks not found stay marked gone and come back if their files appear.",
     locateUse: "Use this folder",
@@ -815,9 +815,9 @@ export const en = {
       "Couldn't relocate {name}: a write to some of its files is still unfinished. Plisto left the folder where it was.",
     locateBusy: "A scan is already running. Try again when it finishes.",
     locateMerge: {
-      one: "{folder} is already in your library ({{n}} track). Merge it into {name}? {name}'s albums, playlists and plays stay; anything you added in {folder} moves across. This doesn't change your files.",
+      one: "{folder} is already in your library ({{n}} track). Merge it into {name}? {name}'s albums, playlists, plays and ratings stay; anything you added in {folder} moves across. This doesn't change your files.",
       other:
-        "{folder} is already in your library ({{n}} tracks). Merge it into {name}? {name}'s albums, playlists and plays stay; anything you added in {folder} moves across. This doesn't change your files.",
+        "{folder} is already in your library ({{n}} tracks). Merge it into {name}? {name}'s albums, playlists, plays and ratings stay; anything you added in {folder} moves across. This doesn't change your files.",
     },
     locateMergeReplaced: {
       one: "{{n}} album made since the move is replaced.",
@@ -825,17 +825,17 @@ export const en = {
     },
     locateHint: "Looks like it's now at {folder}.",
     locateFolderConfirm: {
-      one: "Found {{n}} of {{total}} gone tracks in {folder}. Use this folder? Albums, playlists and plays move with it. This doesn't change your files.",
+      one: "Found {{n}} of {{total}} gone tracks in {folder}. Use this folder? Albums, playlists, plays and ratings move with it. This doesn't change your files.",
       other:
-        "Found {{n}} of {{total}} gone tracks in {folder}. Use this folder? Albums, playlists and plays move with them. This doesn't change your files.",
+        "Found {{n}} of {{total}} gone tracks in {folder}. Use this folder? Albums, playlists, plays and ratings move with them. This doesn't change your files.",
     },
     locateFolderNested: {
       one: "The total includes {{n}} track in a subfolder.",
       other: "The total includes {{n}} tracks in subfolders.",
     },
     locateFolderMerged: {
-      one: "{{n}} track a scan already added there is merged into its gone twin, keeping the albums, playlists and plays.",
-      other: "{{n}} tracks a scan already added there are merged into their gone twins, keeping the albums, playlists and plays.",
+      one: "{{n}} track a scan already added there is merged into its gone twin, keeping the albums, playlists, plays and ratings.",
+      other: "{{n}} tracks a scan already added there are merged into their gone twins, keeping the albums, playlists, plays and ratings.",
     },
     locateFolderDone: {
       one: "{{n}} track now points to {folder}.",
@@ -899,7 +899,7 @@ export const en = {
 
   relink: {
     title: "This looks like {name}, moved",
-    body: "{folder} has {{n}} of {{total}} checked tracks from {name}. Relink to keep its albums, playlists and plays.",
+    body: "{folder} has {{n}} of {{total}} checked tracks from {name}. Relink to keep its albums, playlists, plays and ratings.",
     action: "Relink",
     asNew: "Add as new folder",
   },
@@ -2201,7 +2201,7 @@ export const en = {
     scopeAll: "All gone tracks",
     likely: "Likely moved",
     likelyLine: "{path} ({tracks}) is gone. Looks like it moved.",
-    likelyMore: "Locate it to point the library at the new place. Albums, playlists and plays move with it.",
+    likelyMore: "Locate it to point the library at the new place. Albums, playlists, plays and ratings move with it.",
     locateFolder: "Locate folder",
     locateSubfolder: "Locate subfolder",
     removeGroup: "Remove from library",

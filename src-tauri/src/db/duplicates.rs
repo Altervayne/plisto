@@ -2,8 +2,9 @@
  * The possible-duplicates writer: the dismissed-pair set, and the merge of duplicate tracks into one
  * keeper with its exact undo. A merge moves only what hangs off a track id - playlist slots, plays and
  * album membership - and records the group's dismissals; covers, genres, edits and the track rows
- * themselves stay put. A keeper with no visualizer default inherits one from the discards. Every check runs before the first write, so a refused merge or undo leaves the
- * database untouched. Albums are never created or deleted here.
+ * themselves stay put. A keeper with no visualizer default inherits one from the discards, and the
+ * discards' ratings fold into the keeper's. Every check runs before the first write, so a refused merge
+ * or undo leaves the database untouched. Albums are never created or deleted here.
  */
 
 // -- Library Imports --
@@ -12,9 +13,13 @@ use std::collections::{BTreeMap, HashSet};
 use rusqlite::{params, Connection, OptionalExtension};
 
 // -- Local Imports --
+use super::ratings::{empty_row, rating_of, store};
 use super::tag_albums::{album_updated_at, set_updated_at};
 use super::{album_kind, membership_album, remove_membership};
-use crate::dto::{DismissedPair, MergeAlbumStamp, MergeMembership, MergeMovedRow, MergeReceipt};
+use crate::dto::{
+    DismissedPair, MergeAlbumStamp, MergeMembership, MergeMovedRow, MergeRatings, MergeReceipt,
+    RatingRow,
+};
 
 // The two track-id tables a merge re-points, each keyed on its own row id.
 pub(super) const SLOTS: &str = "playlist_tracks";
@@ -211,6 +216,7 @@ pub fn merge_duplicates(
     group.push(keeper_id);
     let dismissed = insert_pairs(&tx, &canonical_pairs(&group), now)?;
     let inherited_visualizer = inherit_visualizer(&tx, keeper_id, discard_ids, now)?;
+    let ratings = merge_ratings(&tx, keeper_id, discard_ids, now)?;
 
     tx.commit()?;
     Ok(MergeReceipt {
@@ -222,13 +228,14 @@ pub fn merge_duplicates(
         album_stamps,
         dismissed,
         inherited_visualizer,
+        ratings,
     })
 }
 
 /// Undoes a merge from its receipt: points the slots and plays back at their former tracks, takes
-/// the keeper's added membership away, restores the removed memberships and album stamps, and clears
-/// only the pairs the merge dismissed. Refused with Stale, nothing changed, when any of those rows
-/// moved since.
+/// the keeper's added membership away, restores the removed memberships and album stamps, puts the
+/// rating rows back as they were, and clears only the pairs the merge dismissed. Refused with Stale,
+/// nothing changed, when any of those rows moved since.
 pub fn undo_merge_duplicates(
     conn: &mut Connection,
     receipt: &MergeReceipt,
@@ -257,6 +264,16 @@ pub fn undo_merge_duplicates(
             return Err(MergeError::Stale);
         }
     }
+    if let Some(r) = &receipt.ratings {
+        if rating_of(&tx, receipt.keeper_id)?.as_ref() != Some(&r.keeper_after) {
+            return Err(MergeError::Stale);
+        }
+        for d in &r.discards {
+            if track_present(&tx, d.track_id)?.is_none() || rating_of(&tx, d.track_id)?.is_some() {
+                return Err(MergeError::Stale);
+            }
+        }
+    }
 
     for (table, rows) in [(SLOTS, &receipt.moved_slots), (PLAYS, &receipt.moved_plays)] {
         for row in rows {
@@ -282,6 +299,16 @@ pub fn undo_merge_duplicates(
             "DELETE FROM track_visualizers WHERE track_id = ?1 AND kind = ?2",
             params![receipt.keeper_id, kind],
         )?;
+    }
+    if let Some(r) = &receipt.ratings {
+        let prior = r
+            .keeper_prior
+            .clone()
+            .unwrap_or_else(|| empty_row(receipt.keeper_id, r.keeper_after.updated_at));
+        store(&tx, &prior)?;
+        for d in &r.discards {
+            store(&tx, d)?;
+        }
     }
 
     tx.commit()?;
@@ -328,6 +355,77 @@ fn inherit_visualizer(
         params![keeper_id, kind, now],
     )?;
     Ok(Some(kind))
+}
+
+/// The rating rows a merge (`undone` false) or its undo left stored, as a ratings change reports them:
+/// the keeper's first, then each discard, a deleted row read as empty and stamped `now`.
+pub fn merge_rating_rows(r: &MergeRatings, undone: bool, now: i64) -> Vec<RatingRow> {
+    let keeper = if undone {
+        r.keeper_prior
+            .clone()
+            .unwrap_or_else(|| empty_row(r.keeper_after.track_id, now))
+    } else {
+        r.keeper_after.clone()
+    };
+    let discards = r.discards.iter().map(|d| {
+        if undone {
+            d.clone()
+        } else {
+            empty_row(d.track_id, now)
+        }
+    });
+    std::iter::once(keeper).chain(discards).collect()
+}
+
+/// Folds the discards' rating rows into the keeper's and deletes them. The keeper's own stars win,
+/// else the highest stars a discard holds; file ratings are not compared. A heart on any copy hearts
+/// the keeper, stamped with its own heart, else the newest discard heart. None when no discard had a
+/// row.
+fn merge_ratings(
+    conn: &Connection,
+    keeper_id: i64,
+    discard_ids: &[i64],
+    now: i64,
+) -> rusqlite::Result<Option<MergeRatings>> {
+    let mut discards = Vec::new();
+    for &id in discard_ids {
+        if let Some(row) = rating_of(conn, id)? {
+            discards.push(row);
+        }
+    }
+    if discards.is_empty() {
+        return Ok(None);
+    }
+    let keeper_prior = rating_of(conn, keeper_id)?;
+    let own = keeper_prior
+        .clone()
+        .unwrap_or_else(|| empty_row(keeper_id, now));
+    let heart_at = if own.favourite {
+        own.favourite_at
+    } else {
+        discards.iter().filter_map(|d| d.favourite_at).max()
+    };
+    let keeper_after = RatingRow {
+        track_id: keeper_id,
+        stars: own
+            .stars
+            .or_else(|| discards.iter().filter_map(|d| d.stars).max()),
+        favourite: heart_at.is_some(),
+        favourite_at: heart_at,
+        updated_at: now,
+    };
+    store(conn, &keeper_after)?;
+    for d in &discards {
+        conn.execute(
+            "DELETE FROM track_ratings WHERE track_id = ?1",
+            params![d.track_id],
+        )?;
+    }
+    Ok(Some(MergeRatings {
+        keeper_prior,
+        keeper_after,
+        discards,
+    }))
 }
 
 /// Inserts each pair not already dismissed and returns just those, so an undo never clears a pair
@@ -539,6 +637,7 @@ mod tests {
             dump(conn, "playlist_tracks", "id"),
             dump(conn, "plays", "id"),
             dump(conn, "duplicate_dismissals", "track_lo, track_hi"),
+            dump(conn, "track_ratings", "track_id"),
         ]
     }
 
@@ -1075,6 +1174,252 @@ mod tests {
 
         undo_merge_duplicates(&mut conn, &receipt).unwrap();
         assert_eq!(tracks(&conn), vec![dup, pad]);
+        assert_eq!(index_state(&conn), before);
+    }
+
+    // ---- Ratings ----
+
+    // Writes a rating row as given; a heart is `heart_at`.
+    fn rate(conn: &Connection, track_id: i64, stars: Option<i64>, heart_at: Option<i64>) {
+        conn.execute(
+            "INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, 1)",
+            params![track_id, stars, heart_at.is_some(), heart_at],
+        )
+        .unwrap();
+    }
+
+    // A track's stars and heart stamp, None when it has no row.
+    fn rating(conn: &Connection, track_id: i64) -> Option<(Option<i64>, Option<i64>)> {
+        rating_of(conn, track_id)
+            .unwrap()
+            .map(|r| (r.stars, r.favourite_at))
+    }
+
+    #[test]
+    fn the_keepers_stars_win_over_a_higher_discard() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        rate(&conn, keeper, Some(2), None);
+        rate(&conn, dup, Some(5), None);
+
+        let receipt = merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+
+        assert_eq!(rating(&conn, keeper), Some((Some(2), None)));
+        assert_eq!(rating(&conn, dup), None, "every discard row leaves");
+        let ratings = receipt.ratings.unwrap();
+        assert_eq!(ratings.keeper_prior.unwrap().stars, Some(2));
+        assert_eq!(ratings.discards.len(), 1);
+    }
+
+    #[test]
+    fn a_keeper_with_only_a_file_rating_takes_the_highest_discard_stars() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let d1 = insert_track(&conn, "/m/1.mp3", false);
+        let d2 = insert_track(&conn, "/m/2.mp3", true);
+        conn.execute(
+            "UPDATE tracks SET raw_rating = 5 WHERE id IN (?1, ?2)",
+            params![keeper, d1],
+        )
+        .unwrap();
+        rate(&conn, d1, Some(3), None);
+        rate(&conn, d2, Some(4), None);
+
+        let receipt = merge_duplicates(&mut conn, keeper, &[d1, d2], 50).unwrap();
+
+        assert_eq!(rating(&conn, keeper), Some((Some(4), None)));
+        assert_eq!(receipt.ratings.unwrap().keeper_prior, None);
+        let raw: Vec<i64> = [keeper, d1]
+            .iter()
+            .map(|&id| {
+                conn.query_row(
+                    "SELECT raw_rating FROM tracks WHERE id = ?1",
+                    params![id],
+                    |r| r.get(0),
+                )
+                .unwrap()
+            })
+            .collect();
+        assert_eq!(raw, vec![5, 5], "file ratings never move");
+    }
+
+    #[test]
+    fn a_keepers_cleared_rating_beats_a_discards_stars() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        rate(&conn, keeper, Some(0), None);
+        rate(&conn, dup, Some(5), None);
+
+        merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+
+        assert_eq!(rating(&conn, keeper), Some((Some(0), None)));
+    }
+
+    #[test]
+    fn a_keeper_with_only_a_heart_takes_the_discards_stars() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        rate(&conn, keeper, None, Some(10));
+        rate(&conn, dup, Some(4), None);
+
+        merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+
+        assert_eq!(rating(&conn, keeper), Some((Some(4), Some(10))));
+    }
+
+    #[test]
+    fn the_reported_rows_are_what_the_merge_and_its_undo_left() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        rate(&conn, dup, Some(4), Some(20));
+        let stored = rating_of(&conn, dup).unwrap().unwrap();
+        let receipt = merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+        let r = receipt.ratings.clone().unwrap();
+
+        let merged = merge_rating_rows(&r, false, 60);
+        assert_eq!(merged[0], rating_of(&conn, keeper).unwrap().unwrap());
+        assert_eq!(merged[1], empty_row(dup, 60));
+
+        undo_merge_duplicates(&mut conn, &receipt).unwrap();
+        assert_eq!(
+            merge_rating_rows(&r, true, 70),
+            vec![empty_row(keeper, 70), stored]
+        );
+    }
+
+    #[test]
+    fn a_heart_from_any_copy_hearts_the_keeper_and_no_stars_stay_none() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let d1 = insert_track(&conn, "/m/1.mp3", false);
+        let d2 = insert_track(&conn, "/m/2.mp3", false);
+        rate(&conn, d1, None, Some(20));
+        rate(&conn, d2, None, Some(30));
+
+        merge_duplicates(&mut conn, keeper, &[d1, d2], 50).unwrap();
+
+        assert_eq!(
+            rating(&conn, keeper),
+            Some((None, Some(30))),
+            "an unhearted keeper takes the newest discard heart"
+        );
+    }
+
+    #[test]
+    fn a_hearted_keeper_keeps_its_own_stamp() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        rate(&conn, keeper, None, Some(10));
+        rate(&conn, dup, Some(3), Some(20));
+
+        merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+
+        assert_eq!(rating(&conn, keeper), Some((Some(3), Some(10))));
+    }
+
+    #[test]
+    fn no_discard_row_leaves_the_keeper_alone_and_records_nothing() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        rate(&conn, keeper, Some(4), Some(10));
+        let before = rating_of(&conn, keeper).unwrap();
+
+        let receipt = merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+
+        assert_eq!(receipt.ratings, None);
+        assert_eq!(rating_of(&conn, keeper).unwrap(), before);
+    }
+
+    #[test]
+    fn undo_restores_the_exact_rating_rows() {
+        let mut conn = db::open_in_memory().unwrap();
+        let unrated = insert_track(&conn, "/m/k.mp3", false);
+        let rated = insert_track(&conn, "/m/r.mp3", false);
+        let d1 = insert_track(&conn, "/m/1.mp3", false);
+        let d2 = insert_track(&conn, "/m/2.mp3", false);
+        let other = insert_track(&conn, "/m/o.mp3", false);
+        rate(&conn, rated, Some(1), None);
+        rate(&conn, d1, Some(5), None);
+        rate(&conn, d2, Some(0), Some(30));
+        rate(&conn, other, Some(2), None);
+        let before = index_state(&conn);
+
+        for keeper in [unrated, rated] {
+            let receipt = merge_duplicates(&mut conn, keeper, &[d1, d2], 50).unwrap();
+            assert_ne!(index_state(&conn), before);
+
+            let wire = serde_json::to_string(&receipt).unwrap();
+            let back: MergeReceipt = serde_json::from_str(&wire).unwrap();
+            undo_merge_duplicates(&mut conn, &back).unwrap();
+            assert_eq!(index_state(&conn), before, "keeper {keeper}");
+        }
+    }
+
+    #[test]
+    fn undo_after_the_keeper_is_re_rated_is_stale_and_writes_nothing() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        insert_plays(&conn, dup, 1);
+        rate(&conn, dup, Some(4), None);
+        let receipt = merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+
+        conn.execute(
+            "UPDATE track_ratings SET stars = 2 WHERE track_id = ?1",
+            params![keeper],
+        )
+        .unwrap();
+        let before = index_state(&conn);
+
+        assert!(matches!(
+            undo_merge_duplicates(&mut conn, &receipt),
+            Err(MergeError::Stale)
+        ));
+        assert_eq!(index_state(&conn), before);
+    }
+
+    #[test]
+    fn undo_after_a_discard_is_rated_again_is_stale() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        rate(&conn, dup, Some(4), None);
+        let receipt = merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+
+        rate(&conn, dup, Some(1), None);
+        let before = index_state(&conn);
+
+        assert!(matches!(
+            undo_merge_duplicates(&mut conn, &receipt),
+            Err(MergeError::Stale)
+        ));
+        assert_eq!(index_state(&conn), before);
+    }
+
+    #[test]
+    fn a_receipt_without_ratings_reads_and_undoes() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        insert_playlist(&conn, &[dup]);
+        insert_plays(&conn, dup, 2);
+        rate(&conn, keeper, Some(3), None);
+        let before = index_state(&conn);
+        let receipt = merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+
+        let mut old = serde_json::to_value(&receipt).unwrap();
+        old.as_object_mut().unwrap().remove("ratings");
+        let legacy: MergeReceipt = serde_json::from_value(old).unwrap();
+        assert_eq!(legacy.ratings, None);
+
+        undo_merge_duplicates(&mut conn, &legacy).unwrap();
         assert_eq!(index_state(&conn), before);
     }
 }

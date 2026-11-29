@@ -1,7 +1,7 @@
 /*
  * The locate writer for a folder inside a root: points the gone tracks under one folder at the files
  * found under the folder they now live in, in the same root or another. A found track keeps its id,
- * and with it every edit, membership, playlist slot and play: with no row at its new path it is
+ * and with it every edit, membership, playlist slot, play and rating: with no row at its new path it is
  * re-pointed there, and a row a scan already added there folds into it. Matching is exact: the same
  * path below the folder and the indexed size, mtime ignored. The caller stats the files; the writer
  * plans again from what was found inside its own transaction, so a library change since the plan is

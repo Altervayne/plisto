@@ -62,11 +62,13 @@ function duplicatesFor(tracks: TrackRow[], dismissals: DismissedPair[]): Duplica
 
 /**
  * Reloads what a merge or its undo moved outside the organize projection: the playlist slots, the play
- * counts, the dismissed pairs and the visualizer defaults (a merge can inherit a track default).
+ * counts, the dismissed pairs, the visualizer defaults (a merge can inherit a track default) and the
+ * tracks, whose ratings it folds.
  */
 export async function refreshAfterMerge(): Promise<void> {
   usePlayerStore.getState().bumpPlaysVersion();
   await Promise.all([
+    useAppStore.getState().loadTracks(),
     usePlaylistsStore.getState().load(),
     useVisualizerDefaults.getState().load(),
     useDuplicatesStore.getState().loadDismissals(),

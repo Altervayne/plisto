@@ -54,6 +54,7 @@ const SCAN_COLUMNS: &[&str] = &[
     "lyrics_sidecar",
     "lyrics_sidecar_size",
     "lyrics_sidecar_mtime",
+    "raw_rating",
 ];
 
 // The measured loudness columns. They move as one group, since the stamp is what makes the value valid.
@@ -127,13 +128,20 @@ fn carry_dismissals(conn: &Connection, pairs: &[(i64, i64)], now: i64) -> rusqli
 }
 
 /// Folds absorbed track `n` onto kept track `o`. Slots and plays union onto o; edits fill o's empty
-/// fields; genres, an assigned cover and a visualizer default move only into an o that has none. A
-/// filed o keeps its album and n leaves its own; a loose o takes n's place.
+/// fields; genres, an assigned cover, a visualizer default and a rating row move only into an o that
+/// has none, so o's rating row wins whole. o keeps the earlier first-seen stamp of the two, where none
+/// (seen before stamps were kept) is the earliest. A filed o keeps its album and n leaves its own; a
+/// loose o takes n's place.
 fn carry_track(conn: &Connection, o: i64, n: i64, now: i64) -> rusqlite::Result<()> {
     repoint(conn, SLOTS, n, o)?;
     repoint(conn, PLAYS, n, o)?;
     carry_edits(conn, o, n)?;
-    for table in ["track_genres", "track_covers", "track_visualizers"] {
+    for table in [
+        "track_genres",
+        "track_covers",
+        "track_visualizers",
+        "track_ratings",
+    ] {
         if !has_row(conn, table, o)? {
             conn.execute(
                 &format!("UPDATE {table} SET track_id = ?1 WHERE track_id = ?2"),
@@ -141,6 +149,13 @@ fn carry_track(conn: &Connection, o: i64, n: i64, now: i64) -> rusqlite::Result<
             )?;
         }
     }
+    conn.execute(
+        "UPDATE tracks SET added_at = (
+            SELECT CASE WHEN COUNT(added_at) < 2 THEN NULL ELSE MIN(added_at) END
+            FROM tracks WHERE id IN (?1, ?2))
+         WHERE id = ?1",
+        params![o, n],
+    )?;
     if let Some(m) = membership_row(conn, n)? {
         let o_loose = membership_album(conn, o)?.is_none();
         remove_membership(conn, n)?;
