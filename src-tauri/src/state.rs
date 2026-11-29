@@ -8,7 +8,7 @@
 // -- Library Imports --
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8};
 use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
@@ -70,6 +70,9 @@ pub struct AppState {
     pub file_write_yield: AtomicBool,
     /// Set by the front end while the lyrics editor holds unsaved edits, so a quit asks first.
     pub unsaved_lyrics: AtomicBool,
+    /// Set by the front end while the Track Editor holds an unsaved edit, so a quit asks first. One of
+    /// the `UNSAVED_EDIT_*` codes in `commands::window`.
+    pub unsaved_edit: AtomicU8,
     /// What recovery settled since the front end last asked: the boot run and every scan-time run
     /// merged, taken and cleared by `take_file_write_recovery`.
     pub write_recovery: Mutex<Option<WriteRecovery>>,
@@ -161,6 +164,7 @@ impl AppState {
             file_write_cancel: Arc::new(AtomicBool::new(false)),
             file_write_yield: AtomicBool::new(false),
             unsaved_lyrics: AtomicBool::new(false),
+            unsaved_edit: AtomicU8::new(0),
             write_recovery: Mutex::new(None),
             write_reported: Mutex::new(HashSet::new()),
             export_status: Arc::new(Mutex::new(ExportStatus {

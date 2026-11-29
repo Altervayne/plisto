@@ -5,10 +5,7 @@ import { useEffect, useState } from "react";
 import { useOfflineRoots, useRoots } from "../../state/store";
 
 // -- IPC Imports --
-import { destinationPresent } from "../../lib/ipc";
-
-// -- Utils Imports --
-import { parentDir } from "../../lib/splice";
+import { filePresent } from "../../lib/ipc";
 
 // -- Local Imports --
 import { PROBE_TIMEOUT_MS, classifyOpenFailure, needsProbe, settleWithin } from "./openFailure";
@@ -16,8 +13,8 @@ import type { OpenFailure } from "./openFailure";
 import type { EditorFile } from "./useEditorSource";
 
 /**
- * The cause of a failed first read, or null before one. It reads as unreadable at once while the parent
- * folder is probed, and turns gone if the probe answers absent. The probe runs only when the library does
+ * The cause of a failed first read, or null before one. It reads as unreadable at once while the file is
+ * probed, and turns gone if the probe answers absent. The probe runs only when the library does
  * not already say why, once per failed open; one that errors or runs past the timeout reads as present.
  */
 export function useOpenFailure(file: EditorFile, failed: boolean): OpenFailure | null {
@@ -31,16 +28,16 @@ export function useOpenFailure(file: EditorFile, failed: boolean): OpenFailure |
     if (!probing) return;
     let alive = true;
     const path = file.path;
-    settleWithin(destinationPresent(parentDir(path)), PROBE_TIMEOUT_MS, true).then((present) => {
-        if (alive) setProbe({ path, present });
-      });
+    settleWithin(filePresent(path), PROBE_TIMEOUT_MS, true).then((present) => {
+      if (alive) setProbe({ path, present });
+    });
     return () => {
       alive = false;
     };
   }, [probing, file.path]);
 
   if (!failed) return null;
-  if (!probing) return classifyOpenFailure({ ...input, parentPresent: null });
+  if (!probing) return classifyOpenFailure({ ...input, filePresent: null });
   const answered = probe && probe.path === file.path ? probe.present : null;
-  return classifyOpenFailure({ ...input, parentPresent: answered });
+  return classifyOpenFailure({ ...input, filePresent: answered });
 }

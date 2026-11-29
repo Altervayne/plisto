@@ -35,7 +35,7 @@ mod webview_guard;
 mod window_fit;
 
 // -- Library Imports --
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
@@ -361,6 +361,7 @@ pub fn run() {
                 file_write_cancel: Arc::new(AtomicBool::new(false)),
                 file_write_yield: AtomicBool::new(false),
                 unsaved_lyrics: AtomicBool::new(false),
+                unsaved_edit: AtomicU8::new(0),
                 write_recovery: Mutex::new(None),
                 write_reported: Mutex::new(std::collections::HashSet::new()),
                 export_status: Arc::new(Mutex::new(ExportStatus {
@@ -562,6 +563,7 @@ pub fn run() {
             commands::export::export_template_preview,
             commands::export::validate_export_destination,
             commands::export::destination_present,
+            commands::export::file_present,
             commands::export::get_export_status,
             commands::export::pick_device_folder,
             commands::export::check_device,
@@ -615,6 +617,7 @@ pub fn run() {
             commands::window::quit_app,
             commands::window::confirm_quit,
             commands::window::set_unsaved_lyrics,
+            commands::window::set_unsaved_edit,
             commands::window::toggle_now_playing_widget,
             commands::window::hide_now_playing_widget,
             commands::window::settle_now_playing_widget,

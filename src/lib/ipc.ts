@@ -400,6 +400,11 @@ export function destinationPresent(destination: string): Promise<boolean> {
   return invoke<boolean>("destination_present", { destination });
 }
 
+/** Whether a file is still on disk. A failure other than not found reads true. Creates nothing. */
+export function filePresent(path: string): Promise<boolean> {
+  return invoke<boolean>("file_present", { path });
+}
+
 /** Opens the device-capable folder picker; resolves with the picked device target or null on cancel. */
 export function pickDeviceFolder(): Promise<DeviceTarget | null> {
   return invoke<DeviceTarget | null>("pick_device_folder");
@@ -433,6 +438,11 @@ export function confirmQuit(): Promise<void> {
 /** Tells the quit guard whether the lyrics editor holds unsaved edits, so a quit asks first. */
 export function setUnsavedLyrics(dirty: boolean): Promise<void> {
   return invoke("set_unsaved_lyrics", { dirty });
+}
+
+/** Tells the quit guard which unsaved edit the Track Editor holds, or none, so a quit asks first. */
+export function setUnsavedEdit(edit: "cuts" | "trim" | null): Promise<void> {
+  return invoke("set_unsaved_edit", { edit });
 }
 
 /** Summons or dismisses the pop-out now-playing widget, from the mini-player or the tray block. */

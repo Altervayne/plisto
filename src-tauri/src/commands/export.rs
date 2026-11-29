@@ -527,6 +527,12 @@ pub fn destination_present(destination: String) -> bool {
     export::destination_present(&destination)
 }
 
+/// Whether a file is still on disk, so the editor can tell a deleted file from an unreadable one.
+#[tauri::command]
+pub fn file_present(path: String) -> bool {
+    export::file_present(&path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

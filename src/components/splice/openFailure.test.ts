@@ -16,12 +16,12 @@ const base = {
   path: `E:${bs}Music${bs}Album${bs}a.flac`,
   roots,
   offlineRootIds: [] as number[],
-  parentPresent: null as boolean | null,
+  filePresent: null as boolean | null,
 };
 
 describe("classifyOpenFailure", () => {
   it("reads an offline root first, with the folder", () => {
-    const out = classifyOpenFailure({ ...base, offlineRootIds: [1], track: { missing_at: 5 }, parentPresent: false });
+    const out = classifyOpenFailure({ ...base, offlineRootIds: [1], track: { missing_at: 5 }, filePresent: false });
     expect(out).toEqual({ kind: "offline", folder: `E:${bs}Music` });
   });
 
@@ -34,17 +34,17 @@ describe("classifyOpenFailure", () => {
     expect(classifyOpenFailure({ ...base, track: { missing_at: 5 } }).kind).toBe("gone");
   });
 
-  it("is gone when the parent folder is absent", () => {
-    expect(classifyOpenFailure({ ...base, parentPresent: false }).kind).toBe("gone");
+  it("is gone when the file is absent, its folder still there or not", () => {
+    expect(classifyOpenFailure({ ...base, filePresent: false }).kind).toBe("gone");
   });
 
-  it("is unreadable when the folder is there or was not probed", () => {
-    expect(classifyOpenFailure({ ...base, parentPresent: true }).kind).toBe("unreadable");
+  it("is unreadable when the file is there or was not probed", () => {
+    expect(classifyOpenFailure({ ...base, filePresent: true }).kind).toBe("unreadable");
     expect(classifyOpenFailure(base).kind).toBe("unreadable");
   });
 
   it("never reads a file outside the library as offline", () => {
-    const out = classifyOpenFailure({ ...base, track: null, offlineRootIds: [1], parentPresent: true });
+    const out = classifyOpenFailure({ ...base, track: null, offlineRootIds: [1], filePresent: true });
     expect(out.kind).toBe("unreadable");
   });
 

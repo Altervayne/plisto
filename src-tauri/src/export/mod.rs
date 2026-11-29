@@ -520,6 +520,21 @@ pub fn destination_present(destination: &str) -> bool {
     !destination.is_empty() && Path::new(destination).is_dir()
 }
 
+/// Whether a file is still at `path`, read only. Only a not-found answer or a missing parent folder
+/// reads absent: any other failure reads present, so a file that is there but unreadable is never
+/// called gone.
+pub fn file_present(path: &str) -> bool {
+    if path.is_empty() {
+        return false;
+    }
+    let path = Path::new(path);
+    match fs::metadata(path) {
+        Ok(_) => true,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(_) => path.parent().is_some_and(Path::is_dir),
+    }
+}
+
 /// Whether a directory exists and holds at least one entry. A missing directory reads as empty.
 pub(crate) fn dir_non_empty(dir: &Path) -> bool {
     fs::read_dir(dir)
@@ -725,6 +740,24 @@ mod tests {
         fs::write(&file, b"x").unwrap();
         assert!(!destination_present(file.to_str().unwrap()));
         assert!(!destination_present(""));
+    }
+
+    #[test]
+    fn file_present_tells_a_deleted_file_from_one_that_is_there() {
+        let tmp = TempDir::new("file-present");
+        let file = tmp.path.join("a.flac");
+        fs::write(&file, b"not audio").unwrap();
+        assert!(file_present(file.to_str().unwrap()));
+        fs::remove_file(&file).unwrap();
+        assert!(!file_present(file.to_str().unwrap()));
+    }
+
+    #[test]
+    fn file_present_is_false_under_a_missing_folder_and_for_an_empty_string() {
+        let tmp = TempDir::new("file-present-dir");
+        let file = tmp.path.join("gone").join("a.flac");
+        assert!(!file_present(file.to_str().unwrap()));
+        assert!(!file_present(""));
     }
 
     // A unique throwaway directory under the system temp dir, removed on drop.

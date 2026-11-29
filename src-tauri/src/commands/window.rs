@@ -14,9 +14,17 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::scan_lock::user_scan_running;
 use crate::state::AppState;
 
+/// No unsaved Track Editor edit.
+pub const UNSAVED_EDIT_NONE: u8 = 0;
+/// Unsaved cuts in the Track Editor.
+pub const UNSAVED_EDIT_CUTS: u8 = 1;
+/// An unsaved trim in the Track Editor.
+pub const UNSAVED_EDIT_TRIM: u8 = 2;
+
 /// The running jobs whose output would be lost to an abrupt quit, in a stable order, then unsaved lyrics
-/// edits. Discovery and background sync passes are left out on purpose: both are re-runnable, not lost
-/// work. The keys name each entry for the confirm dialog. An absent AppState (never, past setup) reads none.
+/// edits, then an unsaved Track Editor edit (`cuts` or `trim`). Discovery and background sync passes are
+/// left out on purpose: both are re-runnable, not lost work. The keys name each entry for the confirm
+/// dialog. An absent AppState (never, past setup) reads none.
 fn work_losing_jobs(state: &AppState) -> Vec<&'static str> {
     let mut jobs = Vec::new();
     if user_scan_running(state) {
@@ -37,6 +45,11 @@ fn work_losing_jobs(state: &AppState) -> Vec<&'static str> {
     }
     if state.unsaved_lyrics.load(Ordering::Relaxed) {
         jobs.push("lyrics");
+    }
+    match state.unsaved_edit.load(Ordering::Relaxed) {
+        UNSAVED_EDIT_CUTS => jobs.push("cuts"),
+        UNSAVED_EDIT_TRIM => jobs.push("trim"),
+        _ => {}
     }
     jobs
 }
@@ -61,15 +74,36 @@ pub fn guarded_quit(app: &AppHandle) {
     }
 }
 
-/// Clears the unsaved lyrics flag as the main window's page starts loading: a reload drops the draft.
+/// Clears the unsaved lyrics and editor flags as the main window's page starts loading: a reload drops
+/// both drafts.
 pub fn main_page_loading(state: &AppState) {
     state.unsaved_lyrics.store(false, Ordering::Relaxed);
+    state
+        .unsaved_edit
+        .store(UNSAVED_EDIT_NONE, Ordering::Relaxed);
 }
 
 /// Records whether the lyrics editor holds unsaved edits, which a quit then asks about first.
 #[tauri::command]
 pub fn set_unsaved_lyrics(dirty: bool, state: State<'_, AppState>) {
     state.unsaved_lyrics.store(dirty, Ordering::Relaxed);
+}
+
+/// Records the Track Editor's unsaved edit, `cuts` or `trim`, which a quit then asks about first. None
+/// or any other value clears it.
+#[tauri::command]
+pub fn set_unsaved_edit(edit: Option<String>, state: State<'_, AppState>) {
+    state
+        .unsaved_edit
+        .store(unsaved_edit_code(edit.as_deref()), Ordering::Relaxed);
+}
+
+fn unsaved_edit_code(edit: Option<&str>) -> u8 {
+    match edit {
+        Some("cuts") => UNSAVED_EDIT_CUTS,
+        Some("trim") => UNSAVED_EDIT_TRIM,
+        _ => UNSAVED_EDIT_NONE,
+    }
 }
 
 /// Brings the main window back from the tray: shows, unminimizes and focuses it.
@@ -190,6 +224,38 @@ mod tests {
     fn a_page_load_clears_the_unsaved_lyrics_flag() {
         let state = state();
         state.unsaved_lyrics.store(true, Ordering::SeqCst);
+        main_page_loading(&state);
+        assert!(work_losing_jobs(&state).is_empty());
+    }
+
+    #[test]
+    fn an_unsaved_editor_edit_blocks_quit_after_the_lyrics() {
+        let state = state();
+        state
+            .unsaved_edit
+            .store(UNSAVED_EDIT_CUTS, Ordering::SeqCst);
+        assert_eq!(work_losing_jobs(&state), vec!["cuts"]);
+        state.unsaved_lyrics.store(true, Ordering::SeqCst);
+        state
+            .unsaved_edit
+            .store(UNSAVED_EDIT_TRIM, Ordering::SeqCst);
+        assert_eq!(work_losing_jobs(&state), vec!["lyrics", "trim"]);
+    }
+
+    #[test]
+    fn an_unknown_editor_edit_clears_the_flag() {
+        assert_eq!(unsaved_edit_code(Some("cuts")), UNSAVED_EDIT_CUTS);
+        assert_eq!(unsaved_edit_code(Some("trim")), UNSAVED_EDIT_TRIM);
+        assert_eq!(unsaved_edit_code(Some("other")), UNSAVED_EDIT_NONE);
+        assert_eq!(unsaved_edit_code(None), UNSAVED_EDIT_NONE);
+    }
+
+    #[test]
+    fn a_page_load_clears_the_unsaved_editor_flag() {
+        let state = state();
+        state
+            .unsaved_edit
+            .store(UNSAVED_EDIT_CUTS, Ordering::SeqCst);
         main_page_loading(&state);
         assert!(work_losing_jobs(&state).is_empty());
     }

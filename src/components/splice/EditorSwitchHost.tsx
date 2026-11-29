@@ -13,6 +13,8 @@ import {
   useSwitchBlocked,
 } from "../../state/trackEditor/editorGuard";
 import { discardTitle, sourceName, switchPrompt } from "../../state/trackEditor/switchCopy";
+// Mirrors the unsaved edit to the quit guard, in the main window only.
+import "../../state/trackEditor/unsavedEdit";
 
 // -- Type Imports --
 import type { EditorSource } from "../../state/shell/store";

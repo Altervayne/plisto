@@ -1,8 +1,8 @@
 /*
  * Why the editor's first read of a file failed. The decoder reports every failure alike, so the cause is
- * read from what the library knows: an offline folder, a track the scan marked gone, or a parent folder
- * that no longer exists. Anything else is a file that could not be decoded. Pure: the caller hands in the
- * track, the roots and the folder probe.
+ * read from what the library knows, an offline folder or a track the scan marked gone, then from a probe
+ * of the file itself. A file still on disk is one that could not be decoded. Pure: the caller hands in the
+ * track, the roots and the file probe.
  */
 
 // -- Utils Imports --
@@ -18,22 +18,22 @@ export interface OpenFailureInput {
   path: string;
   roots: ReplaceRoot[];
   offlineRootIds: number[];
-  /** Whether the file's parent folder exists, or null when it was not probed. */
-  parentPresent: boolean | null;
+  /** Whether the file is still on disk, or null when it was not probed. */
+  filePresent: boolean | null;
 }
 
-/** Classifies a failed first read. Only a library file can be offline; the folder probe decides the rest. */
+/** Classifies a failed first read. Only a library file can be offline; the file probe decides the rest. */
 export function classifyOpenFailure(input: OpenFailureInput): OpenFailure {
-  const { track, path, roots, offlineRootIds, parentPresent } = input;
+  const { track, path, roots, offlineRootIds, filePresent } = input;
   if (track) {
     const root = rootOfPath(path, roots);
     if (root && offlineRootIds.includes(root.id)) return { kind: "offline", folder: root.path };
   }
-  if ((track && track.missing_at != null) || parentPresent === false) return { kind: "gone" };
+  if ((track && track.missing_at != null) || filePresent === false) return { kind: "gone" };
   return { kind: "unreadable" };
 }
 
-/** How long the folder probe may take before it counts as present. */
+/** How long the file probe may take before it counts as present. */
 export const PROBE_TIMEOUT_MS = 3000;
 
 /** Resolves with `promise`, or with `fallback` when it errors or takes longer than `ms`. */
@@ -53,7 +53,7 @@ export function settleWithin<T>(promise: Promise<T>, ms: number, fallback: T): P
   });
 }
 
-/** Whether the classification needs no folder probe: the library already says why. */
-export function needsProbe(input: Omit<OpenFailureInput, "parentPresent">): boolean {
-  return classifyOpenFailure({ ...input, parentPresent: null }).kind === "unreadable";
+/** Whether the classification needs the file probe: not when the library already says why. */
+export function needsProbe(input: Omit<OpenFailureInput, "filePresent">): boolean {
+  return classifyOpenFailure({ ...input, filePresent: null }).kind === "unreadable";
 }
