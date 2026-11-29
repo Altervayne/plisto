@@ -39,21 +39,24 @@ const FILTER_COLUMNS: &[&str] = &[
     "filename",
 ];
 
-// The row source: `tracks` with its edit layer joined in. A LEFT JOIN so a track with no
-// `track_edits` row still returns, its edit columns NULL. The join is 1:1 on the track's id, so it
-// never fans a track out into more than one row.
-const FROM_CLAUSE: &str = "tracks LEFT JOIN track_edits te ON te.track_id = tracks.id";
+// The row source: `tracks` with its edit layer and ratings joined in. LEFT JOINs so a track with no
+// `track_edits` or `track_ratings` row still returns, those columns NULL. Both joins are 1:1 on the
+// track's id, so they never fan a track out into more than one row.
+const FROM_CLAUSE: &str = "tracks LEFT JOIN track_edits te ON te.track_id = tracks.id \
+     LEFT JOIN track_ratings tr ON tr.track_id = tracks.id";
 
 // The row projection, in TrackRow field order. Columns are qualified with `tracks.` so the join
 // stays unambiguous; the edit layer follows as aliased `*_edit` columns the frontend resolves
-// against the raw fields, then the two lyrics columns TrackRow.lyrics is derived from.
+// against the raw fields, then the two lyrics columns TrackRow.lyrics is derived from, the ratings and
+// the first-seen stamp.
 const ROW_COLUMNS: &str = "tracks.id, tracks.source_path, tracks.filename, tracks.ext, \
      tracks.size_bytes, tracks.mtime, tracks.duration_secs, tracks.raw_title, tracks.raw_artist, \
      tracks.raw_album, tracks.raw_album_artist, tracks.raw_track_no, tracks.raw_disc_no, \
      tracks.raw_year, tracks.raw_genre, tracks.scanned_at, tracks.missing_at, tracks.display_path, \
      te.title AS title_edit, te.artist AS artist_edit, te.album AS album_edit, \
      te.album_artist AS album_artist_edit, te.year AS year_edit, te.disc_no AS disc_edit, \
-     tracks.lyrics_tags, tracks.lyrics_sidecar";
+     tracks.lyrics_tags, tracks.lyrics_sidecar, tracks.raw_rating, tr.stars, tr.favourite, \
+     tr.favourite_at, tracks.added_at";
 
 /// A built query: the row select, the matching count select, and the LIKE term to bind when a
 /// filter is present. Both statements share the term as `?1`.
@@ -156,6 +159,9 @@ mod tests {
         assert!(q
             .rows_sql
             .contains("LEFT JOIN track_edits te ON te.track_id = tracks.id"));
+        assert!(q
+            .rows_sql
+            .contains("LEFT JOIN track_ratings tr ON tr.track_id = tracks.id"));
         assert!(q.rows_sql.contains("te.title AS title_edit"));
         // The count is not joined; it stays a per-track count over the bare table.
         assert_eq!(q.count_sql, "SELECT COUNT(*) FROM tracks");

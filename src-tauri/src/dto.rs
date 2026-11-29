@@ -52,6 +52,15 @@ pub struct TrackRow {
     // What lyrics the track has: its sidecar's kind when that holds any, else its tags', never `words`
     // (shown as synced). None while the tags are not yet examined.
     pub lyrics: Option<LyricsKind>,
+    // The file's own rating in whole stars, 0 when examined and unrated, None while not yet examined.
+    pub raw_rating: Option<i64>,
+    // The user's rating from `track_ratings`: None follows the file, 0 is a rating the user cleared.
+    pub stars: Option<i64>,
+    // False when the track has no ratings row.
+    pub favourite: bool,
+    pub favourite_at: Option<i64>,
+    // The scan time the track was first indexed; None for a track indexed before the stamp was kept.
+    pub added_at: Option<i64>,
 }
 
 /// One library root shaped for the frontend: the real-case folder path, how many indexed tracks it
@@ -948,6 +957,51 @@ pub struct PlayEvent {
 pub struct AlbumVisualizer {
     pub album_id: i64,
     pub kind: String,
+}
+
+/// One track's `track_ratings` row. A track with no row reads as `stars` None and no heart. Mirrors
+/// RatingRow in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RatingRow {
+    pub track_id: i64,
+    pub stars: Option<i64>,
+    pub favourite: bool,
+    pub favourite_at: Option<i64>,
+    pub updated_at: i64,
+}
+
+/// The part of a rating row a write changes: the stars, or the heart with its stamp. Mirrors
+/// RatingField in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RatingField {
+    Stars,
+    Favourite,
+}
+
+/// One track a rating write touched: the field it wrote, and the row before (None when it had none)
+/// and after. A track the write left as it was is still listed, with `prior` equal to `after`, or
+/// `prior` None and an empty `after` when it has no row, so a real change is one whose `field` differs
+/// between `prior` (None reading as empty) and `after`. Handing the priors back to
+/// `restore_track_ratings` restores that field alone. Mirrors RatingPrior in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RatingPrior {
+    pub track_id: i64,
+    pub field: RatingField,
+    pub prior: Option<RatingRow>,
+    pub after: RatingRow,
+}
+
+/// One track's rating as a single surface shows it: resolved whole stars (0 for unrated), whether they
+/// come from the file, the heart, and whether the track can be rated at all. Mirrors TrackRating in
+/// types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TrackRating {
+    pub track_id: i64,
+    pub stars: u8,
+    pub from_file: bool,
+    pub favourite: bool,
+    pub ratable: bool,
 }
 
 /// One track's stored visualizer default. Mirrors TrackVisualizer in types.ts.

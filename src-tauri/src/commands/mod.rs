@@ -44,6 +44,7 @@ pub mod plugin_vis_record;
 pub mod plugins;
 #[cfg(debug_assertions)]
 pub mod probes;
+pub mod ratings;
 pub mod relocate;
 pub mod restore;
 pub mod restore_points;
@@ -251,6 +252,11 @@ fn row_from_sql(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
             r.get::<_, Option<String>>(24)?.as_deref(),
             r.get::<_, Option<String>>(25)?.as_deref(),
         ),
+        raw_rating: r.get(26)?,
+        stars: r.get(27)?,
+        favourite: r.get::<_, Option<bool>>(28)?.unwrap_or(false),
+        favourite_at: r.get(29)?,
+        added_at: r.get(30)?,
         // Attached after the window is read, scoped to just these track ids.
         genre_ids: Vec::new(),
     })
@@ -263,4 +269,57 @@ pub(crate) fn now_unix() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Every row for `ids`, through the list projection.
+    fn rows_for(conn: &rusqlite::Connection, ids: &[i64]) -> Vec<TrackRow> {
+        conn.prepare(&build_ids_query(ids.len()))
+            .unwrap()
+            .query_map(rusqlite::params_from_iter(ids.iter()), row_from_sql)
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn the_projection_carries_ratings_and_the_first_seen_stamp() {
+        let conn = db::open_in_memory().unwrap();
+        let mut ids = Vec::new();
+        for path in ["/m/a.mp3", "/m/b.mp3", "/m/c.mp3"] {
+            conn.execute(
+                "INSERT INTO tracks (source_path, filename, ext, size_bytes, mtime, scanned_at, added_at)
+                 VALUES (?1, 'f.mp3', 'mp3', 10, 20, 30, 30)",
+                [path],
+            )
+            .unwrap();
+            ids.push(conn.last_insert_rowid());
+        }
+        let (rated, hearted, untouched) = (ids[0], ids[1], ids[2]);
+        conn.execute("UPDATE tracks SET raw_rating = 4 WHERE id = ?1", [rated])
+            .unwrap();
+        db::set_stars(&conn, &[rated], 2, 40).unwrap();
+        db::set_favourite(&conn, &[hearted], true, 50).unwrap();
+
+        let shape = |r: &TrackRow| {
+            (
+                r.raw_rating,
+                r.stars,
+                r.favourite,
+                r.favourite_at,
+                r.added_at,
+            )
+        };
+        let mut rows = rows_for(&conn, &ids);
+        rows.sort_by_key(|r| r.id);
+        assert_eq!(rows[0].id, rated);
+        assert_eq!(shape(&rows[0]), (Some(4), Some(2), false, None, Some(30)));
+        assert_eq!(rows[1].id, hearted);
+        assert_eq!(shape(&rows[1]), (None, None, true, Some(50), Some(30)));
+        assert_eq!(rows[2].id, untouched);
+        assert_eq!(shape(&rows[2]), (None, None, false, None, Some(30)));
+    }
 }

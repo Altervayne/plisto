@@ -14,6 +14,7 @@ mod folder_moves;
 mod locate_folder;
 mod migrations;
 mod playlist_albums;
+mod ratings;
 mod relocate;
 mod relocate_fold;
 pub(crate) mod restore_points;
@@ -38,6 +39,7 @@ pub use locate_folder::{
     LocateTarget,
 };
 pub use migrations::{CopyOutcome, MigrationReport};
+pub use ratings::{restore_ratings, set_favourite, set_stars, track_rating};
 pub use relocate::{
     backup_to, merge_root, move_root, plan_merge, root_moves, root_track_paths, RelocateReport,
     RootMove, RootTrackPath,
@@ -105,7 +107,8 @@ fn apply_pragmas(conn: &Connection) -> rusqlite::Result<()> {
 /// duplicating; every column but the key and `id` is refreshed from the incoming record.
 /// `root_id` stamps the track's origin root and is re-stamped on every pass, so a re-scan keeps
 /// the association current. The tag ReplayGain and art-key columns refresh with the scan columns; the
-/// measured `loudness_*` columns are never written here. Returns the row's id, inserted or updated.
+/// measured `loudness_*` columns are never written here, and `added_at` is stamped on insert only. Returns
+/// the row's id, inserted or updated.
 pub fn upsert_track(
     conn: &Connection,
     rec: &TrackRecord,
@@ -120,10 +123,10 @@ pub fn upsert_track(
             raw_track_no, raw_disc_no, raw_year, raw_genre, has_embedded_cover, scanned_at, root_id,
             rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak, gain_tags_read,
             art_hash, art_width, art_height, raw_genres,
-            lyrics_tags, lyrics_sidecar, lyrics_sidecar_size, lyrics_sidecar_mtime
+            lyrics_tags, lyrics_sidecar, lyrics_sidecar_size, lyrics_sidecar_mtime, added_at
          ) VALUES (
             ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-            ?19, ?20, ?21, ?22, 1, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30
+            ?19, ?20, ?21, ?22, 1, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?17
          )
          ON CONFLICT(source_path) DO UPDATE SET
             display_path = excluded.display_path,
@@ -2709,7 +2712,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 24);
+        assert_eq!(version, 25);
 
         for table in [
             "tracks",
@@ -2730,6 +2733,7 @@ mod tests {
             "export_ledger",
             "duplicate_dismissals",
             "track_visualizers",
+            "track_ratings",
         ] {
             let found: i64 = conn
                 .query_row(
@@ -2800,7 +2804,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 24);
+        assert_eq!(version, 25);
     }
 
     #[test]
@@ -2884,6 +2888,23 @@ mod tests {
         rec.raw_genres = Some("[]".to_string());
         upsert_track(&conn, &rec, None).unwrap();
         assert_eq!(read().as_deref(), Some("[]"));
+    }
+
+    #[test]
+    fn upsert_track_stamps_added_at_on_insert_only() {
+        let conn = open_in_memory().unwrap();
+        let read = || -> (i64, Option<i64>) {
+            conn.query_row("SELECT scanned_at, added_at FROM tracks", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap()
+        };
+
+        upsert_track(&conn, &sample(100), None).unwrap();
+        assert_eq!(read(), (100, Some(100)), "a new track is stamped with its scan time");
+
+        upsert_track(&conn, &sample(200), None).unwrap();
+        assert_eq!(read(), (200, Some(100)), "a rescan keeps the first stamp");
     }
 
     #[test]

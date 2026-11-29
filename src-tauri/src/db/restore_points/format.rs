@@ -209,6 +209,7 @@ pub(super) const EXCLUDED_TABLES: &[(&str, &str)] = &[
     ("file_write_journal", "crash recovery state for files on disk"),
     ("file_write_undo", "describes writes to files on disk"),
     ("meta", "legacy workspace row"),
+    ("track_ratings", "captured from point format 2"),
 ];
 
 /// Columns of a captured table a point leaves out, as (table, column, reason).

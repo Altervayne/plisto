@@ -45,6 +45,17 @@ export interface TrackRow {
    * rows may leave it out.
    */
   lyrics?: Exclude<LyricsKind, 'words'> | null;
+  /**
+   * The rating fields, always sent; optional in the type so test rows may leave them out. `raw_rating`
+   * is the file's own whole stars, 0 when examined and unrated, null while not yet examined. `stars` is
+   * the user's: null follows the file, 0 is a rating the user cleared. `favourite` is false with no row.
+   */
+  raw_rating?: number | null;
+  stars?: number | null;
+  favourite?: boolean;
+  favourite_at?: number | null;
+  /** The scan time (unix seconds) the track was first indexed; null for a track indexed before it was kept. */
+  added_at?: number | null;
 }
 
 /** The stage a running scan is in. Mirrors ScanPhase in dto.rs. */
@@ -1016,6 +1027,42 @@ export interface PlayEvent {
 export interface AlbumVisualizer {
   album_id: number;
   kind: string;
+}
+
+/** One track's stored rating row; a track with none reads as `stars` null and no heart. Mirrors RatingRow in dto.rs. */
+export interface RatingRow {
+  track_id: number;
+  stars: number | null;
+  favourite: boolean;
+  favourite_at: number | null;
+  updated_at: number;
+}
+
+/** The part of a rating row a write changes: the stars, or the heart with its stamp. Mirrors RatingField in dto.rs. */
+export type RatingField = "stars" | "favourite";
+
+/**
+ * One track a rating write touched: the field it wrote, and the row before (null when it had none) and
+ * after. Handing the priors back to `restoreTrackRatings` restores that field alone. Mirrors RatingPrior
+ * in dto.rs.
+ */
+export interface RatingPrior {
+  track_id: number;
+  field: RatingField;
+  prior: RatingRow | null;
+  after: RatingRow;
+}
+
+/**
+ * One track's rating as a single surface shows it: resolved whole stars (0 for unrated), whether they come
+ * from the file, the heart, and whether the track can be rated. Mirrors TrackRating in dto.rs.
+ */
+export interface TrackRating {
+  track_id: number;
+  stars: number;
+  from_file: boolean;
+  favourite: boolean;
+  ratable: boolean;
 }
 
 /** One track's stored visualizer default. Mirrors TrackVisualizer in dto.rs. */

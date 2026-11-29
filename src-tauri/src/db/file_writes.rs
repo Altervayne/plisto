@@ -816,6 +816,9 @@ mod tests {
              ALTER TABLE tracks DROP COLUMN lyrics_sidecar;
              ALTER TABLE tracks DROP COLUMN lyrics_sidecar_size;
              ALTER TABLE tracks DROP COLUMN lyrics_sidecar_mtime;
+             DROP TABLE track_ratings;
+             ALTER TABLE tracks DROP COLUMN raw_rating;
+             ALTER TABLE tracks DROP COLUMN added_at;
              INSERT INTO tracks (source_path, filename, ext, size_bytes, mtime, scanned_at)
              VALUES ('/m/a.mp3', 'a.mp3', 'mp3', 1, 2, 3);",
         )

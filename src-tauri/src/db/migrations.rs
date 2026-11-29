@@ -14,7 +14,7 @@ use std::time::Instant;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 // The latest schema version. user_version below this triggers the migrations up to it.
-const LATEST_VERSION: i64 = 24;
+const LATEST_VERSION: i64 = 25;
 
 // Version 1: the sole `tracks` table plus a single-row `meta` holding the active workspace.
 // No tag-column indexes; UNIQUE(source_path) is the only one and doubles as the upsert key.
@@ -573,6 +573,25 @@ DROP TABLE file_write_batches;
 ALTER TABLE file_write_batches_v24 RENAME TO file_write_batches;
 ";
 
+// Version 25: ratings and the first-seen stamp. `tracks.raw_rating` is the file's own rating in whole stars:
+// 0 for examined and unrated, NULL for not yet examined. `tracks.added_at` is the scan time (unix seconds)
+// the track was first indexed; rows from before this version stay NULL, since no stored stamp says when
+// they arrived. `track_ratings` holds the user's rating, one row per track: `stars` NULL follows the file
+// and 0 is a rating the user cleared, and a heart always carries its stamp. The track FK CASCADEs, so a
+// purge clears the row. Columns and a new table only, so every existing row is untouched.
+const MIGRATION_V25: &str = "
+ALTER TABLE tracks ADD COLUMN raw_rating INTEGER CHECK (raw_rating BETWEEN 0 AND 5);
+ALTER TABLE tracks ADD COLUMN added_at INTEGER;
+CREATE TABLE track_ratings (
+    track_id     INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+    stars        INTEGER CHECK (stars BETWEEN 0 AND 5),
+    favourite    INTEGER NOT NULL DEFAULT 0 CHECK (favourite IN (0, 1)),
+    favourite_at INTEGER,
+    updated_at   INTEGER NOT NULL,
+    CHECK ((favourite = 1) = (favourite_at IS NOT NULL))
+);
+";
+
 // The whole-database copy written beside the file before a schema bump.
 const PRE_MIGRATION_BACKUP: &str = "plisto.pre-migration-backup.sqlite";
 
@@ -634,6 +653,7 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<MigrationReport> {
             21 => migrate_v22(conn)?,
             22 => migrate_v23(conn)?,
             23 => migrate_v24(conn)?,
+            24 => migrate_v25(conn)?,
             _ => unreachable!("no migration defined for user_version {version}"),
         }
         version += 1;
@@ -734,6 +754,15 @@ fn migrate_v24(conn: &Connection) -> rusqlite::Result<()> {
     }
 
     tx.pragma_update(None, "user_version", 24)?;
+    tx.commit()
+}
+
+/// Adds the rating columns and `track_ratings` in one transaction, so a failed step leaves the v24
+/// schema whole and the version unbumped.
+fn migrate_v25(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(MIGRATION_V25)?;
+    tx.pragma_update(None, "user_version", 25)?;
     tx.commit()
 }
 
@@ -2283,6 +2312,56 @@ mod tests {
         assert_eq!(foreign_keys(&conn), 1);
     }
 
+    // ---- v25 ratings ----
+
+    /// A v24 library gains the rating columns and an empty `track_ratings`: every track survives with
+    /// `raw_rating` and `added_at` NULL, and the CHECKs refuse a sixth star and a heart without a stamp.
+    #[test]
+    fn v24_db_with_tracks_gains_ratings_with_nothing_lost() {
+        let conn = v23_db_with_batches();
+        migrate_v24(&conn).unwrap();
+        insert_track(&conn, 2, Some(1));
+        let track_dump = |conn: &Connection| -> Vec<(i64, String, Option<i64>)> {
+            conn.prepare("SELECT id, source_path, raw_disc_no FROM tracks ORDER BY id")
+                .unwrap()
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap()
+        };
+        let before = track_dump(&conn);
+
+        let report = migrate(&conn).unwrap();
+
+        assert_eq!((report.from, report.to), (24, LATEST_VERSION));
+        assert_eq!(track_dump(&conn), before, "every track survives");
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM tracks WHERE raw_rating IS NULL AND added_at IS NULL"),
+            2
+        );
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM track_ratings"), 0);
+
+        assert!(conn
+            .execute("UPDATE tracks SET raw_rating = 6 WHERE id = 1", [])
+            .is_err());
+        conn.execute("UPDATE tracks SET raw_rating = 0 WHERE id = 1", [])
+            .unwrap();
+        let insert = |stars: Option<i64>, favourite: i64, at: Option<i64>| {
+            conn.execute(
+                "INSERT OR REPLACE INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at)
+                 VALUES (1, ?1, ?2, ?3, 5)",
+                rusqlite::params![stars, favourite, at],
+            )
+        };
+        assert!(insert(Some(6), 0, None).is_err(), "six stars are refused");
+        assert!(insert(None, 1, None).is_err(), "a heart needs its stamp");
+        assert!(insert(None, 0, Some(5)).is_err(), "a stamp needs its heart");
+        insert(Some(0), 1, Some(5)).unwrap();
+
+        conn.execute("DELETE FROM tracks WHERE id = 1", []).unwrap();
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM track_ratings"), 0, "the row cascades");
+    }
+
     /// A file-backed library behind the latest version gets a copy beside it holding the old rows.
     #[test]
     fn a_bump_copies_the_old_database() {
@@ -2588,6 +2667,7 @@ mod tests {
             "track_covers",
             "track_edits",
             "track_genres",
+            "track_ratings",
             "track_visualizers",
             "tracks",
         ];

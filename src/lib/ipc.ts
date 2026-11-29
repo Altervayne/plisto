@@ -81,6 +81,8 @@ import type {
   PurgeSummary,
   QueueBlock,
   QueueState,
+  RatingPrior,
+  RatingRow,
   RelinkCandidate,
   RelocateOutcome,
   RelocatePreview,
@@ -116,6 +118,7 @@ import type {
   TrimReplaceResult,
   WriteRecovery,
   TrackPlacement,
+  TrackRating,
   TrackRow,
   VisualizerDefaults,
   WaveformAnalysis,
@@ -1240,6 +1243,45 @@ export function setAlbumVisualizer(albumId: number, kind: string | null): Promis
 /** Sets one track's default visualizer kind, or clears it with null. */
 export function setTrackVisualizer(trackId: number, kind: string | null): Promise<void> {
   return invoke<void>("set_track_visualizer", { trackId, kind });
+}
+
+/** The event every rating write emits; its payload is RatingsEvent. */
+export const RATINGS_EVENT = "library:ratings";
+
+/**
+ * The rows a rating write left stored, an empty row (`stars` null, no heart) for a deleted one. A track
+ * the write left as it was is included too.
+ */
+export type RatingsEvent = RatingRow[];
+
+/**
+ * Sets the user's stars (0 clears) on each present library track; gone, unknown and negative ids are
+ * skipped and left out of the result. A track the write left as it was is still in the result and the
+ * event: its `prior` equals its `after`, or with no row `prior` is null and `after` is empty. A real
+ * change is a prior whose `stars` (or, for a heart, `favourite`) differs from its `after`, a null
+ * prior reading as `stars` null and no heart.
+ */
+export function setTrackStars(trackIds: number[], stars: number): Promise<RatingPrior[]> {
+  return invoke<RatingPrior[]>("set_track_stars", { trackIds, stars });
+}
+
+/** Hearts or un-hearts each present library track, skipping and listing no-ops as setTrackStars does. */
+export function setTrackFavourite(trackIds: number[], on: boolean): Promise<RatingPrior[]> {
+  return invoke<RatingPrior[]>("set_track_favourite", { trackIds, on });
+}
+
+/**
+ * The undo of rating writes: puts back each prior's field alone, keeping the row's other field as it is
+ * now. The first prior per track and field wins, so several writes' priors pass in the order they were
+ * made. Returns the rows as now stored.
+ */
+export function restoreTrackRatings(priors: RatingPrior[]): Promise<RatingRow[]> {
+  return invoke<RatingRow[]>("restore_track_ratings", { priors });
+}
+
+/** One track's resolved rating, heart and whether it can be rated. */
+export function getTrackRating(trackId: number): Promise<TrackRating> {
+  return invoke<TrackRating>("get_track_rating", { trackId });
 }
 
 /** Reads a window of indexed tracks plus the full filtered count. Omitted args load every row. */

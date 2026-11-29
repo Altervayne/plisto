@@ -510,6 +510,40 @@ mod tests {
     }
 
     #[test]
+    fn ratings_never_move_a_track_fingerprint() {
+        use crate::db;
+        use crate::export::plan::build_plan;
+
+        let mut conn = db::open_in_memory().unwrap();
+        conn.execute(
+            "INSERT INTO tracks (source_path, display_path, filename, ext, size_bytes, mtime,
+                                 raw_title, raw_artist, has_embedded_cover, scanned_at)
+             VALUES ('/m/1.mp3', '/m/1.mp3', '1.mp3', 'mp3', 10, 20, 'One', 'Artist', 1, 30)",
+            [],
+        )
+        .unwrap();
+        let id = conn.last_insert_rowid();
+        db::create_album(&mut conn, None, None, None, None, None, &[id], "album", 1).unwrap();
+
+        let print_of = |conn: &rusqlite::Connection| {
+            let plan = build_plan(conn).unwrap();
+            let c = &plan.containers[0];
+            track_fingerprint("Albums/A/B/01 - One.mp3", c, &c.tracks[0])
+        };
+        let before = print_of(&conn);
+
+        conn.execute(
+            "UPDATE tracks SET raw_rating = 4, added_at = 30 WHERE id = ?1",
+            [id],
+        )
+        .unwrap();
+        db::set_stars(&conn, &[id], 2, 40).unwrap();
+        db::set_favourite(&conn, &[id], true, 40).unwrap();
+
+        assert_eq!(print_of(&conn), before);
+    }
+
+    #[test]
     fn the_loudness_writer_never_moves_a_track_fingerprint() {
         use crate::db;
         use crate::export::plan::build_plan;
