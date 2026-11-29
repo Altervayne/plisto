@@ -17,13 +17,14 @@ use rodio::cpal::traits::{DeviceTrait, HostTrait};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 // -- Local Imports --
-use crate::adhoc::{next_ad_hoc_id, AdHocTrack};
+use crate::adhoc::{next_ad_hoc_id, AdHocCover, AdHocTrack};
 use crate::audio::stream::isolate::bounded::run_within;
 use crate::audio::stream::isolate::inspect::TAG_WALL_MS;
 use crate::audio::{
     index_of_id, track_gain_db, GainInputs, OutputDeviceInfo, PlayerCmd, PlayerNotice,
     PlayerStatus, QueueMirror, QueueTrack, RepeatMode,
 };
+use crate::commands::covers::cache_ad_hoc_cover;
 use crate::covers::InFlightGuard;
 use crate::db;
 use crate::lyrics::source::{embedded_order, read_embedded, Found};
@@ -315,7 +316,7 @@ pub fn get_startup_error(state: State<'_, AppState>) -> Result<Option<PlayerNoti
 /// no tags is fine - it falls back to the filename stem.
 fn read_in_process(
     covers_dir: &Path,
-    guard: &InFlightGuard,
+    guard: &Arc<InFlightGuard>,
     source_path: &str,
 ) -> Result<(AdHocTrack, f32), String> {
     // Storage that does not answer in time leaves the file unreadable.
@@ -332,7 +333,13 @@ fn read_in_process(
         return Err("couldn't read this file".to_string());
     }
     let (title, artist) = ad_hoc_display(source_path, &raw);
-    let cover = crate::commands::covers::cache_ad_hoc_cover(covers_dir, guard, source_path);
+    let cover = cover_in_process(
+        covers_dir,
+        guard,
+        source_path,
+        Duration::from_millis(TAG_WALL_MS),
+        cache_ad_hoc_cover,
+    );
     let path = PathBuf::from(source_path);
     let lyrics = lyrics_in_process(&path, Duration::from_millis(TAG_WALL_MS), read_embedded);
     let track = AdHocTrack {
@@ -343,6 +350,20 @@ fn read_in_process(
         lyrics,
     };
     Ok((track, ad_hoc_gain(source_path, &raw)))
+}
+
+/// The cover `cache` makes for the file at `source_path`, within `wait`. A cache that does not answer in
+/// time or panics leaves the file without a cover, never delaying the open: the thread is left to finish.
+fn cover_in_process(
+    covers_dir: &Path,
+    guard: &Arc<InFlightGuard>,
+    source_path: &str,
+    wait: Duration,
+    cache: fn(&Path, &InFlightGuard, &str) -> Option<AdHocCover>,
+) -> Option<AdHocCover> {
+    let (covers_dir, guard, source_path) =
+        (covers_dir.to_path_buf(), Arc::clone(guard), source_path.to_string());
+    run_within(wait, move || cache(&covers_dir, &guard, &source_path)).flatten()
 }
 
 /// The first embedded lyrics source `read` finds in the file at `path`, within `wait`. A read that does
@@ -682,6 +703,35 @@ mod tests {
         assert!(lyrics_in_process(path, wait, stalls).is_none());
     }
 
+    fn stalled_cover(_: &Path, _: &InFlightGuard, _: &str) -> Option<AdHocCover> {
+        std::thread::sleep(Duration::from_secs(5));
+        None
+    }
+
+    fn panicking_cover(_: &Path, _: &InFlightGuard, _: &str) -> Option<AdHocCover> {
+        panic!("a hostile image")
+    }
+
+    fn warm_cover(_: &Path, _: &InFlightGuard, _: &str) -> Option<AdHocCover> {
+        Some(AdHocCover {
+            hash: "h".into(),
+            width: 1,
+            height: 1,
+        })
+    }
+
+    #[test]
+    fn an_in_process_cover_that_panics_or_stalls_costs_only_the_cover() {
+        let guard = Arc::new(InFlightGuard::default());
+        let covers = Path::new("/covers");
+        let wait = Duration::from_millis(300);
+        assert!(cover_in_process(covers, &guard, "/music/a.mp3", wait, warm_cover).is_some());
+        assert!(cover_in_process(covers, &guard, "/music/a.mp3", wait, panicking_cover).is_none());
+        let started = std::time::Instant::now();
+        assert!(cover_in_process(covers, &guard, "/music/a.mp3", wait, stalled_cover).is_none());
+        assert!(started.elapsed() < Duration::from_secs(2), "the open is not held by the cover");
+    }
+
     // A bare ad-hoc track carrying only a title, enough to key it in the stash and queue.
     fn track(title: &str) -> AdHocTrack {
         AdHocTrack {
@@ -802,7 +852,7 @@ mod tests {
         let session = crate::audio::stream::isolate::file::use_test_session(
             std::time::Duration::from_secs(15),
         );
-        let guard = crate::covers::InFlightGuard::default();
+        let guard = Arc::new(crate::covers::InFlightGuard::default());
         let readable = read_ad_hoc_tracks(
             Path::new("/covers"),
             &guard,

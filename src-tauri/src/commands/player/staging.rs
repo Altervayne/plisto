@@ -13,6 +13,7 @@
 use std::collections::HashMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 // -- Local Imports --
@@ -90,7 +91,7 @@ impl Folders {
 /// keeping the caller's order among the survivors. Each survivor carries its tagged levelling gain.
 pub(super) fn read_ad_hoc_tracks(
     covers_dir: &Path,
-    guard: &InFlightGuard,
+    guard: &Arc<InFlightGuard>,
     paths: Vec<String>,
 ) -> Vec<(String, AdHocTrack, f32)> {
     let mut burst = InspectBurst::new(AD_HOC_EDGES);
@@ -106,7 +107,7 @@ pub(super) fn read_ad_hoc_tracks(
 /// `read_ad_hoc_tracks` through `burst`, looking beside files through `folders`.
 pub(super) fn read_with(
     covers_dir: &Path,
-    guard: &InFlightGuard,
+    guard: &Arc<InFlightGuard>,
     paths: Vec<String>,
     burst: &mut InspectBurst,
     folders: &mut Folders,
@@ -129,7 +130,7 @@ pub(super) fn read_with(
 /// One file's display, cover and gain, as `read_in_process` builds them, from the burst's helper.
 fn read_ad_hoc_track(
     covers_dir: &Path,
-    guard: &InFlightGuard,
+    guard: &Arc<InFlightGuard>,
     burst: &mut InspectBurst,
     folders: &mut Folders,
     source_path: &str,

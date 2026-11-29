@@ -5,6 +5,7 @@
  */
 
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 use std::time::Duration;
 
 use super::*;
@@ -25,7 +26,7 @@ fn strings(paths: &[&Path]) -> Vec<String> {
 }
 
 fn stage(covers: &Path, paths: &[&Path]) -> Vec<(String, AdHocTrack, f32)> {
-    read_ad_hoc_tracks(covers, &InFlightGuard::default(), strings(paths))
+    read_ad_hoc_tracks(covers, &Arc::default(), strings(paths))
 }
 
 fn titles(staged: &[(String, AdHocTrack, f32)]) -> Vec<&str> {
@@ -68,7 +69,7 @@ fn the_cache_key_is_main_computed() {
             "art",
             &picture,
             edge,
-            &InFlightGuard::default(),
+            &Arc::default(),
         )
         .unwrap();
         assert_eq!(
@@ -109,7 +110,7 @@ fn an_unreadable_file_drops_only_itself_from_the_burst() {
     let mut paths = strings(&[&first, &second]);
     // A path with a NUL is refused by the file system, so it reads as unreadable.
     paths.insert(1, "bad\0path.m4a".to_string());
-    let staged = read_ad_hoc_tracks(&covers.path, &InFlightGuard::default(), paths);
+    let staged = read_ad_hoc_tracks(&covers.path, &Arc::default(), paths);
     assert_eq!(titles(&staged), vec!["First", "Second"]);
 }
 
@@ -129,7 +130,7 @@ fn a_cover_that_spins_or_blows_the_memory_cap_costs_only_the_cover() {
         burst.limits.cover.cpu = Duration::from_millis(500);
         let staged = read_with(
             &covers.path,
-            &InFlightGuard::default(),
+            &Arc::default(),
             strings(&[&pictured, &plain]),
             &mut burst,
             &mut Folders::default(),
@@ -173,7 +174,7 @@ fn a_file_a_helper_died_on_is_never_read_in_process() {
     tagged_m4a(&marked, MARKED_TITLE, "B", None);
     tagged_m4a(&after, "After", "C", None);
 
-    let guard = InFlightGuard::default();
+    let guard = Arc::new(InFlightGuard::default());
     let mut burst = InspectBurst::new(AD_HOC_EDGES);
     burst.args = InspectFault::Abort.args();
     let mut folders = Folders::default();
@@ -220,7 +221,7 @@ fn the_folder_is_listed_once_per_burst_and_not_for_a_file_with_its_own_picture()
     let mut folders = Folders::default();
     let staged = read_with(
         &covers.path,
-        &InFlightGuard::default(),
+        &Arc::default(),
         strings(&[&a, &b, &own]),
         &mut InspectBurst::new(AD_HOC_EDGES),
         &mut folders,
@@ -256,7 +257,7 @@ fn a_folder_that_never_lists_has_no_image_beside_and_the_file_still_stages() {
     let started = std::time::Instant::now();
     let staged = read_with(
         &covers.path,
-        &InFlightGuard::default(),
+        &Arc::default(),
         strings(&[&path]),
         &mut InspectBurst::new(AD_HOC_EDGES),
         &mut folders,
