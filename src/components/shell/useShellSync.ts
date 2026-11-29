@@ -11,6 +11,7 @@ import { usePlayerSync } from "../../state/player/store";
 import { useSpectrumSync } from "../../state/player/spectrum";
 import { useResumeWriter } from "../../state/player/useResumeWriter";
 import { useLibrarySync } from "../../state/useLibrarySync";
+import { useRatingsEvents } from "../../state/ratings/useRatingsEvents";
 import { usePluginsSync } from "../../state/plugins/usePluginsSync";
 import { useSandboxCheck } from "../../state/plugins/sandboxStore";
 import { usePluginStatusSync } from "../../state/plugins/usePluginStatus";
@@ -31,6 +32,8 @@ export function useShellSync(): void {
   useSpectrumSync();
   // The background library sync feeds its progress, row changes and root states in for the shell's life.
   useLibrarySync();
+  // Rating writes from any window, patched into the loaded rows.
+  useRatingsEvents();
   // The plugin registry, read at boot and kept live by the backend's change event.
   usePluginsSync();
   // The sandbox self-check of this start, which decides whether plugins wear the unsandboxed tag.

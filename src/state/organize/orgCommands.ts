@@ -12,11 +12,14 @@ import {
   addTracksToAlbum,
   mergeDuplicates,
   reapplyAlbumsFromTags,
+  restoreTrackRatings,
   removeTracksFromAlbum,
   revertAlbumsFromTags,
   setAlbumFields as ipcSetAlbumFields,
   setAlbumLayout as ipcSetAlbumLayout,
   setMemberPlacement,
+  setTrackFavourite,
+  setTrackStars,
   setTrackOverrides as ipcSetTrackOverrides,
   undoMergeDuplicates,
 } from "../../lib/ipc";
@@ -27,6 +30,7 @@ import type {
   AlbumRow,
   AlbumTrackRow,
   MergeReceipt,
+  RatingPrior,
   TagAlbumReceipt,
   TrackOverride,
   TrackPlacement,
@@ -116,7 +120,19 @@ export interface DuplicateMerge {
 }
 
 /**
- * The undoable edits: five in-place edits plus the albums-from-tags batch and the duplicate merge.
+ * A star or heart write over more than one track, already written when it lands on the stack. `priors`
+ * hold each track's field before and after: undo restores them verbatim, redo runs the forward write
+ * again. Like the tag batch it is not applied to the projection; the app store rows are patched instead.
+ */
+export interface RateTracks {
+  kind: "rateTracks";
+  priors: RatingPrior[];
+  applied: boolean;
+}
+
+/**
+ * The undoable edits: five in-place edits plus the albums-from-tags batch, the duplicate merge and the
+ * multi-track rating write.
  * Create, delete and cover-set are structural, not on this stack.
  */
 export type Command =
@@ -126,7 +142,8 @@ export type Command =
   | AssignTracks
   | UnassignTracks
   | TagBatch
-  | DuplicateMerge;
+  | DuplicateMerge
+  | RateTracks;
 
 /** Applies a Command to the projection, returning the next one. Pure: no clock, no IO, no mutation. */
 export function applyCommand(state: OrgState, cmd: Command): OrgState {
@@ -178,6 +195,7 @@ export function applyCommand(state: OrgState, cmd: Command): OrgState {
 
     case "tagBatch":
     case "duplicateMerge":
+    case "rateTracks":
       return state;
   }
 }
@@ -220,6 +238,7 @@ export function invertCommand(cmd: Command): Command {
 
     case "tagBatch":
     case "duplicateMerge":
+    case "rateTracks":
       return { ...cmd, applied: !cmd.applied };
   }
 }
@@ -251,7 +270,24 @@ export async function commandToIpc(cmd: Command): Promise<void> {
     case "duplicateMerge":
       await replayDuplicateMerge(cmd);
       return;
+
+    case "rateTracks":
+      await replayRateTracks(cmd);
+      return;
   }
+}
+
+/** Writes one side of a rating batch: the forward write again, or the priors put back. */
+async function replayRateTracks(cmd: RateTracks): Promise<void> {
+  if (!cmd.applied) {
+    await restoreTrackRatings(cmd.priors);
+    return;
+  }
+  const ids = cmd.priors.map((p) => p.track_id);
+  const first = cmd.priors[0];
+  if (!first) return;
+  if (first.field === "stars") await setTrackStars(ids, first.after.stars ?? 0);
+  else await setTrackFavourite(ids, first.after.favourite);
 }
 
 /**

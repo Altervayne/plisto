@@ -60,6 +60,7 @@ import type {
   LibrarySyncTick,
   LocateFolderOutcome,
   PurgeSummary,
+  RatingRow,
   Root,
   RootWatchState,
   ScanProgress,
@@ -171,6 +172,7 @@ interface AppStore {
   purgeGoneTracks: (trackIds: number[]) => Promise<PurgeSummary>;
   editTrack: (trackId: number, fields: TrackEditFields) => Promise<void>;
   setTrackGenres: (trackId: number, genreIds: number[]) => Promise<void>;
+  patchTrackRatings: (rows: RatingRow[]) => number[];
   setLibrarySort: (sort: GridSort) => void;
   setLibrarySearch: (search: string) => void;
   setLibraryFacets: (facets: GridFacet[]) => void;
@@ -650,6 +652,28 @@ export const useAppStore = create<AppStore>((set, get) => {
       } catch {
         await get().loadTracks();
       }
+    },
+
+    // Writes stored rating rows onto the loaded tracks and returns the ids that changed. A row equal to
+    // what the track holds leaves it untouched, so replaying an optimistic patch is free.
+    patchTrackRatings: (rows) => {
+      const byId = new Map(rows.map((r) => [r.track_id, r]));
+      const changed: number[] = [];
+      const tracks = get().tracks.map((t) => {
+        const r = byId.get(t.id);
+        if (
+          !r ||
+          ((t.stars ?? null) === r.stars &&
+            (t.favourite ?? false) === r.favourite &&
+            (t.favourite_at ?? null) === r.favourite_at)
+        ) {
+          return t;
+        }
+        changed.push(t.id);
+        return { ...t, stars: r.stars, favourite: r.favourite, favourite_at: r.favourite_at };
+      });
+      if (changed.length > 0) set({ tracks });
+      return changed;
     },
 
     setLibrarySort: (librarySort) => set({ librarySort }),

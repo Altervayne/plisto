@@ -30,6 +30,7 @@ import { inPlayOrder } from "./groupByAlbumTags";
 // -- Utils Imports --
 import { buildAlbumIndex } from "../../components/tracks/trackAlbum";
 import { compareMemberOrder } from "../../components/albums/albumLayout";
+import { canRate, changedPriors, rowOnSide } from "../../lib/ratings/ratingRows";
 
 // -- IPC Imports --
 import {
@@ -64,13 +65,14 @@ import type {
   AlbumTrackRow,
   GenreRow,
   MergeReceipt,
+  RatingPrior,
   TagAlbumPlan,
   TagAlbumReceipt,
   TrackOverride,
   TrackPlacement,
   TrackRow,
 } from "../../types";
-import type { Command, DuplicateMerge, OrgState, Placement, TagBatch } from "./orgCommands";
+import type { Command, DuplicateMerge, OrgState, Placement, RateTracks, TagBatch } from "./orgCommands";
 
 interface OrganizeStore {
   org: OrgState;
@@ -98,6 +100,7 @@ interface OrganizeStore {
   assignTracks: (albumId: number, trackIds: number[]) => void;
   unassignTracks: (albumId: number, trackIds: number[]) => void;
 
+  recordRatings: (priors: RatingPrior[]) => void;
   undo: () => void;
   redo: () => void;
 
@@ -220,10 +223,27 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
     }
   };
 
+  // Puts one side of a rating batch on the app store rows and tells plugins which tracks changed. The
+  // backend event patches the same rows again, which changes nothing.
+  const patchRatingSide = (cmd: RateTracks): void => {
+    const app = useAppStore.getState();
+    const byId = new Map(app.tracks.map((t) => [t.id, t]));
+    const now = Math.floor(Date.now() / 1000);
+    const rows = cmd.priors.flatMap((p) => {
+      const track = byId.get(p.track_id);
+      return track && canRate(track) ? [rowOnSide(track, p, cmd.applied, now)] : [];
+    });
+    const changed = app.patchTrackRatings(rows);
+    if (changed.length > 0) reportLibraryChange({ track_ids: changed, albums: false, playlists: false });
+  };
+
   // Fires a command's write, and on a failed persist resyncs from the DB and surfaces a quiet error.
   const persist = (cmd: Command, before: OrgState): void => {
     const write = commandToIpc(cmd);
-    void write.catch(reloadOnFailure);
+    void write.catch(() => {
+      if (cmd.kind === "rateTracks") void useAppStore.getState().loadTracks();
+      reloadOnFailure();
+    });
     reportWhenWritten(before, write);
   };
 
@@ -405,6 +425,14 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       commit({ kind: "unassign", albumId, trackIds: affected, before, after });
     },
 
+    // A multi-track rating write is already on the wire when it lands here, so this only records it.
+    recordRatings: (priors) => {
+      const changed = changedPriors(priors);
+      if (changed.length === 0) return;
+      const entry: RateTracks = { kind: "rateTracks", priors: changed, applied: true };
+      set((s) => ({ past: [...s.past, entry], future: [], error: null }));
+    },
+
     undo: () => {
       const { past } = get();
       if (past.length === 0 || replaying) return;
@@ -428,6 +456,7 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
         void replayMerge(inverse, cmd, putBack);
         return;
       }
+      if (inverse.kind === "rateTracks") patchRatingSide(inverse);
       persist(inverse, before);
     },
 
@@ -453,6 +482,7 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
         void replayMerge(cmd, cmd, putBack);
         return;
       }
+      if (cmd.kind === "rateTracks") patchRatingSide(cmd);
       persist(cmd, before);
     },
 
@@ -877,6 +907,7 @@ export const useCommitTrackOverrides = () => useOrganizeStore((s) => s.commitTra
 export const useSetAlbumLayout = () => useOrganizeStore((s) => s.setAlbumLayout);
 export const useAssignTracks = () => useOrganizeStore((s) => s.assignTracks);
 export const useUnassignTracks = () => useOrganizeStore((s) => s.unassignTracks);
+export const useRecordRatings = () => useOrganizeStore((s) => s.recordRatings);
 export const useUndo = () => useOrganizeStore((s) => s.undo);
 export const useRedo = () => useOrganizeStore((s) => s.redo);
 export const useCreateAlbum = () => useOrganizeStore((s) => s.createAlbum);
