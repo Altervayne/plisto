@@ -194,8 +194,8 @@ export function TrackGrid({
   const t = useT();
   const scoped = tracks ?? allTracks;
   const columnDefs = useMemo(
-    () => toColumnDefs(columns, albumIndex, historyIndex),
-    [columns, albumIndex, historyIndex],
+    () => toColumnDefs(columns, albumIndex, historyIndex, sort),
+    [columns, albumIndex, historyIndex, sort],
   );
   const template = useMemo(() => gridTemplate(columns), [columns]);
 

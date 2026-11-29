@@ -1,10 +1,11 @@
-/* One queue row: a reserved grip lane and the central jump button, which lays out the number cell, the
- * title-over-artist column, and the duration. The row veils on hover like the rest of the surface. An
- * up-next row's remove rides absolutely over the duration, swapped in by opacity so nothing reflows. */
+/* One queue row: a reserved grip lane, the central jump button laying out the number cell and the
+ * title-over-artist column, the heart, and the duration. The row veils on hover like the rest of the
+ * surface. An up-next row's remove rides absolutely over the duration, swapped in by opacity so nothing
+ * reflows. */
 .row {
   position: relative;
   display: grid;
-  grid-template-columns: 16px 1fr;
+  grid-template-columns: 16px 1fr auto auto;
   align-items: center;
   gap: 4px;
   padding: 7px 10px;
@@ -81,10 +82,10 @@
 }
 
 /* The central jump target: clicking anywhere across it jumps the engine to this row. It lays out the
- * three cells the row shows; the row owns the padding and veil around it. */
+ * number and the title; the row owns the padding and veil around it. */
 .jump {
   display: grid;
-  grid-template-columns: 24px 1fr auto;
+  grid-template-columns: 24px 1fr;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -193,7 +194,14 @@
   color: var(--q-sub);
 }
 
+.heart {
+  display: inline-flex;
+  margin-left: 8px;
+}
+
 .duration {
+  margin-left: 4px;
+  cursor: pointer;
   color: var(--q-sub);
   font-size: 12px;
   font-variant-numeric: tabular-nums;

@@ -1,0 +1,20 @@
+/* A peek field: the micro-label over the stars and their note, on the same rhythm as the tag fields. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  /* The large stars carry their own padding; pull the row back so the first star lines up with the label. */
+  margin-left: -3px;
+}
+
+.note {
+  font-size: 12px;
+  color: var(--ink-3);
+}

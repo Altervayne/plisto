@@ -5,6 +5,8 @@ import { CSS } from "@dnd-kit/utilities";
 // -- Component Imports --
 import { Tooltip } from "../common/Tooltip/Tooltip";
 import { ContextMenu, useContextMenu } from "../common/ContextMenu";
+import { HeartButton } from "../rating/HeartButton";
+import { RatingCell } from "../rating/RatingCell";
 
 // -- Icon Imports --
 import { GripVertical, Play, X } from "lucide-react";
@@ -24,9 +26,9 @@ import styles from "./PlaylistTrackRow.module.css";
 
 /**
  * One slot row in the full-pane playlist: a grip handle, the position number, the title over its mono
- * filename, and a hover-revealed remove. The handle carries the drag listeners so the main column stays
- * an independent open target. Clicking the main column opens the track peek. `peeked` marks the peeked
- * row.
+ * filename with the heart ending the title line, the stars, and a hover-revealed remove. The handle
+ * carries the drag listeners so the main column stays an independent open target. Clicking the main
+ * column opens the track peek. `peeked` marks the peeked row.
  *
  * The title reads live off the library track (`title_edit ?? raw_title`), so a peek edit reflects at
  * once, while the slot still owns identity and position. A track with no title shows a faint streak. The
@@ -63,9 +65,11 @@ export function PlaylistTrackRow({
   const untitled = resolved == null || resolved === "";
   const fullPath = slot.display_path ?? slot.source_path;
 
-  // The source is gone: the triangle greys and the click is dead, with the reason carried on hover.
+  // The source is gone: the triangle greys and the click is dead, with the reason carried on hover. The
+  // stars and the heart go inert with the same reason.
   const playable = slot.missing_at == null;
   const playReason = t((d) => d.player.fileMissing);
+  const rateReason = playable ? undefined : playReason;
   const playGlyph = (
     <span
       className={playable ? styles.play : `${styles.play} ${styles.playOff}`}
@@ -91,6 +95,7 @@ export function PlaylistTrackRow({
       style={style}
       className={styles.row}
       data-missing={slot.missing_at != null ? "" : undefined}
+      data-rating-host=""
       data-dragging={isDragging ? "" : undefined}
       data-peeked={peeked ? "" : undefined}
       onContextMenu={buildMenu ? menu.onContextMenu : undefined}
@@ -111,19 +116,26 @@ export function PlaylistTrackRow({
       </div>
 
       <div className={styles.main} onClick={onOpen}>
-        <button
-          type="button"
-          className={styles.title}
-          data-untitled={untitled ? "" : undefined}
-          aria-label={untitled ? slot.filename : undefined}
-          onClick={onOpen}
-        >
-          {untitled ? <span className={styles.streak} aria-hidden="true" /> : resolved}
-        </button>
+        <div className={styles.titleLine}>
+          <button
+            type="button"
+            className={styles.title}
+            data-untitled={untitled ? "" : undefined}
+            aria-label={untitled ? slot.filename : undefined}
+            onClick={onOpen}
+          >
+            {untitled ? <span className={styles.streak} aria-hidden="true" /> : resolved}
+          </button>
+          <HeartButton trackId={slot.track_id} size={14} reveal disabledReason={rateReason} />
+        </div>
         <Tooltip label={fullPath}>
           <span className={styles.source}>{slot.filename}</span>
         </Tooltip>
       </div>
+
+      <span className={styles.stars}>
+        <RatingCell trackId={slot.track_id} holdWidth disabledReason={rateReason} />
+      </span>
 
       <button
         type="button"

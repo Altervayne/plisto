@@ -37,6 +37,8 @@
   --warn-text: #86590f;
   --danger-text: #b7362d;
   --good-text: #2b714f;
+  /* The filled favourite heart only: a pastel rose, kept apart from --danger. */
+  --heart: #d9607a;
 
   /* -- Surfaces and depth (near-threshold materials) -- */
   --veil: rgba(28, 26, 64, 0.045);
@@ -146,6 +148,7 @@
     --warn-text: var(--warn);
     --danger-text: var(--danger);
     --good-text: var(--good);
+    --heart: #f08ca0;
 
     --veil: rgba(255, 255, 255, 0.05);
     --veil-2: rgba(255, 255, 255, 0.09);
@@ -234,6 +237,7 @@
   --warn-text: var(--warn);
   --danger-text: var(--danger);
   --good-text: var(--good);
+  --heart: #f08ca0;
 
   --veil: rgba(255, 255, 255, 0.05);
   --veil-2: rgba(255, 255, 255, 0.09);

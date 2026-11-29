@@ -11,6 +11,7 @@ import { useAppStore } from "../store";
 
 // -- Utils Imports --
 import { resolveRating } from "../../lib/ratings/resolveRating";
+import { canRate } from "../../lib/ratings/ratingRows";
 
 // -- Type Imports --
 import type { TrackRow } from "../../types";
@@ -65,4 +66,17 @@ export const selectPackedRating =
 export function useTrackRating(id: number): TrackRatingView {
   const packed = useAppStore(selectPackedRating(id));
   return useMemo(() => unpackRating(packed), [packed]);
+}
+
+/** The store selector for whether one track can be rated now: loaded, in the library and present. */
+export const selectRateable =
+  (id: number) =>
+  (s: { tracks: TrackRow[] }): boolean => {
+    const t = trackIndex(s.tracks).get(id);
+    return t != null && canRate(t);
+  };
+
+/** Whether a track can be rated now; a gone, unloaded or opened-file id cannot. */
+export function useRateable(id: number): boolean {
+  return useAppStore(selectRateable(id));
 }

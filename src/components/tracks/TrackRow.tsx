@@ -4,6 +4,8 @@ import type { CSSProperties, MouseEvent } from "react";
 // -- Component Imports --
 import { Tooltip } from "../common/Tooltip/Tooltip";
 import { ContextMenu, useContextMenu } from "../common/ContextMenu";
+import { HeartButton } from "../rating/HeartButton";
+import { RatingCell } from "../rating/RatingCell";
 
 // -- Icon Imports --
 import { Play } from "lucide-react";
@@ -58,7 +60,8 @@ function cellClass(col: TrackColumn, empty: boolean): string {
  * One virtualized track row, positioned by the caller. Dumb: it renders cells from the column model and
  * reports a click. The row body opens the read-only peek; the leading checkbox is a separate target that
  * toggles selection. The checkbox dissolves until the row is hovered or a selection is active. Hover and
- * the active peek show as a soft veil; a selected row carries a steadier one.
+ * the active peek show as a soft veil; a selected row carries a steadier one. The row is a labelled
+ * group rather than a button, since it holds controls of its own; Enter or Space on the row opens the peek.
  *
  * `buildMenu` arms the right-click menu, opening the shared menu at the pointer with the entries it
  * returns. `onPlay` arms the number cell as a hover play affordance: the number swaps to an accent
@@ -99,9 +102,11 @@ export function TrackRow({
   const t = useT();
   const menu = useContextMenu();
 
-  // The source is gone: the triangle greys and the click is dead, with the reason carried on hover.
+  // The source is gone: the triangle greys and the click is dead, with the reason carried on hover. The
+  // stars and the heart go inert with the same reason.
   const playable = track.missing_at == null;
   const playReason = t((d) => d.player.fileMissing);
+  const rateReason = playable ? undefined : playReason;
 
   const toggle = (e: MouseEvent) => {
     // Keep the peek from opening: the checkbox owns this click.
@@ -118,12 +123,15 @@ export function TrackRow({
       className={rowClass}
       style={style}
       data-missing={track.missing_at != null ? "" : undefined}
-      role="button"
+      data-rating-host=""
+      role="group"
       tabIndex={0}
       aria-label={track.raw_title ?? track.filename}
       onClick={() => onSelect(track)}
       onContextMenu={buildMenu ? menu.onContextMenu : undefined}
       onKeyDown={(e) => {
+        // Only the row itself opens the peek; a key on one of its controls stays with that control.
+        if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onSelect(track);
@@ -182,14 +190,19 @@ export function TrackRow({
           );
         }
 
-        // The title cell carries the gone tag: a warn-tinted word beside the title when the source file is
-        // off disk, the title itself still truncating on its own inner span.
-        if (col.id === "raw_title" && track.missing_at != null) {
+        if (col.cell === "rating") {
+          return <RatingCell key={col.id} trackId={track.id} disabledReason={rateReason} />;
+        }
+
+        // The title cell carries the gone tag, a warn-tinted word beside the title when the source file is
+        // off disk, and the heart over its trailing end. The title truncates on its own inner span.
+        if (col.id === "raw_title") {
           const titleText = <span className={styles.titleText}>{text}</span>;
           return (
             <span key={col.id} className={`${cellClass(col, empty)} ${styles.titleCell}`}>
               {empty ? titleText : <Tooltip label={text}>{titleText}</Tooltip>}
-              <span className={styles.goneTag}>{t((d) => d.tracks.goneTag)}</span>
+              {playable ? null : <span className={styles.goneTag}>{t((d) => d.tracks.goneTag)}</span>}
+              <HeartButton trackId={track.id} reveal disabledReason={rateReason} className={styles.heart} />
             </span>
           );
         }

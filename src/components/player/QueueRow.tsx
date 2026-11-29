@@ -7,6 +7,10 @@ import { GripVertical, Pause, Play, X } from "lucide-react";
 
 // -- Component Imports --
 import { NowPlayingBars } from "./NowPlayingBars";
+import { HeartButton } from "../rating/HeartButton";
+
+// -- State Imports --
+import { useRateable } from "../../state/ratings/useTrackRating";
 
 // -- Format Imports --
 import { formatDuration } from "../../lib/format";
@@ -18,19 +22,25 @@ import type { QueueRowState } from "./queueRowState";
 import styles from "./QueueRow.module.css";
 
 /**
- * One queue row: a reserved grip lane, the number cell, the title over its artist, and the duration. The
- * number cell stacks three faces - the position, the equalizer on the now-playing row, and the accent
- * play triangle on hover - swapped by opacity so the column never reflows. The triangle is the one
- * sanctioned transient accent.
+ * One queue row: a reserved grip lane, the number cell, the title over its artist, the heart, and the
+ * duration. The number cell stacks three faces - the position, the equalizer on the now-playing row, and
+ * the accent play triangle on hover - swapped by opacity so the column never reflows. The triangle is the
+ * one sanctioned transient accent.
  *
  * An up-next row reveals a grip and a remove on hover, both stopping the click from reaching the jump;
  * neither shows on the played or now-playing rows. The central column jumps the engine to this row.
+ *
+ * The heart shows on favourites and appears on hover for the rest; a track outside the library has none,
+ * and a gone one carries it inert with `missingLabel` as the reason. The duration sits outside the jump
+ * button so the heart can stand before it, and a click on it still jumps.
  *
  * Under a plugin stream the cursor row is `parked`: a static pause glyph stands where the equalizer would,
  * and `dim` quiets the title to the played-row ink for every row of the parked queue.
  */
 export function QueueRow({
   id,
+  trackId,
+  missingLabel,
   state,
   dim = false,
   displayNo,
@@ -44,6 +54,9 @@ export function QueueRow({
   onRemove,
 }: {
   id: string;
+  /** The library track id; an opened file (negative id) carries no heart. */
+  trackId: number;
+  missingLabel: string;
   state: QueueRowState;
   dim?: boolean;
   displayNo: number;
@@ -57,6 +70,7 @@ export function QueueRow({
   onRemove: () => void;
 }) {
   const shown = title === "" ? unknownLabel : title;
+  const rateable = useRateable(trackId);
   const draggable = state === "next";
 
   // Every row registers for stable geometry, but only up-next rows lift and drag; the played and now
@@ -75,6 +89,7 @@ export function QueueRow({
       data-state={state}
       data-dim={dim ? "" : undefined}
       data-dragging={isDragging ? "" : undefined}
+      data-rating-host=""
     >
       {draggable ? (
         <button
@@ -113,9 +128,22 @@ export function QueueRow({
           </span>
           {artist ? <span className={styles.artist}>{artist}</span> : null}
         </span>
-
-        <span className={`${styles.duration} tabular`}>{formatDuration(durationSecs)}</span>
       </button>
+
+      <span className={styles.heart}>
+        {trackId > 0 ? (
+          <HeartButton
+            trackId={trackId}
+            size={14}
+            reveal
+            disabledReason={rateable ? undefined : missingLabel}
+          />
+        ) : null}
+      </span>
+
+      <span className={`${styles.duration} tabular`} onClick={onJump}>
+        {formatDuration(durationSecs)}
+      </span>
 
       {draggable ? (
         <button

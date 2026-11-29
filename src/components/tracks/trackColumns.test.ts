@@ -5,13 +5,15 @@ import { describe, expect, it } from "vitest";
 import {
   collectionColumns,
   gridTemplate,
+  historyMostColumns,
+  historyRecentColumns,
   toColumnDefs,
   trackColumns,
   trackGlobalFilter,
 } from "./trackColumns";
 
 // -- Library Imports --
-import { createTable, getCoreRowModel, getFilteredRowModel } from "@tanstack/react-table";
+import { createTable, getCoreRowModel, getFilteredRowModel, getSortedRowModel } from "@tanstack/react-table";
 
 // -- Type Imports --
 import type { TrackRow } from "../../types";
@@ -87,15 +89,30 @@ describe("collectionColumns", () => {
       "raw_artist",
       "raw_album",
       "raw_year",
+      "rating",
       "duration_secs",
     ]);
+  });
+});
+
+describe("the rating column", () => {
+  it("stands before the length in every row model", () => {
+    for (const cols of [trackColumns, collectionColumns, historyRecentColumns, historyMostColumns]) {
+      const ids = cols.map((c) => c.id);
+      expect(ids.indexOf("rating")).toBe(ids.indexOf("duration_secs") - 1);
+    }
+  });
+
+  it("sorts five stars first on the first click", () => {
+    const def = toColumnDefs(collectionColumns).find((d) => d.id === "rating");
+    expect(def?.sortDescFirst).toBe(true);
   });
 });
 
 describe("gridTemplate", () => {
   it("leads with a fixed gutter and flexes the text columns", () => {
     expect(gridTemplate(collectionColumns)).toBe(
-      "44px minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) 60px 72px",
+      "44px minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) 60px 96px 72px",
     );
   });
 
@@ -115,6 +132,43 @@ describe("toColumnDefs", () => {
     const title = toColumnDefs(collectionColumns).find((d) => d.id === "raw_title");
     expect(title?.enableSorting).toBe(true);
     expect(title?.enableGlobalFilter).toBe(true);
+  });
+});
+
+// The ids in the order the All Tracks table shows them under one rating sort.
+function ratingOrder(tracks: TrackRow[], desc: boolean): number[] {
+  const sorting = [{ id: "rating", desc }];
+  const table = createTable<TrackRow>({
+    data: tracks,
+    columns: toColumnDefs(collectionColumns, undefined, undefined, sorting),
+    state: { sorting },
+    onStateChange: () => {},
+    renderFallbackValue: null,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  });
+  return table.getRowModel().rows.map((r) => r.original.id);
+}
+
+describe("rating sort", () => {
+  // Two unrated rows lead and two more trail, so a sort that scrambled the unrated block would show.
+  const tracks = [
+    row({ id: 1 }),
+    row({ id: 2 }),
+    row({ id: 3, stars: 2 }),
+    row({ id: 4, raw_rating: 5 }),
+    row({ id: 5, stars: 0, raw_rating: 4 }),
+    row({ id: 6, stars: 4 }),
+    row({ id: 7 }),
+    row({ id: 8, stars: 2 }),
+  ];
+
+  it("puts unrated rows last when descending, ties in their incoming order", () => {
+    expect(ratingOrder(tracks, true)).toEqual([4, 6, 3, 8, 1, 2, 5, 7]);
+  });
+
+  it("puts unrated rows last when ascending too", () => {
+    expect(ratingOrder(tracks, false)).toEqual([3, 8, 6, 4, 1, 2, 5, 7]);
   });
 });
 

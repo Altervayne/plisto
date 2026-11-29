@@ -5,7 +5,7 @@
  */
 .row {
   display: grid;
-  grid-template-columns: 16px 16px 20px 1fr auto;
+  grid-template-columns: 16px 16px 20px 1fr auto auto;
   align-items: start;
   gap: 8px;
   padding: 7px 6px;
@@ -31,7 +31,7 @@
 /* A multi-disc album reserves the per-row disc column; a single-disc album drops it entirely so the
  * common case stays pristine and the title is not pushed right by a field it never needs. */
 .row.withDisc {
-  grid-template-columns: 16px 16px 26px 20px 1fr auto;
+  grid-template-columns: 16px 16px 26px 20px 1fr auto auto;
 }
 
 .row:hover {
@@ -235,6 +235,27 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* The title line: the title takes the width, the heart sits at its end. */
+.titleLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.titleLine > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: center;
+}
+
+/* The stars sit on the title line, before the duration. */
+.stars {
+  display: flex;
+  align-items: center;
+  height: 22px;
 }
 
 /* Browse mode: the whole main column opens the peek, so the region reads as one click target. */

@@ -3,7 +3,7 @@ import { memo } from "react";
 import type { MouseEvent } from "react";
 
 // -- Icon Imports --
-import { Check, Play } from "lucide-react";
+import { Check, Heart, Play } from "lucide-react";
 
 // -- Component Imports --
 import { Cover } from "../common/Cover/Cover";
@@ -12,6 +12,9 @@ import { ContextMenu, useContextMenu } from "../common/ContextMenu";
 
 // -- Hook Imports --
 import { useTrackDetail } from "../covers/useTrackThumb";
+
+// -- State Imports --
+import { useTrackRating } from "../../state/ratings/useTrackRating";
 
 // -- Utils Imports --
 import { resolveTrackAlbum } from "./trackAlbum";
@@ -67,6 +70,9 @@ export const TrackCard = memo(function TrackCard({
   // wall and drawer already use detail for the same reason. Still the cached cover-only read, not the full
   // cover hook, whose per-card candidate scan would fire for data a card never shows.
   const coverSrc = useTrackDetail(track.id);
+  // The card is itself a button, so a favourite shows as a mark on the title line, not a control.
+  const { favourite } = useTrackRating(track.id);
+  const heartMark = <Heart size={13} strokeWidth={2} className={styles.heart} aria-hidden="true" />;
 
   // The source is gone: the play disc greys and its click is dead, mirroring the row's triangle.
   const playable = track.missing_at == null;
@@ -74,6 +80,10 @@ export const TrackCard = memo(function TrackCard({
   const title = track.title_edit ?? track.raw_title;
   const artist = track.artist_edit ?? track.raw_artist;
   const album = resolveTrackAlbum(track, albumIndex);
+  // The heart mark is hidden from assistive tech, so the accessible name carries the favourite.
+  const name = favourite
+    ? t((d) => d.ratings.favouriteName, { title: title ?? track.filename })
+    : (title ?? track.filename);
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     // A modified click drives multi-select rather than opening: ctrl/cmd toggles, shift extends the range.
@@ -94,7 +104,7 @@ export const TrackCard = memo(function TrackCard({
       className={cardClass}
       data-missing={playable ? undefined : ""}
       aria-pressed={checked || active}
-      aria-label={title ?? track.filename}
+      aria-label={name}
       onClick={handleClick}
       onContextMenu={menu.onContextMenu}
     >
@@ -132,6 +142,7 @@ export const TrackCard = memo(function TrackCard({
         title={title ?? track.filename}
         secondary={artist ?? ""}
         sub={album ?? ""}
+        mark={favourite ? heartMark : null}
       />
       {playable ? null : <span className={styles.goneTag}>{t((d) => d.tracks.goneTag)}</span>}
 

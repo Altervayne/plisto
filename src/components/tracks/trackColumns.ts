@@ -5,7 +5,7 @@
  */
 
 // -- Library Imports --
-import type { ColumnDef, FilterFn, Row } from "@tanstack/react-table";
+import type { ColumnDef, FilterFn, Row, SortingFn } from "@tanstack/react-table";
 
 // -- Utils Imports --
 import { formatDuration, formatRelativeTime } from "../../lib/format";
@@ -13,9 +13,11 @@ import { searchFold } from "../../lib/fold";
 import { matchesTokens, searchTokens } from "../../lib/tokenMatch";
 import { EMPTY_HISTORY, EMPTY_INDEX } from "./trackFacets";
 import { resolveTrackAlbum, resolveTrackYear } from "./trackAlbum";
+import { resolveRating } from "../../lib/ratings/resolveRating";
 
 // -- Type Imports --
 import type { AlbumRow, HistoryStat, TrackRow } from "../../types";
+import type { GridSort } from "../../state/store";
 
 /** The ink weight a cell carries: the one title anchor, the secondary tags, or quiet meta. */
 export type CellInk = "primary" | "secondary" | "meta";
@@ -35,7 +37,8 @@ export type TrackColumnId =
   | "ext"
   | "filename"
   | "last_played"
-  | "plays";
+  | "plays"
+  | "rating";
 
 /** One visible column: its row key, track width, and how its cell reads. Labels live in the dict. */
 export interface TrackColumn {
@@ -56,6 +59,8 @@ export interface TrackColumn {
   upper?: boolean;
   /** Turns a raw value into its display string; a plain value falls through to a dash for null. */
   format?: (value: TrackRow[keyof TrackRow]) => string;
+  /** A cell drawn by its own component rather than as text. */
+  cell?: "rating";
   /** Whether the global search reaches this column. Only the text tags and filename do. */
   searchable?: boolean;
   /**
@@ -70,6 +75,17 @@ export interface TrackColumn {
     history: Map<number, HistoryStat>,
   ) => TrackRow[keyof TrackRow];
 }
+
+/** The star column: its cell draws the stars, and it sorts on the resolved stars, 0 for unrated. */
+const RATING_COLUMN: TrackColumn = {
+  id: "rating",
+  width: 96,
+  grow: 0,
+  align: "left",
+  ink: "meta",
+  cell: "rating",
+  resolve: (t) => resolveRating(t).stars,
+};
 
 /** Left-to-right column order for the default row. Album artist, disc, and genre live in the peek. */
 export const trackColumns: TrackColumn[] = [
@@ -110,6 +126,7 @@ export const trackColumns: TrackColumn[] = [
     tabular: true,
     resolve: (t, index) => resolveTrackYear(t, index),
   },
+  RATING_COLUMN,
   {
     id: "duration_secs",
     width: 72,
@@ -166,6 +183,7 @@ export const collectionColumns: TrackColumn[] = [
     tabular: true,
     resolve: (t, index) => resolveTrackYear(t, index),
   },
+  RATING_COLUMN,
   {
     id: "duration_secs",
     width: 72,
@@ -257,6 +275,22 @@ trackGlobalFilter.resolveFilterValue = (value): ResolvedSearch => ({
 });
 
 /**
+ * Orders by stars with unrated rows last in both directions. The table flips a comparison for a
+ * descending sort, so the unrated side is pre-flipped to land last either way; ties return 0 and keep
+ * the rows in their incoming order.
+ */
+export function unratedLast(desc: boolean): SortingFn<TrackRow> {
+  return (a, b, id) => {
+    const x = a.getValue<number>(id);
+    const y = b.getValue<number>(id);
+    if (x === y) return 0;
+    if (x === 0) return desc ? -1 : 1;
+    if (y === 0) return desc ? 1 : -1;
+    return x < y ? -1 : 1;
+  };
+}
+
+/**
  * Derives the TanStack column defs from the visible columns: sorting on all, search on the text tags. The
  * album index and the play-log index are both closed into each resolver's accessor, so sort and search
  * read the joined value the cell shows; empty indexes keep the loose edit-over-raw for a plain browser
@@ -266,7 +300,12 @@ export function toColumnDefs(
   columns: TrackColumn[] = trackColumns,
   index: Map<number, AlbumRow> = EMPTY_INDEX,
   history: Map<number, HistoryStat> = EMPTY_HISTORY,
+  sort: GridSort = [],
 ): ColumnDef<TrackRow>[] {
+  // The rating comparator depends on the direction, so it is rebuilt from the live sort. A first click
+  // sorts descending, five stars first.
+  const ratingTerm = sort.find((term) => term.id === "rating");
+  const ratingSort = { sortDescFirst: true, sortingFn: unratedLast(ratingTerm?.desc ?? true) };
   return columns.map((col) => {
     // The id stays the stable column key and the header's dict lookup; only the accessor differs. A
     // resolved column reads its effective value so sort and search match the cell, while a plain column
@@ -278,9 +317,10 @@ export function toColumnDefs(
       enableSorting: !col.affordance,
       enableGlobalFilter: !col.affordance && (col.searchable ?? false),
     };
+    const sorting = col.cell === "rating" ? ratingSort : {};
     const resolve = col.resolve;
     return resolve
-      ? { ...shared, accessorFn: (track: TrackRow) => resolve(track, index, history) }
-      : { ...shared, accessorKey: col.id as keyof TrackRow };
+      ? { ...shared, ...sorting, accessorFn: (track: TrackRow) => resolve(track, index, history) }
+      : { ...shared, ...sorting, accessorKey: col.id as keyof TrackRow };
   });
 }

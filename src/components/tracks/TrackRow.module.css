@@ -153,11 +153,21 @@
 }
 
 /* The title cell holds the title beside the gone tag: the title truncates on its own inner span, the
- * tag keeps its width so the word stays legible. */
+ * tag keeps its width so the word stays legible. The trailing inset is the heart's lane. */
 .titleCell {
+  position: relative;
   display: flex;
   align-items: baseline;
   gap: 8px;
+  padding-right: 26px;
+}
+
+/* The heart rides over the trailing end of the title cell, so revealing it never moves the title. */
+.heart {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
 }
 
 .titleText {

@@ -1,0 +1,89 @@
+/*
+ * Five star buttons in a tight row. Filled stars take --ink-2, a file rating --ink-3, and the empty slots
+ * a faint outline. Hovering a star previews the fill up to it, and the slots after it read empty.
+ */
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--ink-2);
+  line-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.group[data-file] {
+  color: var(--ink-3);
+}
+
+.star {
+  display: inline-flex;
+  margin: 0;
+  padding: 1px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  line-height: 0;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) ease,
+    opacity var(--dur-fast) ease;
+}
+
+.large .star {
+  padding: 3px;
+}
+
+.star:focus-visible {
+  outline-offset: 1px;
+}
+
+.star svg {
+  fill: none;
+  transition: fill var(--dur-fast) ease;
+}
+
+.on svg {
+  fill: currentColor;
+}
+
+.star:not(.on) {
+  color: var(--ink-3);
+  opacity: 0.3;
+}
+
+/* The preview: while a star is hovered, every slot reads empty except it and the ones before it. */
+.group:not([data-disabled]):has(.star:hover) .star {
+  color: var(--ink-3);
+  opacity: 0.3;
+}
+
+.group:not([data-disabled]):has(.star:hover) .star svg {
+  fill: none;
+}
+
+.group:not([data-disabled]):has(.star:hover) .star:hover,
+.group:not([data-disabled]):has(.star:hover) .star:has(~ .star:hover) {
+  color: var(--ink-2);
+  opacity: 1;
+}
+
+.group:not([data-disabled]):has(.star:hover) .star:hover svg,
+.group:not([data-disabled]):has(.star:hover) .star:has(~ .star:hover) svg {
+  fill: currentColor;
+}
+
+.group[data-disabled] {
+  opacity: 0.4;
+}
+
+.group[data-disabled] .star {
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star,
+  .star svg {
+    transition: none;
+  }
+}

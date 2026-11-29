@@ -9,6 +9,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { EditableField } from "../common/EditableField/EditableField";
 import { Tooltip } from "../common/Tooltip/Tooltip";
 import { ContextMenu, useContextMenu } from "../common/ContextMenu";
+import { HeartButton } from "../rating/HeartButton";
+import { RatingCell } from "../rating/RatingCell";
 
 // -- Icon Imports --
 import { ArrowUpToLine, GripVertical, Play } from "lucide-react";
@@ -39,11 +41,11 @@ function filenameStem(filename: string): string {
 
 /**
  * One track row in the drawer: a grip handle, a selection checkbox in a reserved lane, an optional quiet
- * disc field, the per-disc number, the clean title over its mono source filename, and the duration. The
- * handle carries the drag listeners so the title's `EditableField` stays editable. The clean title edits
- * `title_override ?? raw_title`; committing empty or the raw value clears the override back to raw. The
- * disc field dissolves until touched: typing a disc moves the track there and renumbers. `displayNo` is
- * the row's position on its disc.
+ * disc field, the per-disc number, the clean title over its mono source filename, the stars, and the
+ * duration; the heart ends the title line. The handle carries the drag listeners so the title's
+ * `EditableField` stays editable. The clean title edits `title_override ?? raw_title`; committing empty
+ * or the raw value clears the override back to raw. The disc field dissolves until touched: typing a disc
+ * moves the track there and renumbers. `displayNo` is the row's position on its disc.
  *
  * Each leading lane is always reserved so a reveal never reflows. The checkbox dissolves until the row is
  * hovered or a selection is active. The number cell doubles as the play affordance: at rest the number
@@ -86,9 +88,14 @@ export function AlbumTrackRow({
   const raw = row.raw_title ?? "";
   const edited = row.title_override != null;
 
-  // The source is gone: the triangle greys and the click is dead, with the reason carried on hover.
+  // The source is gone: the triangle greys and the click is dead, with the reason carried on hover. The
+  // stars and the heart go inert with the same reason.
   const playable = row.missing_at == null;
   const playReason = t((d) => d.player.fileMissing);
+  const rateReason = playable ? undefined : playReason;
+  const heart = (
+    <HeartButton trackId={row.track_id} size={14} reveal disabledReason={rateReason} />
+  );
 
   // The resolved title for browse mode's static label; a blank override and blank raw fall to the filename.
   const resolved = row.title_override ?? row.raw_title;
@@ -155,6 +162,7 @@ export function AlbumTrackRow({
       style={style}
       className={showDisc ? `${styles.row} ${styles.withDisc}` : styles.row}
       data-missing={row.missing_at != null ? "" : undefined}
+      data-rating-host=""
       data-dragging={isDragging ? "" : undefined}
       data-selected={selected ? "" : undefined}
       data-selecting={selecting ? "" : undefined}
@@ -199,15 +207,18 @@ export function AlbumTrackRow({
 
       {onOpen ? (
         <div className={`${styles.main} ${styles.openMain}`} onClick={onOpen}>
-          <button
-            type="button"
-            className={styles.openTitle}
-            data-untitled={untitled ? "" : undefined}
-            aria-label={untitled ? row.filename : undefined}
-            onClick={onOpen}
-          >
-            {untitled ? <span className={styles.streak} aria-hidden="true" /> : displayTitle}
-          </button>
+          <div className={styles.titleLine}>
+            <button
+              type="button"
+              className={styles.openTitle}
+              data-untitled={untitled ? "" : undefined}
+              aria-label={untitled ? row.filename : undefined}
+              onClick={onOpen}
+            >
+              {untitled ? <span className={styles.streak} aria-hidden="true" /> : displayTitle}
+            </button>
+            {heart}
+          </div>
           <div className={styles.rawline}>
             <Tooltip label={row.filename}>
               <span className={styles.source}>{row.filename}</span>
@@ -219,12 +230,15 @@ export function AlbumTrackRow({
         </div>
       ) : (
         <div className={styles.main}>
-          <EditableField
-            value={row.title_override ?? row.raw_title ?? ""}
-            ariaLabel={t((d) => d.albums.trackTitle)}
-            placeholder={row.filename}
-            onCommit={onTitle}
-          />
+          <div className={styles.titleLine}>
+            <EditableField
+              value={row.title_override ?? row.raw_title ?? ""}
+              ariaLabel={t((d) => d.albums.trackTitle)}
+              placeholder={row.filename}
+              onCommit={onTitle}
+            />
+            {heart}
+          </div>
           <div className={styles.rawline}>
             <Tooltip label={row.filename}>
               <span className={styles.source}>{row.filename}</span>
@@ -250,6 +264,10 @@ export function AlbumTrackRow({
           </div>
         </div>
       )}
+
+      <span className={styles.stars}>
+        <RatingCell trackId={row.track_id} holdWidth disabledReason={rateReason} />
+      </span>
 
       <span className={styles.dur}>{formatDuration(row.duration_secs)}</span>
 

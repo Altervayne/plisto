@@ -177,3 +177,9 @@
     transition: none;
   }
 }
+
+/* A favourite's filled heart on the title line. */
+.heart {
+  color: var(--heart);
+  fill: currentColor;
+}

@@ -12,6 +12,8 @@ import { EditableField } from "../common/EditableField/EditableField";
 import { TrackDetailCover } from "./TrackDetailCover";
 import { TrackGenres } from "./TrackGenres";
 import { KeepOwnCoverToggle } from "./KeepOwnCoverToggle";
+import { HeartButton } from "../rating/HeartButton";
+import { RatingField } from "../rating/RatingField";
 
 // -- State Imports --
 import { useEditTrack, useTrack } from "../../state/store";
@@ -120,7 +122,8 @@ function TagField({
 /**
  * The Files-view detail peek: a calm reading surface that edits in place. The top zone is the track's
  * tags - title, artist, album, album artist, year, disc, and genres - each resolved as `edit ?? raw` and
- * committed through the track's optimistic edit path. The lower zone is the immutable file facts,
+ * committed through the track's optimistic edit path. The rating sits among them above the album, and
+ * the heart beside the title. The lower zone is the immutable file facts,
  * deliberately inert: Plisto never rewrites the user's files. Dismiss with the close button or Escape.
  *
  * `albumFallback` is the album container's own album/album_artist/year, passed when the peek opens from
@@ -196,6 +199,9 @@ export function TrackDetail({
   const applyFilenameAsTitle = () =>
     void editTrack(live.id, { ...edits, title: filenameStem(live.filename) });
 
+  // A gone track keeps its rating and heart on show, inert, with the reason on hover.
+  const rateReason = live.missing_at == null ? undefined : t((d) => d.player.fileMissing);
+
   // A field reads as edited only when its edit is set and truly differs from raw, so the marker never
   // shows for an edit that merely echoes the source.
   const changed = <T,>(edit: T | null, raw: T | null): boolean => edit != null && edit !== raw;
@@ -256,6 +262,7 @@ export function TrackDetail({
               </QuietButton>
             </div>
           </div>
+          <HeartButton trackId={live.id} size={18} large disabledReason={rateReason} />
           <QuietButton onClick={onClose} aria-label={t((d) => d.common.closeDetails)}>
             {t((d) => d.common.close)}
           </QuietButton>
@@ -274,6 +281,7 @@ export function TrackDetail({
               onCommit={commitText("artist", live.raw_artist)}
               onRevert={revertText("artist")}
             />
+            <RatingField trackId={live.id} labelClassName={styles.label} disabledReason={rateReason} />
             <TagField
               label={t((d) => d.tracks.fields.album)}
               value={live.album_edit ?? albumFallback?.album ?? live.raw_album ?? ""}

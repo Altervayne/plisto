@@ -171,6 +171,8 @@ export function QueueList() {
       <QueueRow
         key={items[i]}
         id={items[i]}
+        trackId={queue[i]}
+        missingLabel={t((d) => d.player.fileMissing)}
         state={queueRowState(i, queueIndex, stream ? { parked: hasParked } : null)}
         dim={stream != null}
         displayNo={i + 1}

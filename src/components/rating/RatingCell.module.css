@@ -1,0 +1,44 @@
+/*
+ * A row's star cell. Unrated, the stars stay hidden until the host row is hovered or holds focus. A held
+ * cell keeps their width; a collapsed one takes them out of the flow, for a column that is fixed anyway.
+ */
+.cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.stars {
+  display: inline-flex;
+}
+
+.held .stars,
+.collapsed .stars {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-fast) ease,
+    visibility var(--dur-fast) ease;
+}
+
+.collapsed .stars {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+}
+
+:global([data-rating-host]:hover) .held .stars,
+:global([data-rating-host]:focus-within) .held .stars,
+:global([data-rating-host]:hover) .collapsed .stars,
+:global([data-rating-host]:focus-within) .collapsed .stars {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stars {
+    transition: none;
+  }
+}

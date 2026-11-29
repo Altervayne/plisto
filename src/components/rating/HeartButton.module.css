@@ -1,0 +1,93 @@
+/*
+ * The favourite heart: an --ink-3 outline, filled with the --heart rose when set. A revealed heart keeps
+ * its lane and stays hidden until its host row is hovered or holds focus.
+ */
+.heart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--pill);
+  background: transparent;
+  color: var(--ink-3);
+  line-height: 0;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) ease,
+    opacity var(--dur-fast) ease,
+    visibility var(--dur-fast) ease;
+}
+
+.heart svg {
+  fill: none;
+  transition: fill var(--dur-fast) ease;
+}
+
+.heart:hover {
+  color: var(--ink);
+}
+
+.heart[data-on],
+.heart[data-on]:hover {
+  color: var(--heart);
+}
+
+.heart[data-on] svg {
+  fill: currentColor;
+}
+
+.heart:focus-visible {
+  outline-offset: 1px;
+}
+
+.large {
+  padding: 6px;
+  border-radius: var(--r-sm);
+}
+
+.large:hover {
+  background: var(--veil);
+}
+
+.heart[aria-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.heart[aria-disabled]:hover {
+  color: var(--ink-3);
+  background: transparent;
+}
+
+.heart[data-on][aria-disabled]:hover {
+  color: var(--heart);
+}
+
+.heart[data-reveal] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+:global([data-rating-host]:hover) .heart[data-reveal],
+:global([data-rating-host]:focus-within) .heart[data-reveal] {
+  opacity: 0.55;
+  visibility: visible;
+}
+
+:global([data-rating-host]:hover) .heart[data-reveal][aria-disabled],
+:global([data-rating-host]:focus-within) .heart[data-reveal][aria-disabled] {
+  opacity: 0.4;
+}
+
+:global([data-rating-host]) .heart[data-reveal]:not([aria-disabled]):hover,
+:global([data-rating-host]) .heart[data-reveal]:focus-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heart,
+  .heart svg {
+    transition: none;
+  }
+}

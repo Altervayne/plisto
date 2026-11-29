@@ -1,0 +1,74 @@
+// -- Framework Imports --
+import type { KeyboardEvent, MouseEvent } from "react";
+
+// -- Icon Imports --
+import { Heart } from "lucide-react";
+
+// -- Component Imports --
+import { Tooltip } from "../common/Tooltip/Tooltip";
+
+// -- State Imports --
+import { heartOne } from "../../state/ratings/actions";
+import { useTrackRating } from "../../state/ratings/useTrackRating";
+
+// -- i18n Imports --
+import { useT } from "../../i18n";
+
+// -- Style Imports --
+import styles from "./HeartButton.module.css";
+
+// Enter and Space on the heart act on the heart alone; a host row would otherwise open its peek.
+function keepActivation(e: KeyboardEvent) {
+  if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+}
+
+/**
+ * One track's favourite toggle. Set, it fills with --heart; unset, it is an --ink-3 outline. `reveal`
+ * hides an unset heart until its `data-rating-host` row is hovered or holds focus; it keeps its lane.
+ * Disabled, it stays inert with the reason on hover.
+ */
+export function HeartButton({
+  trackId,
+  size = 15,
+  large = false,
+  reveal = false,
+  disabledReason,
+  className,
+}: {
+  trackId: number;
+  size?: number;
+  /** The roomier, veiled hit area of a header, as beside the peek's title. */
+  large?: boolean;
+  reveal?: boolean;
+  disabledReason?: string;
+  className?: string;
+}) {
+  const t = useT();
+  const { favourite } = useTrackRating(trackId);
+  const disabled = disabledReason != null;
+  const label = favourite ? t((d) => d.ratings.removeFavourite) : t((d) => d.ratings.favourite);
+
+  const toggle = (e: MouseEvent) => {
+    e.stopPropagation();
+    if (!disabled) void heartOne(trackId, !favourite);
+  };
+
+  const classes = [styles.heart, large ? styles.large : "", className ?? ""].filter(Boolean).join(" ");
+
+  return (
+    <Tooltip label={disabledReason ?? label}>
+      <button
+        type="button"
+        className={classes}
+        data-on={favourite ? "" : undefined}
+        data-reveal={reveal && !favourite ? "" : undefined}
+        aria-label={label}
+        aria-disabled={disabled || undefined}
+        onClick={toggle}
+        onKeyDown={keepActivation}
+      >
+        <Heart size={size} strokeWidth={2} />
+      </button>
+    </Tooltip>
+  );
+}
