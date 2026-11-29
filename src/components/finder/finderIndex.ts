@@ -315,7 +315,7 @@ function genreEntries(present: TrackRow[], genres: GenreRow[]): ContainerEntry[]
 }
 
 /** A track's display label: the effective title, or the filename when it has none. */
-function trackLabel(track: TrackRow): string {
+export function trackLabel(track: TrackRow): string {
   return track.title_edit ?? track.raw_title ?? track.filename;
 }
 
@@ -323,7 +323,7 @@ function trackLabel(track: TrackRow): string {
  * A track's fields: the effective title first, then the effective artist, the resolved album, and the
  * filename - the same text the All Tracks search reads, so the two always agree on a match.
  */
-function trackFields(track: TrackRow, albumIndex: Map<number, AlbumRow>): string[] {
+export function trackFields(track: TrackRow, albumIndex: Map<number, AlbumRow>): string[] {
   return foldFields(
     trackLabel(track),
     track.artist_edit ?? track.raw_artist,

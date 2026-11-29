@@ -52,6 +52,9 @@ export const PREF_KEYS = {
   homeLayoutBoth: "home_layout_both",
   // The quick finder's last opened entries, a JSON list of kind and id.
   finderRecent: "finder_recent",
+  // The Track Editor picker: recent files as a JSON list, and the verb the last open used.
+  editorRecent: "editor_recent",
+  editorOpenAs: "editor_open_as",
   // The EQ, preamp and levelling blob. The backend parses and applies this same key by name.
   sound: "sound",
   playerVisualizer: "player_visualizer",

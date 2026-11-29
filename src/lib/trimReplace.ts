@@ -79,7 +79,7 @@ const FAILURES: readonly TrimFailure[] = [
 
 const CANCELLED: TrimCancelled = "cancelled";
 
-function foldPath(path: string): string {
+export function foldPath(path: string): string {
   const folded = path.toLowerCase().replace(/\\/g, "/");
   return folded.length > 1 && folded.endsWith("/") ? folded.slice(0, -1) : folded;
 }
