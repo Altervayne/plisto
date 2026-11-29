@@ -338,7 +338,6 @@ export const fr: Dict = {
     browseOpenAlbums: "Ouvrir dans Albums",
     browseOpenSingles: "Ouvrir dans Singles",
     browseDiscs: { one: "{{n}} disque", other: "{{n}} disques" },
-    browseMinutes: "{{n}} min",
     browseFiled: {
       one: "Classé sous {genre} : {count} sur {{n}} piste",
       other: "Classé sous {genre} : {count} sur {{n}} pistes",

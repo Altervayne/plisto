@@ -10,6 +10,7 @@ import { useGenres } from "../../../state/organize/store";
 // -- Utils Imports --
 import { groupByDisc } from "../../albums/albumLayout";
 import { genreFiling } from "./genreFiling";
+import { formatTotalLength } from "../../../lib/format";
 
 // -- Type Imports --
 import type { Translate } from "../../../i18n";
@@ -21,7 +22,7 @@ import { useT } from "../../../i18n";
 // -- Style Imports --
 import styles from "./BrowseInfo.module.css";
 
-/** "N tracks - D discs - year - M min", each part dropped when the record does not carry it. */
+/** "N tracks - D discs - year - 1 h 12 min", each part dropped when the record does not carry it. */
 function metaLine(album: AlbumRow, tracks: AlbumTrackRow[], t: Translate): string {
   const parts = [
     album.kind === "single"
@@ -34,7 +35,7 @@ function metaLine(album: AlbumRow, tracks: AlbumTrackRow[], t: Translate): strin
   const timed = tracks.filter((track) => track.duration_secs != null);
   if (timed.length > 0) {
     const seconds = timed.reduce((sum, track) => sum + (track.duration_secs ?? 0), 0);
-    parts.push(t((d) => d.collection.browseMinutes, { n: Math.round(seconds / 60) }));
+    parts.push(formatTotalLength(seconds, t));
   }
   return parts.join(" - ");
 }

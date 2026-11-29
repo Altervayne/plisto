@@ -337,7 +337,6 @@ export const en = {
     browseOpenAlbums: "Open in Albums",
     browseOpenSingles: "Open in Singles",
     browseDiscs: { one: "{{n}} disc", other: "{{n}} discs" },
-    browseMinutes: "{{n}} min",
     browseFiled: {
       one: "Filed under {genre}: {count} of {{n}} track",
       other: "Filed under {genre}: {count} of {{n}} tracks",
