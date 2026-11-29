@@ -55,7 +55,11 @@ export default tseslint.config(
   // Scoped size guards for decomposed folders (code.md section 2). Exempt a file
   // with an `eslint-disable max-lines -- reason` comment, never by raising the cap.
   {
-    files: ["src/components/rating/**/*.{ts,tsx}", "src/lib/ratings/**/*.ts"],
+    files: [
+      "src/components/rating/**/*.{ts,tsx}",
+      "src/lib/ratings/**/*.ts",
+      "src/components/organize/**/*.{ts,tsx}",
+    ],
     rules: {
       "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],
     },
