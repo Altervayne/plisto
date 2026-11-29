@@ -39,7 +39,7 @@ pub use locate_folder::{
     LocateTarget,
 };
 pub use migrations::{CopyOutcome, MigrationReport};
-pub use ratings::{restore_ratings, set_favourite, set_stars, track_rating};
+pub use ratings::{resolved_stars, restore_ratings, set_favourite, set_stars, track_rating};
 pub use relocate::{
     backup_to, merge_root, move_root, plan_merge, root_moves, root_track_paths, RelocateReport,
     RootMove, RootTrackPath,

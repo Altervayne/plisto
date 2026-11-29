@@ -425,8 +425,10 @@ mod tests {
                 "artist",
                 "disc_no",
                 "duration_secs",
+                "favourite",
                 "genres",
                 "id",
+                "stars",
                 "title",
                 "track_no",
                 "year"

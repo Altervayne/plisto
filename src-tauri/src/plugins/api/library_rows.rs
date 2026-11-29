@@ -17,7 +17,7 @@ use super::cursor::{
     after_clause, finish_page, follows, key_from, order_clause, Cursor, Key, PageArgs,
 };
 pub use crate::db::ALBUM_MEMBER_KEY;
-use crate::db::{expanded_queue, playlist_expanded, SINGLE_KIND};
+use crate::db::{expanded_queue, playlist_expanded, resolved_stars, SINGLE_KIND};
 use crate::resolve::{
     effective_album_fields, effective_artist, effective_title, AlbumFields, Filing,
 };
@@ -38,6 +38,10 @@ pub struct PluginTrack {
     pub genres: Vec<String>,
     /// The album or single the track is filed into.
     pub album_id: Option<i64>,
+    /// The stars the track shows, 1 to 5: the user's rating over the file's. None when unrated.
+    pub stars: Option<u8>,
+    /// Whether the track is in the user's favourites.
+    pub favourite: bool,
 }
 
 /// One album or single.
@@ -89,11 +93,11 @@ pub enum TrackSource {
 const TRACK_COLUMNS: &str = "t.id, te.title, t.raw_title, te.artist, t.raw_artist, \
      te.album, t.raw_album, te.album_artist, t.raw_album_artist, te.year, t.raw_year, \
      at.album_id, a.kind, a.title, a.album_artist, a.year, \
-     COALESCE(at.track_no, t.raw_track_no), COALESCE(te.disc_no, t.raw_disc_no), t.duration_secs";
-const TRACK_COLUMN_COUNT: usize = 19;
+     COALESCE(at.track_no, t.raw_track_no), COALESCE(te.disc_no, t.raw_disc_no), t.duration_secs,      t.raw_rating, tr.stars, COALESCE(tr.favourite, 0)";
+const TRACK_COLUMN_COUNT: usize = 22;
 const TRACK_JOINS: &str = "LEFT JOIN track_edits te ON te.track_id = t.id \
      LEFT JOIN album_tracks at ON at.track_id = t.id \
-     LEFT JOIN albums a ON a.id = at.album_id";
+     LEFT JOIN albums a ON a.id = at.album_id      LEFT JOIN track_ratings tr ON tr.track_id = t.id";
 const PRESENT: &str = "t.missing_at IS NULL";
 
 const ALBUM_COLUMNS: &str = "a.id, a.kind, a.title, a.album_artist, a.year, \
@@ -146,6 +150,8 @@ fn track_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PluginTrack> {
         duration_secs: r.get(18)?,
         genres: Vec::new(),
         album_id,
+        stars: resolved_stars(r.get(20)?, r.get(19)?),
+        favourite: r.get(21)?,
     })
 }
 
@@ -529,6 +535,46 @@ mod tests {
             .into_iter()
             .map(|t| (t.id, t))
             .collect()
+    }
+
+    #[test]
+    fn stars_resolve_user_over_file_and_zero_reads_as_unrated() {
+        let mut conn = db::open_in_memory().unwrap();
+        let ids = filed_library(&mut conn);
+        conn.execute(
+            "UPDATE tracks SET raw_rating = 4 WHERE id IN (?1, ?2, ?3)",
+            params![ids[0], ids[1], ids[2]],
+        )
+        .unwrap();
+        db::set_stars(&conn, &[ids[1]], 2, 10).unwrap();
+        db::set_stars(&conn, &[ids[2]], 0, 10).unwrap();
+        db::set_favourite(&conn, &[ids[3]], true, 10).unwrap();
+        let got = resolved(&conn, &ids);
+        assert_eq!(
+            got[&ids[0]].stars,
+            Some(4),
+            "the file's rating when no user row"
+        );
+        assert_eq!(got[&ids[1]].stars, Some(2), "the user's over the file's");
+        assert_eq!(got[&ids[2]].stars, None, "a user 0 reads as unrated");
+        assert_eq!(got[&ids[3]].stars, None);
+        assert_eq!(got[&ids[4]].stars, None);
+        let hearts: Vec<bool> = ids.iter().map(|id| got[id].favourite).collect();
+        assert_eq!(hearts, [false, false, false, true, false, false]);
+    }
+
+    #[test]
+    fn a_missing_track_never_appears_whatever_its_rating() {
+        let mut conn = db::open_in_memory().unwrap();
+        let ids = filed_library(&mut conn);
+        db::set_favourite(&conn, &[ids[0]], true, 10).unwrap();
+        conn.execute(
+            "UPDATE tracks SET missing_at = 5 WHERE id = ?1",
+            params![ids[0]],
+        )
+        .unwrap();
+        let got = tracks_by_id(&conn, &[ids[0], ids[1]]).unwrap();
+        assert_eq!(got.iter().map(|t| t.id).collect::<Vec<_>>(), vec![ids[1]]);
     }
 
     /// Parity with the tags export writes, including album members that carry stale per-track edits.

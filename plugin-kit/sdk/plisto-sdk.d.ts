@@ -196,6 +196,10 @@ export interface PlistoTrack {
   genres: string[];
   /** The album or single the track is filed into. */
   album_id: number | null;
+  /** The rating Plisto shows, 1 to 5: the user's own over the file's. Null when unrated. */
+  stars: number | null;
+  /** Whether the track is in the user's favourites. */
+  favourite: boolean;
 }
 
 export interface PlistoAlbum {

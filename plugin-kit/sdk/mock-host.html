@@ -347,6 +347,9 @@ progress { width: 120px; }
     [13, "Loose Thread", "Tom Ellery", null, null, null, 167, [], null],
     [14, "Voicemail Blues", "Tom Ellery", null, 7, 1, 254, ["Blues"], 2018]
   ];
+  // Stars by track id (absent means unrated), and the favourited ids.
+  var RATINGS = { 1: 5, 3: 4, 6: 3, 8: 5, 12: 2 };
+  var FAVOURITES = [1, 8];
   var ALBUM_ROWS = [
     { id: 1, kind: "album", title: "Night Shift", album_artist: "Aria North", year: 2019, color: "#2a7de1" },
     { id: 2, kind: "album", title: "Paper Maps", album_artist: "The Lanterns", year: 2021, color: "#c7742b" },
@@ -389,7 +392,9 @@ progress { width: 120px; }
       disc_no: r[5],
       duration_secs: r[6],
       genres: r[7].slice(),
-      album_id: r[3]
+      album_id: r[3],
+      stars: RATINGS[r[0]] || null,
+      favourite: FAVOURITES.indexOf(r[0]) >= 0
     };
   }
   function allTracks() { return TRACK_ROWS.map(trackObj); }

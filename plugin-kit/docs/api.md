@@ -337,6 +337,8 @@ A track object:
 | `duration_secs` | number or `null` | |
 | `genres` | string[] | The track's genres in display order. |
 | `album_id` | number or `null` | The album or single the track is filed into. |
+| `stars` | number or `null` | The rating Plisto shows, 1 to 5: the user's own where they set one, else the file's. `null` when the track is unrated. |
+| `favourite` | boolean | Whether the track is in the user's favourites. |
 
 An album object: `{ id, kind, title, album_artist, year, track_count }`, where `kind` is `"album"` or
 `"single"`. A playlist object: `{ id, name, description, track_count }`, where `track_count` is the
