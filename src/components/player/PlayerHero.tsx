@@ -16,6 +16,7 @@ import { Square } from "lucide-react";
 
 // -- Hook Imports --
 import { useTrackCover } from "../tracks/useTrackCover";
+import { coverStatus } from "../tracks/coverStatus";
 import { transportOrder, useFoldedRow } from "./useFoldedRow";
 import { useTrackDisplay } from "./useTrackDisplay";
 
@@ -31,6 +32,7 @@ import { useRequestPluginPage } from "../../state/shell/store";
 import { useRatableReason } from "../../state/ratings/useRatable";
 
 // -- Local Imports --
+import { coverTint } from "./coverTint";
 import { waitWord } from "./streamWords";
 
 // -- Type Imports --
@@ -95,13 +97,14 @@ export function PlayerHero({
   noticeHere?: boolean;
 }) {
   const stream = useSeatedStream();
-  const { cover } = useTrackCover(trackId, false, stream?.art_rev ?? 0);
+  const { cover, coverFor, loading } = useTrackCover(trackId, false, stream?.art_rev ?? 0);
   const { title, artist } = useTrackDisplay(stream ? null : trackId);
   const status = usePlayerStatus();
   const actions = usePlayerActions();
   const t = useT();
   const heartReason = useRatableReason(trackId);
   const coverSrc = cover?.src ?? null;
+  const coverless = coverStatus(trackId, coverFor, loading, cover != null) === "coverless";
   const lines = stream ? streamLines(stream) : null;
   const wait = stream ? waitingPhase(stream.state) : null;
   const scrubbable = stream ? showsScrubber(stream, status.duration_secs) : true;
@@ -151,7 +154,7 @@ export function PlayerHero({
 
           <span ref={coverRef} className={styles.cover}>
             <span className={styles.coverArt} data-drawn={drawnArt ? "" : undefined}>
-              <Cover src={coverSrc} alt="" />
+              <Cover src={coverSrc} alt="" tint={coverless ? coverTint(trackId) : undefined} />
             </span>
             {drawnArt ? (
               <span className={drawnArt === "dots" ? styles.dotTile : styles.liquidTile} aria-hidden="true" />

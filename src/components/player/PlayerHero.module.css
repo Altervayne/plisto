@@ -109,8 +109,20 @@
   --cover-shadow: var(--shadow-pop);
 }
 
+/* --cover-tint-strength is how much of the seed colour the coverless placeholder takes. */
 .coverArt {
   display: block;
+  --cover-tint-strength: 22%;
+}
+
+[data-theme="dark"] .coverArt {
+  --cover-tint-strength: 30%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .coverArt {
+    --cover-tint-strength: 30%;
+  }
 }
 
 /* Under a drawn-art tile the real cover stays beneath at the inverse of the dip, so the art never blinks

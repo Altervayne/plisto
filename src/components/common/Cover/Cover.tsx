@@ -21,11 +21,14 @@ export function Cover({
   src,
   alt = "",
   interactive = false,
+  tint,
   onError,
 }: {
   src: string | null;
   alt?: string;
   interactive?: boolean;
+  // A CSS background laid over the placeholder recess; ignored once art shows.
+  tint?: string;
   onError?: () => void;
 }) {
   const [broken, setBroken] = useState(false);
@@ -77,7 +80,7 @@ export function Cover({
           }}
         />
       ) : (
-        <span className={styles.placeholder} aria-hidden="true">
+        <span className={styles.placeholder} style={tint ? { background: tint } : undefined} aria-hidden="true">
           <ImageIcon size={30} strokeWidth={1.6} />
         </span>
       )}
