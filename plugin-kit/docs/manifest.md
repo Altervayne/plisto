@@ -235,7 +235,8 @@ The `sidebar` lines, from the same check:
 | `sidebar item 'x' has unknown type 'y'` | Not `nav`, `status`, `progress`, `toggle` or `action`. |
 | `sidebar item 'x' has unknown icon 'y'` | Not in the [icon list](sidebar.md#icon-names). |
 | `sidebar item 'x' route ...` followed by `must not be empty`, `is too long` or `may only contain visible ASCII characters` | A bad `route` (1 to 64 visible ASCII characters). |
-| `sidebar item 'x': 'route' is only allowed on nav items` (or `'icon'`) | `route` or `icon` on another type. |
+| `sidebar item 'x': 'route' is only allowed on nav items` | `route` on another type. |
+| `sidebar item 'x': 'icon' is only allowed on nav, toggle and action items` | `icon` on a `status` or `progress` item. |
 | `sidebar item 'x' is live and requires the 'background' capability` | A UI plugin has a `status`, `progress`, `toggle` or `action` item without `background`. |
 
 Plisto also checks files when it installs or starts: the entry file and the icon must exist and be plain

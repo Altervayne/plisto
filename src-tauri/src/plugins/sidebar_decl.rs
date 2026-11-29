@@ -18,7 +18,7 @@ pub const MAX_LABEL: usize = 24;
 pub const MAX_ITEM_ID: usize = 32;
 pub const MAX_ROUTE: usize = 64;
 
-// The Plisto-mapped icon names a nav item may use (lucide names). Anything else rejects.
+// The Plisto-mapped icon names a nav, toggle or action item may use (lucide names). Anything else rejects.
 pub const ICON_NAMES: &[&str] = &[
     "activity",
     "album",
@@ -191,10 +191,12 @@ impl fmt::Display for SidebarError {
                 write!(f, "sidebar item '{item}' route {reason}")
             }
             SidebarError::FieldNotAllowed { item, field } => {
-                write!(
-                    f,
-                    "sidebar item '{item}': '{field}' is only allowed on nav items"
-                )
+                let allowed = if *field == "icon" {
+                    "nav, toggle and action items"
+                } else {
+                    "nav items"
+                };
+                write!(f, "sidebar item '{item}': '{field}' is only allowed on {allowed}")
             }
             SidebarError::NeedsBackground(id) => write!(
                 f,
@@ -270,19 +272,17 @@ pub(super) fn validate(
             Some(TextProblem::Stacked) => return Err(SidebarError::LabelStackedMarks(id)),
             None => {}
         }
-        if kind != ItemType::Nav {
-            if item.route.is_some() {
-                return Err(SidebarError::FieldNotAllowed {
-                    item: id,
-                    field: "route",
-                });
-            }
-            if item.icon.is_some() {
-                return Err(SidebarError::FieldNotAllowed {
-                    item: id,
-                    field: "icon",
-                });
-            }
+        if kind != ItemType::Nav && item.route.is_some() {
+            return Err(SidebarError::FieldNotAllowed {
+                item: id,
+                field: "route",
+            });
+        }
+        if !matches!(kind, ItemType::Nav | ItemType::Toggle | ItemType::Action) && item.icon.is_some() {
+            return Err(SidebarError::FieldNotAllowed {
+                item: id,
+                field: "icon",
+            });
         }
         if let Some(route) = &item.route {
             if let Some(reason) = route_problem(route) {
@@ -527,7 +527,7 @@ mod tests {
     }
 
     #[test]
-    fn route_and_icon_only_on_nav() {
+    fn route_only_on_nav() {
         let route =
             json!({ "items": [{ "id": "a", "type": "status", "label": "x", "route": "r" }] });
         assert_eq!(
@@ -537,15 +537,35 @@ mod tests {
                 field: "route"
             })
         );
-        let icon =
-            json!({ "items": [{ "id": "a", "type": "action", "label": "x", "icon": "music" }] });
-        assert_eq!(
-            run(icon, Tier::Native, UI_CAPS),
-            Err(SidebarError::FieldNotAllowed {
-                item: "a".into(),
-                field: "icon"
-            })
-        );
+    }
+
+    #[test]
+    fn icon_on_nav_toggle_and_action_only() {
+        let item = |kind: &str, icon: &str| {
+            json!({ "items": [{ "id": "a", "type": kind, "label": "x", "icon": icon }] })
+        };
+        for kind in ["nav", "toggle", "action"] {
+            let decl = run(item(kind, "music"), Tier::Native, UI_CAPS).unwrap();
+            assert_eq!(decl.items[0].icon.as_deref(), Some("music"), "{kind}");
+            assert_eq!(
+                run(item(kind, "not-an-icon"), Tier::Native, UI_CAPS),
+                Err(SidebarError::UnknownIcon {
+                    item: "a".into(),
+                    icon: "not-an-icon".into()
+                }),
+                "{kind}"
+            );
+        }
+        for kind in ["status", "progress"] {
+            assert_eq!(
+                run(item(kind, "music"), Tier::Native, UI_CAPS),
+                Err(SidebarError::FieldNotAllowed {
+                    item: "a".into(),
+                    field: "icon"
+                }),
+                "{kind}"
+            );
+        }
     }
 
     #[test]

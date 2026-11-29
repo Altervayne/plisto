@@ -51,10 +51,11 @@ The `sidebar` block in `plugin.json` needs the `ui.sidebar` capability.
 | `type` | `nav`, `status`, `progress`, `toggle` or `action`. |
 | `label` | Required. 1 to 24 characters, plain text. |
 | `route` | `nav` only. 1 to 64 visible ASCII characters. |
-| `icon` | `nav` only. One of the icon names below. |
+| `icon` | `nav`, `toggle` and `action` only. One of the icon names below. |
 
-A `route` or `icon` on any other type is refused. A UI plugin with any item that is not `nav` also needs
-the `background` capability, because live items need a running page.
+A `route` on any type but `nav`, or an `icon` on a `status` or `progress` item, is refused. A UI plugin
+with any item that is not `nav` also needs the `background` capability, because live items need a running
+page.
 
 Without a `sidebar` block the plugin is one compact row with its name and icon, which opens its page.
 
@@ -67,12 +68,12 @@ Without a `sidebar` block the plugin is one compact row with its name and icon, 
 
 ### Icon names
 
-A nav item's `icon` must be one of: `activity`, `album`, `archive`, `audio-lines`, `audio-waveform`,
-`bell`, `bookmark`, `chart-bar`, `circle-help`, `clock`, `cloud`, `cog`, `compass`, `database`, `disc-3`,
+A nav, toggle or action item's `icon` must be one of: `activity`, `album`, `archive`, `audio-lines`,
+`audio-waveform`, `bell`, `bookmark`, `chart-bar`, `circle-help`, `clock`, `cloud`, `cog`, `compass`, `database`, `disc-3`,
 `download`, `drum`, `file-text`, `folder`, `gauge`, `globe`, `guitar`, `headphones`, `heart`, `house`,
 `info`, `layout-grid`, `library`, `list-music`, `mic`, `music`, `music-2`, `puzzle`, `radio`,
 `sliders-horizontal`, `sparkles`, `star`, `tag`, `timer`, `wand-sparkles`, `zap`. Any other name makes the
-manifest invalid. A nav item with no icon shows a plain dot.
+manifest invalid. An item with no icon shows a plain dot.
 
 ## Item types
 
@@ -81,8 +82,8 @@ manifest invalid. A nav item with no icon shows a plain dot.
 | `nav` | A link with an optional icon. | Opens your page at the item's `route`, or at the start when it has none. |
 | `status` | One line of text. | Shows what you send with `ui.sidebar.update`. |
 | `progress` | A bar, with optional text. | Shows a value from 0 to 1, or a slow sweep when the value is `null`. |
-| `toggle` | A switch. | Sends you a `sidebar` event when the user clicks it. |
-| `action` | A button. | Sends you a `sidebar` event when the user presses it. |
+| `toggle` | A switch, with an optional icon. | Sends you a `sidebar` event when the user clicks it. |
+| `action` | A button, with an optional icon. | Sends you a `sidebar` event when the user presses it. |
 
 Nav items are drawn from the manifest alone and work even when your page is not running. Every other type
 is live: it needs your page running, which is why they require `background`.

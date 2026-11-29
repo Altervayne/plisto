@@ -6,7 +6,7 @@ import { TruncatedText } from "../../common/TruncatedText/TruncatedText";
 import { useItemView } from "./useItemView";
 
 // -- Utils Imports --
-import { NEUTRAL_ICON, navIconFor } from "./pluginNavIcons";
+import { navIconFor } from "./pluginNavIcons";
 import { sendInput } from "./sendInput";
 
 // -- i18n Imports --
@@ -34,9 +34,9 @@ export function ActionItem({
   const t = useT();
   const view = useItemView(pluginId, item);
   if (view.kind === "hidden") return null;
+  const Icon = navIconFor(item.icon);
 
   if (view.kind === "action") {
-    const Icon = navIconFor(item.icon);
     return (
       <Tooltip label={view.enabled ? undefined : t((d) => d.plugins.ui.itemWaiting, { name: pluginName })}>
         <button
@@ -52,7 +52,6 @@ export function ActionItem({
     );
   }
 
-  const Icon = NEUTRAL_ICON;
   return (
     <Tooltip label={t((d) => d.plugins.itemUnavailable)}>
       <button
