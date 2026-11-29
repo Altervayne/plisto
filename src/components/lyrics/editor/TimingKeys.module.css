@@ -12,3 +12,30 @@
   align-items: center;
   gap: 5px;
 }
+
+/* The pass switch leads the hints, a little apart from them. */
+.keys > [role="group"] {
+  margin-right: 4px;
+}
+
+.status {
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* Folded: one line of hints, the rest clipped, until "All keys" unfolds them. */
+.folded {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 85%, transparent);
+}
+
+.folded > span {
+  flex: none;
+}
+
+.fold {
+  flex: none;
+}

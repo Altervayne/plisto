@@ -38,7 +38,11 @@ export function buildSweep(
     // A closing marker with nothing after it ends the last word.
     const closing = line.words[line.words.length - 1];
     if (closing.text === "" && closing.time_ms != null) end = show(closing.time_ms);
-    const segments = line.words.filter((w) => w.text !== "");
+    // An empty marker after a word ends that word, as a marker before a space does.
+    const shown = line.words.findIndex((w) => w.text !== "");
+    const segments = line.words.filter(
+      (w, i) => w.text !== "" || (w.time_ms != null && shown >= 0 && i > shown && i < line.words.length - 1),
+    );
     texts = segments.map((w) => w.text);
     starts = segments.map((w) => (w.time_ms == null ? null : show(w.time_ms)));
   } else {

@@ -1,7 +1,8 @@
 /*
  * The app-wide key map: one keydown plus where focus and the shell stand, resolved to the shortcut it
  * fires, or null to leave the key alone. Keys match on `key`, not `code`, so a shortcut follows the
- * printed key on any layout. Meta counts as Ctrl. The Lyrics timing list has its own small map beside it.
+ * printed key on any layout. Meta counts as Ctrl. The two Lyrics timing passes have their own small maps
+ * beside it.
  */
 
 /** A shortcut the shell carries out. `swallow` consumes the key and does nothing. */
@@ -121,4 +122,65 @@ export function resolveTimingKey(e: ShortcutKey): TimingKey | null {
   if (key === " ") return "toggle";
   if (key === "ArrowUp") return "up";
   return key === "ArrowDown" ? "down" : null;
+}
+
+/** A key the Words pass of Lyrics timing acts on. */
+export type WordKey =
+  | "stamp"
+  | "endBefore"
+  | "keepSeeds"
+  | "back"
+  | "toggle"
+  | "preview"
+  | "next"
+  | "prev"
+  | "nudgeLeft"
+  | "nudgeRight"
+  | "fineLeft"
+  | "fineRight"
+  | "up"
+  | "down"
+  | "lineNudge"
+  | "split"
+  | "left"
+  | "right"
+  | "escape"
+  | "undo"
+  | "redo";
+
+/**
+ * Resolves a key on the Words pass. Enter stamps the highlighted word, Shift+Enter ends the word before
+ * it, Ctrl+Enter keeps the seeds, Backspace steps back, Space loops or stops, P previews the line, Tab
+ * and Shift+Tab walk the boundaries, Alt+Left and Alt+Right move one (finer with Shift), Up and Down
+ * change line, "/" opens a split inside the word, and Ctrl+Z / Ctrl+Y step the draft's history. Alt+Up
+ * and Alt+Down, the Lines pass's nudge, are caught so the status line can say where they work. Ctrl+arrow
+ * and Shift+arrow stay the shell's.
+ */
+export function resolveWordKey(e: ShortcutKey): WordKey | null {
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (mod && !e.altKey) {
+    if (key === "Enter" && !e.shiftKey) return "keepSeeds";
+    if (key === "z") return e.shiftKey ? "redo" : "undo";
+    return key === "y" ? "redo" : null;
+  }
+  if (mod) return null;
+  if (e.altKey) {
+    if (key === "ArrowLeft") return e.shiftKey ? "fineLeft" : "nudgeLeft";
+    if (key === "ArrowRight") return e.shiftKey ? "fineRight" : "nudgeRight";
+    return !e.shiftKey && (key === "ArrowUp" || key === "ArrowDown") ? "lineNudge" : null;
+  }
+  if (key === "Enter") return e.shiftKey ? "endBefore" : "stamp";
+  if (key === "Tab") return e.shiftKey ? "prev" : "next";
+  // "/" takes Shift on some layouts (AZERTY), so it matches with or without it.
+  if (key === "/") return "split";
+  if (e.shiftKey) return null;
+  if (key === "Backspace") return "back";
+  if (key === " ") return "toggle";
+  if (key === "p") return "preview";
+  if (key === "Escape") return "escape";
+  if (key === "ArrowUp") return "up";
+  if (key === "ArrowDown") return "down";
+  if (key === "ArrowLeft") return "left";
+  return key === "ArrowRight" ? "right" : null;
 }

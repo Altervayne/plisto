@@ -55,6 +55,20 @@ describe("buildSweep from word stamps", () => {
     expect(sweep).toHaveLength(3);
   });
 
+  it("ends a word at an empty marker after it, as at a marker before a space", () => {
+    const ended: LyricsWord[] = [
+      { time_ms: 1000, text: "one" },
+      { time_ms: 1400, text: "" },
+      { time_ms: 1600, text: " two" },
+    ];
+    const sweep = buildSweep(line("one two", [1000], ended), 1000, 5000, 0);
+    expect(sweep.map((w) => [w.text, w.from, w.to])).toEqual([
+      ["one", 1000, 1400],
+      ["", 1400, 1600],
+      [" two", 1600, 5000],
+    ]);
+  });
+
   it("applies the file offset to the word stamps", () => {
     const sweep = buildSweep(line("Hold on tight", [1000], words), 900, 5000, 100);
     expect(sweep[0].from).toBe(900);

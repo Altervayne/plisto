@@ -32,6 +32,12 @@ export interface LyricsTransport {
   stopPreview: () => boolean;
   /** Moves the play head: a seek on the main player, a stopped preview's start otherwise. */
   moveTo: (ms: number) => void;
+  /** Plays `fromMs` to `toMs`: a seek and play on the main player, a preview of that span otherwise. */
+  playRange: (fromMs: number, toMs: number) => void;
+  /** Stops what sounds: Stop on a preview, Pause on the main player. */
+  halt: () => void;
+  /** Whether audio sounds now, read at call time. */
+  isSounding: () => boolean;
 }
 
 /**
@@ -40,12 +46,13 @@ export interface LyricsTransport {
  * taken on the first play. A preview cannot seek or pause: Stop ends it and leaves the play head where it
  * stopped, and the next play is a new preview from there, or from the top once the head reached the end.
  * While a preview sounds the engine reports the file's own position with no track, so the same lyrics
- * clock runs on it between statuses.
+ * clock runs on it between statuses. `playRange` plays one span, as the Words pass loops a line: a seek on
+ * the main player, a preview of just that span under the same hold otherwise.
  */
 export function useLyricsTransport(trackId: number, path: string | null, fileSecs: number): LyricsTransport {
   const status = usePlayerStatus();
   const held = useLyricsHeld();
-  const { toggle: togglePlayer, stop: stopPlayer, seek } = usePlayerActions();
+  const { toggle: togglePlayer, stop: stopPlayer, pause, seek } = usePlayerActions();
   const source: TransportSource = held == null && status.track_id === trackId ? "main" : "preview";
   const sounding = source === "main" ? status.playing : status.playing && status.track_id == null;
   const durationSecs = source === "main" ? status.duration_secs : fileSecs;
@@ -118,6 +125,32 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
     [seek, stopPreview, update],
   );
 
+  const playRange = useCallback(
+    (fromMs: number, toMs: number) => {
+      const from = Math.max(0, fromMs);
+      if (live.current.source === "main") {
+        seek(from / 1000);
+        if (!live.current.sounding) togglePlayer();
+        return;
+      }
+      if (!path || !head.current) return;
+      useLyricsHold.getState().take();
+      update(onStart(onMove(head.current, from)));
+      void playerPreview(path, from / 1000, Math.max(from, toMs) / 1000).catch(() => {});
+    },
+    [seek, togglePlayer, update, path],
+  );
+
+  const halt = useCallback(() => {
+    if (live.current.source === "main") {
+      if (live.current.sounding) pause();
+      return;
+    }
+    stopPreview();
+  }, [pause, stopPreview]);
+
+  const isSounding = useCallback(() => live.current.sounding, []);
+
   const shownSecs = source === "main" || sounding ? status.position_secs : headMs / 1000;
-  return { source, sounding, shownSecs, durationSecs, positionMs, toggle, stopPreview, moveTo };
+  return { source, sounding, shownSecs, durationSecs, positionMs, toggle, stopPreview, moveTo, playRange, halt, isSounding };
 }

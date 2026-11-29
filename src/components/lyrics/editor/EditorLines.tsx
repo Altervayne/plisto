@@ -203,7 +203,8 @@ function outcomeLine(
  * Undo, "Allow and save" while the Lyrics files switch is off, each refusal with what to do. Then the
  * standing facts, read as plain text: a file out of reach, a lyrics file the draft cannot hold, a read
  * that failed after a write, the encoding a save converts from or could not read, a lyrics file shared by
- * two music files, and the lines of a synced draft that have no time yet, with "Time them" in Text mode.
+ * two music files, the lines of a synced draft that have no time yet, with "Time them" in Text mode, and
+ * the words an edit left without a stamp, with "Time it" opening the first of them in the Words pass.
  * `announce` is a timing edit for assistive tech only, read in the same live region.
  */
 export function EditorLines({
@@ -216,9 +217,11 @@ export function EditorLines({
   needsReload,
   shared,
   unstamped,
+  untimedWords,
   busy,
   announce,
   onTimeThem,
+  onTimeWords,
   onUndo,
   onAllow,
   onDismiss,
@@ -236,11 +239,15 @@ export function EditorLines({
   needsReload: boolean;
   shared: boolean;
   unstamped: number;
+  /** The words of edited lines with no stamp: how many, and the first one's text. */
+  untimedWords: { count: number; word: string } | null;
   busy: boolean;
   /** The last timing edit, with a sequence so a repeated sentence is read again. */
   announce: { text: string; seq: number } | null;
   /** Enters Timing mode; null while it shows. */
   onTimeThem: (() => void) | null;
+  /** Opens the first untimed word in the Words pass; null while it shows. */
+  onTimeWords: (() => void) | null;
   onUndo: () => void;
   onAllow: () => void;
   onDismiss: () => void;
@@ -306,6 +313,29 @@ export function EditorLines({
         {onTimeThem ? (
           <QuietButton disabled={busy} onClick={onTimeThem}>
             {t((d) => d.lyricsEditor.timeThem)}
+          </QuietButton>
+        ) : null}
+      </EdLine>,
+    );
+  }
+
+  if (untimedWords) {
+    const one = untimedWords.count === 1;
+    standing.push(
+      <EdLine
+        key="untimedWords"
+        tone="warn"
+        icon={<TriangleAlert {...ICON} />}
+        title={t((d) => d.lyricsEditor.untimedWords, { n: untimedWords.count })}
+        text={
+          one
+            ? t((d) => d.lyricsEditor.untimedWordText, { word: untimedWords.word })
+            : t((d) => d.lyricsEditor.untimedWordsText)
+        }
+      >
+        {onTimeWords ? (
+          <QuietButton disabled={busy} onClick={onTimeWords}>
+            {one ? t((d) => d.lyricsEditor.timeIt) : t((d) => d.lyricsEditor.timeThem)}
           </QuietButton>
         ) : null}
       </EdLine>,

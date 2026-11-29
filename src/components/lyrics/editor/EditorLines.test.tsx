@@ -19,6 +19,7 @@ const render = (
     unstamped?: number;
     announce?: string;
     timeThem?: boolean;
+    untimedWords?: { count: number; word: string };
   } = {},
 ) =>
   renderToStaticMarkup(
@@ -32,9 +33,11 @@ const render = (
       needsReload={extra.needsReload ?? false}
       shared={extra.shared ?? false}
       unstamped={extra.unstamped ?? 0}
+      untimedWords={extra.untimedWords ?? null}
       busy={false}
       announce={extra.announce ? { text: extra.announce, seq: 1 } : null}
       onTimeThem={extra.timeThem ? () => {} : null}
+      onTimeWords={extra.untimedWords ? () => {} : null}
       onUndo={() => {}}
       onAllow={() => {}}
       onDismiss={() => {}}
@@ -128,5 +131,12 @@ describe("EditorLines in Timing", () => {
   it("reads a timing edit in the live region", () => {
     const html = render(null, { announce: "Line 7 at 00:44.65" });
     expect(html).toMatch(/role="status"[^>]*>.*Line 7 at 00:44\.65/);
+  });
+
+  it("names the one word an edit left untimed and offers Time it", () => {
+    const html = render(null, { untimedWords: { count: 1, word: "stopped" } });
+    expect(html).toContain("1 word has no time yet");
+    expect(html).toContain("&quot;stopped&quot; sweeps with the word before it until it is timed.");
+    expect(html).toMatch(/<button[^>]*>Time it<\/button>/);
   });
 });

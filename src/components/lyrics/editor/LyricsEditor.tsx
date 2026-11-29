@@ -15,10 +15,16 @@ import { OffsetControl, offsetText } from "./OffsetControl";
 import { TextBody } from "./TextBody";
 import { TimingKeys } from "./TimingKeys";
 import { TimingList } from "./TimingList";
+import { TimingPass } from "./TimingPass";
+import type { TimingPassName } from "./TimingPass";
+import { WordKeys } from "./WordKeys";
+import { WordTiming } from "./WordTiming";
+import { WordTransport } from "./WordTransport";
 
 // -- Hook Imports --
 import { useLyricsTransport } from "./useLyricsTransport";
 import { useTimingSession } from "./useTimingSession";
+import { useWordSession } from "./useWordSession";
 
 // -- State Imports --
 import { useSetLyricsFiles } from "../../../state/preferences/store";
@@ -39,7 +45,9 @@ import {
 } from "../../../state/lyrics/draft";
 
 // -- Utils Imports --
-import { isSynced, unstampedCount } from "../../../lib/lyrics/draftModel";
+import { isSynced, rowLines, unstampedCount } from "../../../lib/lyrics/draftModel";
+import { unitsOf } from "../../../lib/lyrics/wordMarks";
+import { untimedWords } from "../../../state/lyrics/wordTiming";
 import { inLyricsTiming } from "../../../lib/keyScope";
 import { reachBlock, rootOfPath } from "../../../lib/trimReplace";
 
@@ -70,7 +78,8 @@ function baseName(path: string): string {
  * stops a sounding preview, else asks to discard a dirty draft; Ctrl+S saves, and a file read with
  * unreadable bytes saves only after a confirm. `focusAsk` grows when a selection should put the caret in
  * the text. Timing mode lists the lines to stamp along with the transport; its keys act while focus is on
- * the list or the editor ground, which takes focus on a click in Timing mode.
+ * the list or the editor ground, which takes focus on a click in Timing mode. Timing has two passes:
+ * Lines stamps each line, then Words loops one line at a time and stamps its words.
  */
 export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk: number }) {
   const t = useT();
@@ -93,6 +102,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
   const lastFocus = useRef<HTMLElement | null>(null);
   const [confirmMalformed, setConfirmMalformed] = useState(false);
   const [mode, setMode] = useState<EditorMode>("text");
+  const [pass, setPass] = useState<TimingPassName>("lines");
   const listRef = useRef<HTMLDivElement | null>(null);
   const [announcement, setAnnouncement] = useState<{ text: string; seq: number } | null>(null);
   const announce = useCallback(
@@ -102,6 +112,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
 
   useEffect(() => {
     setMode("text");
+    setPass("lines");
     setAnnouncement(null);
     void useLyricsDraft.getState().begin(entry.id);
   }, [entry.id]);
@@ -157,18 +168,53 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     },
   });
 
+  const words = useWordSession({
+    entryId: entry.id,
+    model,
+    transport,
+    patch: editable && !needsReload ? draft.patch : ignoreEdit,
+  });
+
   const timingOn = mode === "timing" && phase === "ready" && model != null && reach == null;
+  const wordsOn = timingOn && pass === "words" && words.rows.length > 0;
+
+  // A loop left behind stops with the Words pass.
+  const leaveWords = () => {
+    if (pass === "words" && words.looping) transport.halt();
+  };
 
   // Entering Timing highlights the first line with no time and puts focus on the list.
   const enterMode = (next: EditorMode) => {
     if (next === mode) return;
+    leaveWords();
     setMode(next);
+    setPass("lines");
     if (next === "timing") timing.restart();
     else setBodyFocus((n) => n + 1);
   };
+
+  // The Words pass opens on the line the Lines pass highlights, or on `row` and `unit` when given.
+  const enterPass = (next: TimingPassName, row?: number, unit?: number) => {
+    if (next === "lines") leaveWords();
+    setPass(next);
+    if (next === "words") words.open(row ?? timing.rows[timing.at]?.row ?? -1, unit);
+    listRef.current?.focus();
+  };
   useEffect(() => {
     if (timingOn) listRef.current?.focus();
-  }, [timingOn]);
+  }, [timingOn, wordsOn]);
+
+  const untimed = model ? untimedWords(model) : [];
+  const firstUntimed = untimed[0];
+  const untimedWord = firstUntimed && model ? unitsOf(rowLines(model)[firstUntimed.row])[firstUntimed.first]?.text : null;
+  const timeWords = () => {
+    if (!firstUntimed) return;
+    if (mode !== "timing") {
+      setMode("timing");
+      timing.restart();
+    }
+    enterPass("words", firstUntimed.row, firstUntimed.first);
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
@@ -177,11 +223,14 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
       return;
     }
     const dialog = useLyricsDraft.getState().pendingExit != null || confirmMalformed;
+    // The Words pass reads Escape first: it closes a split caret before it stops the loop.
+    const inScope = timingOn && inLyricsTiming(event.target as Element);
+    if (wordsOn && inScope && words.onKey(event)) return;
     if (event.key === "Escape" && !dialog && transport.stopPreview()) {
       event.preventDefault();
       return;
     }
-    if (timingOn && inLyricsTiming(event.target as Element) && timing.onKey(event)) return;
+    if (!wordsOn && inScope && timing.onKey(event)) return;
     if (event.key !== "Escape" || !dirty || dialog) return;
     event.preventDefault();
     draft.requestExit(() => {});
@@ -194,9 +243,23 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     else setBodyFocus((n) => n + 1);
   };
 
+  const passSwitch = (
+    <TimingPass pass={wordsOn ? "words" : "lines"} canWords={words.rows.length > 0} onPass={(p) => enterPass(p)} />
+  );
+
   let body;
   if (reach != null) {
     body = null;
+  } else if (wordsOn) {
+    body = (
+      <WordTiming
+        session={words}
+        transport={transport}
+        offsetMs={model.offsetMs}
+        listRef={listRef}
+        onRefocus={() => listRef.current?.focus()}
+      />
+    );
   } else if (timingOn) {
     body = (
       <TimingList
@@ -254,8 +317,20 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
           if (timingOn) listRef.current?.focus();
           else setBodyFocus((n) => n + 1);
         }}
+        transportSlot={
+          wordsOn ? (
+            <WordTransport
+              transport={transport}
+              onToggle={() => {
+                words.toggleLoop();
+                listRef.current?.focus();
+              }}
+            />
+          ) : undefined
+        }
       />
-      {timingOn ? <TimingKeys /> : null}
+      {wordsOn ? <WordKeys lead={passSwitch} status={words.status} /> : null}
+      {timingOn && !wordsOn ? <TimingKeys lead={passSwitch} /> : null}
       <EditorLines
         outcome={outcome}
         name={name}
@@ -266,6 +341,8 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         needsReload={needsReload}
         shared={view?.shared_stem ?? false}
         unstamped={model ? unstampedCount(model) : 0}
+        untimedWords={firstUntimed && untimedWord ? { count: untimed.reduce((s, u) => s + u.count, 0), word: untimedWord } : null}
+        onTimeWords={wordsOn || reach != null || !editable ? null : timeWords}
         busy={busy}
         announce={announcement}
         onTimeThem={timingOn || reach != null ? null : () => enterMode("timing")}

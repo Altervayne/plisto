@@ -87,11 +87,19 @@ describe("an edit inside a line", () => {
     expect(lines[3]).toMatchObject({ text: "every light a little letter", edited: true, stamps: [23100] });
   });
 
-  it("drops the word stamps that no longer match the text", () => {
+  it("drops the word stamp of the word it changed and keeps the others", () => {
     const words = { ...lyric("one two", [1000]), words: [{ time_ms: 1000, text: "one " }, { time_ms: 1500, text: "two" }] };
     const m = editText(draftOf(doc([words])), 0, "one three", 9);
-    expect(rowLines(m)[0].words).toEqual([]);
+    expect(rowLines(m)[0].words).toEqual([{ time_ms: 1000, text: "one three" }]);
     expect(rowLines(m)[0].stamps).toEqual([1000]);
+  });
+
+  it("brings the word stamps back when the text is typed back", () => {
+    const words = { ...lyric("one two", [1000]), words: [{ time_ms: 1000, text: "one " }, { time_ms: 1500, text: "two" }] };
+    const base = doc([words]);
+    const typed = editText(editText(draftOf(base), 0, "one twoo", 8), 0, "one two", 7);
+    expect(toDoc(typed).lines[0]).toBe(base.lines[0]);
+    expect(isDirty(typed)).toBe(false);
   });
 });
 
@@ -298,5 +306,35 @@ describe("a range of rows", () => {
     expect(rowLines(m)).toEqual([]);
     expect(isSynced(m)).toBe(false);
     expect(toDoc(m).lines.every((l) => l.tag != null)).toBe(true);
+  });
+});
+
+describe("a split and a join against word stamps", () => {
+  const WORDS = () =>
+    doc([
+      {
+        ...lyric("one two three", [1000]),
+        words: [
+          { time_ms: 1000, text: "one " },
+          { time_ms: 1500, text: "two " },
+          { time_ms: 2000, text: "three" },
+        ],
+      },
+    ]);
+
+  it("carries the lower part's word stamps onto the new line", () => {
+    const m = splitRow(draftOf(WORDS()), 0, 8);
+    expect(rowLines(m)[0].words).toEqual([
+      { time_ms: 1000, text: "one " },
+      { time_ms: 1500, text: "two " },
+    ]);
+    expect(rowLines(m)[1]).toMatchObject({ text: "three", stamps: [], words: [{ time_ms: 2000, text: "three" }] });
+  });
+
+  it("round-trips: joining the parts back is the line as read", () => {
+    const base = WORDS();
+    const m = joinUp(splitRow(draftOf(base), 0, 8), 1);
+    expect(toDoc(m).lines[0]).toBe(base.lines[0]);
+    expect(isDirty(m)).toBe(false);
   });
 });

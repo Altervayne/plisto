@@ -6,17 +6,19 @@
  * back as the file's `[offset:]` line.
  *
  * Stamps belong to lines: typing inside a line keeps its stamps, a split keeps them on the first part,
- * a join keeps the first line's, and a removed line takes its own with it. A changed line drops its word
- * stamps, which no longer match its text. Pasted LRC text brings its own stamps instead of staying
- * literal. Every structural edit is one undo step; a run of typing in one row is one step too.
+ * a join keeps the first line's, and a removed line takes its own with it. Word stamps belong to words:
+ * a text edit keeps those of the words it leaves alone and drops those of the words it changes. Pasted
+ * LRC text brings its own stamps instead of staying literal. Every structural edit is one undo step; a
+ * run of typing in one row is one step too, and so is each word timing edit.
  */
 
 // -- Utils Imports --
 import { readPaste } from "./pasteLrc";
+import { marksOf, remapWords, splitMarks, wordsOf } from "./wordMarks";
 import type { PastedLine } from "./pasteLrc";
 
 // -- Type Imports --
-import type { LyricsDoc, LyricsLine } from "../../types";
+import type { LyricsDoc, LyricsLine, LyricsWord } from "../../types";
 
 /** Where the caret stands: a row and a character offset in it. */
 export interface Caret {
@@ -98,19 +100,48 @@ function sameStamps(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((ms, i) => ms === b[i]);
 }
 
-// A line back to its origin's text and stamps is the origin again, so it stays byte for byte.
+function sameWords(a: readonly LyricsWord[], b: readonly LyricsWord[]): boolean {
+  return a.length === b.length && a.every((w, i) => w.time_ms === b[i].time_ms && w.text === b[i].text);
+}
+
+// A line back to its origin's text, stamps and word stamps is the origin again, so it stays byte for byte.
 function settle(entry: DraftEntry): DraftEntry {
   const { line, origin } = entry;
-  if (origin && line.text === origin.text && sameStamps(line.stamps, origin.stamps)) {
+  if (
+    origin &&
+    line.text === origin.text &&
+    sameStamps(line.stamps, origin.stamps) &&
+    sameWords(line.words, origin.words)
+  ) {
     return { line: origin, origin };
   }
   return entry;
 }
 
-// An added line has no text as read, so its raw is its text.
-function withLine(entry: DraftEntry, text: string, stamps = entry.line.stamps): DraftEntry {
+// Text typed back to the origin's brings back the word stamps the typing took, unless word timing has
+// since stamped something the origin does not hold.
+function textWords(entry: DraftEntry, text: string, caret?: number): LyricsWord[] {
+  const { line, origin } = entry;
+  const words = remapWords(line, text, caret);
+  if (origin && text === origin.text) {
+    const had = marksOf(origin);
+    const kept = marksOf({ ...line, words });
+    if (kept.every((m) => had.some((o) => o.at === m.at && o.ms === m.ms))) return origin.words;
+  }
+  return words;
+}
+
+// An added line has no text as read, so its raw is its text. The caret, where the edit ended, decides
+// which of two repeated words the edit changed.
+function withLine(
+  entry: DraftEntry,
+  text: string,
+  stamps = entry.line.stamps,
+  caret?: number,
+  words = textWords(entry, text, caret),
+): DraftEntry {
   const raw = entry.origin ? entry.line.raw : text;
-  return settle({ line: { ...entry.line, raw, text, stamps, words: [], edited: true }, origin: entry.origin });
+  return settle({ line: { ...entry.line, raw, text, stamps, words, edited: true }, origin: entry.origin });
 }
 
 /** The entry indices of the lyric lines, in order: row `i` is `entries[lyricRows(m)[i]]`. */
@@ -168,7 +199,7 @@ export function editText(model: DraftModel, row: number, text: string, at: numbe
   const index = all[row];
   if (grown[index].line.text === text) return model;
   const entries = [...grown];
-  entries[index] = withLine(entries[index], text);
+  entries[index] = withLine(entries[index], text, undefined, at);
   const run = model.typing === row;
   return {
     ...model,
@@ -181,15 +212,19 @@ export function editText(model: DraftModel, row: number, text: string, at: numbe
 
 /**
  * Enter at `at` in a row: the text before the caret stays with the row and its stamps, the text after
- * becomes a new line with none. `to` past `at` replaces a selection first.
+ * becomes a new line with no line stamp, its words keeping theirs. `to` past `at` replaces a selection
+ * first.
  */
 export function splitRow(model: DraftModel, row: number, at: number, to = at): DraftModel {
   const { entries: grown, rows } = withRow(model, row);
   const index = rows[row];
   const text = grown[index].line.text;
   const entries = [...grown];
-  entries[index] = withLine(entries[index], text.slice(0, at));
-  entries.splice(index + 1, 0, { line: addedLine(text.slice(to)), origin: null });
+  const { upper, lower } = splitMarks(text, marksOf(grown[index].line), at, to);
+  const head = text.slice(0, at);
+  const tail = text.slice(to);
+  entries[index] = withLine(entries[index], head, undefined, at, wordsOf(head, upper));
+  entries.splice(index + 1, 0, { line: { ...addedLine(tail), words: wordsOf(tail, lower) }, origin: null });
   return commit(model, entries, { row, at }, { row: row + 1, at: 0 });
 }
 
@@ -208,7 +243,20 @@ export function joinUp(model: DraftModel, row: number): DraftModel {
   if (upperText === "") {
     entries.splice(upper, 1);
   } else {
-    entries[upper] = withLine(entries[upper], upperText + entries[lower].line.text);
+    // The lower line's words keep the times they were sung at.
+    const below = entries[lower].line;
+    const marks = [
+      ...marksOf(entries[upper].line),
+      ...marksOf(below).map((m) => ({ at: m.at + upperText.length, ms: m.ms })),
+    ];
+    const text = upperText + below.text;
+    // A split put back together with the same stamps reads as the file did, whatever spaces the split
+    // moved a mark across.
+    const { origin } = entries[upper];
+    const had = origin ? marksOf(origin) : [];
+    const same = had.length === marks.length && had.every((m, i) => m.ms === marks[i].ms);
+    const words = origin && text === origin.text && same ? origin.words : wordsOf(text, marks);
+    entries[upper] = withLine(entries[upper], text, undefined, undefined, words);
     entries.splice(lower, 1);
   }
   return commit(model, entries, { row, at: 0 }, { row: row - 1, at: upperText.length });
@@ -232,11 +280,11 @@ export function pasteText(model: DraftModel, row: number, from: number, to: numb
   const stamps = first.stamps.length > 0 && before === "" ? first.stamps : current.stamps;
   const entries = [...grown];
   if (pasted.length === 1) {
-    entries[index] = withLine(entries[index], before + first.text + after, stamps);
+    entries[index] = withLine(entries[index], before + first.text + after, stamps, from + first.text.length);
     return commit(model, entries, { row, at: from }, { row, at: from + first.text.length });
   }
   const last = pasted[pasted.length - 1];
-  entries[index] = withLine(entries[index], before + first.text, stamps);
+  entries[index] = withLine(entries[index], before + first.text, stamps, from + first.text.length);
   entries.splice(
     index + 1,
     0,
@@ -331,6 +379,21 @@ export function insertGap(model: DraftModel, row: number, ms: number): DraftMode
   const entries = [...model.entries];
   entries.splice(index, 0, { line: addedLine("", [ms]), origin: null });
   return commit(model, entries, { row, at: 0 }, { row: row + 1, at: 0 });
+}
+
+/**
+ * Sets a row's word stamps in one step, leaving the caret on the row. Word timing writes through here; the
+ * text and the line stamps stay. Unchanged words are no step.
+ */
+export function setRowWords(model: DraftModel, row: number, words: LyricsWord[]): DraftModel {
+  const rows = lyricRows(model);
+  if (row < 0 || row >= rows.length) return model;
+  const index = rows[row];
+  const entry = model.entries[index];
+  if (sameWords(entry.line.words, words)) return model;
+  const entries = [...model.entries];
+  entries[index] = settle({ line: { ...entry.line, words, edited: true }, origin: entry.origin });
+  return commit(model, entries, { row, at: 0 }, { row, at: 0 });
 }
 
 /** Sets the draft's offset in one step, leaving the caret on `row`. */

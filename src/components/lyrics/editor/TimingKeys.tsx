@@ -1,3 +1,6 @@
+// -- Framework Imports --
+import type { ReactNode } from "react";
+
 // -- Component Imports --
 import { Kbd } from "./Kbd";
 
@@ -7,13 +10,14 @@ import { useT } from "../../../i18n";
 // -- Style Imports --
 import styles from "./TimingKeys.module.css";
 
-/** The timing keys and what each does, over the list. */
-export function TimingKeys() {
+/** The timing keys and what each does, over the list, after `lead` (the pass switch). */
+export function TimingKeys({ lead }: { lead?: ReactNode }) {
   const t = useT();
   const e = t((d) => d.lyricsEditor.keyEnter);
   const alt = t((d) => d.lyricsEditor.keyAlt);
   return (
     <div className={styles.keys}>
+      {lead}
       <span>
         <Kbd>{e}</Kbd>
         {t((d) => d.lyricsEditor.keyStamp)}

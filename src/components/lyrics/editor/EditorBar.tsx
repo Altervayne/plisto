@@ -1,3 +1,6 @@
+// -- Framework Imports --
+import type { ReactNode } from "react";
+
 // -- Component Imports --
 import { SegmentedControl } from "../../common/SegmentedControl";
 import { HoldLine } from "./HoldLine";
@@ -16,8 +19,8 @@ export type EditorMode = "text" | "timing";
 
 /**
  * The editor's top line: the Text and Timing switch, "Not saved", then what the editor's audio does to the
- * user's music and the transport. Timing is off until the draft has a line to time. `onResume` hands
- * focus back once "Resume my music" leaves with its button.
+ * user's music and the transport, or `transportSlot` in its place. Timing is off until the draft has a
+ * line to time. `onResume` hands focus back once "Resume my music" leaves with its button.
  */
 export function EditorBar({
   mode,
@@ -27,6 +30,7 @@ export function EditorBar({
   transport,
   title,
   onResume,
+  transportSlot,
 }: {
   mode: EditorMode;
   onMode: (mode: EditorMode) => void;
@@ -36,6 +40,7 @@ export function EditorBar({
   /** The selected track's title, named while timing runs on the main player. */
   title: string;
   onResume: () => void;
+  transportSlot?: ReactNode;
 }) {
   const t = useT();
   return (
@@ -63,7 +68,7 @@ export function EditorBar({
       ) : null}
       <span className={styles.grow} />
       <HoldLine source={transport.source} title={title} onResume={onResume} />
-      <LyricsTransport transport={transport} />
+      {transportSlot ?? <LyricsTransport transport={transport} />}
     </div>
   );
 }

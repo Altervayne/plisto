@@ -1,6 +1,12 @@
 // -- Framework Imports --
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ClipboardEvent, FocusEvent, KeyboardEvent } from "react";
+
+// -- Icon Imports --
+import { AudioLines } from "lucide-react";
+
+// -- Component Imports --
+import { Tooltip } from "../../common/Tooltip";
 
 // -- Utils Imports --
 import {
@@ -16,6 +22,7 @@ import {
   undo,
 } from "../../../lib/lyrics/draftModel";
 import { looksLikeLrc } from "../../../lib/lyrics/pasteLrc";
+import { hasWordStamps, unitsOf } from "../../../lib/lyrics/wordMarks";
 
 // -- Type Imports --
 import type { DraftModel } from "../../../lib/lyrics/draftModel";
@@ -48,6 +55,13 @@ function gutterOf(line: LyricsLine, offsetMs: number): { text: string; untimed: 
   return { text: `[${stampLabel(line.stamps[0] - offsetMs)}]${more}`, untimed: false };
 }
 
+/** How many of a line's words carry a stamp, for a line with word timing; null for one without. */
+function wordTiming(line: LyricsLine): { done: number; n: number } | null {
+  if (!hasWordStamps(line)) return null;
+  const units = unitsOf(line);
+  return { done: units.filter((u) => u.startMs != null).length, n: units.length };
+}
+
 // A field grows to its wrapped text, so a long line wraps instead of scrolling.
 function fitHeight(field: HTMLTextAreaElement): void {
   field.style.height = "auto";
@@ -70,8 +84,10 @@ function atEdge(field: HTMLTextAreaElement, up: boolean): boolean {
  * Ctrl+Y step the draft's own history, text and stamps together. Shift+Up/Down at a line's edge, or a
  * second Ctrl+A, picks whole rows: Delete removes them, and typing or a paste replaces them with new
  * lines. A synced draft shows each line's stamp in a gutter that is out of the tab order and hidden from
- * assistive tech; only the line being edited is a tab stop. `focusSeq` grows when the body should take
- * focus, at the start of its first line.
+ * assistive tech; only the line being edited is a tab stop. Word stamps stay hidden in the text: a mark
+ * in the gutter says the line has word timing, warning-coloured once an edit left a word without a stamp,
+ * and the field's description says the same. `focusSeq` grows when the body should take focus, at the
+ * start of its first line.
  */
 export function TextBody({
   model,
@@ -93,6 +109,7 @@ export function TextBody({
   onPatch: (edit: (model: DraftModel) => DraftModel) => void;
 }) {
   const t = useT();
+  const descBase = useId();
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const fields = useRef<Array<HTMLTextAreaElement | null>>([]);
   const [active, setActive] = useState(0);
@@ -277,6 +294,13 @@ export function TextBody({
           const gap = line.stamps.length > 0 && line.text === "";
           const gutter = synced ? gutterOf(line, offsetMs) : null;
           const picked = row >= lo && row <= hi;
+          const words = synced ? wordTiming(line) : null;
+          let wordsLabel: string | null = null;
+          if (words && words.done < words.n) {
+            wordsLabel = t((d) => d.lyricsEditor.wordTimingPart, { n: words.n, done: words.done });
+          } else if (words) {
+            wordsLabel = t((d) => d.lyricsEditor.wordTimingMark, { n: words.n });
+          }
           let placeholder: string | undefined;
           if (gap) placeholder = t((d) => d.lyricsEditor.gap);
           else if (empty) placeholder = t((d) => d.lyricsEditor.placeholder);
@@ -288,6 +312,18 @@ export function TextBody({
                   aria-hidden="true"
                 >
                   {gutter.text}
+                  {words && wordsLabel ? (
+                    <Tooltip label={wordsLabel}>
+                      <span className={words.done < words.n ? `${styles.wordMark} ${styles.part}` : styles.wordMark}>
+                        <AudioLines size={12} strokeWidth={1.8} />
+                      </span>
+                    </Tooltip>
+                  ) : null}
+                </span>
+              ) : null}
+              {wordsLabel ? (
+                <span id={`${descBase}-${row}`} className={styles.srOnly}>
+                  {wordsLabel}
                 </span>
               ) : null}
               <textarea
@@ -299,6 +335,7 @@ export function TextBody({
                 value={line.text}
                 placeholder={placeholder}
                 aria-label={t((d) => d.lyricsEditor.lineLabel, { n: row + 1 })}
+                aria-describedby={wordsLabel ? `${descBase}-${row}` : undefined}
                 dir="auto"
                 spellCheck={false}
                 autoComplete="off"

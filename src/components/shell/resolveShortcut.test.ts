@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { resolveShortcut, resolveTimingKey } from "./resolveShortcut";
+import { resolveShortcut, resolveTimingKey, resolveWordKey } from "./resolveShortcut";
 
 // -- Type Imports --
 import type { ShortcutKey, ShortcutScope } from "./resolveShortcut";
@@ -262,5 +262,59 @@ describe("resolveTimingKey", () => {
     ]) {
       expect(resolveTimingKey(key)).toBeNull();
     }
+  });
+});
+
+describe("resolveWordKey", () => {
+  it("maps the Words pass keys", () => {
+    expect(resolveWordKey(press("Enter"))).toBe("stamp");
+    expect(resolveWordKey(press("Enter", shift))).toBe("endBefore");
+    expect(resolveWordKey(press("Enter", ctrl))).toBe("keepSeeds");
+    expect(resolveWordKey(press("Backspace"))).toBe("back");
+    expect(resolveWordKey(press(" "))).toBe("toggle");
+    expect(resolveWordKey(press("p"))).toBe("preview");
+    expect(resolveWordKey(press("P"))).toBe("preview");
+    expect(resolveWordKey(press("Tab"))).toBe("next");
+    expect(resolveWordKey(press("Tab", shift))).toBe("prev");
+    expect(resolveWordKey(press("ArrowLeft", { altKey: true }))).toBe("nudgeLeft");
+    expect(resolveWordKey(press("ArrowRight", { altKey: true, shiftKey: true }))).toBe("fineRight");
+    expect(resolveWordKey(press("ArrowUp", { altKey: true }))).toBe("lineNudge");
+    expect(resolveWordKey(press("/"))).toBe("split");
+    expect(resolveWordKey(press("Escape"))).toBe("escape");
+    expect(resolveWordKey(press("ArrowUp"))).toBe("up");
+    expect(resolveWordKey(press("ArrowDown"))).toBe("down");
+    expect(resolveWordKey(press("z", ctrl))).toBe("undo");
+    expect(resolveWordKey(press("y", ctrl))).toBe("redo");
+  });
+
+  it("leaves the shell's volume, seek and skip keys alone", () => {
+    for (const key of [
+      press("ArrowUp", ctrl),
+      press("ArrowDown", ctrl),
+      press("ArrowLeft", shift),
+      press("ArrowRight", shift),
+      press("ArrowLeft", ctrl),
+      press("ArrowRight", { ctrlKey: true, altKey: true }),
+      press("k", ctrl),
+      press("a"),
+    ]) {
+      expect(resolveWordKey(key)).toBeNull();
+    }
+  });
+
+  it("keeps the global shortcuts working while the Words pass has focus", () => {
+    const words = scope({ lyricsTiming: true, canGoBack: true });
+    expect(resolveShortcut(press("ArrowUp", ctrl), words)).toBe("volumeUp");
+    expect(resolveShortcut(press("ArrowLeft", shift), words)).toBe("seekBack");
+    expect(resolveShortcut(press("k", ctrl), words)).toBe("finder");
+    expect(resolveShortcut(press("?"), words)).toBe("shortcuts");
+    // Alt+Left, the webview's Back, is never a shell shortcut; the Words pass swallows it.
+    expect(resolveShortcut(press("ArrowLeft", { altKey: true }), words)).toBeNull();
+  });
+});
+
+describe("resolveWordKey on AZERTY", () => {
+  it("opens a split on '/' typed with Shift", () => {
+    expect(resolveWordKey(press("/", shift))).toBe("split");
   });
 });
