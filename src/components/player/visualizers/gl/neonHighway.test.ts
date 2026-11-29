@@ -398,3 +398,17 @@ describe("stepNeonHighway", () => {
     expect(c[c.length - 1].glitchSeed).not.toBe(a[a.length - 1].glitchSeed);
   });
 });
+
+describe("stepNeonHighway pace mean", () => {
+  it("holds the speed mean through a pause and resumes from it", () => {
+    const st = createNeonHighwayState();
+    const rng = createRng(1);
+    for (let i = 0; i < 60 * 20; i++) stepNeonHighway(st, capped(i, 0.9), DT, LIVELY, rng);
+    const mean = st.mean;
+    const silent = { ...restSignal(), loudness: 0, drive: 0 };
+    for (let i = 0; i < 60 * 30; i++) stepNeonHighway(st, silent, DT, 0, rng, false);
+    expect(st.mean).toBe(mean);
+    stepNeonHighway(st, capped(0, 0.9), DT, LIVELY, rng, true);
+    expect(Math.abs(st.mean - mean)).toBeLessThan(0.01);
+  });
+});

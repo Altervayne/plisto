@@ -487,6 +487,8 @@ export interface NeonHighwayState {
   vel: number;
   // The eased absolute loudness the speed and the skyline read.
   loud: number;
+  // The loudness mean the speed reads; it holds while paused.
+  mean: number;
   primed: boolean;
   surge: number;
   // The beat envelope and the bass hit envelope.
@@ -530,6 +532,7 @@ export function createNeonHighwayState(): NeonHighwayState {
     speed: 1,
     vel: 0,
     loud: 0,
+    mean: 0,
     primed: false,
     surge: 0,
     kick: 0,
@@ -563,14 +566,15 @@ export function createNeonHighwayState(): NeonHighwayState {
 }
 
 /** The speed spring: the absolute loudness, sprung toward the reactivity's range. Returns where it sits in -1..1. */
-function stepSpeed(st: NeonHighwayState, s: VisualSignal, dt: number, drive: number): number {
+function stepSpeed(st: NeonHighwayState, s: VisualSignal, dt: number, drive: number, playing: boolean): number {
   const H = HIGHWAY;
   if (!st.primed) {
-    st.loud = s.loudness;
+    st.loud = st.mean = s.loudness;
     st.primed = true;
   }
   st.loud = easeEnvelope(st.loud, s.loudness, dt, 0.25);
-  const rel = st.loud < H.LOUD_MID ? Math.max(-1, (st.loud - H.LOUD_MID) / (H.LOUD_MID - H.LOUD_LO)) : Math.min(1, (st.loud - H.LOUD_MID) / (H.LOUD_HI - H.LOUD_MID));
+  if (playing) st.mean = easeEnvelope(st.mean, s.loudness, dt, 0.25);
+  const rel = st.mean < H.LOUD_MID ? Math.max(-1, (st.mean - H.LOUD_MID) / (H.LOUD_MID - H.LOUD_LO)) : Math.min(1, (st.mean - H.LOUD_MID) / (H.LOUD_HI - H.LOUD_MID));
   const [lo, hi] = drive > 1.3 ? H.RANGE_LIVELY : H.RANGE_BALANCED;
   const target = drive === 0 ? H.CALM_SPEED : rel < 0 ? 1 + (1 - lo) * rel : 1 + (hi - 1) * rel;
   const up = target > st.speed;
@@ -614,11 +618,11 @@ function lampNudge(st: NeonHighwayState, v: number): number {
 
 /**
  * Advances the drive by dt at motion gain `drive` (0 under Calm and while paused). `rng` picks the launch
- * glitch's slices.
+ * glitch's slices. `playing` false holds the loudness mean the speed reads.
  */
-export function stepNeonHighway(st: NeonHighwayState, s: VisualSignal, dt: number, drive: number, rng: () => number): void {
+export function stepNeonHighway(st: NeonHighwayState, s: VisualSignal, dt: number, drive: number, rng: () => number, playing = true): void {
   const H = HIGHWAY;
-  const rel = stepSpeed(st, s, dt, drive);
+  const rel = stepSpeed(st, s, dt, drive, playing);
   stepBeatClock(st.bc, s, dt, drive);
   st.surge = easeEnvelope(st.surge, drive > 0 ? (0.5 * s.bassMotion + 0.5 * s.bassHit) * H.SURGE : 0, dt, H.SURGE_TAU);
   // Beat and hit envelopes (the beat weight peak-followed), then a surge's and a cut's held peaks.
@@ -706,7 +710,7 @@ export function createNeonHighway(kit: Kit): Candidate {
     vignette: 0,
     draw(f: Frame) {
       const s = f.sig;
-      stepNeonHighway(st, s, f.dt, cyberGain(s, f.playing), rng);
+      stepNeonHighway(st, s, f.dt, cyberGain(s, f.playing), rng, f.playing);
       packGates(st, gates);
       const p = kit.program(NEON_HIGHWAY_PROGRAM);
       setScene(kit, p, f, 0, null, null);

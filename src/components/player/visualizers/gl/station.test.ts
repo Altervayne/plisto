@@ -187,3 +187,18 @@ describe("stepStation", () => {
     expect(run(7)).not.toEqual(run(8));
   });
 });
+
+describe("stepStation pace mean", () => {
+  it("holds the mean through a pause and resumes from it", () => {
+    const st = createStationState();
+    const rng = createRng(1);
+    for (let i = 0; i < 1800; i++) stepStation(st, drop(i), DT, true, rng);
+    const { fast, slow } = st;
+    for (let i = 0; i < 1800; i++) stepStation(st, sig({ rms: 0, drive: 0 }), DT, false, rng);
+    expect(st.fast).toBe(fast);
+    expect(st.slow).toBe(slow);
+    stepStation(st, drop(1800), DT, true, rng);
+    expect(Math.abs(st.slow - slow)).toBeLessThan(0.01);
+    expect(Math.abs(st.fast - fast)).toBeLessThan(0.05);
+  });
+});

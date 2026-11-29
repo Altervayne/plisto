@@ -708,8 +708,11 @@ export function stepStation(st: StationState, s: VisualSignal, dt: number, playi
     st.fast = st.slow = s.rms;
     st.primed = true;
   }
-  st.fast = easeEnvelope(st.fast, s.rms, dt, FAST_TAU);
-  st.slow = easeEnvelope(st.slow, s.rms, dt, SLOW_TAU);
+  // Paused, the loudness sinks to silence; the mean holds, so a resume continues from the last playing pace.
+  if (playing) {
+    st.fast = easeEnvelope(st.fast, s.rms, dt, FAST_TAU);
+    st.slow = easeEnvelope(st.slow, s.rms, dt, SLOW_TAU);
+  }
   const rel = Math.max(-1, Math.min(1, (st.fast - st.slow) / REL_SPAN));
   const range = drive === 0 ? [1, 1] : drive > LIVELY_DRIVE ? RANGE_LIVELY : RANGE_BALANCED;
   let target = rel < 0 ? 1 + (1 - range[0]) * rel : 1 + (range[1] - 1) * rel;
