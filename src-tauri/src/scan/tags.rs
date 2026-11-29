@@ -21,6 +21,7 @@ use crate::lyrics::source::tags_kind;
 
 // -- Type Imports --
 use super::issues::{classify, describe, Reason};
+use super::rating::{stars_from_comments, stars_from_popm, stars_from_text};
 use crate::model::RawTags;
 
 /// Why a file's tags could not be read. `reason` is None when the file vanished before the read,
@@ -38,8 +39,8 @@ pub fn read_tags(path: &Path) -> (RawTags, bool) {
 }
 
 /// Reads the primary tag and duration from one file, with the failure when lofty could not parse
-/// it, in which case the tags are all None and only the duration is missing. `has_embedded_cover`
-/// and `lyrics` are always set here (Some) - any file lofty opens, tags or not, and any file it
+/// it, in which case the tags are all None and only the duration is missing. `has_embedded_cover`,
+/// `lyrics` and `rating` are always set here (Some) - any file lofty opens, tags or not, and any file it
 /// cannot, counts as examined, so the row never stays NULL.
 pub fn read_tags_detailed(path: &Path) -> (RawTags, Option<TagFailure>) {
     let art = match read_with_art(path) {
@@ -54,6 +55,7 @@ pub fn read_tags_detailed(path: &Path) -> (RawTags, Option<TagFailure>) {
                     has_embedded_cover: Some(false),
                     genres: Some(Vec::new()),
                     lyrics: Some(LyricsKind::None),
+                    rating: Some(0),
                     ..RawTags::default()
                 },
                 Some(failure),
@@ -90,6 +92,7 @@ pub fn raw_from_art(art: &ArtFile) -> RawTags {
             .map(str::to_string);
         read_replaygain(tag, tagged.file_type() == FileType::Opus, &mut raw);
     }
+    raw.rating = Some(file_rating(art));
 
     // Rides the file already read, so it costs no extra read: one hash pass over the picture bytes
     // and a header parse, no decode.
@@ -97,6 +100,26 @@ pub fn raw_from_art(art: &ArtFile) -> RawTags {
     raw.has_embedded_cover = Some(cover.is_some());
     raw.cover_art = cover.and_then(|picture| art_key(picture.data()));
     raw
+}
+
+/// The file's rating in whole stars, 0 when it has none. The native fields win when the format has
+/// them; otherwise the generic tag's rating strings are read as text.
+fn file_rating(art: &ArtFile) -> u8 {
+    if let Some(fields) = art.ratings() {
+        return match stars_from_popm(&fields.popm) {
+            0 => stars_from_comments(&fields.text),
+            stars => stars,
+        };
+    }
+    let tagged = art.tagged();
+    tagged
+        .primary_tag()
+        .or_else(|| tagged.first_tag())
+        .into_iter()
+        .flat_map(|tag| tag.get_strings(ItemKey::Popularimeter))
+        .map(|text| stars_from_text("RATING", text))
+        .find(|stars| *stars > 0)
+        .unwrap_or(0)
 }
 
 /// Fills the four ReplayGain fields from the tag. lofty maps `REPLAYGAIN_*` for ID3v2 (TXXX), Vorbis
@@ -418,6 +441,60 @@ mod tests {
         assert!(errored);
         assert_eq!(raw.genres, Some(Vec::new()), "so the forced re-read drains");
         assert_eq!(raw.lyrics, Some(LyricsKind::None), "so the lyrics re-read drains");
+    }
+
+    // A minimal Ogg Vorbis stream whose comment header carries `comments`, plus one audio page.
+    fn vorbis_with_comments(comments: &[&str]) -> Vec<u8> {
+        let mut ident = b"\x01vorbis".to_vec();
+        ident.extend_from_slice(&0u32.to_le_bytes());
+        ident.push(2);
+        ident.extend_from_slice(&44_100u32.to_le_bytes());
+        ident.extend_from_slice(&[0u8; 12]);
+        ident.extend_from_slice(&[0xB8, 0x01]);
+
+        let mut tags = b"\x03vorbis".to_vec();
+        let vendor = b"plisto-test";
+        tags.extend_from_slice(&(vendor.len() as u32).to_le_bytes());
+        tags.extend_from_slice(vendor);
+        tags.extend_from_slice(&(comments.len() as u32).to_le_bytes());
+        for comment in comments {
+            tags.extend_from_slice(&(comment.len() as u32).to_le_bytes());
+            tags.extend_from_slice(comment.as_bytes());
+        }
+        tags.push(1);
+
+        let mut file = ogg_page(0x02, 0, 0, &ident);
+        file.extend(ogg_page(0, 0, 1, &tags));
+        file.extend(ogg_page(0, 0, 2, b"\x05vorbis\x00"));
+        file.extend(ogg_page(0x04, 44_100, 3, &[0u8; 4]));
+        file
+    }
+
+    fn rating_of(name: &str, bytes: Vec<u8>) -> Option<u8> {
+        let file = TempFile::new(name);
+        std::fs::write(&file.0, bytes).unwrap();
+        let (raw, errored) = read_tags(&file.0);
+        assert!(!errored, "{name} should parse");
+        raw.rating
+    }
+
+    #[test]
+    fn opus_and_ogg_vorbis_read_their_rating_comments_natively() {
+        let opus = |name, comments: &[&str]| rating_of(name, opus_with_comments(comments));
+        assert_eq!(
+            opus("r_email.opus", &["RATING:user@example.com=5"]),
+            Some(5)
+        );
+        assert_eq!(opus("r_fmps.opus", &["fmps_rating=0.6"]), Some(3));
+        assert_eq!(opus("r_none.opus", &["TITLE=Song"]), Some(0));
+
+        let vorbis = |name, comments: &[&str]| rating_of(name, vorbis_with_comments(comments));
+        assert_eq!(
+            vorbis("r_email.ogg", &["Rating:user@example.com=40"]),
+            Some(2)
+        );
+        assert_eq!(vorbis("r_fmps.ogg", &["FMPS_RATING=0.8"]), Some(4));
+        assert_eq!(vorbis("r_none.ogg", &["TITLE=Song"]), Some(0));
     }
 
     #[test]

@@ -65,6 +65,7 @@ pub fn normalize_track(
         cover_art: raw.cover_art.clone(),
         lyrics_tags: raw.lyrics.map(|k| k.as_str().to_string()),
         lyrics_sidecar: None,
+        raw_rating: raw.rating.map(i64::from),
         scanned_at,
     }
 }
@@ -124,9 +125,10 @@ pub fn needs_rescan(stored: (i64, i64), current: (i64, i64)) -> bool {
     stored != current
 }
 
-/// True when a row must be re-read: either its stats changed, or its art, genres or lyrics were never
-/// examined. `art_known` is false for a row whose `has_embedded_cover`, `raw_genres` or `lyrics_tags` is
-/// still NULL, so a legacy row is re-read once to fill them and skipped on every later pass after.
+/// True when a row must be re-read: either its stats changed, or its art, genres, lyrics or rating were
+/// never examined. `art_known` is false for a row whose `has_embedded_cover`, `raw_genres`, `lyrics_tags`
+/// or `raw_rating` is still NULL, so a legacy row is re-read once to fill them and skipped on every later
+/// pass after.
 pub fn needs_reread(stored: (i64, i64), current: (i64, i64), art_known: bool) -> bool {
     needs_rescan(stored, current) || !art_known
 }

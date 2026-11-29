@@ -123,10 +123,10 @@ pub fn upsert_track(
             raw_track_no, raw_disc_no, raw_year, raw_genre, has_embedded_cover, scanned_at, root_id,
             rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak, gain_tags_read,
             art_hash, art_width, art_height, raw_genres,
-            lyrics_tags, lyrics_sidecar, lyrics_sidecar_size, lyrics_sidecar_mtime, added_at
+            lyrics_tags, lyrics_sidecar, lyrics_sidecar_size, lyrics_sidecar_mtime, added_at, raw_rating
          ) VALUES (
             ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-            ?19, ?20, ?21, ?22, 1, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?17
+            ?19, ?20, ?21, ?22, 1, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?17, ?31
          )
          ON CONFLICT(source_path) DO UPDATE SET
             display_path = excluded.display_path,
@@ -158,7 +158,8 @@ pub fn upsert_track(
             lyrics_tags = excluded.lyrics_tags,
             lyrics_sidecar = excluded.lyrics_sidecar,
             lyrics_sidecar_size = excluded.lyrics_sidecar_size,
-            lyrics_sidecar_mtime = excluded.lyrics_sidecar_mtime
+            lyrics_sidecar_mtime = excluded.lyrics_sidecar_mtime,
+            raw_rating = excluded.raw_rating
          RETURNING id",
         params![
             rec.source_path,
@@ -191,6 +192,7 @@ pub fn upsert_track(
             side.map(|s| s.kind.as_str()),
             side.map(|s| s.size),
             side.map(|s| s.mtime),
+            rec.raw_rating,
         ],
         |r| r.get(0),
     )
@@ -2635,6 +2637,7 @@ mod tests {
             cover_art: None,
             lyrics_tags: Some("none".to_string()),
             lyrics_sidecar: None,
+            raw_rating: Some(0),
             scanned_at,
         }
     }

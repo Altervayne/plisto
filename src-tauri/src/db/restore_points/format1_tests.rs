@@ -334,7 +334,7 @@ fn a_format_1_point_lists_loads_and_verifies() {
         panic!("a format-1 point lists as ready: {:?}", listed[0].status);
     };
     assert_eq!((meta.format, meta.rated_tracks), (1, None));
-    assert!(load_point(&point).is_ok());
+    assert!(!load_point(&point).unwrap().holds_ratings());
 
     // The hash is checked: a changed row is refused.
     Connection::open(&point)

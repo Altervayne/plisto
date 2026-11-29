@@ -39,6 +39,9 @@ pub struct RawTags {
     pub cover_art: Option<ArtKey>,
     // The best lyrics kind the file's tags hold; None only on a default set no scan reader has filled.
     pub lyrics: Option<LyricsKind>,
+    // The file's own rating in whole stars 0-5, 0 when it has none; None only on a default set no scan
+    // reader has filled.
+    pub rating: Option<u8>,
 }
 
 /// The key of one piece of art: the blake3 hex of its raw bytes, which its cached thumbnails are
@@ -87,6 +90,8 @@ pub struct TrackRecord {
     pub lyrics_tags: Option<String>,
     // The `.lrc` beside the file, None when there is none. Filled by the scan, not by normalize.
     pub lyrics_sidecar: Option<SidecarLyrics>,
+    // RawTags::rating; NULL (None) is the drain sentinel for a row not yet read for it.
+    pub raw_rating: Option<i64>,
     pub scanned_at: i64,
 }
 

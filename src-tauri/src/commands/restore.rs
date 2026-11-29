@@ -11,11 +11,12 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 // -- Local Imports --
 use super::file_writes::refuse_while_writing;
 use super::organize::with_scan_guard;
+use super::ratings::RATINGS_EVENT;
 use super::restore_points::{log_failed, log_taken};
 use crate::bootlog::{BootLog, PointLine, RestoreLine};
 use crate::db::restore_points::{
@@ -23,8 +24,8 @@ use crate::db::restore_points::{
     RestoreError, Taken,
 };
 use crate::dto::{
-    RestoreOutcome, RestorePointList, RestorePointRow, RestorePointStatus, RestorePreview,
-    RestoreRefusal,
+    RatingRow, RestoreOutcome, RestorePointList, RestorePointRow, RestorePointStatus,
+    RestorePreview, RestoreRefusal,
 };
 use crate::scan_lock::WRITE_BUSY;
 use crate::state::AppState;
@@ -50,14 +51,21 @@ pub async fn plan_restore(
 }
 
 /// Replaces the library's organization with the point `file`, after saving a point of the library as
-/// it is, whose file name comes back for undo. A refusal changes nothing.
+/// it is, whose file name comes back for undo. A refusal changes nothing. Emits `library:ratings` when
+/// the point replaced the ratings.
 #[tauri::command]
 pub async fn restore_from_point(
     file: String,
+    app: AppHandle,
     state: State<'_, AppState>,
     boot_log: State<'_, BootLog>,
 ) -> Result<RestoreOutcome, String> {
-    restore(&state, &boot_log, &file, now_ms()).await
+    restore(&state, &boot_log, &file, now_ms(), || {
+        // No rows: a listener re-reads its own track on any event, and the main window reloads its
+        // tracks after a restore.
+        let _ = app.emit(RATINGS_EVENT, Vec::<RatingRow>::new());
+    })
+    .await
 }
 
 // Reads and checks the point on a blocking thread, holding no lock: the file is the slow part.
@@ -122,11 +130,13 @@ async fn plan(state: &AppState, file: &str) -> Result<RestorePreview, String> {
     }
 }
 
+// `ratings_replaced` runs once the locks are released, after a restore whose point held ratings.
 async fn restore(
     state: &AppState,
     log: &BootLog,
     file: &str,
     now_ms: i64,
+    ratings_replaced: impl FnOnce(),
 ) -> Result<RestoreOutcome, String> {
     let path = point_path(&state.db_path, file)?;
     let dir = points::points_dir(&state.db_path);
@@ -135,6 +145,7 @@ async fn restore(
         Ok(loaded) => loaded,
         Err(e) => return outcome(log, file, started, Err(e)),
     };
+    let holds_ratings = loaded.holds_ratings();
     let mut ran = false;
     let result = with_scan_guard(state, |conn| {
         refuse_while_writing(state)?;
@@ -144,7 +155,12 @@ async fn restore(
         }))
     });
     match result {
-        Ok(applied) => outcome(log, file, started, applied),
+        Ok(applied) => {
+            if applied.is_ok() && holds_ratings {
+                ratings_replaced();
+            }
+            outcome(log, file, started, applied)
+        }
         // The guard gave up before the restore began: a scan or a file write holds the lock.
         Err(e) if !ran && !state.db.is_poisoned() => {
             let (why, reason) = if e == WRITE_BUSY {
@@ -318,7 +334,15 @@ mod tests {
         file: &str,
         now_ms: i64,
     ) -> Result<RestoreOutcome, String> {
-        tauri::async_runtime::block_on(super::restore(state, log, file, now_ms))
+        tauri::async_runtime::block_on(super::restore(state, log, file, now_ms, || {}))
+    }
+
+    // Like `restore`, counting the ratings-replaced calls.
+    fn restore_counting(state: &AppState, log: &BootLog, file: &str, now_ms: i64) -> usize {
+        let mut calls = 0;
+        let _ =
+            tauri::async_runtime::block_on(super::restore(state, log, file, now_ms, || calls += 1));
+        calls
     }
 
     fn plan(state: &AppState, file: &str) -> Result<RestorePreview, String> {
@@ -397,6 +421,18 @@ mod tests {
             1,
             "no point is taken for a refused restore"
         );
+    }
+
+    #[test]
+    fn a_restore_of_a_rated_point_reports_the_ratings_replaced_once_and_a_refusal_never() {
+        let dir = scratch("ratings_event");
+        let (state, log) = library(&dir.0);
+        let file = take_daily(&state, 1000);
+
+        let scan = acquire_scan_lock(&state, Holder::User).unwrap();
+        assert_eq!(restore_counting(&state, &log, &file, 2000), 0, "refused");
+        drop(scan);
+        assert_eq!(restore_counting(&state, &log, &file, 3000), 1);
     }
 
     #[test]

@@ -257,3 +257,25 @@ fn riff_irtd_entry() {
         assert_eq!(generic_strings(&bytes), vec![text.to_string()]);
     }
 }
+
+#[test]
+fn popm_in_an_adts_aac_is_rescaled_generically() {
+    // The generic tag reports stars, not the byte, so byte 0 still reads one star there.
+    let tagged = |frames: &[Popm]| generic_strings(&aac_with_id3(id3_tag(3, frames)));
+    assert_eq!(
+        tagged(&[popm(WMP, 196, 5)]),
+        s(&["Windows Media Player 9 Series|4|5"])
+    );
+    assert_eq!(tagged(&[popm(MUSICBEE, 0, 2)]), s(&["MusicBee|1|2"]));
+}
+
+#[test]
+fn an_fmps_txxx_frame_is_not_a_generic_rating() {
+    let raw = [txxx_frame(3, "FMPS_Rating", "0.8")];
+    let bytes = {
+        let mut file = id3_tag_with(3, &[], &raw);
+        file.extend(crate::lyrics::probe_p2::minimal_mp3());
+        file
+    };
+    assert_eq!(generic_strings(&bytes), Vec::<String>::new());
+}

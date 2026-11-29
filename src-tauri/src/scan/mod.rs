@@ -19,7 +19,6 @@ pub(crate) mod issues;
 pub(crate) mod log;
 pub mod progress;
 pub(crate) mod retry;
-#[cfg(test)]
 mod rating;
 mod tags;
 
@@ -462,8 +461,8 @@ impl Scope {
 }
 
 /// What the pre-scan read knows of one indexed track. `art_known` is whether the row's
-/// `has_embedded_cover`, `raw_genres` and `lyrics_tags` are all non-NULL, which the re-read rule uses
-/// to drain unexamined rows. `sidecar` is the size and mtime its `.lrc` was read at, None with none.
+/// `has_embedded_cover`, `raw_genres`, `lyrics_tags` and `raw_rating` are all non-NULL, which the re-read
+/// rule uses to drain unexamined rows. `sidecar` is the size and mtime its `.lrc` was read at, None with none.
 struct Known {
     stat: (i64, i64),
     art_known: bool,
@@ -477,7 +476,7 @@ fn load_stats(conn: &Connection) -> rusqlite::Result<HashMap<String, Known>> {
     let mut stmt = conn.prepare(
         "SELECT source_path, size_bytes, mtime,
                 has_embedded_cover IS NOT NULL AND raw_genres IS NOT NULL
-                    AND lyrics_tags IS NOT NULL AND missing_at IS NULL,
+                    AND lyrics_tags IS NOT NULL AND raw_rating IS NOT NULL AND missing_at IS NULL,
                 lyrics_sidecar_size, lyrics_sidecar_mtime
          FROM tracks",
     )?;
@@ -1292,6 +1291,120 @@ mod tests {
 
         let third = scan(&music.path, &db_path);
         assert_eq!(third.skipped, 2, "it is not read again");
+    }
+
+    // A row's (lyrics_tags, raw_rating).
+    fn rating_of(db_path: &Path, filename: &str) -> (Option<String>, Option<i64>) {
+        let conn = Connection::open(db_path).unwrap();
+        conn.query_row(
+            "SELECT lyrics_tags, raw_rating FROM tracks WHERE filename = ?1",
+            params![filename],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_v23_library_fills_lyrics_and_ratings_in_one_pass() {
+        use rating::fixtures::{flac_with_comments, mp3_with_popm, popm, MUSICBEE};
+        let music = TempDir::new("scan_music");
+        let store = TempDir::new("scan_db");
+        let db_path = store.path.join("plisto.sqlite");
+        fs::write(
+            music.path.join("a.flac"),
+            flac_with_comments(&[("RATING", "80")]),
+        )
+        .unwrap();
+        fs::write(
+            music.path.join("b.mp3"),
+            mp3_with_popm(3, &[popm(MUSICBEE, 0, 3)]),
+        )
+        .unwrap();
+        fs::write(music.path.join("c.mp3"), b"").unwrap();
+        scan(&music.path, &db_path);
+
+        // Step the library back to v23, where neither the lyrics nor the rating columns exist.
+        {
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute_batch(
+                "DROP TABLE track_ratings;
+                 ALTER TABLE tracks DROP COLUMN raw_rating;
+                 ALTER TABLE tracks DROP COLUMN added_at;
+                 ALTER TABLE tracks DROP COLUMN lyrics_tags;
+                 ALTER TABLE tracks DROP COLUMN lyrics_sidecar;
+                 ALTER TABLE tracks DROP COLUMN lyrics_sidecar_size;
+                 ALTER TABLE tracks DROP COLUMN lyrics_sidecar_mtime;",
+            )
+            .unwrap();
+            conn.pragma_update(None, "user_version", 23).unwrap();
+        }
+
+        let second = scan(&music.path, &db_path);
+        assert_eq!(
+            (second.updated, second.skipped),
+            (3, 0),
+            "each file is read once"
+        );
+        assert_eq!(
+            rating_of(&db_path, "a.flac"),
+            (Some("none".into()), Some(4))
+        );
+        assert_eq!(rating_of(&db_path, "b.mp3"), (Some("none".into()), Some(0)));
+        assert_eq!(
+            rating_of(&db_path, "c.mp3"),
+            (Some("none".into()), Some(0)),
+            "an unreadable file drains too"
+        );
+
+        let third = scan(&music.path, &db_path);
+        assert_eq!(
+            (third.updated, third.skipped),
+            (0, 3),
+            "nothing is read again"
+        );
+    }
+
+    #[test]
+    fn a_rescan_after_a_tag_change_refreshes_raw_rating_and_leaves_the_user_row() {
+        use rating::fixtures::flac_with_comments;
+        let music = TempDir::new("scan_music");
+        let store = TempDir::new("scan_db");
+        let db_path = store.path.join("plisto.sqlite");
+        let file = music.path.join("a.flac");
+        fs::write(&file, flac_with_comments(&[("RATING", "80")])).unwrap();
+        scan(&music.path, &db_path);
+        assert_eq!(rating_of(&db_path, "a.flac").1, Some(4));
+
+        let user_row = |conn: &Connection| -> (Option<i64>, i64, Option<i64>, i64) {
+            conn.query_row(
+                "SELECT stars, favourite, favourite_at, updated_at FROM track_ratings",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap()
+        };
+        {
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute(
+                "INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at)
+                 SELECT id, 2, 1, 7, 7 FROM tracks",
+                [],
+            )
+            .unwrap();
+        }
+
+        // A different length, so the stats move.
+        fs::write(&file, flac_with_comments(&[("RATING", "1")])).unwrap();
+        let second = scan(&music.path, &db_path);
+
+        assert_eq!(second.updated, 1);
+        assert_eq!(rating_of(&db_path, "a.flac").1, Some(1));
+        let conn = Connection::open(&db_path).unwrap();
+        assert_eq!(
+            user_row(&conn),
+            (Some(2), 1, Some(7), 7),
+            "the user row is untouched"
+        );
     }
 
     #[test]

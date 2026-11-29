@@ -3,20 +3,26 @@
  * opened for art: the scan decides `has_embedded_cover` from it and the command-time reader
  * pulls the picture bytes from it, so both always agree. MP4-family files read their pictures
  * from the Ilst `covr` atom, which lofty's generic tag conversion drops; every other format
- * reads them from its primary tag. Read-only: the audio file is only opened, never written.
+ * reads them from its primary tag. Rating fields are captured natively for the formats whose generic
+ * conversion rescales or drops them. Read-only: the audio file is only opened, never written.
  */
 
 // -- Library Imports --
 use std::io::{Read, Seek};
 use std::path::Path;
 
+use lofty::aac::AacFile;
 use lofty::config::ParseOptions;
 use lofty::error::FileParseError;
 use lofty::file::{FileType, TaggedFile};
+use lofty::flac::FlacFile;
+use lofty::id3::v2::{Frame, Id3v2Tag};
 use lofty::iff::aiff::AiffFile;
 use lofty::iff::wav::WavFile;
-use lofty::mp4::Mp4File;
+use lofty::mp4::{AtomData, AtomIdent, Ilst, Mp4File};
 use lofty::mpeg::MpegFile;
+use lofty::ogg::tag::VorbisComments;
+use lofty::ogg::{OpusFile, VorbisFile};
 use lofty::picture::{Picture, PictureType};
 use lofty::prelude::{AudioFile, TaggedFileExt};
 use lofty::probe::Probe;
@@ -33,6 +39,18 @@ pub struct ArtFile {
     // The lyrics sources of an MP3, WAV or AIFF file's ID3v2 tag, read before the generic conversion
     // drops its SYLT frames. None for other files and for one with no ID3v2 tag.
     id3_lyrics: Option<Vec<Found>>,
+    // None for a format read through the generic tag alone.
+    ratings: Option<RatingFields>,
+}
+
+/// The rating fields a file stores, as written, in file order.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RatingFields {
+    /// ID3v2 POPM frames as (owner email, rating byte).
+    pub popm: Vec<(String, u8)>,
+    /// Text fields as (key, value): Vorbis comments whose key names a rating, an ID3v2
+    /// `TXXX:FMPS_Rating`, a RIFF `IRTD` entry, an MP4 `rate` atom.
+    pub text: Vec<(String, String)>,
 }
 
 impl ArtFile {
@@ -53,6 +71,11 @@ impl ArtFile {
             Some(found) => found.clone(),
             None => tags_sources(&self.tagged),
         }
+    }
+
+    /// The rating fields read natively, None when the format's generic tag is the only source.
+    pub fn ratings(&self) -> Option<&RatingFields> {
+        self.ratings.as_ref()
     }
 
     /// Every embedded picture, in file order.
@@ -86,10 +109,11 @@ pub fn read_with_art(path: &Path) -> Result<ArtFile, FileParseError> {
 /// `read_with_art` over any reader, with the format the probe names. The formats whose generic
 /// conversion loses something are read through their own file types first.
 pub fn read_art_from<R: Read + Seek>(probe: Probe<R>) -> Result<ArtFile, FileParseError> {
-    let plain = |tagged: TaggedFile, id3_lyrics: Option<Vec<Found>>| ArtFile {
+    let plain = |tagged: TaggedFile, id3_lyrics: Option<Vec<Found>>, ratings| ArtFile {
         tagged,
         mp4_pictures: None,
         id3_lyrics,
+        ratings,
     };
     let options = ParseOptions::default();
     let file_type = probe.file_type();
@@ -97,17 +121,30 @@ pub fn read_art_from<R: Read + Seek>(probe: Probe<R>) -> Result<ArtFile, FilePar
         Some(FileType::Mpeg) => {
             let file = MpegFile::read_from(&mut probe.into_inner(), options)?;
             let lyrics = mpeg_sources(&file);
-            Ok(plain(file.into(), lyrics))
+            // An MP3 without an ID3v2 tag falls back to the generic tag (APE).
+            let ratings = file.id3v2().map(|tag| id3_ratings(Some(tag)));
+            Ok(plain(file.into(), lyrics, ratings))
+        }
+        Some(FileType::Aac) => {
+            let file = AacFile::read_from(&mut probe.into_inner(), options)?;
+            let ratings = file.id3v2().map(|tag| id3_ratings(Some(tag)));
+            Ok(plain(file.into(), None, ratings))
         }
         Some(FileType::Wav) => {
             let file = WavFile::read_from(&mut probe.into_inner(), options)?;
             let lyrics = id3_tag_sources(file.id3v2());
-            Ok(plain(file.into(), lyrics))
+            let irtd = file.riff_info().and_then(|info| info.get("IRTD"));
+            let mut ratings = id3_ratings(file.id3v2());
+            ratings
+                .text
+                .extend(irtd.map(|v| ("IRTD".to_string(), v.to_string())));
+            Ok(plain(file.into(), lyrics, Some(ratings)))
         }
         Some(FileType::Aiff) => {
             let file = AiffFile::read_from(&mut probe.into_inner(), options)?;
             let lyrics = id3_tag_sources(file.id3v2());
-            Ok(plain(file.into(), lyrics))
+            let ratings = id3_ratings(file.id3v2());
+            Ok(plain(file.into(), lyrics, Some(ratings)))
         }
         Some(FileType::Mp4) => {
             let file = Mp4File::read_from(&mut probe.into_inner(), options)?;
@@ -116,14 +153,81 @@ pub fn read_art_from<R: Read + Seek>(probe: Probe<R>) -> Result<ArtFile, FilePar
                 .and_then(|ilst| ilst.pictures())
                 .map(|pictures| pictures.cloned().collect())
                 .unwrap_or_default();
+            let ratings = RatingFields {
+                popm: Vec::new(),
+                text: file.ilst().map(mp4_rate).unwrap_or_default(),
+            };
             Ok(ArtFile {
                 tagged: file.into(),
                 mp4_pictures: Some(pictures),
                 id3_lyrics: None,
+                ratings: Some(ratings),
             })
         }
-        _ => Ok(plain(probe.read()?, None)),
+        Some(FileType::Flac) => {
+            let file = FlacFile::read_from(&mut probe.into_inner(), options)?;
+            let ratings = vorbis_ratings(file.vorbis_comments());
+            Ok(plain(file.into(), None, Some(ratings)))
+        }
+        Some(FileType::Vorbis) => {
+            let file = VorbisFile::read_from(&mut probe.into_inner(), options)?;
+            let ratings = vorbis_ratings(Some(file.vorbis_comments()));
+            Ok(plain(file.into(), None, Some(ratings)))
+        }
+        Some(FileType::Opus) => {
+            let file = OpusFile::read_from(&mut probe.into_inner(), options)?;
+            let ratings = vorbis_ratings(Some(file.vorbis_comments()));
+            Ok(plain(file.into(), None, Some(ratings)))
+        }
+        _ => Ok(plain(probe.read()?, None, None)),
     }
+}
+
+/// The rating frames of an ID3v2 tag: POPM as (owner email, rating byte), before the generic conversion
+/// turns a byte of 0 into one star, and a `TXXX:FMPS_Rating` as an `FMPS_RATING` text field.
+fn id3_ratings(tag: Option<&Id3v2Tag>) -> RatingFields {
+    let mut fields = RatingFields::default();
+    for frame in tag.into_iter().flat_map(|tag| tag.iter()) {
+        match frame {
+            Frame::Popularimeter(p) => fields.popm.push((p.email.to_string(), p.rating)),
+            Frame::UserText(t) if t.description.eq_ignore_ascii_case("FMPS_Rating") => fields
+                .text
+                .push(("FMPS_RATING".to_string(), t.content.to_string())),
+            _ => {}
+        }
+    }
+    fields
+}
+
+/// The Vorbis comments whose key names a rating; the generic conversion drops `FMPS_RATING` and
+/// rescales `RATING:<email>`.
+fn vorbis_ratings(comments: Option<&VorbisComments>) -> RatingFields {
+    let text = comments
+        .into_iter()
+        .flat_map(|c| c.items())
+        .filter(|(key, _)| key.to_ascii_uppercase().contains("RATING"))
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .collect();
+    RatingFields {
+        popm: Vec::new(),
+        text,
+    }
+}
+
+/// The `rate` atom's values as text; an integer form is absent from the generic tag.
+fn mp4_rate(ilst: &Ilst) -> Vec<(String, String)> {
+    let Some(atom) = ilst.get(&AtomIdent::Fourcc(*b"rate")) else {
+        return Vec::new();
+    };
+    atom.data()
+        .filter_map(|data| match data {
+            AtomData::UTF8(text) | AtomData::UTF16(text) => Some(text.clone()),
+            AtomData::SignedInteger(n) => Some(n.to_string()),
+            AtomData::UnsignedInteger(n) => Some(n.to_string()),
+            _ => None,
+        })
+        .map(|value| ("rate".to_string(), value))
+        .collect()
 }
 
 /// Returns the raw bytes of the file's cover picture, or None when lofty cannot open it or it

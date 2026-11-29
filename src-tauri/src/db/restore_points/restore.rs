@@ -86,6 +86,13 @@ pub struct LoadedPoint {
     file: Option<String>,
 }
 
+impl LoadedPoint {
+    /// True when the point holds ratings, so restoring it replaces them; a format-1 point leaves them.
+    pub fn holds_ratings(&self) -> bool {
+        self.data.held("track_ratings").is_some()
+    }
+}
+
 /// Reads and checks the point at `point`. Refused when it is newer, unreadable or inconsistent.
 pub fn load_point(point: &Path) -> Result<LoadedPoint, RestoreError> {
     Ok(LoadedPoint {
