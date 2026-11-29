@@ -36,6 +36,7 @@ import {
 
 // -- Utils Imports --
 import { favouriteColumns } from "../tracks/trackColumns";
+import { formatTotalLength, presentSeconds } from "../../lib/format";
 
 // -- Type Imports --
 import type { Crumb } from "../../state/files/folderTree";
@@ -80,6 +81,7 @@ export function FavouritesView({ onBack }: { onBack: () => void }) {
   useEffect(() => setSaved(false), [idsKey]);
 
   const playableIds = playableFavouriteIds(favourites);
+  const seconds = presentSeconds(favourites);
   const nothingToPlay = playableIds.length === 0;
   const empty = favourites.length === 0;
   const selected = favourites.find((track) => track.id === selectedId) ?? null;
@@ -146,6 +148,7 @@ export function FavouritesView({ onBack }: { onBack: () => void }) {
               <h1 className={styles.title}>{title}</h1>
               <span className={styles.about}>
                 {t((d) => d.playlists.trackCount, { n: favourites.length })}
+                {seconds > 0 ? ` \u00b7 ${formatTotalLength(seconds, t)}` : null}
                 {". "}
                 {empty
                   ? t((d) => d.playlists.favourites.emptyAbout)

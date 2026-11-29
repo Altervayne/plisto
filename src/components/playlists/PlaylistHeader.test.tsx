@@ -8,7 +8,7 @@ import { PlaylistHeader } from "./PlaylistHeader";
 // -- Type Imports --
 import type { PlaylistRow } from "../../types";
 
-const h = vi.hoisted(() => ({ count: 31, albums: 3 }));
+const h = vi.hoisted(() => ({ count: 31, albums: 3, seconds: 7 * 3600 + 41 * 60 as number | null }));
 
 vi.mock("../common/EditableField/EditableField", () => ({ EditableField: () => null }));
 vi.mock("./PlaylistCoverField", () => ({ PlaylistCoverField: () => null }));
@@ -22,7 +22,10 @@ vi.mock("../../state/playlists/store", () => ({
   useSetPlaylistDescription: () => async () => {},
   usePlaylistAlbumEntries: () => Array.from({ length: h.albums }, (_, i) => ({ id: i })),
 }));
-vi.mock("../../state/playlists/expansion", () => ({ usePlaylistTrackCount: () => h.count }));
+vi.mock("../../state/playlists/expansion", () => ({
+  usePlaylistTrackCount: () => h.count,
+  usePlaylistSeconds: () => h.seconds,
+}));
 
 const playlist = { id: 1, name: "Night Drive", description: null, track_count: 6 } as PlaylistRow;
 const render = () => renderToStaticMarkup(<PlaylistHeader playlist={playlist} onDeleted={() => {}} />);
@@ -30,6 +33,7 @@ const render = () => renderToStaticMarkup(<PlaylistHeader playlist={playlist} on
 beforeEach(() => {
   h.count = 31;
   h.albums = 3;
+  h.seconds = 7 * 3600 + 41 * 60;
 });
 
 describe("PlaylistHeader count", () => {
@@ -54,5 +58,16 @@ describe("PlaylistHeader count", () => {
   it("reads the derived count, not the count the playlists load reported", () => {
     h.count = 12;
     expect(render()).not.toContain("6 tracks");
+  });
+
+  it("shows the total length after the count", () => {
+    expect(render()).toContain(" \u00b7 7 h 41 min");
+  });
+
+  it("shows no length for an empty or still-loading list", () => {
+    h.seconds = 0;
+    expect(render()).not.toContain("min");
+    h.seconds = null;
+    expect(render()).not.toContain("min");
   });
 });

@@ -83,6 +83,9 @@ export const en = {
 
   common: {
     undo: "Undo",
+    lengthMinutes: "{{n}} min",
+    lengthHours: "{{h}} h",
+    lengthHoursMinutes: "{{h}} h {{m}} min",
     redo: "Redo",
     select: "Select",
     deselect: "Deselect",

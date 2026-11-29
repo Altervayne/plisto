@@ -84,6 +84,9 @@ export const fr: Dict = {
 
   common: {
     undo: "Annuler",
+    lengthMinutes: "{{n}} min",
+    lengthHours: "{{h}} h",
+    lengthHoursMinutes: "{{h}} h {{m}} min",
     redo: "Rétablir",
     select: "Sélectionner",
     deselect: "Désélectionner",

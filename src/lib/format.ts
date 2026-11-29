@@ -4,6 +4,7 @@
  */
 
 // -- Type Imports --
+import type { Translate } from "../i18n";
 import type { Locale } from "../i18n/types";
 
 /** Groups a whole number with the locale's thousands separators (1240 -> "1,240"). */
@@ -18,6 +19,28 @@ export function formatDuration(secs: number | null): string {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+}
+
+/**
+ * Renders a total length in seconds as whole minutes, with hours from 60 min up: "41 min", "7 h 41 min",
+ * "2 h". Seconds round to the nearest minute, so 59 s reads "1 min" and 59 min 40 s reads "1 h".
+ */
+export function formatTotalLength(secs: number, t: Translate): string {
+  const total = Math.max(0, Math.round(secs / 60));
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (hours === 0) return t((d) => d.common.lengthMinutes, { n: minutes });
+  if (minutes === 0) return t((d) => d.common.lengthHours, { h: hours });
+  return t((d) => d.common.lengthHoursMinutes, { h: hours, m: minutes });
+}
+
+/** The seconds of the rows whose file is present; gone rows and unreadable lengths add nothing. */
+export function presentSeconds(
+  rows: ReadonlyArray<{ duration_secs: number | null; missing_at: number | null }>,
+): number {
+  let sum = 0;
+  for (const row of rows) if (row.missing_at == null) sum += row.duration_secs ?? 0;
+  return sum;
 }
 
 /** Renders a byte count in the largest unit that keeps it readable (1536 -> "1.5 KB"). */

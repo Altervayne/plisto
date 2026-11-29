@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { expandPlaylist, groupMembers } from "./playlistExpand";
+import { expandPlaylist, expansionSeconds, groupMembers } from "./playlistExpand";
 import { entryRow, memberRow, slotRow } from "./playlistTestRows";
 import fixture from "./playlistExpand.fixture.json";
 
@@ -134,5 +134,25 @@ describe("expandPlaylist readiness", () => {
     const out = expandPlaylist([], [], members, { orgReady: false });
     expect(out.ready).toBe(true);
     expect(out.count).toBe(0);
+  });
+});
+
+describe("expansionSeconds", () => {
+  it("sums present slots and album members, leaving gone tracks out", () => {
+    const members = groupMembers([
+      { ...memberRow(5, 50, 1, 1), duration_secs: 300 },
+      { ...memberRow(5, 51, 1, 2, GONE), duration_secs: 400 },
+    ]);
+    const slots = [
+      { ...slotRow(1, 1, 9), duration_secs: 60 },
+      { ...slotRow(2, 2, 10, GONE), duration_secs: 500 },
+    ];
+    const out = expandPlaylist(slots, [entryRow(3, 3, 5, false)], members, { orgReady: true });
+    expect(expansionSeconds(out)).toBe(360);
+  });
+
+  it("is null while an album entry is not loaded", () => {
+    const out = expandPlaylist([], [entryRow(3, 3, 5, false)], groupMembers([]), { orgReady: false });
+    expect(expansionSeconds(out)).toBeNull();
   });
 });

@@ -13,7 +13,7 @@ import { useMembership, useOrgReady } from "../organize/store";
 import { usePlaylist, usePlaylistAlbumEntries, usePlaylistTracks } from "./store";
 
 // -- Utils Imports --
-import { expandPlaylist, groupMembers } from "../../components/playlists/playlistExpand";
+import { expandPlaylist, expansionSeconds, groupMembers } from "../../components/playlists/playlistExpand";
 
 // -- Type Imports --
 import type { PlaylistEntry, PlaylistExpansion } from "../../components/playlists/playlistExpand";
@@ -42,6 +42,11 @@ export const usePlaylistEntries = (playlistId: number): PlaylistEntry[] =>
 export function usePlaylistTrackCount(playlistId: number): number {
   const expansion = usePlaylistExpansion(playlistId);
   return trackCountOf(expansion, usePlaylist(playlistId)?.track_count ?? 0);
+}
+
+/** The playlist's present length in seconds, null while an album entry is still loading. */
+export function usePlaylistSeconds(playlistId: number): number | null {
+  return expansionSeconds(usePlaylistExpansion(playlistId));
 }
 
 /** The derived count when the expansion is ready, else the count the playlists load reported. */

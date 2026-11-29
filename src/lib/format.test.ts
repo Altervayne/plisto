@@ -2,12 +2,15 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
+import { createT } from "../i18n";
 import {
   dayKey,
   formatClockTime,
   formatDateTime,
   formatRelativeTime,
   formatShortDate,
+  formatTotalLength,
+  presentSeconds,
   relativeAge,
   sameCalendarDay,
 } from "./format";
@@ -116,5 +119,51 @@ describe("formatDateTime", () => {
 
   it("follows the locale for the month", () => {
     expect(formatDateTime(at, "fr")).toBe("19 nov. 2026, 11:05");
+  });
+});
+
+describe("formatTotalLength", () => {
+  const en = createT("en");
+  const fr = createT("fr");
+
+  it("reads under an hour as minutes", () => {
+    expect(formatTotalLength(0, en)).toBe("0 min");
+    expect(formatTotalLength(41 * 60, en)).toBe("41 min");
+  });
+
+  it("rounds seconds to the nearest minute", () => {
+    expect(formatTotalLength(59, en)).toBe("1 min");
+    expect(formatTotalLength(29, en)).toBe("0 min");
+    expect(formatTotalLength(59 * 60 + 40, en)).toBe("1 h");
+  });
+
+  it("reads an hour or more with hours first", () => {
+    expect(formatTotalLength(61 * 60, en)).toBe("1 h 1 min");
+    expect(formatTotalLength(7 * 3600 + 41 * 60, en)).toBe("7 h 41 min");
+  });
+
+  it("drops the minutes on exact hours", () => {
+    expect(formatTotalLength(2 * 3600, en)).toBe("2 h");
+  });
+
+  it("keeps counting hours on very long lists", () => {
+    expect(formatTotalLength(1234 * 3600 + 5 * 60, en)).toBe("1,234 h 5 min");
+  });
+
+  it("reads the same form in French", () => {
+    expect(formatTotalLength(7 * 3600 + 41 * 60, fr)).toBe("7 h 41 min");
+    expect(formatTotalLength(2 * 3600, fr)).toBe("2 h");
+    expect(formatTotalLength(41 * 60, fr)).toBe("41 min");
+  });
+});
+
+describe("presentSeconds", () => {
+  it("sums present tracks and skips gone ones and unreadable lengths", () => {
+    const rows = [
+      { duration_secs: 100, missing_at: null },
+      { duration_secs: 200, missing_at: 1700000000 },
+      { duration_secs: null, missing_at: null },
+    ];
+    expect(presentSeconds(rows)).toBe(100);
   });
 });

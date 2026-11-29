@@ -22,8 +22,11 @@ import {
   useRenamePlaylist,
   useSetPlaylistDescription,
 } from "../../state/playlists/store";
-import { usePlaylistTrackCount } from "../../state/playlists/expansion";
+import { usePlaylistSeconds, usePlaylistTrackCount } from "../../state/playlists/expansion";
 import { usePlayerEnabled } from "../../state/player/store";
+
+// -- Utils Imports --
+import { formatTotalLength } from "../../lib/format";
 
 // -- Type Imports --
 import type { PlaylistRow } from "../../types";
@@ -39,7 +42,7 @@ import styles from "./PlaylistHeader.module.css";
  * description and meta line on the right - laid wide like the album folder header. The name commits a
  * rename and the description its blurb, a null on either clearing it back to the default. The meta line
  * leads with Play, the view's one solid-accent action, then the track count (albums included, with a
- * quiet tail naming how many albums), export, and delete.
+ * quiet tail naming how many albums, then the present length), export, and delete.
  */
 export function PlaylistHeader({
   playlist,
@@ -52,6 +55,7 @@ export function PlaylistHeader({
   const setDescription = useSetPlaylistDescription();
   const playback = usePlayPlaylist(playlist.id);
   const trackCount = usePlaylistTrackCount(playlist.id);
+  const seconds = usePlaylistSeconds(playlist.id);
   const albumCount = usePlaylistAlbumEntries(playlist.id).length;
   const playerEnabled = usePlayerEnabled();
   const t = useT();
@@ -91,6 +95,7 @@ export function PlaylistHeader({
                 {t((d) => d.playlists.albumsTail, { n: albumCount })}
               </span>
             ) : null}
+            {seconds != null && seconds > 0 ? ` \u00b7 ${formatTotalLength(seconds, t)}` : null}
           </span>
           <QuietButton onClick={() => setExporting(true)}>
             <Share size={15} strokeWidth={1.8} aria-hidden="true" />

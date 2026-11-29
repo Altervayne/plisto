@@ -8,6 +8,7 @@
 
 // -- Utils Imports --
 import { discOf } from "../albums/albumLayout";
+import { presentSeconds } from "../../lib/format";
 
 // -- Type Imports --
 import type {
@@ -119,4 +120,14 @@ export function expandPlaylist(
 
   if (!ready) return { entries, ids: [], blocks: [], count: null, ready };
   return { entries, ids, blocks, count, ready };
+}
+
+/** The playing length of an expansion in seconds: present tracks only, null while it is not ready. */
+export function expansionSeconds(expansion: PlaylistExpansion): number | null {
+  if (!expansion.ready) return null;
+  return expansion.entries.reduce(
+    (sum, entry) =>
+      sum + presentSeconds(entry.kind === "track" ? [entry.slot] : entry.members),
+    0,
+  );
 }
