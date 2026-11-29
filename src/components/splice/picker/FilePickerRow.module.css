@@ -1,0 +1,109 @@
+/* A picker row, on the Lyrics list row's shape: a fixed height so a scrolled list never clips a cover. */
+.row {
+  flex: none;
+  height: 46px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--veil);
+}
+
+/* The row the keys target: ringed inside its own box, so a list edge never cuts the ring. */
+.hot {
+  background: var(--accent-weak);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.dim {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.dim:hover {
+  background: transparent;
+}
+
+.cover {
+  --cover-radius: 6px;
+  --cover-shadow: none;
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+
+.text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.titleLine {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 580;
+  color: var(--ink);
+}
+
+/* Gone, in the warn tone the other track lists use; Open now, in the accent. */
+.tag {
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--warn-text);
+}
+
+.now {
+  color: var(--accent-text);
+}
+
+.meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.warn {
+  color: var(--warn-text);
+}
+
+.trail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.format {
+  padding: 1px 6px;
+  border-radius: var(--pill);
+  background: var(--veil);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}

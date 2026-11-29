@@ -1,0 +1,25 @@
+/* The idle stage: one centered column, the title over its line, then the picker. */
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 520px;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 660;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.line {
+  margin: 0;
+  max-width: 420px;
+  font-size: 13px;
+  color: var(--ink-3);
+}

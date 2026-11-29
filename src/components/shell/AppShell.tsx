@@ -28,6 +28,7 @@ import { LyricsWorkspace } from "../lyrics/LyricsWorkspace";
 import { SettingsView } from "../settings/SettingsView";
 import { SpliceWorkbench } from "../splice/SpliceWorkbench";
 import { EditorSwitchHost } from "../splice/EditorSwitchHost";
+import { EditorIdle } from "../splice/EditorIdle";
 import { StaffSpinner } from "../scan/StaffSpinner";
 import { EmptyState } from "../common/EmptyState";
 import { QuietButton } from "../common/QuietButton";
@@ -336,14 +337,8 @@ export function AppShell({
         ) : pluginId != null ? (
           pluginLive ? <PluginPage id={pluginId} /> : null
         ) : mode === "editor" ? (
-          // The workbench layer covers this while a session holds; the prompt shows only when idle.
-          openTool ? null : (
-            <EmptyState
-              tone="idle"
-              title={t((d) => d.splice.editorTitle)}
-              line={t((d) => d.splice.editorHint)}
-            />
-          )
+          // The workbench layer covers this while a session holds; the picker shows only when idle.
+          openTool ? null : <EditorIdle />
         ) : mode === "lyrics" ? (
           <LyricsWorkspace key={restoreGeneration} />
         ) : mode === "covers" ? (

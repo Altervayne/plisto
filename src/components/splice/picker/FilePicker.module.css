@@ -1,0 +1,225 @@
+/* The popover frame: a raised surface under Change file, over the editor body. */
+.popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 470px;
+  max-width: calc(100vw - 80px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-pop);
+  text-align: left;
+}
+
+/* The same picker set on the idle stage: no frame, on the ground. */
+.inline {
+  width: 520px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  text-align: left;
+}
+
+/* -- Search field: the app's search recess, ringed in the accent while typed into -- */
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 2px;
+  padding: 8px 12px;
+  border-radius: var(--pill);
+  background: var(--veil);
+  color: var(--ink-3);
+  transition: background var(--dur-fast) ease;
+}
+
+.field:focus-within {
+  background: var(--veil-2);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.glyph {
+  flex-shrink: 0;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.input:focus {
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--ink-3);
+}
+
+.clear {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.clear:hover {
+  background: var(--veil-2);
+  color: var(--ink);
+}
+
+/* -- Label bar: what the list shows, the long-file chip, the count -- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  min-height: 26px;
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--veil);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--veil-2);
+}
+
+.chipOn,
+.chipOn:hover {
+  background: var(--accent-weak);
+  color: var(--accent-text);
+}
+
+.count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* -- Notice: a write running, or a browsed file that cannot be cut -- */
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 4px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--veil);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.notice svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.warn {
+  color: var(--warn-text);
+}
+
+/* -- The list: seven rows tall before it scrolls -- */
+
+.list :global(.hide-native-scrollbar) {
+  max-height: 334px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.off {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 22px 12px 14px;
+  text-align: center;
+}
+
+.empty b {
+  font-size: 13.5px;
+  font-weight: 620;
+  color: var(--ink);
+}
+
+.empty span {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+/* -- Key legend and footer -- */
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 0 4px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 2px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.openAs {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-3);
+}

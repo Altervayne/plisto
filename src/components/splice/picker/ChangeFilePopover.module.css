@@ -1,0 +1,50 @@
+/* Anchors the popover under the button, at the header row's trailing edge. */
+.root {
+  position: relative;
+}
+
+/* A quiet pill: the veil recess, deeper on hover and while its popover is open. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--veil);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.button:hover,
+.button[aria-expanded="true"] {
+  background: var(--veil-2);
+  color: var(--ink);
+}
+
+/* Disabled in look only, so hover and focus still show the tooltip that says why. */
+.button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.button[aria-disabled="true"]:hover {
+  background: var(--veil);
+  color: var(--ink-2);
+}
+
+/* The shortcut hint, as the search pill prints Ctrl+K. */
+.cap {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--ink-3);
+}

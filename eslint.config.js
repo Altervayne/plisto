@@ -59,6 +59,8 @@ export default tseslint.config(
       "src/components/rating/**/*.{ts,tsx}",
       "src/lib/ratings/**/*.ts",
       "src/components/organize/**/*.{ts,tsx}",
+      "src/components/splice/picker/**/*.{ts,tsx}",
+      "src/state/trackEditor/**/*.ts",
     ],
     rules: {
       "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],

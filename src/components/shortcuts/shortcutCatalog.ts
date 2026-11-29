@@ -95,6 +95,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     rows: [
       { label: (d) => d.shortcuts.findAnything, combo: COMBOS.finder },
       { label: (d) => d.shortcuts.searchView, combo: COMBOS.find },
+      { label: (d) => d.shortcuts.openFile, combo: COMBOS.openFile },
       { label: (d) => d.shortcuts.editFoundLyrics, combo: COMBOS.editFoundLyrics },
       { label: (d) => d.shortcuts.goBack, combo: COMBOS.back },
       { label: (d) => d.shortcuts.showShortcuts, combo: COMBOS.shortcuts },

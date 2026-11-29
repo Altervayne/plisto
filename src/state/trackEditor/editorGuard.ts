@@ -14,6 +14,7 @@ import type { StoreApi } from "zustand/vanilla";
 // -- State Imports --
 import { appLibraryHold } from "../player/appLibraryHold";
 import { applyOpenTool } from "../shell/store";
+import { rememberOpen } from "./recentsPref";
 
 // -- Type Imports --
 import type { EditorSource, ToolSession } from "../shell/store";
@@ -56,10 +57,14 @@ export interface GuardState {
   blocked: SwitchBlocked | null;
 }
 
-/** What the guard reads and drives: the library write in flight, and the shell's session. */
+/**
+ * What the guard reads and drives: the library write in flight, and the shell's session. `opened` hears
+ * each applied open, never the live session kept.
+ */
 export interface GuardPort {
   busy: () => boolean;
   apply: (session: ToolSession | null) => void;
+  opened?: (session: ToolSession) => void;
 }
 
 export interface EditorGuard {
@@ -107,6 +112,7 @@ export function createEditorGuard(port: GuardPort): EditorGuard {
         : null;
     store.setState({ session, edit: null, running: null, failed: false, pending: null, blocked: null });
     port.apply(session);
+    if (session) port.opened?.(session);
   };
 
   // Refuses `request` while a write runs. True when it did.
@@ -173,6 +179,7 @@ export function createEditorGuard(port: GuardPort): EditorGuard {
 export const editorGuard = createEditorGuard({
   busy: () => appLibraryHold.busy(),
   apply: (session) => applyOpenTool(session),
+  opened: rememberOpen,
 });
 
 export const { openInEditor, closeEditor } = editorGuard;

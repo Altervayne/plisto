@@ -56,6 +56,25 @@ export async function pickCueFile(): Promise<string | null> {
   }
 }
 
+/**
+ * Opens the file picker on audio files, with an all-files filter beside it, resolving with the chosen path
+ * or null. `names` are the two filters' localized labels.
+ */
+export async function pickAudioFile(names: { audio: string; all: string }): Promise<string | null> {
+  try {
+    const selected = await open({
+      multiple: false,
+      filters: [
+        { name: names.audio, extensions: ["wav", "flac", "mp3", "m4a", "m4b", "opus"] },
+        { name: names.all, extensions: ["*"] },
+      ],
+    });
+    return typeof selected === "string" ? selected : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Opens the save-file picker for a cover image, seeded with `defaultName`, resolving path or null. */
 export async function pickCoverSavePath(defaultName: string): Promise<string | null> {
   try {

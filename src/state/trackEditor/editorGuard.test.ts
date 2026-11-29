@@ -9,6 +9,7 @@ import type { ToolSession } from "../shell/store";
 
 vi.mock("../player/appLibraryHold", () => ({ appLibraryHold: { busy: () => false } }));
 vi.mock("../shell/store", () => ({ applyOpenTool: () => {} }));
+vi.mock("./recentsPref", () => ({ rememberOpen: () => {} }));
 
 const A = { kind: "track", trackId: 1 } as const;
 const B = { kind: "track", trackId: 2 } as const;
@@ -176,5 +177,18 @@ describe("editor guard", () => {
     seen.push(seq());
     expect(seen).toEqual([...seen].sort((a, b) => a - b));
     expect(new Set(seen).size).toBe(seen.length);
+  });
+
+  it("reports each applied open, never a close or the live session kept", () => {
+    const opened: ToolSession[] = [];
+    const guard = createEditorGuard({ busy: () => false, apply: () => {}, opened: (s) => opened.push(s) });
+    guard.openInEditor("split", A);
+    guard.openInEditor("split", A, { focusLane: true });
+    guard.openInEditor("trim", B);
+    guard.closeEditor();
+    expect(opened.map((s) => [s.verb, s.source])).toEqual([
+      ["split", A],
+      ["trim", B],
+    ]);
   });
 });

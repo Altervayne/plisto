@@ -12,6 +12,7 @@ import { TrimBody } from "./TrimBody";
 import { OpenErrorStage } from "./OpenErrorStage";
 import { useEditorSource } from "./useEditorSource";
 import { useOpenFailure } from "./useOpenFailure";
+import { ChangeFilePopover } from "./picker/ChangeFilePopover";
 
 // -- State Imports --
 import { useAppStore } from "../../state/store";
@@ -19,6 +20,7 @@ import { appLibraryHold as libraryHold } from "../../state/player/appLibraryHold
 import { showFileWriteBusy } from "../../state/fileWrites/store";
 import { closeEditor, editorGuard } from "../../state/trackEditor/editorGuard";
 import { askPicker } from "../../state/trackEditor/pickerAsk";
+import { rememberFileLength } from "../../state/trackEditor/recentsPref";
 
 // -- IPC Imports --
 import { createAnalyzeChannel, getTracksByIds, spliceAnalyze } from "../../lib/ipc";
@@ -148,6 +150,7 @@ export function SpliceWorkbench({ session, active }: { session: ToolSession; act
         const fresh = row ? { sizeBytes: row.size_bytes, mtime: row.mtime } : null;
         const now = useAppStore.getState().tracks.find((r) => r.id === trackId);
         setAnalysis(result);
+        if (outsidePath != null) rememberFileLength(outsidePath, result.duration_secs);
         setExpect(fresh);
         setLagging(fresh && now && analysisStale(fresh, now) ? { sizeBytes: now.size_bytes, mtime: now.mtime } : null);
         setRereadFailed(false);
@@ -204,7 +207,14 @@ export function SpliceWorkbench({ session, active }: { session: ToolSession; act
 
   const failure = useOpenFailure(file, phase === "open-error");
   const header = (
-    <WorkbenchHeader verb={verb} filename={file.filename} ext={file.ext} outside={outside} onBack={closeEditor} />
+    <WorkbenchHeader
+      verb={verb}
+      filename={file.filename}
+      ext={file.ext}
+      outside={outside}
+      trailing={<ChangeFilePopover session={session} />}
+      onBack={closeEditor}
+    />
   );
 
   if (phase === "opening") {
