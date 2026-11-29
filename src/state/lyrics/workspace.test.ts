@@ -42,28 +42,34 @@ describe("arriving", () => {
   it("lands a door's track with the search and chip cleared", () => {
     state().setQuery("orchard");
     state().toggleFilter("none");
-    state().arrive({ trackId: 12, seq: 1 });
+    state().arrive({ trackId: 12, filter: null, seq: 1 });
     expect(state()).toMatchObject({ query: "", filter: null, selectedId: 12, heldId: null, landSeq: 1 });
   });
 
+  it("lands a chip-only door on its chip with no track picked", () => {
+    state().setQuery("orchard");
+    state().arrive({ trackId: null, filter: "none", seq: 1 });
+    expect(state()).toMatchObject({ query: "", filter: "none", selectedId: null, landSeq: 1 });
+  });
+
   it("lands a repeated door request for the same track again", () => {
-    state().arrive({ trackId: 12, seq: 1 });
+    state().arrive({ trackId: 12, filter: null, seq: 1 });
     state().select(30);
-    state().arrive({ trackId: 12, seq: 2 });
+    state().arrive({ trackId: 12, filter: null, seq: 2 });
     expect(state().selectedId).toBe(12);
     expect(state().landSeq).toBe(2);
   });
 
   it("applying the same request twice keeps the selection", () => {
-    state().arrive({ trackId: 12, seq: 1 });
-    state().arrive({ trackId: 12, seq: 1 });
+    state().arrive({ trackId: 12, filter: null, seq: 1 });
+    state().arrive({ trackId: 12, filter: null, seq: 1 });
     expect(state()).toMatchObject({ selectedId: 12, landSeq: 1 });
   });
 
   it("starts empty after a reset, and the same request does not land again", () => {
-    state().arrive({ trackId: 12, seq: 1 });
+    state().arrive({ trackId: 12, filter: null, seq: 1 });
     state().reset();
-    state().arrive({ trackId: 12, seq: 1 });
+    state().arrive({ trackId: 12, filter: null, seq: 1 });
     expect(state()).toMatchObject({ selectedId: null, query: "", filter: null, landSeq: 0 });
   });
 });

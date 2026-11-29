@@ -12,6 +12,7 @@ import { LyricsEmpty } from "../player/lyrics/LyricsEmpty";
 import { TrackDetail } from "../tracks/TrackDetail";
 import { useFinderActions } from "../finder/useFinderActions";
 import { lyricsTarget, openLyrics } from "../../state/shell/store";
+import { useLyricsWorkspace } from "../../state/lyrics/workspace";
 import { en } from "../../i18n/en";
 
 // -- Type Imports --
@@ -58,7 +59,7 @@ function press(label: string): void {
 function landed(): number {
   const target = lyricsTarget();
   expect(target).not.toBeNull();
-  return target!.trackId;
+  return target!.trackId as number;
 }
 
 beforeEach(() => {
@@ -72,6 +73,12 @@ describe("the doors to the Lyrics workspace", () => {
     const first = lyricsTarget()!.seq;
     openLyrics(4);
     expect(lyricsTarget()!.seq).toBe(first + 1);
+  });
+
+  it("a chip door lands on the chip with no track", () => {
+    openLyrics(null, "none");
+    expect(lyricsTarget()).toMatchObject({ trackId: null, filter: "none" });
+    expect(useLyricsWorkspace.getState()).toMatchObject({ filter: "none", selectedId: null });
   });
 
   it("the track and album row menus carry Edit lyrics, landing on their track", () => {

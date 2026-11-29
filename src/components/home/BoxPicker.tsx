@@ -28,6 +28,7 @@ export const BOX_LABEL: Record<BoxType, (d: Dict) => string> = {
   recentlyPlayed: (d) => d.home.recentlyPlayedLabel,
   mostPlayed: (d) => d.home.mostPlayedLabel,
   missingMetadata: (d) => d.home.missingMetaLabel,
+  lyricsMissing: (d) => d.home.lyricsMissingLabel,
   playNext: (d) => d.home.playNextLabel,
   moreFromArtist: (d) => d.home.moreFromArtistLabel,
   favourites: (d) => d.home.favouritesLabel,
@@ -41,6 +42,7 @@ const DESC: Record<BoxType, (d: Dict) => string> = {
   recentlyPlayed: (d) => d.home.boxDesc.recentlyPlayed,
   mostPlayed: (d) => d.home.boxDesc.mostPlayed,
   missingMetadata: (d) => d.home.boxDesc.missingMetadata,
+  lyricsMissing: (d) => d.home.boxDesc.lyricsMissing,
   playNext: (d) => d.home.boxDesc.playNext,
   moreFromArtist: (d) => d.home.boxDesc.moreFromArtist,
   favourites: (d) => d.home.boxDesc.favourites,
@@ -85,7 +87,10 @@ export function BoxPicker({
   const present = new Set(layout.map((box) => box.type));
   // Only the current mode's boxes, so the picker never offers one that routes to a hidden destination.
   const inMode = (type: BoxType) => boxInMode(type, appMode);
-  const stats = BOX_ORDER.filter((type) => boxShape(type) === "stat" && inMode(type));
+  // Lyrics missing leads the stats: it is the newest backlog and the one Organizer mode opens on.
+  const stats = BOX_ORDER.filter((type) => boxShape(type) === "stat" && inMode(type)).sort(
+    (a, b) => Number(b === "lyricsMissing") - Number(a === "lyricsMissing"),
+  );
   const lists = BOX_ORDER.filter((type) => boxShape(type) === "list" && inMode(type));
   const suggestions = BOX_ORDER.filter((type) => boxShape(type) === "suggestion" && inMode(type));
 

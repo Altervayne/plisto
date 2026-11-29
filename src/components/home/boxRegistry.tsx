@@ -24,6 +24,7 @@ import {
   tracksByArtist,
 } from "./homeSuggestions";
 import { resolveFacet } from "../tracks/trackFacets";
+import { noLyricsCount } from "../../state/lyrics/listModel";
 
 // -- Hook Imports --
 import { useDelayedFlag } from "../../hooks/useDelayedFlag";
@@ -35,7 +36,7 @@ import { useTagEntry } from "../../state/organize/tagProposals";
 import { useMostPlayed, useRecentlyPlayed } from "../../state/player/playHistory";
 import { useOrgStatus } from "../../state/projectionStatus";
 import { usePlayerActions, usePlayerEnabled } from "../../state/player/store";
-import { useSetFavouritesOpen, useSetHistoryLens } from "../../state/shell/store";
+import { openLyrics, useSetFavouritesOpen, useSetHistoryLens } from "../../state/shell/store";
 import { useFavourites } from "../../state/ratings/favourites";
 import { useSetLibraryFacets, useSetLibraryMissingMetadata, useTracks } from "../../state/store";
 
@@ -201,6 +202,24 @@ function MissingMetadataBox({ onNavigate }: HomeBoxProps) {
   );
 }
 
+function LyricsMissingBox(_: HomeBoxProps) {
+  const t = useT();
+  const tracks = useTracks();
+  // The same count the workspace's No lyrics chip shows; null until the index has read every track.
+  const count = useMemo(() => noLyricsCount(tracks.map((row) => row.lyrics ?? null)), [tracks]);
+  return (
+    <StatBox
+      label={t((d) => d.home.lyricsMissingLabel)}
+      count={count}
+      verb={t((d) => d.home.lyricsMissingVerb)}
+      settled={t((d) => d.home.lyricsMissingSettled)}
+      calm
+      // The door lands on Lyrics with the chip on, and asks first when a draft holds unsaved edits.
+      onClick={() => openLyrics(null, "none")}
+    />
+  );
+}
+
 function PlayNextBox(_: HomeBoxProps) {
   const t = useT();
   const tracks = useTracks();
@@ -302,6 +321,7 @@ export const BOX_COMPONENTS: Record<BoxType, (props: HomeBoxProps) => ReactNode>
   recentlyPlayed: RecentlyPlayedBox,
   mostPlayed: MostPlayedBox,
   missingMetadata: MissingMetadataBox,
+  lyricsMissing: LyricsMissingBox,
   playNext: PlayNextBox,
   moreFromArtist: MoreFromArtistBox,
   favourites: FavouritesBox,

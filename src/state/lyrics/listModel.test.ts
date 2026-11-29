@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { chipCounts, isPreIndex, searchEntries, stepId, visibleEntries } from "./listModel";
+import { chipCounts, isPreIndex, noLyricsCount, searchEntries, stepId, visibleEntries } from "./listModel";
 import { searchTokens } from "../../lib/tokenMatch";
 import { searchFold } from "../../lib/fold";
 
@@ -96,5 +96,20 @@ describe("stepId", () => {
 
   it("has no step in an empty list", () => {
     expect(stepId([], 1, 1)).toBeNull();
+  });
+});
+
+describe("noLyricsCount", () => {
+  it("equals the No lyrics chip over the whole library", () => {
+    expect(noLyricsCount(LIBRARY.map((e) => e.kind))).toBe(chipCounts(LIBRARY).none);
+  });
+
+  it("is null before the index has read every track, and for an empty library", () => {
+    expect(noLyricsCount([...LIBRARY.map((e) => e.kind), null])).toBeNull();
+    expect(noLyricsCount([])).toBeNull();
+  });
+
+  it("is a true zero when every track has lyrics", () => {
+    expect(noLyricsCount(["plain", "synced"])).toBe(0);
   });
 });

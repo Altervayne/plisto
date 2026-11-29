@@ -8,12 +8,13 @@ import { BOX_CATALOG, BOX_ORDER, SIZE_SPAN, boxInMode, seedLayout } from "./boxC
 import type { BoxSize, BoxType } from "./boxCatalog";
 
 describe("seedLayout", () => {
-  it("seeds the organizer landing with the covers, unsorted, and missing-metadata boxes", () => {
+  it("seeds the organizer landing with the covers, unsorted, missing-metadata, and lyrics-missing boxes", () => {
     expect(seedLayout("organizer")).toEqual([
       { type: "missingCovers", size: "1x1" },
       { type: "unsortedStat", size: "1x1" },
       { type: "unsortedPreview", size: "2x1" },
       { type: "missingMetadata", size: "1x1" },
+      { type: "lyricsMissing", size: "1x1" },
     ]);
   });
 
@@ -35,6 +36,7 @@ describe("seedLayout", () => {
       { type: "recentlyPlayed", size: "2x1" },
       { type: "mostPlayed", size: "2x1" },
       { type: "missingMetadata", size: "1x1" },
+      { type: "lyricsMissing", size: "1x1" },
       { type: "playNext", size: "2x1" },
       { type: "moreFromArtist", size: "2x1" },
       { type: "favourites", size: "2x1" },
@@ -102,8 +104,17 @@ describe("BOX_CATALOG", () => {
     expect(BOX_CATALOG.favourites.allowedSizes).toEqual(BOX_CATALOG.mostPlayed.allowedSizes);
   });
 
+  it("seeds lyrics missing in the organizer and both landings only, as one stat cell", () => {
+    expect(boxInMode("lyricsMissing", "organizer")).toBe(true);
+    expect(boxInMode("lyricsMissing", "both")).toBe(true);
+    expect(boxInMode("lyricsMissing", "player")).toBe(false);
+    expect(BOX_CATALOG.lyricsMissing.shape).toBe("stat");
+    expect(BOX_CATALOG.lyricsMissing.size).toBe("1x1");
+    expect(seedLayout("player").map((seed) => seed.type)).not.toContain("lyricsMissing");
+  });
+
   it("pins each stat box to the single cell", () => {
-    const stats: BoxType[] = ["missingCovers", "unsortedStat", "missingMetadata"];
+    const stats: BoxType[] = ["missingCovers", "unsortedStat", "missingMetadata", "lyricsMissing"];
     for (const type of stats) {
       expect(BOX_CATALOG[type].allowedSizes).toEqual<BoxSize[]>(["1x1"]);
     }

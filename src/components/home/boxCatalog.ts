@@ -16,6 +16,7 @@ export type BoxType =
   | "recentlyPlayed"
   | "mostPlayed"
   | "missingMetadata"
+  | "lyricsMissing"
   | "playNext"
   | "moreFromArtist"
   | "favourites";
@@ -53,6 +54,7 @@ export const BOX_ORDER: readonly BoxType[] = [
   "recentlyPlayed",
   "mostPlayed",
   "missingMetadata",
+  "lyricsMissing",
   "playNext",
   "moreFromArtist",
   "favourites",
@@ -68,6 +70,7 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
   recentlyPlayed: { size: "2x1", allowedSizes: LIST_SIZES, shape: "list", modes: ["player"] },
   mostPlayed: { size: "2x1", allowedSizes: LIST_SIZES, shape: "list", modes: ["player"] },
   missingMetadata: { size: "1x1", allowedSizes: ["1x1"], shape: "stat", modes: ["organizer"] },
+  lyricsMissing: { size: "1x1", allowedSizes: ["1x1"], shape: "stat", modes: ["organizer"] },
   playNext: { size: "2x1", allowedSizes: ["2x1"], shape: "suggestion", modes: ["player"] },
   moreFromArtist: { size: "2x1", allowedSizes: LIST_SIZES, shape: "list", modes: ["player"] },
   favourites: { size: "2x1", allowedSizes: LIST_SIZES, shape: "list", modes: ["player"] },

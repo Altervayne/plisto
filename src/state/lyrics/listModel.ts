@@ -46,6 +46,16 @@ export function chipCounts(searched: readonly LyricsEntry[]): Record<LyricsFilte
 }
 
 /**
+ * How many tracks the No lyrics chip would show over the whole library, or null when the count cannot be
+ * known yet: no tracks loaded, or the index has not examined every one. Takes each track's kind so Home
+ * counts without building the workspace rows.
+ */
+export function noLyricsCount(kinds: readonly (LyricsFilter | null)[]): number | null {
+  if (kinds.length === 0 || kinds.some((k) => k == null)) return null;
+  return kinds.reduce<number>((n, k) => (k === "none" ? n + 1 : n), 0);
+}
+
+/**
  * The rows on show: the searched entries narrowed by the active chip. The held row, a track saved out of
  * the chip's kind, stays in its place until the selection moves. Before the index the chip has no effect.
  */

@@ -1,7 +1,7 @@
 /*
  * The Lyrics workspace's own state: the search, the chip, the selected track and the saved row held in
- * place. It lives for one visit: a door lands with the track selected and the search and chip cleared so
- * the track is in the list, and leaving the destination resets it, so a visit with no door starts empty.
+ * place. It lives for one visit: a door lands with its track selected, its chip set (else off) and the search
+ * cleared so the track is in the list, and leaving the destination resets it, so a visit with no door starts empty.
  * Nothing here is persisted.
  */
 
@@ -25,7 +25,7 @@ interface WorkspaceStore {
   toggleFilter: (filter: LyricsFilter) => void;
   select: (id: number | null) => void;
   holdSaved: (id: number) => void;
-  arrive: (target: { trackId: number; seq: number }) => void;
+  arrive: (target: { trackId: number | null; filter: LyricsFilter | null; seq: number }) => void;
   reset: () => void;
 }
 
@@ -39,11 +39,11 @@ export const useLyricsWorkspace = create<WorkspaceStore>((set, get) => ({
   // Moving to another track lets go of the held row; reselecting the held one keeps it.
   select: (id) => set((s) => ({ selectedId: id, heldId: id === s.heldId ? s.heldId : null })),
   holdSaved: (id) => set({ heldId: id }),
-  // A door request lands on its track with the search and chip cleared. A seq already applied does nothing,
+  // A door request lands on its track and chip with the search cleared, the chip off unless the door sets one. A seq already applied does nothing,
   // so applying twice is the same as once.
   arrive: (target) => {
     if (target.seq === get().appliedSeq) return;
-    set({ ...FRESH, selectedId: target.trackId, appliedSeq: target.seq, landSeq: target.seq });
+    set({ ...FRESH, filter: target.filter, selectedId: target.trackId, appliedSeq: target.seq, landSeq: target.seq });
   },
   reset: () => set({ ...FRESH }),
 }));

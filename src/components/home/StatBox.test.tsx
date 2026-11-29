@@ -23,4 +23,13 @@ describe("StatBox", () => {
     expect(render(0)).toContain("All sorted");
     expect(render(4)).toContain("to sort");
   });
+
+  it("wears the pip on a backlog unless the box is calm", () => {
+    const html = (calm: boolean) =>
+      renderToStaticMarkup(
+        <StatBox label="Lyrics" count={5} verb="to write" settled="Done" calm={calm} onClick={() => {}} />,
+      );
+    expect(html(false)).toContain("pip");
+    expect(html(true)).not.toContain("pip");
+  });
 });

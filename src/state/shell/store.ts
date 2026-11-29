@@ -20,13 +20,18 @@ import { hubSettingId } from "../../components/settings/settingsRegistry";
 import { familySettingId, sectionForTarget } from "../../components/settings/settingsTarget";
 
 // -- Type Imports --
+import type { LyricsFilter } from "../lyrics/listModel";
 import type { GoneScope } from "../gone/goneGroups";
 import type { SettingsSectionId } from "../../components/settings/settingsSections";
 import type { SettingsTarget } from "../../components/settings/settingsTarget";
 
-/** A request to land on the Lyrics workspace with a track selected; `seq` grows with every request. */
+/**
+ * A request to land on the Lyrics workspace, with a track selected, a chip on, or both; `seq` grows with
+ * every request.
+ */
 export interface LyricsTarget {
-  trackId: number;
+  trackId: number | null;
+  filter: LyricsFilter | null;
   seq: number;
 }
 
@@ -68,7 +73,7 @@ interface ShellStore {
   // The track a door asked the Lyrics workspace to open on. `seq` is a counter like `settingsRequest`, so
   // asking for the same track twice still lands twice; the shell takes the request to the destination.
   lyricsTarget: LyricsTarget | null;
-  openLyrics: (trackId: number) => void;
+  openLyrics: (trackId: number | null, filter?: LyricsFilter) => void;
   // The possible-duplicates sheet, mounted once in the shell and opened from any entry point.
   duplicatesOpen: boolean;
   openDuplicates: () => void;
@@ -141,9 +146,9 @@ const useShellStore = create<ShellStore>((set, get) => ({
   lyricsTarget: null,
   // The workspace takes the request here, when it is made, so landing never depends on how often the
   // destination mounts. A door asks first when the lyrics on show have unsaved edits.
-  openLyrics: (trackId) =>
+  openLyrics: (trackId, filter) =>
     useLyricsDraft.getState().requestExit(() => {
-      const target = { trackId, seq: (get().lyricsTarget?.seq ?? 0) + 1 };
+      const target = { trackId, filter: filter ?? null, seq: (get().lyricsTarget?.seq ?? 0) + 1 };
       set({ lyricsTarget: target });
       useLyricsWorkspace.getState().arrive(target);
     }),
@@ -221,9 +226,9 @@ export function takeSettingsTarget(): SettingsTarget | null {
   return useShellStore.getState().takeSettingsTarget();
 }
 
-/** Lands on the Lyrics workspace with the track selected, from outside React. */
-export function openLyrics(trackId: number): void {
-  useShellStore.getState().openLyrics(trackId);
+/** Lands on the Lyrics workspace with the track selected and/or a chip on, from outside React. */
+export function openLyrics(trackId: number | null, filter?: LyricsFilter): void {
+  useShellStore.getState().openLyrics(trackId, filter);
 }
 
 /** The door request waiting for the Lyrics workspace, from outside React. */

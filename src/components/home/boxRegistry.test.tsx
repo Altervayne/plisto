@@ -5,6 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 // -- Unit Imports --
 import { BOX_COMPONENTS } from "./boxRegistry";
+import { chipCounts } from "../../state/lyrics/listModel";
+
+// -- Type Imports --
+import type { LyricsEntry } from "../../state/lyrics/listModel";
 
 // -- Type Imports --
 import type { ProjectionState } from "../../state/projectionStatus";
@@ -14,11 +18,17 @@ const h = vi.hoisted(() => ({
   held: false,
   entry: null as null | { summary: { albumCount: number } },
   favourites: [] as unknown[],
+  tracks: [{ id: 1, raw_title: null, raw_artist: null, raw_album: null }] as unknown[],
+  opened: [] as unknown[][],
+  onClick: null as null | (() => void),
 }));
 
 vi.mock("../../hooks/useDelayedFlag", () => ({ useDelayedFlag: (on: boolean) => on && h.held }));
 vi.mock("./StatBox", () => ({
-  StatBox: ({ count }: { count: number | null }) => <i data-stat={count == null ? "none" : count} />,
+  StatBox: ({ count, calm, onClick }: { count: number | null; calm?: boolean; onClick: () => void }) => {
+    h.onClick = onClick;
+    return <i data-stat={count == null ? "none" : count} data-calm={calm ? "" : undefined} />;
+  },
 }));
 vi.mock("./PreviewBox", () => ({
   PreviewBox: ({ rows, invite, lead }: { rows: unknown[]; invite: string; lead?: never }) => (
@@ -49,6 +59,7 @@ vi.mock("../../state/player/store", () => ({
   usePlayerEnabled: () => false,
 }));
 vi.mock("../../state/shell/store", () => ({
+  openLyrics: (...args: unknown[]) => h.opened.push(args),
   useSetHistoryLens: () => () => {},
   useSetFavouritesOpen: () => () => {},
 }));
@@ -57,10 +68,10 @@ vi.mock("../covers/useTrackThumb", () => ({ useTrackThumb: () => null }));
 vi.mock("../../state/store", () => ({
   useSetLibraryFacets: () => () => {},
   useSetLibraryMissingMetadata: () => () => {},
-  useTracks: () => [{ id: 1, raw_title: null, raw_artist: null, raw_album: null }],
+  useTracks: () => h.tracks,
 }));
 
-const render = (type: "unsortedStat" | "unsortedPreview" | "missingMetadata" | "favourites") =>
+const render = (type: "unsortedStat" | "unsortedPreview" | "missingMetadata" | "favourites" | "lyricsMissing") =>
   renderToStaticMarkup(createElement(BOX_COMPONENTS[type], { onNavigate: () => {} }));
 
 describe("Home boxes while the albums have not loaded", () => {
@@ -134,5 +145,39 @@ describe("The Favourites box", () => {
     expect(html).toContain("No favourites yet");
     expect(html).toContain("Tap the heart on a track to keep it here.");
     expect(html).not.toContain("See all");
+  });
+});
+
+describe("the lyrics missing box", () => {
+  const row = (id: number, lyrics: string | null) => ({ id, lyrics });
+  const stat = () => /data-stat="([^"]+)"/.exec(render("lyricsMissing"))?.[1];
+
+  it("counts what the No lyrics chip counts", () => {
+    const rows = [row(1, "none"), row(2, "plain"), row(3, "none"), row(4, "synced")];
+    h.tracks = rows;
+    const entries = rows.map((r) => ({ id: r.id, kind: r.lyrics }) as unknown as LyricsEntry);
+    expect(stat()).toBe(String(chipCounts(entries).none));
+    expect(stat()).toBe("2");
+  });
+
+  it("never reads zero before the library or the lyrics index has loaded", () => {
+    h.tracks = [];
+    expect(stat()).toBe("none");
+    h.tracks = [row(1, "none"), row(2, null)];
+    expect(stat()).toBe("none");
+  });
+
+  it("shows a true zero once every track has lyrics, and wears no pip", () => {
+    h.tracks = [row(1, "plain"), row(2, "synced")];
+    expect(stat()).toBe("0");
+    expect(render("lyricsMissing")).toContain("data-calm");
+  });
+
+  it("opens the Lyrics workspace on the No lyrics chip", () => {
+    h.tracks = [row(1, "none")];
+    h.opened.length = 0;
+    render("lyricsMissing");
+    h.onClick?.();
+    expect(h.opened).toEqual([[null, "none"]]);
   });
 });
