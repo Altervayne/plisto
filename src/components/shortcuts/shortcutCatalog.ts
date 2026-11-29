@@ -11,7 +11,7 @@ import type { Translate } from "../../i18n";
 type NamedKey = keyof Dict["shortcuts"]["keys"];
 
 /** One key cap: a named key, or a letter or glyph printed as is. */
-export type KeyCap = NamedKey | "K" | "F" | "A" | "Z" | "Y" | "L" | "?" | "0" | "1-5";
+export type KeyCap = NamedKey | "K" | "F" | "A" | "Z" | "Y" | "L" | "O" | "?" | "0" | "1-5";
 
 /** The keys held together for one shortcut, in press order. */
 export type Combo = readonly KeyCap[];
@@ -32,6 +32,7 @@ export const COMBOS = {
   volumeDown: ["ctrl", "down"],
   finder: ["ctrl", "K"],
   find: ["ctrl", "F"],
+  openFile: ["ctrl", "O"],
   editFoundLyrics: ["ctrl", "shift", "enter"],
   back: ["esc"],
   shortcuts: ["?"],

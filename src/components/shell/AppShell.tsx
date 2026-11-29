@@ -254,6 +254,7 @@ export function AppShell({
     redo,
     onBack: paneBack,
     editorSession: mode === "editor" && openTool != null,
+    editorShowing: mode === "editor",
     viewKeysLive: !fullPaneShowing,
     playerEnabled: appMode !== "organizer",
     openShortcuts: () => setShortcutsOpen(true),

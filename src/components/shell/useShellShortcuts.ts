@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { usePlayerStore } from "../../state/player/store";
 import { resolveStream, showsPause, skipAllowed } from "../../state/player/streamView";
 import { SEEK_STEP, VOLUME_STEP, nudgeSeek, nudgeVolume } from "../../state/player/nudge";
+import { askPicker } from "../../state/trackEditor/pickerAsk";
 import { activeViewKeys } from "../../state/shell/viewKeys";
 import { rateableTracks, heartTracks, rateTracks } from "../../state/ratings/applyRating";
 import { loadedTrack } from "../../state/ratings/useTrackRating";
@@ -24,6 +25,8 @@ export interface ShellShortcuts {
   onBack: (() => void) | null;
   // The Track Editor destination is showing with a session open.
   editorSession: boolean;
+  // The Track Editor destination is showing, with or without a session.
+  editorShowing: boolean;
   // False while the current view's registration sits hidden under a full pane.
   viewKeysLive: boolean;
   playerEnabled: boolean;
@@ -56,6 +59,7 @@ export function useShellShortcuts(shell: ShellShortcuts): void {
         typing: inTextEntry(active),
         overlay: modalOpen() || menuOpen(),
         editorSession: s.editorSession,
+        editorShowing: s.editorShowing,
         lyricsTiming: inLyricsTiming(active),
         focusVisible: keyboardFocused(active),
         playback: s.playerEnabled && status.track_id != null,
@@ -80,6 +84,9 @@ export function useShellShortcuts(shell: ShellShortcuts): void {
         case "find":
           if (view?.focusSearch) view.focusSearch();
           else if (s.finderEnabled) s.openFinder();
+          break;
+        case "openFile":
+          askPicker();
           break;
         case "undo":
           s.undo();

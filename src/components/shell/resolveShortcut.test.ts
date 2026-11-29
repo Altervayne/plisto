@@ -27,6 +27,7 @@ function scope(over: Partial<ShortcutScope> = {}): ShortcutScope {
     typing: false,
     overlay: false,
     editorSession: false,
+    editorShowing: false,
     lyricsTiming: false,
     focusVisible: false,
     playback: true,
@@ -385,5 +386,36 @@ describe("resolveShortcut: the rating keys", () => {
     expect(resolveRatingKey({ key: "L", code: "KeyL", shiftKey: false })).toEqual({ kind: "heart" });
     expect(resolveRatingKey({ key: "l", code: "KeyL", shiftKey: true })).toBeNull();
     expect(resolveRatingKey({ key: "7", code: "Digit7", shiftKey: false })).toBeNull();
+  });
+});
+
+describe("resolveShortcut: Ctrl+O opens the editor's file picker", () => {
+  const showing = scope({ editorShowing: true });
+
+  it("opens with and without a session", () => {
+    expect(resolveShortcut(press("o", ctrl), showing)).toBe("openFile");
+    expect(resolveShortcut(press("O", meta), showing)).toBe("openFile");
+    expect(resolveShortcut(press("o", ctrl), scope({ editorShowing: true, editorSession: true }))).toBe("openFile");
+    expect(resolveShortcut(press("o", ctrl), scope({ editorShowing: true, editorSession: false }))).toBe("openFile");
+  });
+
+  it("reaches through a text field", () => {
+    expect(resolveShortcut(press("o", ctrl), scope({ editorShowing: true, typing: true }))).toBe("openFile");
+  });
+
+  it("is swallowed under an overlay", () => {
+    expect(resolveShortcut(press("o", ctrl), scope({ editorShowing: true, overlay: true }))).toBe("swallow");
+  });
+
+  it("is left alone off the Editor destination", () => {
+    expect(resolveShortcut(press("o", ctrl), scope())).toBeNull();
+    expect(resolveShortcut(press("o", ctrl), scope({ typing: true }))).toBeNull();
+    expect(resolveShortcut(press("o", ctrl), scope({ overlay: true }))).toBeNull();
+  });
+
+  it("leaves the Shift and Alt variants alone", () => {
+    expect(resolveShortcut(press("O", { ctrlKey: true, shiftKey: true }), showing)).toBeNull();
+    expect(resolveShortcut(press("o", { ctrlKey: true, altKey: true }), showing)).toBeNull();
+    expect(resolveShortcut(press("o"), showing)).toBeNull();
   });
 });

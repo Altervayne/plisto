@@ -10,6 +10,7 @@
 export type ShortcutAction =
   | "finder"
   | "find"
+  | "openFile"
   | "swallow"
   | "undo"
   | "redo"
@@ -44,6 +45,8 @@ export interface ShortcutScope {
   overlay: boolean;
   // The Track Editor destination is showing with a session open.
   editorSession: boolean;
+  // The Track Editor destination is showing, with or without a session.
+  editorShowing: boolean;
   // Focus sits on the Lyrics timing list or its editor ground.
   lyricsTiming: boolean;
   // Focus sits on an element reached by keyboard.
@@ -59,8 +62,8 @@ export interface ShortcutScope {
 }
 
 /**
- * Resolves a key to its shortcut. Ctrl+K and Ctrl+F reach through a field and are swallowed under an
- * overlay so the webview's own accelerators never fire. Undo and redo yield only to a field and to the
+ * Resolves a key to its shortcut. Ctrl+K and Ctrl+F, and Ctrl+O on the Track Editor destination, reach through a field and are
+ * swallowed under an overlay so the webview's own accelerators never fire. Undo and redo yield only to a field and to the
  * Lyrics timing list, which also owns Space and Escape while it has focus. Every other shortcut yields
  * to a field, an overlay, a key a surface already consumed, and Alt (AltGr arrives as Ctrl+Alt). Ctrl
  * with a rating key rates the playing track, and only while that track can be rated. The
@@ -72,6 +75,9 @@ export function resolveShortcut(e: ShortcutKey, scope: ShortcutScope): ShortcutA
 
   if (mod && key === "k") return scope.overlay ? "swallow" : "finder";
   if (mod && !e.shiftKey && !e.altKey && key === "f") return scope.overlay ? "swallow" : "find";
+  if (mod && !e.shiftKey && !e.altKey && key === "o" && scope.editorShowing) {
+    return scope.overlay ? "swallow" : "openFile";
+  }
   if (scope.typing) return null;
   if (scope.lyricsTiming && (key === " " || key === "Escape" || (mod && (key === "z" || key === "y")))) {
     return null;
