@@ -25,6 +25,8 @@ export interface MenuItem {
   tooltip?: string;
   disabled?: boolean;
   style?: MenuActionStyle;
+  /** A quiet trailing note: a key to press, or a chevron on a row that opens a panel. */
+  hint?: ReactNode;
   /** Makes the row a setting: a switch on its trailing edge shows this state, and selecting flips it. */
   checked?: boolean;
   /**

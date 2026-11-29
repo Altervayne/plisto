@@ -7,6 +7,7 @@
  */
 
 // -- Utils Imports --
+import { RATING_FACET_VALUES, ratingMatches } from "../../lib/ratings/ratingFacet";
 import {
   isSingleMember,
   resolveTrackAlbum,
@@ -17,11 +18,17 @@ import {
 // -- Type Imports --
 import type { AlbumRow, HistoryStat, TrackRow } from "../../types";
 
-/** The facets a chip can filter on. Genre is multi-valued per track; the rest are single resolved tags. */
-export type FacetKey = "artist" | "album_artist" | "album" | "genre" | "year";
+/** The facets that also group: genre is multi-valued per track; the rest are single resolved tags. */
+export type GroupFacet = "artist" | "album_artist" | "album" | "genre" | "year";
 
-/** The facets in menu order. */
-export const FACET_KEYS: FacetKey[] = ["artist", "album_artist", "album", "genre", "year"];
+/** The facets a chip can filter on: the grouping facets plus Rating, a filter only. */
+export type FacetKey = GroupFacet | "rating";
+
+/** The grouping facets in menu order. */
+export const GROUP_FACET_KEYS: GroupFacet[] = ["artist", "album_artist", "album", "genre", "year"];
+
+/** The facets in menu order, Rating last. */
+export const FACET_KEYS: FacetKey[] = [...GROUP_FACET_KEYS, "rating"];
 
 /** A shared empty album index: the default when a caller has no membership join, so omitting it
  *  reproduces the loose edit-over-raw resolution byte for byte. One frozen reference, never mutated. */
@@ -37,7 +44,7 @@ export const EMPTY_HISTORY: Map<number, HistoryStat> = Object.freeze(
 ) as Map<number, HistoryStat>;
 
 /** A grouping dimension: one of the facets, or the flat ungrouped default. */
-export type GroupDimension = "none" | FacetKey;
+export type GroupDimension = "none" | GroupFacet;
 
 /** One active filter: a facet and one of its values. The chip bar holds a flat list of these. */
 export interface GridFacet {
@@ -50,7 +57,7 @@ export interface GridFacet {
  * raw. Album, album-artist, and year join through the album index, so a member inherits its album's field
  * while a per-track edit still wins; an empty index falls back to the loose edit-over-raw.
  */
-export function resolveFacet(track: TrackRow, facet: FacetKey, index = EMPTY_INDEX): string | null {
+export function resolveFacet(track: TrackRow, facet: GroupFacet, index = EMPTY_INDEX): string | null {
   switch (facet) {
     case "artist": {
       const v = track.artist_edit ?? track.raw_artist;
@@ -90,9 +97,10 @@ export function facetOptions(
     album: new Set(),
     genre: new Set(),
     year: new Set(),
+    rating: new Set(RATING_FACET_VALUES),
   };
   for (const track of tracks) {
-    for (const facet of FACET_KEYS) {
+    for (const facet of GROUP_FACET_KEYS) {
       if (facet === "genre") {
         for (const name of trackGenreNames(track, genreNameById)) sets.genre.add(name);
       } else {
@@ -107,12 +115,13 @@ export function facetOptions(
     album: sortValues("album", sets.album),
     genre: sortValues("genre", sets.genre),
     year: sortValues("year", sets.year),
+    rating: RATING_FACET_VALUES,
   };
 }
 
 /** A facet's values in menu order: years as numbers newest first, every other facet by name,
  *  case-insensitive. Group headers reuse this so the group order matches the facet menu. */
-export function sortValues(facet: FacetKey, values: Set<string>): string[] {
+export function sortValues(facet: GroupFacet, values: Set<string>): string[] {
   const list = [...values];
   if (facet === "year") return list.sort((a, b) => Number(b) - Number(a));
   return list.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
@@ -141,8 +150,8 @@ export function filterByFacets(
   });
 }
 
-// One facet's any-of test: a genre matches when the track carries one of the values, a single tag when
-// its resolved value is among them.
+// One facet's any-of test: a genre matches when the track carries one of the values, a rating when it
+// meets one, a single tag when its resolved value is among them.
 function facetMatches(
   track: TrackRow,
   facet: FacetKey,
@@ -150,6 +159,7 @@ function facetMatches(
   genreNameById: Map<number, string>,
   index: Map<number, AlbumRow>,
 ): boolean {
+  if (facet === "rating") return ratingMatches(track, values);
   if (facet === "genre") {
     return trackGenreNames(track, genreNameById).some((name) => values.has(name));
   }

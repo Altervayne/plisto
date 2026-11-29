@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
 // -- Icon Imports --
@@ -8,6 +8,7 @@ import { Check, ChevronLeft, ChevronRight, ListFilter, X } from "lucide-react";
 // -- Component Imports --
 import { ScrollArea } from "../common/ScrollArea/ScrollArea";
 import { DuplicatesFilterRow } from "./DuplicatesFilterRow";
+import { RatingValueGlyph } from "./RatingValueGlyph";
 
 // -- Utils Imports --
 import {
@@ -37,6 +38,16 @@ export const FACET_LABEL: Record<FacetKey, (d: Dict) => string> = {
   album: (d) => d.tracks.fields.album,
   genre: (d) => d.tracks.fields.genre,
   year: (d) => d.tracks.fields.year,
+  rating: (d) => d.ratings.field,
+};
+
+/** A Rating value as the menu and its chip name it. */
+const RATING_VALUE_LABEL: Record<string, (d: Dict) => string> = {
+  "5": (d) => d.ratings.facet.five,
+  "4+": (d) => d.ratings.facet.fourUp,
+  "3+": (d) => d.ratings.facet.threeUp,
+  unrated: (d) => d.ratings.facet.unrated,
+  favourite: (d) => d.ratings.facet.favourites,
 };
 
 /**
@@ -71,6 +82,9 @@ export function FacetFilter({
   onGoneChange: (on: boolean) => void;
 }) {
   const t = useT();
+  // A value as shown: Rating values are codes with their own labels, the rest display as they are.
+  const valueLabel = (facet: FacetKey, value: string) =>
+    facet === "rating" ? t(RATING_VALUE_LABEL[value] ?? (() => value)) : value;
   const [open, setOpen] = useState(false);
   // Which facet's values the menu is showing; null rests on the facet list.
   const [step, setStep] = useState<FacetKey | null>(null);
@@ -161,7 +175,7 @@ export function FacetFilter({
       {facets.map(({ facet, value }) => (
         <span key={`${facet}:${value}`} className={styles.chip}>
           <span className={styles.chipText}>
-            {t(FACET_LABEL[facet])}: {value}
+            {t(FACET_LABEL[facet])}: {valueLabel(facet, value)}
           </span>
           <button
             type="button"
@@ -256,25 +270,31 @@ export function FacetFilter({
                   {options[step].map((value) => {
                     const active = hasFacet(facets, step, value);
                     return (
-                      <li key={value}>
-                        <button
-                          type="button"
-                          role="option"
-                          aria-selected={active}
-                          className={active ? `${styles.row} ${styles.rowActive}` : styles.row}
-                          onClick={() => onChange(toggleFacet(facets, step, value))}
-                        >
-                          <span className={styles.rowLabel}>{value}</span>
-                          {active ? (
-                            <Check
-                              size={14}
-                              strokeWidth={2.4}
-                              className={styles.rowIcon}
-                              aria-hidden="true"
-                            />
-                          ) : null}
-                        </button>
-                      </li>
+                      <Fragment key={value}>
+                        {step === "rating" && value === "favourite" ? (
+                          <li className={styles.groupDivider} role="separator" />
+                        ) : null}
+                        <li>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            className={active ? `${styles.row} ${styles.rowActive}` : styles.row}
+                            onClick={() => onChange(toggleFacet(facets, step, value))}
+                          >
+                            {step === "rating" ? <RatingValueGlyph value={value} /> : null}
+                            <span className={styles.rowLabel}>{valueLabel(step, value)}</span>
+                            {active ? (
+                              <Check
+                                size={14}
+                                strokeWidth={2.4}
+                                className={styles.rowIcon}
+                                aria-hidden="true"
+                              />
+                            ) : null}
+                          </button>
+                        </li>
+                      </Fragment>
                     );
                   })}
                 </ul>

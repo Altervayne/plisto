@@ -6,7 +6,7 @@ import type { KeyboardEvent } from "react";
 import { ArrowDown, ArrowDownUp, ArrowUp, Check } from "lucide-react";
 
 // -- Utils Imports --
-import { SORT_FIELDS, activeSort, applySort } from "./trackSort";
+import { SORT_FIELDS, activeSort, applySort, pickSort } from "./trackSort";
 
 // -- Type Imports --
 import type { SortField } from "./trackSort";
@@ -26,14 +26,16 @@ const SORT_LABEL: Record<SortField, (d: Dict) => string> = {
   album: (d) => d.tracks.fields.album,
   year: (d) => d.tracks.fields.year,
   duration: (d) => d.tracks.fields.length,
+  rating: (d) => d.ratings.field,
 };
 
 /**
- * Card mode's sort control: a quiet trigger opening a one-level menu of the five sort fields over a
+ * Card mode's sort control: a quiet trigger opening a one-level menu of the six sort fields over a
  * direction toggle, borrowing the facet filter's grammar and styles so the toolbar controls read as one
  * family. It drives the shared GridSort, so switching back to the list shows the same order under its
  * header; the active field reads as the accent-weak row with a check, never a solid accent. A field with
- * no sort yet picks ascending; picking the active field again is a no-op, the direction toggle flips it.
+ * no sort yet picks ascending, except Rating, whose first pick is descending; picking the active field
+ * again is a no-op, the direction toggle flips it.
  * Escape closes the open menu. Presentational over the store: the parent holds the sort.
  */
 export function SortControl({
@@ -66,8 +68,10 @@ export function SortControl({
     }
   };
 
-  // Picking a field keeps the current direction; a first pick with nothing sorted lands ascending.
-  const pickField = (field: SortField) => onChange(applySort(field, current?.desc ?? false));
+  const pickField = (field: SortField) => {
+    const next = pickSort(sort, field);
+    if (next) onChange(next);
+  };
   // The direction toggle acts on the active field, falling to the first field when nothing is sorted yet.
   const setDesc = (desc: boolean) => onChange(applySort(current?.field ?? SORT_FIELDS[0], desc));
 

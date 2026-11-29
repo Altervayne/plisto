@@ -40,6 +40,7 @@ import { announceAfterBlock, unpacked } from "../../state/player/queueToast";
 // -- Utils Imports --
 import { reorderSlots } from "./playlistOrder";
 import { entryQueue } from "./albumEntryPlay";
+import { ratingMenuEntries } from "../rating/ratingMenuEntries";
 import { visualizerMenuItem } from "../player/visualizers/contextPicker/visualizerMenuItem";
 
 // -- Type Imports --
@@ -111,7 +112,7 @@ export function PlaylistTrackList({
     const visualizerItem = playerEnabled ? visualizerMenuItem({ track: slot.track_id }, t) : null;
     const visualizerGroup: MenuEntry[] = visualizerItem
       ? [{ separator: true as const }, visualizerItem, { separator: true }]
-      : [];
+      : [{ separator: true }];
     return [
       ...(playerEnabled
         ? [
@@ -138,6 +139,7 @@ export function PlaylistTrackList({
             } satisfies MenuEntry,
           ]
         : []),
+      ...ratingMenuEntries(t, slot.track_id, playerEnabled),
       ...visualizerGroup,
       {
         icon: <X size={16} strokeWidth={1.8} />,

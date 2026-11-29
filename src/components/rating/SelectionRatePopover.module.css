@@ -1,0 +1,121 @@
+/*
+ * The selection bar's Rate popover: a quiet floating card above the bar with a transparent backdrop that
+ * only catches the dismissing click. No border; it floats on a lifted shadow like the bar and its pickers.
+ */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+}
+
+.panel {
+  position: absolute;
+  left: 50%;
+  bottom: 78px;
+  transform: translateX(-50%);
+  transform-origin: bottom center;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 6px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  z-index: 7;
+}
+
+.panel[data-state="enter"] {
+  animation: panel-in var(--dur-soft) var(--ease-cover) both;
+}
+
+.panel[data-state="exit"] {
+  animation: panel-out var(--dur-fast) var(--ease-exit) both;
+}
+
+/* The centering translateX rides along in every frame so the panel never drifts sideways. */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes panel-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel[data-state="enter"],
+  .panel[data-state="exit"] {
+    animation: none;
+  }
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.caption {
+  color: var(--ink-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.gap {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--hairline);
+}
+
+.clear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.clear[aria-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.clear:not([aria-disabled]):hover {
+  background: var(--veil);
+  color: var(--ink);
+}
+
+.clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.label {
+  flex: 1;
+}
+
+.hint {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}

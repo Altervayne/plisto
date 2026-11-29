@@ -52,6 +52,11 @@ function trackIndex(tracks: TrackRow[]): Map<number, TrackRow> {
   return index;
 }
 
+/** The loaded track with this id, through the shared id index; undefined when it is not loaded. */
+export function loadedTrack(id: number): TrackRow | undefined {
+  return trackIndex(useAppStore.getState().tracks).get(id);
+}
+
 /** The store selector for one track's packed rating; a primitive, so only that track's change re-renders. */
 export const selectPackedRating =
   (id: number) =>

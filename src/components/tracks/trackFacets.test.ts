@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
 import {
+  FACET_KEYS,
+  GROUP_FACET_KEYS,
   facetOptions,
   filterByFacets,
   isMissingMetadata,
@@ -246,5 +248,76 @@ describe("toggleFacet", () => {
     const added = toggleFacet([], "genre", "Jazz");
     expect(added).toEqual([{ facet: "genre", value: "Jazz" }]);
     expect(toggleFacet(added, "genre", "Jazz")).toEqual([]);
+  });
+});
+
+describe("rating facet", () => {
+  const rated = [
+    row({ id: 1, stars: 5 }),
+    row({ id: 2, stars: 4 }),
+    row({ id: 3, stars: 3 }),
+    row({ id: 4, stars: 2 }),
+    row({ id: 5 }),
+    row({ id: 6, raw_rating: 4 }),
+    row({ id: 7, raw_rating: 5, stars: 0 }),
+    row({ id: 8, stars: 1, favourite: true }),
+  ];
+  const ids = (values: string[]) =>
+    filterByFacets(
+      rated,
+      values.map((value) => ({ facet: "rating" as const, value })),
+      genres,
+    ).map((t) => t.id);
+
+  it("matches exactly 5 stars", () => {
+    expect(ids(["5"])).toEqual([1]);
+  });
+
+  it("treats 4+ as a threshold that includes 5 and file ratings", () => {
+    expect(ids(["4+"])).toEqual([1, 2, 6]);
+    expect(ids(["3+"])).toEqual([1, 2, 3, 6]);
+  });
+
+  it("counts a cleared file rating as unrated", () => {
+    expect(ids(["unrated"])).toEqual([5, 7]);
+  });
+
+  it("matches favourites", () => {
+    expect(ids(["favourite"])).toEqual([8]);
+  });
+
+  it("ORs values within Rating", () => {
+    expect(ids(["5", "favourite"])).toEqual([1, 8]);
+  });
+
+  it("ANDs with Genre", () => {
+    const tracks = [
+      row({ id: 1, stars: 5, genre_ids: [1] }),
+      row({ id: 2, stars: 5, genre_ids: [2] }),
+    ];
+    const out = filterByFacets(
+      tracks,
+      [
+        { facet: "rating", value: "4+" },
+        { facet: "genre", value: "Jazz" },
+      ],
+      genres,
+    );
+    expect(out.map((t) => t.id)).toEqual([1]);
+  });
+
+  it("offers the fixed values and sits last in the menu", () => {
+    expect(facetOptions([], genres).rating).toEqual([
+      "5",
+      "4+",
+      "3+",
+      "unrated",
+      "favourite",
+    ]);
+    expect(FACET_KEYS[FACET_KEYS.length - 1]).toBe("rating");
+  });
+
+  it("is not a group-by dimension", () => {
+    expect(GROUP_FACET_KEYS).not.toContain("rating");
   });
 });

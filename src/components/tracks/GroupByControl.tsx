@@ -6,7 +6,7 @@ import type { KeyboardEvent } from "react";
 import { Check, ListTree } from "lucide-react";
 
 // -- Utils Imports --
-import { FACET_KEYS } from "./trackFacets";
+import { GROUP_FACET_KEYS } from "./trackFacets";
 import { FACET_LABEL } from "./FacetFilter";
 
 // -- Type Imports --
@@ -19,7 +19,7 @@ import { useT } from "../../i18n";
 import styles from "./FacetFilter.module.css";
 
 /** The group dimensions in menu order: the flat default ahead of the five facets. */
-const GROUP_OPTIONS: GroupDimension[] = ["none", ...FACET_KEYS];
+const GROUP_OPTIONS: GroupDimension[] = ["none", ...GROUP_FACET_KEYS];
 
 /**
  * The grid's group-by control: a quiet trigger naming the active dimension, opening a one-level menu of

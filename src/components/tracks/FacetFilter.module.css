@@ -247,3 +247,24 @@
   background: var(--veil);
   color: var(--ink);
 }
+
+/* The static stars or heart ahead of a Rating value's label. */
+.ratingGlyph {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1px;
+  margin-right: 2px;
+  color: var(--ink-2);
+}
+
+/* An unfilled star slot: the faint outline beside the filled ones. */
+.ratingSlot {
+  color: var(--ink-3);
+  opacity: 0.3;
+}
+
+/* Keeps the label beside its glyph and the check at the far edge. */
+.ratingGlyph + .rowLabel {
+  flex: 1;
+}

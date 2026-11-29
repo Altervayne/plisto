@@ -56,6 +56,7 @@ import { useWriteGate } from "../organize/useWriteGate";
 // -- Utils Imports --
 import { groupByDisc, moveManyToDisc, moveToDisc, placeAt, reorderOnto } from "./albumLayout";
 import { revealFile } from "../../lib/opener";
+import { ratingMenuEntries } from "../rating/ratingMenuEntries";
 import { lyricsMenuEntry } from "../lyrics/lyricsMenuEntry";
 import { menuStampTarget } from "../../lib/stampScope";
 import { importTrackCover } from "../../lib/ipc";
@@ -294,7 +295,7 @@ export function AlbumTrackList({
     const visualizerItem = playerEnabled ? visualizerMenuItem({ track: row.track_id }, t) : null;
     const visualizerGroup: MenuEntry[] = visualizerItem
       ? [{ separator: true as const }, visualizerItem, { separator: true }]
-      : [];
+      : [{ separator: true }];
     const items: MenuEntry[] = [
       // Play leads only while the player is on; off, the whole scattered play surface goes quiet.
       ...(playerEnabled
@@ -322,6 +323,7 @@ export function AlbumTrackList({
             } satisfies MenuEntry,
           ]
         : []),
+      ...ratingMenuEntries(t, row.track_id, playerEnabled),
       ...visualizerGroup,
       {
         icon: <FolderOpen size={16} strokeWidth={1.8} />,

@@ -148,6 +148,17 @@
   text-overflow: ellipsis;
 }
 
+/* A row's trailing note: a key hint or a chevron, quiet beside the label. */
+.hint {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-left: 22px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* A setting row's switch, drawn as the shared Switch is (36 x 20, cyan when on) but inert: the row is the
  * control. */
 .pill {

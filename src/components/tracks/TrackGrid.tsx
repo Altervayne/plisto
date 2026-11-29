@@ -27,6 +27,7 @@ import { SortControl } from "./SortControl";
 import { TrackGridHeader } from "./TrackGridHeader";
 import { TrackRow } from "./TrackRow";
 import { TrackCardWall } from "./TrackCardWall";
+import { ratingMenuEntries } from "../rating/ratingMenuEntries";
 import { lyricsMenuEntry } from "../lyrics/lyricsMenuEntry";
 import { AlbumPicker } from "../organize/AlbumPicker";
 import { PlaylistPicker } from "../playlists/PlaylistPicker";
@@ -356,7 +357,7 @@ export function TrackGrid({
 
   // Seeds the title from the filename stem through the track's own edit path, the same write the peek
   // makes, so it reflects at once and reverts like any typed title.
-  const useFilenameAsTitle = (track: TrackRowData) => {
+  const applyFilenameAsTitle = (track: TrackRowData) => {
     const edits: TrackEditFields = {
       title: track.title_edit,
       artist: track.artist_edit,
@@ -381,7 +382,7 @@ export function TrackGrid({
     const visualizerItem = playerEnabled ? visualizerMenuItem({ track: track.id }, t) : null;
     const visualizerGroup: MenuEntry[] = visualizerItem
       ? [{ separator: true as const }, visualizerItem, { separator: true }]
-      : [];
+      : [{ separator: true }];
     return [
       // Play leads the menu only while the player is on; off, the whole scattered play surface goes quiet.
       ...(playerEnabled
@@ -409,6 +410,7 @@ export function TrackGrid({
             } satisfies MenuEntry,
           ]
         : []),
+      ...ratingMenuEntries(t, track.id, playerEnabled),
       ...visualizerGroup,
       {
         icon: <FolderOpen size={16} strokeWidth={1.8} />,
@@ -438,7 +440,7 @@ export function TrackGrid({
       {
         icon: <ArrowUpToLine size={16} strokeWidth={1.8} />,
         label: t((d) => d.tracks.useFilenameAsTitle),
-        onSelect: () => useFilenameAsTitle(track),
+        onSelect: () => applyFilenameAsTitle(track),
       },
       { separator: true },
       {

@@ -123,3 +123,40 @@ describe("SelectionActionBar before albums and playlists have loaded", () => {
     expect(strings().length).toBe(1);
   });
 });
+
+describe("SelectionActionBar rating actions", () => {
+  it("adds Rate and Favourite after the file actions, in their own group", () => {
+    render();
+    const ids = (h.actions as FoldAction[]).map((a) => a.id);
+    expect(ids.slice(-2)).toEqual(["rate", "favourite"]);
+    expect(action("rate")?.group).toBe(action("favourite")?.group);
+    expect(action("rate")?.group).toBeGreaterThan(action("tags")?.group ?? 0);
+  });
+
+  it("folds them after Create album and before the file actions", () => {
+    render();
+    const keep = (id: string) => action(id)?.keep ?? 0;
+    expect(keep("rate")).toBeGreaterThan(keep("create"));
+    expect(keep("favourite")).toBeLessThan(keep("tags"));
+    expect(keep("favourite")).toBeLessThan(keep("album"));
+  });
+
+  it("greys both out with the reason when no selected track can be rated", () => {
+    render();
+    expect(action("rate")?.disabled).toBe(true);
+    expect(action("favourite")?.disabled).toBe(true);
+    expect(wrapped("rate").tip).toBe("Source file is missing");
+  });
+
+  it("offers the stars and Clear rating as the More steps of Rate", () => {
+    render();
+    expect(action("rate")?.steps?.map((s) => s.label)).toEqual([
+      "5 stars",
+      "4 stars",
+      "3 stars",
+      "2 stars",
+      "1 star",
+      "Clear rating",
+    ]);
+  });
+});

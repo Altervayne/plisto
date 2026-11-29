@@ -317,6 +317,11 @@ export function ContextMenu({
           {entry.icon}
         </span>
         <span className={styles.label}>{entry.label}</span>
+        {entry.hint == null ? null : (
+          <span className={styles.hint} aria-hidden="true">
+            {entry.hint}
+          </span>
+        )}
         {entry.checked === undefined ? null : (
           <span className={styles.pill} data-on={entry.checked ? "" : undefined} aria-hidden="true">
             <span className={styles.pillKnob} />

@@ -1,0 +1,71 @@
+/* The row menu's Rate panel: stars over a caption, then a menu-like Clear rating row. */
+.panel {
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+}
+
+.stars {
+  display: flex;
+  align-items: center;
+  padding: 6px 6px 2px;
+}
+
+.caption {
+  padding: 0 10px 6px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.gap {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--hairline);
+}
+
+.clear {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) ease;
+}
+
+.clear svg {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.clear:not([aria-disabled]):hover {
+  background: var(--veil);
+}
+
+.clear[aria-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.label {
+  flex: 1;
+}
+
+.hint {
+  margin-left: 22px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}

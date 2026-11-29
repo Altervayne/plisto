@@ -10,10 +10,10 @@ import type { TrackColumnId } from "./trackColumns";
 import type { GridSort } from "../../state/store";
 
 /** The sortable fields offered in card mode, in menu order. */
-export type SortField = "title" | "artist" | "album" | "year" | "duration";
+export type SortField = "title" | "artist" | "album" | "year" | "duration" | "rating";
 
 /** The fields in menu order. */
-export const SORT_FIELDS: SortField[] = ["title", "artist", "album", "year", "duration"];
+export const SORT_FIELDS: SortField[] = ["title", "artist", "album", "year", "duration", "rating"];
 
 /** Each field's list column id, so a card sort and a header sort share one GridSort. */
 export const SORT_COLUMN: Record<SortField, TrackColumnId> = {
@@ -22,6 +22,7 @@ export const SORT_COLUMN: Record<SortField, TrackColumnId> = {
   album: "raw_album",
   year: "raw_year",
   duration: "duration_secs",
+  rating: "rating",
 };
 
 const FIELD_BY_COLUMN = new Map<string, SortField>(
@@ -40,4 +41,15 @@ export function activeSort(sort: GridSort): { field: SortField; desc: boolean } 
 /** The GridSort for a field and direction: a single term on that field's column. */
 export function applySort(field: SortField, desc: boolean): GridSort {
   return [{ id: SORT_COLUMN[field], desc }];
+}
+
+/**
+ * The GridSort for picking a field in the card menu, or null when it is already the active field. A
+ * pick keeps the current direction; with nothing sorted it lands ascending, except Rating, which starts
+ * best first like its column header.
+ */
+export function pickSort(sort: GridSort, field: SortField): GridSort | null {
+  const current = activeSort(sort);
+  if (current?.field === field) return null;
+  return applySort(field, field === "rating" ? true : (current?.desc ?? false));
 }

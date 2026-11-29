@@ -9,7 +9,7 @@
 import { EMPTY_INDEX, resolveFacet, sortValues, trackGenreNames } from "./trackFacets";
 
 // -- Type Imports --
-import type { FacetKey } from "./trackFacets";
+import type { GroupFacet } from "./trackFacets";
 import type { AlbumRow, TrackRow } from "../../types";
 
 /** The bucket key for rows with no value on the grouped dimension. Never a real tag: a resolved facet
@@ -36,7 +36,7 @@ export type GroupItem =
  */
 export function groupRows(
   rows: TrackRow[],
-  groupBy: FacetKey,
+  groupBy: GroupFacet,
   genreNameById: Map<number, string>,
   index: Map<number, AlbumRow> = EMPTY_INDEX,
 ): TrackGroup[] {

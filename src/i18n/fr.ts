@@ -613,6 +613,28 @@ export const fr: Dict = {
     favourite: "Ajouter aux favoris",
     removeFavourite: "Retirer des favoris",
     favouriteName: "{title}, favori",
+    starsCount: { one: "{{n}} étoile", other: "{{n}} étoiles" },
+    rate: "Noter",
+    clearRating: "Effacer la note",
+    fromFileCaption: "{stars} (depuis le fichier)",
+    favouriteAll: "Tout ajouter aux favoris",
+    rateSelection: "Noter les pistes sélectionnées",
+    rateTracks: { one: "Noter cette piste", other: "Noter {{n}} pistes" },
+    mixed: "Mixte : {list}",
+    notRatedItem: "non noté",
+    toast: {
+      rated: { one: "{{n}} piste notée, {stars}", other: "{{n}} pistes notées, {stars}" },
+      cleared: { one: "Note effacée sur {{n}} piste", other: "Note effacée sur {{n}} pistes" },
+      favourited: { one: "{{n}} piste ajoutée aux favoris", other: "{{n}} pistes ajoutées aux favoris" },
+      unfavourited: { one: "{{n}} piste retirée des favoris", other: "{{n}} pistes retirées des favoris" },
+    },
+    facet: {
+      five: "5 étoiles",
+      fourUp: "4 étoiles et plus",
+      threeUp: "3 étoiles et plus",
+      unrated: "Non noté",
+      favourites: "Favoris",
+    },
   },
 
   splice: {

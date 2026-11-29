@@ -10,7 +10,8 @@ import { useOrganizeStore } from "../organize/store";
 import { reportLibraryChange } from "../plugins/libraryWatch";
 
 // -- Utils Imports --
-import { canRate, withHeart, withStars } from "../../lib/ratings/ratingRows";
+import { canRate, changedPriors, withHeart, withStars } from "../../lib/ratings/ratingRows";
+import { resolveRating } from "../../lib/ratings/resolveRating";
 
 // -- IPC Imports --
 import { setTrackFavourite, setTrackStars } from "../../lib/ipc";
@@ -51,9 +52,12 @@ function rateableIds(ids: number[]): number[] {
   return useAppStore.getState().tracks.filter((t) => wanted.has(t.id) && canRate(t)).map((t) => t.id);
 }
 
+// Clearing a track that shows no rating changes nothing visible, so it is not written.
+const invisibleClear = (stars: number) => (t: TrackRow) => stars === 0 && resolveRating(t).stars === 0;
+
 /** Sets one track's stars (0 clears). Not on the undo stack. */
 export async function rateOne(id: number, stars: number): Promise<void> {
-  await write([id], (t, now) => withStars(t, stars, now), (ids) => setTrackStars(ids, stars));
+  await write([id], (t, now) => withStars(t, stars, now), (ids) => setTrackStars(ids, stars), invisibleClear(stars));
 }
 
 /** Hearts or un-hearts one track. Not on the undo stack. */
@@ -61,18 +65,31 @@ export async function heartOne(id: number, on: boolean): Promise<void> {
   await write([id], (t, now) => withHeart(t, on, now), (ids) => setTrackFavourite(ids, on), (t) => (t.favourite ?? false) === on);
 }
 
-/** Sets the stars of several tracks in one write and one undo entry. */
-export async function rateMany(ids: number[], stars: number): Promise<void> {
-  const rateable = rateableIds(ids);
-  if (rateable.length === 1) return rateOne(rateable[0], stars);
-  const priors = await write(rateable, (t, now) => withStars(t, stars, now), (sent) => setTrackStars(sent, stars));
-  if (priors) useOrganizeStore.getState().recordRatings(priors);
+// Records a multi-track write as one undo entry; resolves to how many tracks it changed.
+function record(priors: RatingPrior[] | null): number {
+  if (!priors) return 0;
+  useOrganizeStore.getState().recordRatings(priors);
+  return new Set(changedPriors(priors).map((p) => p.track_id)).size;
 }
 
-/** Hearts or un-hearts several tracks in one write and one undo entry. */
-export async function heartMany(ids: number[], on: boolean): Promise<void> {
+/** Sets the stars of several tracks in one write and one undo entry. Resolves to the tracks it recorded, 0 for a single track. */
+export async function rateMany(ids: number[], stars: number): Promise<number> {
   const rateable = rateableIds(ids);
-  if (rateable.length === 1) return heartOne(rateable[0], on);
-  const priors = await write(rateable, (t, now) => withHeart(t, on, now), (sent) => setTrackFavourite(sent, on), (t) => (t.favourite ?? false) === on);
-  if (priors) useOrganizeStore.getState().recordRatings(priors);
+  if (rateable.length === 1) {
+    await rateOne(rateable[0], stars);
+    return 0;
+  }
+  return record(await write(rateable, (t, now) => withStars(t, stars, now), (sent) => setTrackStars(sent, stars), invisibleClear(stars)));
+}
+
+/** Hearts or un-hearts several tracks in one write and one undo entry. Resolves like `rateMany`. */
+export async function heartMany(ids: number[], on: boolean): Promise<number> {
+  const rateable = rateableIds(ids);
+  if (rateable.length === 1) {
+    await heartOne(rateable[0], on);
+    return 0;
+  }
+  return record(
+    await write(rateable, (t, now) => withHeart(t, on, now), (sent) => setTrackFavourite(sent, on), (t) => (t.favourite ?? false) === on),
+  );
 }

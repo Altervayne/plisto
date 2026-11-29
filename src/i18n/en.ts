@@ -611,6 +611,28 @@ export const en = {
     favourite: "Favourite",
     removeFavourite: "Remove from favourites",
     favouriteName: "{title}, favourite",
+    starsCount: { one: "{{n}} star", other: "{{n}} stars" },
+    rate: "Rate",
+    clearRating: "Clear rating",
+    fromFileCaption: "{stars} (from the file)",
+    favouriteAll: "Favourite all",
+    rateSelection: "Rate the selected tracks",
+    rateTracks: { one: "Rate this track", other: "Rate {{n}} tracks" },
+    mixed: "Mixed: {list}",
+    notRatedItem: "not rated",
+    toast: {
+      rated: { one: "Rated {{n}} track, {stars}", other: "Rated {{n}} tracks, {stars}" },
+      cleared: { one: "Cleared the rating of {{n}} track", other: "Cleared the rating of {{n}} tracks" },
+      favourited: { one: "Added {{n}} track to Favourites", other: "Added {{n}} tracks to Favourites" },
+      unfavourited: { one: "Removed {{n}} track from Favourites", other: "Removed {{n}} tracks from Favourites" },
+    },
+    facet: {
+      five: "5 stars",
+      fourUp: "4 stars and up",
+      threeUp: "3 stars and up",
+      unrated: "Unrated",
+      favourites: "Favourites",
+    },
   },
 
   splice: {

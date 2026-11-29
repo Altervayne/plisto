@@ -16,6 +16,11 @@ import { reportPlaylistFailure } from "../playlists/reportPlaylistFailure";
 import { ExtractPanel } from "../extract/ExtractPanel";
 import { BulkEditPanel } from "./BulkEditPanel";
 import { CleanTitlesPanel } from "./CleanTitlesPanel";
+import { SelectionRatePopover } from "../rating/SelectionRatePopover";
+import { ratingFoldActions } from "../rating/ratingFoldActions";
+
+// -- Hook Imports --
+import { useSelectionRating } from "../rating/useSelectionRating";
 
 // -- State Imports --
 import { useAppStore, useTracks } from "../../state/store";
@@ -91,12 +96,14 @@ export function SelectionActionBar({
   const albumsGate = useWriteGate("albums");
   const playlistsGate = useWriteGate("playlists");
   const stampFiles = useStampFiles();
+  const rating = useSelectionRating(selection);
   const t = useT();
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [playlistPickerOpen, setPlaylistPickerOpen] = useState(false);
+  const [rateOpen, setRateOpen] = useState(false);
   // The extractor opens over a snapshot of the selection, so it holds its result even after the apply
   // clears the selection out from under the bar.
   const [extractTracks, setExtractTracks] = useState<ExtractTrack[] | null>(null);
@@ -255,11 +262,19 @@ export function SelectionActionBar({
 
   const openAlbumPicker = () => {
     setPlaylistPickerOpen(false);
+    setRateOpen(false);
     setPickerOpen((open) => !open);
   };
   const openPlaylistPicker = () => {
     setPickerOpen(false);
+    setRateOpen(false);
     setPlaylistPickerOpen((open) => !open);
+  };
+
+  const openRate = () => {
+    setPickerOpen(false);
+    setPlaylistPickerOpen(false);
+    setRateOpen((open) => !open);
   };
 
   // The bar's actions in display order, grouped for the hairlines; the keep rank says what folds into
@@ -277,7 +292,7 @@ export function SelectionActionBar({
           },
           {
             id: "queue",
-            keep: 3,
+            keep: 5,
             group: 1,
             label: queueLabel,
             onSelect: onAddToQueue,
@@ -302,7 +317,7 @@ export function SelectionActionBar({
     },
     {
       id: "single",
-      keep: 6,
+      keep: 8,
       group: 2,
       label: makeLabel,
       onSelect: () => void onMakeSingles(),
@@ -317,7 +332,7 @@ export function SelectionActionBar({
     },
     {
       id: "album",
-      keep: 5,
+      keep: 7,
       group: 2,
       label: addToAlbumLabel,
       onSelect: openAlbumPicker,
@@ -332,7 +347,7 @@ export function SelectionActionBar({
     },
     {
       id: "playlist",
-      keep: 7,
+      keep: 9,
       group: 3,
       label: addToPlaylistLabel,
       onSelect: openPlaylistPicker,
@@ -347,7 +362,7 @@ export function SelectionActionBar({
     },
     {
       id: "extract",
-      keep: 8,
+      keep: 10,
       group: 4,
       label: extractLabel,
       onSelect: openExtract,
@@ -355,7 +370,7 @@ export function SelectionActionBar({
     },
     {
       id: "tags",
-      keep: 4,
+      keep: 6,
       group: 4,
       label: editTagsLabel,
       onSelect: openBulkEdit,
@@ -363,7 +378,7 @@ export function SelectionActionBar({
     },
     {
       id: "clean",
-      keep: 9,
+      keep: 11,
       group: 4,
       label: cleanLabel,
       onSelect: openCleanTitles,
@@ -373,7 +388,7 @@ export function SelectionActionBar({
       ? [
           {
             id: "stamp",
-            keep: 10,
+            keep: 12,
             group: 5,
             label: writeTagsLabel,
             onSelect: openWriteTags,
@@ -381,6 +396,7 @@ export function SelectionActionBar({
           },
         ]
       : []),
+    ...ratingFoldActions(t, rating, rateOpen, openRate),
   ];
 
   return (
@@ -397,6 +413,14 @@ export function SelectionActionBar({
               onChoose={onChoosePlaylist}
               onCreate={(name) => void onCreatePlaylist(name)}
               onClose={() => setPlaylistPickerOpen(false)}
+            />
+          ) : null}
+
+          {rateOpen ? (
+            <SelectionRatePopover
+              tracks={rating.rateable}
+              onRate={(stars) => void rating.rate(stars)}
+              onClose={() => setRateOpen(false)}
             />
           ) : null}
 
