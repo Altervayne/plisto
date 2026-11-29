@@ -12,6 +12,7 @@ import { useMemo } from "react";
 import { StatBox } from "./StatBox";
 import { PreviewBox } from "./PreviewBox";
 import { SuggestionBox } from "./SuggestionBox";
+import { FavouritesBox as FavouritesBoxView } from "./FavouritesBox";
 import { TagAlbumsLead } from "../organize/albumsFromTags/TagAlbumsLead";
 import { useLibraryTagReview } from "../organize/albumsFromTags/useLibraryTagReview";
 
@@ -34,7 +35,8 @@ import { useTagEntry } from "../../state/organize/tagProposals";
 import { useMostPlayed, useRecentlyPlayed } from "../../state/player/playHistory";
 import { useOrgStatus } from "../../state/projectionStatus";
 import { usePlayerActions, usePlayerEnabled } from "../../state/player/store";
-import { useSetHistoryLens } from "../../state/shell/store";
+import { useSetFavouritesOpen, useSetHistoryLens } from "../../state/shell/store";
+import { useFavourites } from "../../state/ratings/favourites";
 import { useSetLibraryFacets, useSetLibraryMissingMetadata, useTracks } from "../../state/store";
 
 // -- Type Imports --
@@ -277,6 +279,21 @@ function MoreFromArtistBox({ onNavigate }: HomeBoxProps) {
   );
 }
 
+function FavouritesBox({ onNavigate }: HomeBoxProps) {
+  const favourites = useFavourites();
+  const setFavouritesOpen = useSetFavouritesOpen();
+  // See all lands on Playlists with the Favourites list open; set it before the nav so the list shows.
+  return (
+    <FavouritesBoxView
+      favourites={favourites}
+      onSeeAll={() => {
+        setFavouritesOpen(true);
+        onNavigate("playlists");
+      }}
+    />
+  );
+}
+
 /** Each box type's component. The single point to extend alongside its catalog entry. */
 export const BOX_COMPONENTS: Record<BoxType, (props: HomeBoxProps) => ReactNode> = {
   missingCovers: MissingCoversBox,
@@ -287,4 +304,5 @@ export const BOX_COMPONENTS: Record<BoxType, (props: HomeBoxProps) => ReactNode>
   missingMetadata: MissingMetadataBox,
   playNext: PlayNextBox,
   moreFromArtist: MoreFromArtistBox,
+  favourites: FavouritesBox,
 };

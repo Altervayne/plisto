@@ -11,6 +11,7 @@ import { CoverBackdrop } from "./CoverBackdrop";
 import { LegibilityScrim } from "./LegibilityScrim";
 import { LyricsColumn } from "./lyrics/LyricsColumn";
 import { PlayerHero } from "./PlayerHero";
+import { HeartButton } from "../rating/HeartButton";
 import { QueueList } from "./QueueList";
 import { SoundMenu } from "../sound/SoundMenu";
 import { Visualizer } from "./visualizers/Visualizer";
@@ -95,6 +96,7 @@ export function PlayerView({
             <div className={styles.ghost} aria-hidden="true" />
             <h1 className={styles.emptyTitle}>{t((d) => d.player.nothingPlaying)}</h1>
             <p className={styles.emptyHint}>{t((d) => d.player.nothingPlayingHint)}</p>
+            <HeartButton trackId={0} size={18} large disabledReason={t((d) => d.ratings.nothingPlaying)} />
           </CenteredStage>
           <div className={styles.emptySound}>
             <SoundMenu />

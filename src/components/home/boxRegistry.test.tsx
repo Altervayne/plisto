@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   status: "loading" as ProjectionState,
   held: false,
   entry: null as null | { summary: { albumCount: number } },
+  favourites: [] as unknown[],
 }));
 
 vi.mock("../../hooks/useDelayedFlag", () => ({ useDelayedFlag: (on: boolean) => on && h.held }));
@@ -47,14 +48,19 @@ vi.mock("../../state/player/store", () => ({
   usePlayerActions: () => ({ play: () => {} }),
   usePlayerEnabled: () => false,
 }));
-vi.mock("../../state/shell/store", () => ({ useSetHistoryLens: () => () => {} }));
+vi.mock("../../state/shell/store", () => ({
+  useSetHistoryLens: () => () => {},
+  useSetFavouritesOpen: () => () => {},
+}));
+vi.mock("../../state/ratings/favourites", () => ({ useFavourites: () => h.favourites }));
+vi.mock("../covers/useTrackThumb", () => ({ useTrackThumb: () => null }));
 vi.mock("../../state/store", () => ({
   useSetLibraryFacets: () => () => {},
   useSetLibraryMissingMetadata: () => () => {},
   useTracks: () => [{ id: 1, raw_title: null, raw_artist: null, raw_album: null }],
 }));
 
-const render = (type: "unsortedStat" | "unsortedPreview" | "missingMetadata") =>
+const render = (type: "unsortedStat" | "unsortedPreview" | "missingMetadata" | "favourites") =>
   renderToStaticMarkup(createElement(BOX_COMPONENTS[type], { onNavigate: () => {} }));
 
 describe("Home boxes while the albums have not loaded", () => {
@@ -104,5 +110,29 @@ describe("The Unsorted preview's albums-from-tags line", () => {
     h.status = "loading";
     h.entry = null;
     expect(render("unsortedPreview")).not.toContain("can be built");
+  });
+});
+
+describe("The Favourites box", () => {
+  const hearted = (id: number, title: string) => ({ id, title_edit: null, raw_title: title, raw_artist: "Artist", filename: "f.mp3" });
+
+  it("shows the count and the latest three with no heart on their rows", () => {
+    h.favourites = [hearted(1, "One"), hearted(2, "Two"), hearted(3, "Three"), hearted(4, "Four")];
+    const html = render("favourites");
+    expect(html).toContain("4 favourites");
+    expect(html).toContain("One");
+    expect(html).toContain("Three");
+    expect(html).not.toContain("Four");
+    expect(html).toContain("See all");
+    expect(html).not.toContain("Remove from favourites");
+    expect(html).not.toContain('aria-label="Favourite"');
+  });
+
+  it("says so, with its one line and no See all, when nothing is hearted", () => {
+    h.favourites = [];
+    const html = render("favourites");
+    expect(html).toContain("No favourites yet");
+    expect(html).toContain("Tap the heart on a track to keep it here.");
+    expect(html).not.toContain("See all");
   });
 });

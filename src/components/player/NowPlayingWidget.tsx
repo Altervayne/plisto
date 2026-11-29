@@ -9,6 +9,7 @@ import { Repeat, Repeat1, X } from "lucide-react";
 import { Cover } from "../common/Cover/Cover";
 import { IconButton } from "../common/IconButton";
 import { IconToggle } from "../common/IconToggle";
+import { HeartButton } from "../rating/HeartButton";
 import { CoverBackdrop } from "./CoverBackdrop";
 import { SeekBar } from "./SeekBar";
 import { SpectrumRidge } from "./SpectrumRidge";
@@ -22,6 +23,7 @@ import { waitWord } from "./streamWords";
 // -- Hook Imports --
 import { useTrackCover } from "../tracks/useTrackCover";
 import { useTrackDisplay } from "./useTrackDisplay";
+import { useWidgetFavourite } from "./useWidgetFavourite";
 
 // -- State Imports --
 import { useLoadPreferences } from "../../state/preferences/store";
@@ -34,6 +36,7 @@ import {
 } from "../../state/player/store";
 import { showsScrubber, streamLines, waitingPhase } from "../../state/player/streamView";
 import { useSpectrumSync } from "../../state/player/spectrum";
+import { ratableReason, useReasonText } from "../../state/ratings/useRatable";
 
 // -- IPC Imports --
 import { hideNowPlayingWidget, settleNowPlayingWidget } from "../../lib/ipc";
@@ -128,7 +131,8 @@ function CardShell({ coverSrc, children }: { coverSrc: string | null; children: 
 /**
  * The playing state: cover, title and artist over the seek bar and the roomier transport. Reads the
  * cover and display fields by id, so it only mounts with a real track id - the id-typed hooks never
- * run with a null id. The seek bar drives off the live snapshot and commits on release.
+ * run with a null id. The favourite heart reads its own track, since the widget holds no library rows.
+ * The seek bar drives off the live snapshot and commits on release.
  */
 function WidgetBody({ trackId }: { trackId: number }) {
   const stream = useSeatedStream();
@@ -137,6 +141,15 @@ function WidgetBody({ trackId }: { trackId: number }) {
   const status = usePlayerStatus();
   const actions = usePlayerActions();
   const t = useT();
+  // Only a library track is read; a stream or an opened file shows the heart disabled.
+  const inLibrary = trackId > 0 && stream == null;
+  const { read, toggle } = useWidgetFavourite(inLibrary ? trackId : null);
+  // A library track's heart stays neutral and inert until its first read lands.
+  const pending = inLibrary && read == null;
+  const reasonText = useReasonText();
+  const heartReason = reasonText(
+    ratableReason(trackId, stream, inLibrary ? { id: trackId, missing_at: read && !read.ratable ? 1 : null } : null),
+  );
 
   const lines = stream ? streamLines(stream) : null;
   const wait = stream ? waitingPhase(stream.state) : null;
@@ -149,14 +162,22 @@ function WidgetBody({ trackId }: { trackId: number }) {
       </span>
       <div className={styles.main}>
         <div className={styles.text}>
-          <span className={styles.title}>
-            {lines ? lines.first : (title ?? t((d) => d.albums.untitled))}
-          </span>
-          <span className={styles.artist}>
-            {stream
-              ? [lines?.second, stream.plugin_name].filter(Boolean).join(" \u00B7 ")
-              : (artist ?? t((d) => d.albums.unknownArtist))}
-          </span>
+          <div className={styles.names}>
+            <span className={styles.title}>
+              {lines ? lines.first : (title ?? t((d) => d.albums.untitled))}
+            </span>
+            <span className={styles.artist}>
+              {stream
+                ? [lines?.second, stream.plugin_name].filter(Boolean).join(" \u00B7 ")
+                : (artist ?? t((d) => d.albums.unknownArtist))}
+            </span>
+          </div>
+          <HeartButton
+            trackId={trackId}
+            size={17}
+            disabledReason={heartReason}
+            control={{ favourite: read?.favourite ?? false, onToggle: toggle, inert: pending }}
+          />
         </div>
         <SeekBar
           position={status.position_secs}

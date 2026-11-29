@@ -18,9 +18,10 @@ import type { TrackColumn } from "./trackColumns";
 // -- Type Imports --
 import type { MenuEntry } from "../common/ContextMenu";
 import type { AlbumRow, HistoryStat, TrackRow as TrackRowData } from "../../types";
+import type { Locale } from "../../i18n/types";
 
 // -- i18n Imports --
-import { useT } from "../../i18n";
+import { useLocale, useT } from "../../i18n";
 
 // -- Style Imports --
 import styles from "./TrackRow.module.css";
@@ -39,9 +40,10 @@ function cellText(
   track: TrackRowData,
   index: Map<number, AlbumRow>,
   history: Map<number, HistoryStat>,
+  locale: Locale,
 ): string {
   const raw = col.resolve ? col.resolve(track, index, history) : track[col.id as keyof TrackRowData];
-  if (col.format) return col.format(raw);
+  if (col.format) return col.format(raw, locale);
   if (raw == null || raw === "") return "-";
   return String(raw);
 }
@@ -100,6 +102,7 @@ export function TrackRow({
   buildMenu?: (track: TrackRowData) => MenuEntry[];
 }) {
   const t = useT();
+  const locale = useLocale();
   const menu = useContextMenu();
 
   // The source is gone: the triangle greys and the click is dead, with the reason carried on hover. The
@@ -150,7 +153,7 @@ export function TrackRow({
       </button>
 
       {columns.map((col) => {
-        const text = cellText(col, track, albumIndex, historyIndex);
+        const text = cellText(col, track, albumIndex, historyIndex, locale);
         const empty = text === "-";
 
         // The play triangle, armed only when the caller passes onPlay. A gone source greys it inert with

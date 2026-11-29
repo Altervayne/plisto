@@ -8,7 +8,7 @@
 import type { ColumnDef, FilterFn, Row, SortingFn } from "@tanstack/react-table";
 
 // -- Utils Imports --
-import { formatDuration, formatRelativeTime } from "../../lib/format";
+import { formatDuration, formatRelativeTime, formatShortDate } from "../../lib/format";
 import { searchFold } from "../../lib/fold";
 import { matchesTokens, searchTokens } from "../../lib/tokenMatch";
 import { EMPTY_HISTORY, EMPTY_INDEX } from "./trackFacets";
@@ -18,6 +18,7 @@ import { resolveRating } from "../../lib/ratings/resolveRating";
 // -- Type Imports --
 import type { AlbumRow, HistoryStat, TrackRow } from "../../types";
 import type { GridSort } from "../../state/store";
+import type { Locale } from "../../i18n/types";
 
 /** The ink weight a cell carries: the one title anchor, the secondary tags, or quiet meta. */
 export type CellInk = "primary" | "secondary" | "meta";
@@ -38,7 +39,8 @@ export type TrackColumnId =
   | "filename"
   | "last_played"
   | "plays"
-  | "rating";
+  | "rating"
+  | "favourite_at";
 
 /** One visible column: its row key, track width, and how its cell reads. Labels live in the dict. */
 export interface TrackColumn {
@@ -58,7 +60,7 @@ export interface TrackColumn {
   /** The format tag reads as an uppercase micro-label, not a chip and not mono. */
   upper?: boolean;
   /** Turns a raw value into its display string; a plain value falls through to a dash for null. */
-  format?: (value: TrackRow[keyof TrackRow]) => string;
+  format?: (value: TrackRow[keyof TrackRow], locale: Locale) => string;
   /** A cell drawn by its own component rather than as text. */
   cell?: "rating";
   /** Whether the global search reaches this column. Only the text tags and filename do. */
@@ -229,6 +231,23 @@ export const historyMostColumns: TrackColumn[] = [
     tabular: true,
     resolve: (t, _index, history) => history.get(t.id)?.playCount ?? null,
   },
+];
+
+/** The Favourites list row: title and artist, when the heart was set, the stars, then the length. The
+ *  heart stamp sorts on the raw time and shows a short local date. */
+export const favouriteColumns: TrackColumn[] = [
+  ...collectionColumns.filter((col) => col.id === "raw_track_no" || col.id === "raw_title" || col.id === "raw_artist"),
+  {
+    id: "favourite_at",
+    width: 120,
+    grow: 0,
+    align: "right",
+    ink: "meta",
+    tabular: true,
+    resolve: (t) => t.favourite_at ?? null,
+    format: (value, locale) => (value == null ? "-" : formatShortDate(value as number, locale)),
+  },
+  ...collectionColumns.filter((col) => col.id === "rating" || col.id === "duration_secs"),
 ];
 
 /** The shared `grid-template-columns` value: fixed px for meta, `fr` weights for flexing text. */

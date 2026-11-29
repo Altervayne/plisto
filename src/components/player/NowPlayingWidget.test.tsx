@@ -7,12 +7,17 @@ import { NowPlayingWidget } from "./NowPlayingWidget";
 import { streamNowFixture } from "../../state/player/streamFixtures";
 
 // -- Type Imports --
-import type { StreamNow } from "../../types";
+import type { StreamNow, TrackRating } from "../../types";
 
-const h = vi.hoisted(() => ({ now: null as StreamNow | null }));
+const h = vi.hoisted(() => ({
+  now: null as StreamNow | null,
+  id: -41 as number | null,
+  read: null as TrackRating | null,
+  toggle: vi.fn(),
+}));
 
 vi.mock("../../state/player/store", () => ({
-  useCurrentTrackId: () => -41,
+  useCurrentTrackId: () => h.id,
   usePlayerActions: () => ({ seek: () => {}, setRepeat: () => {} }),
   usePlayerStatus: () => ({ position_secs: 90, duration_secs: 0, repeat: "off", volume: 1 }),
   usePlayerSync: () => {},
@@ -23,7 +28,21 @@ vi.mock("../../state/preferences/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/preferences/store")>()),
   useLoadPreferences: () => () => Promise.resolve(),
 }));
-vi.mock("../../lib/ipc", () => ({ hideNowPlayingWidget: () => {}, settleNowPlayingWidget: () => {} }));
+vi.mock("../../lib/ipc", () => ({
+  hideNowPlayingWidget: () => {},
+  settleNowPlayingWidget: () => {},
+  RATINGS_EVENT: "library:ratings",
+  getTrackRating: () => Promise.resolve(null),
+  setTrackFavourite: () => Promise.resolve([]),
+  setTrackStars: () => Promise.resolve([]),
+}));
+// The widget reads its track through its own hook; a server render never runs its effects.
+vi.mock("./useWidgetFavourite", () => ({ useWidgetFavourite: () => ({ read: h.read, toggle: h.toggle }) }));
+// A fixed English translator, so the disabled reasons read as text.
+vi.mock("../../i18n", async (orig) => {
+  const real = await orig<typeof import("../../i18n")>();
+  return { ...real, useT: () => real.createT("en") };
+});
 vi.mock("../../lib/appWindow", () => ({ onWindowMoved: () => Promise.resolve(() => {}) }));
 vi.mock("../tracks/useTrackCover", () => ({ useTrackCover: () => ({ cover: null }) }));
 vi.mock("./useTrackDisplay", () => ({ useTrackDisplay: () => ({ title: null, artist: null }) }));
@@ -37,6 +56,8 @@ const render = () => renderToStaticMarkup(<NowPlayingWidget />);
 
 beforeEach(() => {
   h.now = streamNowFixture();
+  h.id = -41;
+  h.read = null;
 });
 
 describe("NowPlayingWidget with a stream seated", () => {
@@ -61,5 +82,61 @@ describe("NowPlayingWidget with a stream seated", () => {
       h.now = streamNowFixture({ live });
       expect(render()).not.toMatch(/\blive\b/i);
     }
+  });
+});
+
+const rating = (over: Partial<TrackRating> = {}): TrackRating => ({
+  track_id: 7,
+  stars: 0,
+  from_file: false,
+  favourite: false,
+  ratable: true,
+  ...over,
+});
+
+const heartTag = (html: string) => /<button[^>]*aria-label="(Favourite|Remove from favourites)"[^>]*>/.exec(html)?.[0] ?? "";
+
+describe("NowPlayingWidget favourite heart", () => {
+  beforeEach(() => {
+    h.now = null;
+    h.id = 7;
+  });
+
+  it("shows the heart after the title for a library track", () => {
+    h.read = rating();
+    const html = render();
+    expect(html.indexOf("Untitled")).toBeLessThan(html.indexOf('aria-label="Favourite"'));
+    expect(heartTag(html)).not.toContain("aria-disabled");
+  });
+
+  it("keeps the heart neutral and inert until the first read lands", () => {
+    const tag = heartTag(render());
+    expect(tag).toContain('aria-disabled="true"');
+    expect(tag).not.toContain("data-on");
+  });
+
+  it("reflects the read: filled for a favourite, outline otherwise", () => {
+    h.read = rating({ favourite: true });
+    expect(heartTag(render())).toContain("data-on");
+    h.read = rating();
+    expect(heartTag(render())).not.toContain("data-on");
+  });
+
+  it("disables the heart for a file that is gone, a stream and an opened file", () => {
+    h.read = rating({ ratable: false });
+    expect(heartTag(render())).toContain('aria-disabled="true"');
+    h.read = null;
+    h.id = -41;
+    expect(heartTag(render())).toContain('aria-disabled="true"');
+    h.now = streamNowFixture();
+    h.id = 7;
+    expect(heartTag(render())).toContain('aria-disabled="true"');
+  });
+
+  it("shows no heart when nothing is playing", () => {
+    h.id = null;
+    const html = render();
+    expect(html).toContain("Nothing playing");
+    expect(html).not.toContain("Favourite");
   });
 });

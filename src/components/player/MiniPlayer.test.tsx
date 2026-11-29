@@ -126,3 +126,15 @@ describe("MiniPlayer with nothing seated", () => {
     expect(render()).toBe("");
   });
 });
+
+describe("MiniPlayer favourite heart", () => {
+  it("renders no heart, for a library track or a stream", () => {
+    h.seated = false;
+    h.now = null;
+    h.trackId = 5;
+    expect(render()).not.toMatch(/favourite/i);
+    h.seated = true;
+    h.now = streamNowFixture();
+    expect(render()).not.toMatch(/favourite/i);
+  });
+});

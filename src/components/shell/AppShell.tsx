@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { Fragment, useCallback } from "react";
+import { Fragment, useCallback, useState } from "react";
 import type { CSSProperties } from "react";
 
 // -- Icon Imports --
@@ -15,6 +15,8 @@ import { HistoryView } from "../tracks/HistoryView";
 import { UnsortedView } from "../files/UnsortedView";
 import { PlaylistsView } from "../playlists/PlaylistsView";
 import { PlaylistView } from "../playlists/PlaylistView";
+import { favouritesOpenedOverPlaylist } from "./favouritesRouting";
+import { FavouritesView } from "../playlists/FavouritesView";
 import { PlayerView } from "../player/PlayerView";
 import { StandaloneErrorCard } from "../player/StandaloneErrorCard";
 import { QueueToast } from "../player/QueueToast";
@@ -81,7 +83,13 @@ import { useAppMode, usePlayerStore } from "../../state/player/store";
 import { useStageNets } from "../../state/player/pluginVis/useStageNets";
 import { useKindThumbs } from "../../state/player/pluginVis/useKindThumbs";
 import { useRestoreGeneration } from "../../state/restorePoints/store";
-import { useHistoryLens, useSetShortcutsOpen, useShortcutsOpen } from "../../state/shell/store";
+import {
+  useFavouritesOpen,
+  useHistoryLens,
+  useSetFavouritesOpen,
+  useSetShortcutsOpen,
+  useShortcutsOpen,
+} from "../../state/shell/store";
 
 // -- IPC Imports --
 import { playerEnqueueFiles, playerPlayFiles } from "../../lib/ipc";
@@ -191,6 +199,20 @@ export function AppShell({
     setOpenPlaylistId(null);
   }
 
+  // The Favourites list stands in for the playlists list; opening a playlist from anywhere (the finder, the
+  // Player link) takes over from it.
+  const favouritesOpen = useFavouritesOpen();
+  const setFavouritesOpen = useSetFavouritesOpen();
+  // Favourites opening over a playlist (See all from Home) closes it during this render, so no frame
+  // shows the playlist.
+  const [seenFavourites, setSeenFavourites] = useState(false);
+  if (seenFavourites !== favouritesOpen) {
+    setSeenFavourites(favouritesOpen);
+    if (favouritesOpenedOverPlaylist(seenFavourites, favouritesOpen, openPlaylistId)) {
+      setOpenPlaylistId(null);
+    }
+  }
+
   // The lens the History destination opens on. A Home See-all sets it before navigating, so History
   // seeds its own local lens from it on mount.
   const historyLens = useHistoryLens();
@@ -222,7 +244,9 @@ export function AppShell({
     ? closeFull
     : mode === "playlists" && openPlaylist != null
       ? () => setOpenPlaylistId(null)
-      : null;
+      : mode === "playlists" && favouritesOpen
+        ? () => setFavouritesOpen(false)
+        : null;
   useShellShortcuts({
     finderEnabled: finder.enabled,
     openFinder: finder.openFromKeys,
@@ -331,8 +355,14 @@ export function AppShell({
               onBack={() => setOpenPlaylistId(null)}
               onOpenAlbum={(albumId) => navigate({ segment: "albums", full: albumId })}
             />
+          ) : favouritesOpen ? (
+            <FavouritesView key={restoreGeneration} onBack={() => setFavouritesOpen(false)} />
           ) : (
-            <PlaylistsView key={restoreGeneration} onOpen={setOpenPlaylistId} />
+            <PlaylistsView
+              key={restoreGeneration}
+              onOpen={setOpenPlaylistId}
+              onOpenFavourites={() => setFavouritesOpen(true)}
+            />
           )
         ) : mode === "history" ? (
           <HistoryView key={restoreGeneration} initialLens={historyLens} />

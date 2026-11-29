@@ -1,6 +1,7 @@
 // -- Component Imports --
 import { AmbientButton } from "./ambient/AmbientButton";
 import { Cover } from "../common/Cover/Cover";
+import { HeartButton } from "../rating/HeartButton";
 import { IconButton } from "../common/IconButton";
 import { Tooltip } from "../common/Tooltip";
 import { SoundMenu } from "../sound/SoundMenu";
@@ -27,6 +28,7 @@ import {
 } from "../../state/player/store";
 import { showsScrubber, streamLines, waitingPhase } from "../../state/player/streamView";
 import { useRequestPluginPage } from "../../state/shell/store";
+import { useRatableReason } from "../../state/ratings/useRatable";
 
 // -- Local Imports --
 import { waitWord } from "./streamWords";
@@ -55,7 +57,8 @@ import styles from "./PlayerHero.module.css";
  * A seated plugin stream swaps the content, not the layout: the source line names the plugin (linking to
  * its page), the plugin's now line or title leads, a scrubber shows only for an item that is seekable
  * with a known length (else the listened time stands in its place), Stop leads the trailing group, and the
- * shuffle and repeat toggles dim.
+ * shuffle and repeat toggles dim. The favourite heart sits beside the title; it is disabled, with the reason
+ * on hover, for a stream, an opened file and a track whose file is gone.
  */
 export function PlayerHero({
   trackId,
@@ -97,6 +100,7 @@ export function PlayerHero({
   const status = usePlayerStatus();
   const actions = usePlayerActions();
   const t = useT();
+  const heartReason = useRatableReason(trackId);
   const coverSrc = cover?.src ?? null;
   const lines = stream ? streamLines(stream) : null;
   const wait = stream ? waitingPhase(stream.state) : null;
@@ -155,7 +159,10 @@ export function PlayerHero({
           </span>
 
           <div ref={textRef} className={styles.text}>
-            <h1 className={styles.title}>{lines ? lines.first : title ?? t((d) => d.albums.untitled)}</h1>
+            <div className={styles.titleRow}>
+              <h1 className={styles.title}>{lines ? lines.first : title ?? t((d) => d.albums.untitled)}</h1>
+              <HeartButton trackId={trackId} size={20} large disabledReason={heartReason} />
+            </div>
             {/* The second line of a stream is empty, not absent, so the centred block never jumps. */}
             <p className={styles.artist}>
               {lines ? (lines.second ?? " ") : (artist ?? t((d) => d.albums.unknownArtist))}

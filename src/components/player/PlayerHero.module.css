@@ -168,7 +168,21 @@
   filter: var(--text-halo-filter);
 }
 
+/* The heart rides beside the title; the title shrinks and clamps before the heart is pushed out. */
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.titleRow > button {
+  flex: none;
+}
+
 .title {
+  min-width: 0;
   margin: 0;
   font-size: 23px;
   font-weight: 660;

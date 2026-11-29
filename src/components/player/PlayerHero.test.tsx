@@ -17,6 +17,12 @@ const h = vi.hoisted(() => ({
   requestPage: vi.fn(),
   stop: vi.fn(),
   folded: false,
+  // Plain-function calls of PlayerHero run outside a render, where the store hook cannot.
+  plain: false,
+  // A server render reads a store's initial state, so the library track and its heart are served from here.
+  track: null as { id: number; missing_at: number | null } | null,
+  favourite: false,
+  heartOne: vi.fn(),
 }));
 
 type Found = { type: unknown; props: Record<string, unknown> };
@@ -64,6 +70,18 @@ vi.mock("./useFoldedRow", async (orig) => ({
   ...(await orig<typeof import("./useFoldedRow")>()),
   useFoldedRow: () => [{ current: null }, h.folded],
 }));
+vi.mock("../../state/ratings/useRatable", async (orig) => {
+  const real = await orig<typeof import("../../state/ratings/useRatable")>();
+  return {
+    ...real,
+    useRatableReason: (id: number | null) =>
+      h.plain ? undefined : real.useReasonText()(real.ratableReason(id, h.seated ? h.now : null, h.track)),
+  };
+});
+vi.mock("../../state/ratings/actions", () => ({ heartOne: h.heartOne }));
+vi.mock("../../state/ratings/useTrackRating", () => ({
+  useTrackRating: () => ({ stars: 0, fromFile: false, favourite: h.favourite }),
+}));
 vi.mock("../common/Tooltip", () => ({ Tooltip: ({ children }: { children: unknown }) => children as never }));
 
 const render = () => renderToStaticMarkup(<PlayerHero trackId={-41} onNavigate={() => {}} />);
@@ -74,6 +92,9 @@ beforeEach(() => {
   h.position = 2538;
   h.duration = 0;
   h.folded = false;
+  h.plain = false;
+  h.track = null;
+  h.favourite = false;
 });
 
 describe("PlayerHero with a stream seated", () => {
@@ -118,6 +139,7 @@ describe("PlayerHero with a stream seated", () => {
   });
 
   it("requests the plugin's page from the source link", () => {
+    h.plain = true;
     const tree = PlayerHero({ trackId: -41, onNavigate: () => {} });
     const line = findElement(tree, (el) => (el.type as { name?: string }).name === "StreamSourceLine");
     const source = (line?.type as (p: unknown) => unknown)(line?.props);
@@ -174,6 +196,7 @@ describe("PlayerHero with a stream seated", () => {
   it("leads the trailing group with Stop, which stops the stream", () => {
     const html = render();
     expect(html.indexOf('data-transport=""')).toBeLessThan(html.indexOf('aria-label="Stop"'));
+    h.plain = true;
     const tree = PlayerHero({ trackId: -41, onNavigate: () => {} });
     const stop = findElement(tree, (el) => el.props?.["aria-label"] === "Stop");
     (stop?.props.onClick as () => void)();
@@ -234,5 +257,65 @@ describe("PlayerHero transport row order", () => {
     const html = render();
     expect(html.indexOf("data-transport")).toBeLessThan(html.indexOf("data-viz"));
     expect(html.indexOf("data-viz")).toBeLessThan(html.indexOf('aria-label="Stop"'));
+  });
+});
+
+// The heart button carries aria-disabled only when it cannot act.
+const HEART_DISABLED = /aria-label="(Favourite|Remove from favourites)"[^>]*aria-disabled="true"/;
+
+describe("PlayerHero favourite heart", () => {
+  const library = (over: { missing_at?: number | null; favourite?: boolean } = {}) => {
+    h.track = { id: 7, missing_at: over.missing_at ?? null };
+    h.favourite = over.favourite ?? false;
+  };
+  const renderTrack = () => renderToStaticMarkup(<PlayerHero trackId={7} onNavigate={() => {}} />);
+
+  beforeEach(() => {
+    h.seated = false;
+    h.now = null;
+    library();
+  });
+
+  it("puts the heart in the title row, after the title, with no stars", () => {
+    const html = renderTrack();
+    expect(html).toContain('aria-label="Favourite"');
+    expect(html.indexOf("Harbor Lights")).toBeLessThan(html.indexOf('aria-label="Favourite"'));
+    expect(html).not.toContain("Rate 1 star");
+  });
+
+  it("is enabled for a present library track and fills for a favourite", () => {
+    expect(renderTrack()).not.toMatch(HEART_DISABLED);
+    library({ favourite: true });
+    const html = renderTrack();
+    expect(html).toContain('aria-label="Remove from favourites"');
+    expect(html).toContain("data-on");
+  });
+
+  it("is disabled for a gone track, an opened file and a plugin stream", () => {
+    library({ missing_at: 1700000000 });
+    expect(renderTrack()).toMatch(HEART_DISABLED);
+    expect(render()).toMatch(HEART_DISABLED);
+    h.seated = true;
+    h.now = streamNowFixture();
+    expect(renderTrack()).toMatch(HEART_DISABLED);
+  });
+
+
+  it("hearts the playing track on click, and un-hearts a favourite", () => {
+    h.plain = true;
+    const tree = PlayerHero({ trackId: 7, onNavigate: () => {} });
+    const heart = findElement(tree, (el) => (el.type as { name?: string }).name === "HeartButton");
+    const press = () => {
+      const button = findElement(
+        (heart?.type as (p: unknown) => unknown)(heart?.props),
+        (el) => el.type === "button",
+      );
+      (button?.props.onClick as (e: unknown) => void)({ stopPropagation: () => {} });
+    };
+    press();
+    expect(h.heartOne).toHaveBeenLastCalledWith(7, true);
+    h.favourite = true;
+    press();
+    expect(h.heartOne).toHaveBeenLastCalledWith(7, false);
   });
 });

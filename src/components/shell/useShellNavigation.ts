@@ -5,7 +5,7 @@
  */
 
 // -- Framework Imports --
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 
 // -- Hook Imports --
@@ -22,6 +22,7 @@ import {
   useLyricsTarget,
   useOpenTool,
   usePluginPageRequest,
+  useSetFavouritesOpen,
   useSetOpenTool,
   useSetPluginRoute,
   useSettingsRequest,
@@ -37,6 +38,7 @@ import {
   zoneHasPlugin,
 } from "./navVisibility";
 import type { Mode, NavTarget } from "./navVisibility";
+import { playlistOpener } from "./favouritesRouting";
 
 // -- Type Imports --
 import type { PlaybackSource } from "../../types";
@@ -96,7 +98,13 @@ export function useShellNavigation({
     [setPluginRoute, setMode],
   );
   const routeCollection = useRouteCollection();
-  const [openPlaylistId, setOpenPlaylistId] = useState<number | null>(null);
+  const [openPlaylistId, setOpenPlaylistIdRaw] = useState<number | null>(null);
+  // Every way into a playlist closes the Favourites list in the same update.
+  const setFavouritesOpen = useSetFavouritesOpen();
+  const setOpenPlaylistId = useMemo(
+    () => playlistOpener(setOpenPlaylistIdRaw, () => setFavouritesOpen(false)),
+    [setFavouritesOpen],
+  );
   // A restore reassigns playlist ids, so the open playlist closes back to the list.
   const restoreGeneration = useRestoreGeneration();
   const seenGeneration = useRef(restoreGeneration);
@@ -104,7 +112,7 @@ export function useShellNavigation({
     if (seenGeneration.current === restoreGeneration) return;
     seenGeneration.current = restoreGeneration;
     setOpenPlaylistId(null);
-  }, [restoreGeneration]);
+  }, [restoreGeneration, setOpenPlaylistId]);
 
   // The Track Editor destination's session. Opening a tool lands on that destination and the session
   // persists across nav: the workbench stays mounted while a session holds, hidden off the destination.
@@ -161,7 +169,7 @@ export function useShellNavigation({
           break;
       }
     },
-    [navigate],
+    [navigate, setOpenPlaylistId],
   );
 
   // The one-way "Open library" reveal, standalone only: an empty library lands the main region on the

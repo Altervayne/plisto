@@ -17,6 +17,8 @@
   --ink-2: rgba(255, 255, 255, 0.82);
   --ink-3: rgba(255, 255, 255, 0.55);
   --veil: rgba(255, 255, 255, 0.12);
+  /* The dark theme's rose, so a filled heart reads on the dark ground in the light theme too. */
+  --heart: #f08ca0;
 }
 
 /* The blurred cover ground, scaled past the edges so the blur has no visible seam. A plain dark fill
@@ -97,13 +99,27 @@
   min-width: 0;
 }
 
+/* The heart sits beside the whole title and artist block and keeps its size while a long title ellipsizes. */
 .text {
   display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.text > button {
+  flex: none;
+}
+
+.names {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
 
 .title {
+  min-width: 0;
   overflow: hidden;
   font-size: 14px;
   font-weight: 600;

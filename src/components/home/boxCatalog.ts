@@ -17,7 +17,8 @@ export type BoxType =
   | "mostPlayed"
   | "missingMetadata"
   | "playNext"
-  | "moreFromArtist";
+  | "moreFromArtist"
+  | "favourites";
 
 /** A box footprint on the grid, as cols x rows. 1x2 and 1x3 are deliberately unauthorized. */
 export type BoxSize = "1x1" | "2x1" | "3x1" | "2x2" | "3x2" | "2x3" | "3x3";
@@ -54,6 +55,7 @@ export const BOX_ORDER: readonly BoxType[] = [
   "missingMetadata",
   "playNext",
   "moreFromArtist",
+  "favourites",
 ];
 
 /** Each box's size, resize range, shape, and mode membership. The single point to extend to add a box. */
@@ -68,6 +70,7 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
   missingMetadata: { size: "1x1", allowedSizes: ["1x1"], shape: "stat", modes: ["organizer"] },
   playNext: { size: "2x1", allowedSizes: ["2x1"], shape: "suggestion", modes: ["player"] },
   moreFromArtist: { size: "2x1", allowedSizes: LIST_SIZES, shape: "list", modes: ["player"] },
+  favourites: { size: "2x1", allowedSizes: LIST_SIZES, shape: "list", modes: ["player"] },
 };
 
 /** A box's shape family, split for the picker. */

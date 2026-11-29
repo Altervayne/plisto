@@ -25,7 +25,8 @@ function keepActivation(e: KeyboardEvent) {
 /**
  * One track's favourite toggle. Set, it fills with --heart; unset, it is an --ink-3 outline. `reveal`
  * hides an unset heart until its `data-rating-host` row is hovered or holds focus; it keeps its lane.
- * Disabled, it stays inert with the reason on hover.
+ * Disabled, it stays inert with the reason on hover. A surface with no app store rows (the pop-out
+ * widget) passes `control`, which replaces the store's state and write.
  */
 export function HeartButton({
   trackId,
@@ -34,6 +35,7 @@ export function HeartButton({
   reveal = false,
   disabledReason,
   className,
+  control,
 }: {
   trackId: number;
   size?: number;
@@ -42,15 +44,19 @@ export function HeartButton({
   reveal?: boolean;
   disabledReason?: string;
   className?: string;
+  control?: { favourite: boolean; onToggle: (on: boolean) => void; inert?: boolean };
 }) {
   const t = useT();
-  const { favourite } = useTrackRating(trackId);
-  const disabled = disabledReason != null;
+  const stored = useTrackRating(trackId).favourite;
+  const favourite = control ? control.favourite : stored;
+  const disabled = disabledReason != null || control?.inert === true;
   const label = favourite ? t((d) => d.ratings.removeFavourite) : t((d) => d.ratings.favourite);
 
   const toggle = (e: MouseEvent) => {
     e.stopPropagation();
-    if (!disabled) void heartOne(trackId, !favourite);
+    if (disabled) return;
+    if (control) control.onToggle(!favourite);
+    else void heartOne(trackId, !favourite);
   };
 
   const classes = [styles.heart, large ? styles.large : "", className ?? ""].filter(Boolean).join(" ");

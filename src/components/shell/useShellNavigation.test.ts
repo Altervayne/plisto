@@ -26,6 +26,7 @@ vi.mock("react", () => ({
   },
   useRef: (current: unknown) => ({ current }),
   useCallback: (fn: unknown) => fn,
+  useMemo: (fn: () => unknown) => fn(),
   useEffect: (effect: () => unknown) => {
     h.effects.push(effect);
   },
@@ -41,6 +42,7 @@ vi.mock("../../state/shell/store", () => ({
   useOpenTool: () => null,
   usePluginPageRequest: () => null,
   useSetOpenTool: () => () => {},
+  useSetFavouritesOpen: () => () => {},
   useSetPluginRoute: () => () => {},
   useSettingsRequest: () => 0,
 }));

@@ -48,6 +48,10 @@ interface ShellStore {
   // previews route to their matching lens; the destination seeds its own local lens from it.
   historyLens: HistoryLens;
   setHistoryLens: (lens: HistoryLens) => void;
+  // Whether the Playlists destination shows the Favourites list rather than the playlists. The Home box's
+  // See all sets it before navigating, like the History lens.
+  favouritesOpen: boolean;
+  setFavouritesOpen: (open: boolean) => void;
   // Bumped by a surface outside the shell (the title bar) to land on Settings. A counter, not a flag,
   // so a second request after navigating away still fires.
   settingsRequest: number;
@@ -117,6 +121,8 @@ const useShellStore = create<ShellStore>((set, get) => ({
   setOpenTool: (openTool) => set({ openTool }),
   historyLens: "recent",
   setHistoryLens: (historyLens) => set({ historyLens }),
+  favouritesOpen: false,
+  setFavouritesOpen: (favouritesOpen) => set({ favouritesOpen }),
   settingsRequest: 0,
   settingsSection: "folders",
   setSettingsSection: (settingsSection) => set({ settingsSection }),
@@ -239,6 +245,10 @@ export const useSetOpenTool = (): ((tool: ToolSession | null) => void) =>
 export const useHistoryLens = (): HistoryLens => useShellStore((s) => s.historyLens);
 export const useSetHistoryLens = (): ((lens: HistoryLens) => void) =>
   useShellStore((s) => s.setHistoryLens);
+
+export const useFavouritesOpen = (): boolean => useShellStore((s) => s.favouritesOpen);
+export const useSetFavouritesOpen = (): ((open: boolean) => void) =>
+  useShellStore((s) => s.setFavouritesOpen);
 
 export const useSettingsRequest = (): number => useShellStore((s) => s.settingsRequest);
 export const useOpenSettings = (): ((opts?: OpenSettingsOptions) => void) =>

@@ -23,6 +23,7 @@ describe("seedLayout", () => {
       { type: "mostPlayed", size: "2x1" },
       { type: "playNext", size: "2x1" },
       { type: "moreFromArtist", size: "2x1" },
+      { type: "favourites", size: "2x1" },
     ]);
   });
 
@@ -36,6 +37,7 @@ describe("seedLayout", () => {
       { type: "missingMetadata", size: "1x1" },
       { type: "playNext", size: "2x1" },
       { type: "moreFromArtist", size: "2x1" },
+      { type: "favourites", size: "2x1" },
     ]);
   });
 
@@ -90,6 +92,14 @@ describe("BOX_CATALOG", () => {
 
   it("pins playNext to the single wide footprint", () => {
     expect(BOX_CATALOG.playNext.allowedSizes).toEqual<BoxSize[]>(["2x1"]);
+  });
+
+  it("seeds the favourites box in the player mode only, as a list that resizes like the other lists", () => {
+    expect(boxInMode("favourites", "player")).toBe(true);
+    expect(boxInMode("favourites", "organizer")).toBe(false);
+    expect(BOX_CATALOG.favourites.shape).toBe("list");
+    expect(BOX_CATALOG.favourites.size).toBe("2x1");
+    expect(BOX_CATALOG.favourites.allowedSizes).toEqual(BOX_CATALOG.mostPlayed.allowedSizes);
   });
 
   it("pins each stat box to the single cell", () => {

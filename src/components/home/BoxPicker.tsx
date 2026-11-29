@@ -30,6 +30,7 @@ export const BOX_LABEL: Record<BoxType, (d: Dict) => string> = {
   missingMetadata: (d) => d.home.missingMetaLabel,
   playNext: (d) => d.home.playNextLabel,
   moreFromArtist: (d) => d.home.moreFromArtistLabel,
+  favourites: (d) => d.home.favouritesLabel,
 };
 
 /** Each type's one-line picker description. */
@@ -42,6 +43,7 @@ const DESC: Record<BoxType, (d: Dict) => string> = {
   missingMetadata: (d) => d.home.boxDesc.missingMetadata,
   playNext: (d) => d.home.boxDesc.playNext,
   moreFromArtist: (d) => d.home.boxDesc.moreFromArtist,
+  favourites: (d) => d.home.boxDesc.favourites,
 };
 
 /**
