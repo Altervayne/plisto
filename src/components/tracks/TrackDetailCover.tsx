@@ -80,7 +80,7 @@ export function TrackDetailCover({
     error,
     importFromDisk,
     assignFromPath,
-    useCandidate,
+    applyCandidate,
     remove,
     saveToDisk,
   } = useTrackCover(track.id, keepOwn);
@@ -152,7 +152,7 @@ export function TrackDetailCover({
               </span>
               <span className={styles.candidateLabel}>{candidateLabelOf(candidate, t)}</span>
               {candidate.source === "adjacent" && candidate.originPath ? (
-                <QuietButton onClick={() => void useCandidate(candidate)}>
+                <QuietButton onClick={() => void applyCandidate(candidate)}>
                   {t((d) => d.cover.useThis)}
                 </QuietButton>
               ) : null}

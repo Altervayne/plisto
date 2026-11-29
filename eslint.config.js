@@ -48,15 +48,6 @@ export default tseslint.config(
     files: ["**/*.test.{ts,tsx}", "src/dev/**"],
     rules: { "react-hooks/rules-of-hooks": "off" },
   },
-  // Known baseline: two non-hooks named use* and one real conditional hook call (preferences/store.ts).
-  {
-    files: [
-      "src/components/tracks/TrackDetailCover.tsx",
-      "src/components/tracks/TrackGrid.tsx",
-      "src/state/preferences/store.ts",
-    ],
-    rules: { "react-hooks/rules-of-hooks": "warn" },
-  },
   {
     files: ["vite.config.ts", "vite.vis.config.ts", "eslint.config.js"],
     languageOptions: { globals: { ...globals.node } },

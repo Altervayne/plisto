@@ -50,7 +50,7 @@ export interface TrackCover {
   // Binds an already-known on-disk image as the track's cover, without the disk dialog - the peek's
   // pick-from-folder path.
   assignFromPath: (path: string) => Promise<void>;
-  useCandidate: (candidate: CandidateView) => Promise<void>;
+  applyCandidate: (candidate: CandidateView) => Promise<void>;
   remove: () => Promise<void>;
   saveToDisk: (nameFor: (ext: string) => string, failMessage: string) => Promise<void>;
 }
@@ -172,7 +172,7 @@ export function useTrackCover(trackId: number, keepOwn = false, rev = 0): TrackC
     [trackId, applyBound],
   );
 
-  const useCandidate = useCallback(
+  const applyCandidate = useCallback(
     async (candidate: CandidateView): Promise<void> => {
       // Only an adjacent image is a real file on disk to bind; the embedded source is intrinsic.
       if (candidate.source !== "adjacent" || !candidate.originPath) return;
@@ -240,7 +240,7 @@ export function useTrackCover(trackId: number, keepOwn = false, rev = 0): TrackC
     error,
     importFromDisk,
     assignFromPath,
-    useCandidate,
+    applyCandidate,
     remove,
     saveToDisk,
   };
