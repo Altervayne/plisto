@@ -19,9 +19,9 @@ type Section = "albums" | "singles" | "playlists";
 
 /**
  * The include control: three switches for the top-level sections, and - only when Playlists is on - a
- * segmented Mimic/Mirror shape choice, then a Lyrics files switch for the .lrc sidecars. Each switch
- * fills cyan when on. The "at least one on" rule lives
- * in the caller, which disables the CTA when every section is off.
+ * segmented Mimic/Mirror shape choice, then a Lyrics files switch for the .lrc sidecars and a Gallery
+ * marker switch for the .nomedia files beside covers. Each switch fills cyan when on. The "at least one
+ * on" rule lives in the caller, which disables the CTA when every section is off.
  */
 export function ExportSections({
   albums,
@@ -29,18 +29,22 @@ export function ExportSections({
   playlists,
   shape,
   lyrics,
+  nomedia,
   onToggle,
   onShape,
   onLyrics,
+  onNomedia,
 }: {
   albums: boolean;
   singles: boolean;
   playlists: boolean;
   shape: PlaylistShape;
   lyrics: boolean;
+  nomedia: boolean;
   onToggle: (section: Section, value: boolean) => void;
   onShape: (shape: PlaylistShape) => void;
   onLyrics: (value: boolean) => void;
+  onNomedia: (value: boolean) => void;
 }) {
   const t = useT();
 
@@ -77,6 +81,7 @@ export function ExportSections({
         </div>
       ) : null}
       <SectionSwitch label={t((d) => d.export.sections.lyrics)} checked={lyrics} onChange={onLyrics} />
+      <SectionSwitch label={t((d) => d.export.sections.nomedia)} checked={nomedia} onChange={onNomedia} />
     </div>
   );
 }

@@ -61,16 +61,18 @@ describe("ExportSections after the switch extraction", () => {
         playlists,
         shape: "mimic",
         lyrics: true,
+        nomedia: true,
         onToggle: () => {},
         onShape: () => {},
         onLyrics: () => {},
+        onNomedia: () => {},
       }),
     );
 
   it("still draws one switch per section, each in its own state", () => {
     const html = render(false);
     const states = [...html.matchAll(/role="switch" aria-checked="(true|false)"/g)].map((m) => m[1]);
-    expect(states).toEqual(["true", "false", "false", "true"]);
+    expect(states).toEqual(["true", "false", "false", "true", "true"]);
     expect(html).not.toContain("disabled");
   });
 

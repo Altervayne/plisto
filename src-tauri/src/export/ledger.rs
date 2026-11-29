@@ -805,6 +805,7 @@ mod tests {
             device_in_place: false,
             changed_only: false,
             lyrics: true,
+            nomedia: true,
         };
         let folder = dest_key(&config);
         assert_eq!(folder, normalize_path_key("D:\\Out"));

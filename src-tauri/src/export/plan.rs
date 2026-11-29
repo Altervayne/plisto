@@ -827,6 +827,7 @@ mod tests {
             device_in_place: false,
             changed_only: false,
             lyrics: true,
+            nomedia: true,
         }
     }
 

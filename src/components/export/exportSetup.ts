@@ -24,6 +24,7 @@ export interface Setup {
   deviceInPlace: boolean;
   scope: ExportScope;
   lyrics: boolean;
+  nomedia: boolean;
 }
 
 /** A destination that has been run: the setup it ran with, how to reach it again, and when. */
@@ -59,6 +60,7 @@ export const DEFAULT_SETUP: Setup = {
   deviceInPlace: false,
   scope: "all",
   lyrics: true,
+  nomedia: true,
 };
 
 /** The fields that describe a destination rather than a taste; a new destination starts them at default. */
@@ -68,6 +70,7 @@ function withDestinationDefaults(setup: Setup): Setup {
     scope: DEFAULT_SETUP.scope,
     deviceInPlace: DEFAULT_SETUP.deviceInPlace,
     lyrics: DEFAULT_SETUP.lyrics,
+    nomedia: DEFAULT_SETUP.nomedia,
   };
 }
 
@@ -113,6 +116,7 @@ function parseSetup(value: unknown, base: Setup): Setup {
     deviceInPlace: typeof v.deviceInPlace === "boolean" ? v.deviceInPlace : base.deviceInPlace,
     scope: v.scope === "all" || v.scope === "changed" ? v.scope : base.scope,
     lyrics: typeof v.lyrics === "boolean" ? v.lyrics : base.lyrics,
+    nomedia: typeof v.nomedia === "boolean" ? v.nomedia : base.nomedia,
   };
 }
 

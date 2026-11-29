@@ -80,20 +80,21 @@ where
     E: Fn(ExportProgress) + Sync,
 {
     let layout = derive_layout(&plan.containers, dest_len, template);
-    run_containers(&plan.containers, &layout, destination, covers_dir, cancel, emit).0
+    run_containers(&plan.containers, &layout, destination, covers_dir, true, cancel, emit).0
 }
 
 /// Writes `containers` into `destination` at their already-derived `layout`, paired by position. The
 /// worker never touches the DB. A container with no track to write gets no folder and no sidecars;
 /// its missing-source skips are still reported. `cancel` stops the run between containers and before
 /// each track; a cancelled run leaves whatever landed and reports the rest unattempted. Sources and
-/// the cover store are read-only; nothing is written outside `destination`. Also returns the relative
-/// paths of the sidecars that landed.
+/// the cover store are read-only; nothing is written outside `destination`. `nomedia` drops the gallery
+/// marker beside each written cover. Also returns the relative paths of the sidecars that landed.
 fn run_containers<E>(
     containers: &[ExportContainer],
     layout: &[ContainerLayout],
     destination: &Path,
     covers_dir: &Path,
+    nomedia: bool,
     cancel: &Arc<AtomicBool>,
     emit: E,
 ) -> (ExportSummary, Vec<String>)
@@ -199,7 +200,9 @@ where
                 // .nomedia in each folder that carries art tells Android's media scanner to skip it,
                 // so dozens of album covers never flood the Photos grid. A folder with no cover writes
                 // no image, so it needs none. A failed write is quiet - the copies still landed.
-                let _ = fs::write(dir.join(".nomedia"), b"");
+                if nomedia {
+                    let _ = fs::write(dir.join(".nomedia"), b"");
+                }
             }
             let cover_bytes = art.as_deref();
 
@@ -1067,5 +1070,56 @@ mod tests {
             !without.join(".nomedia").exists(),
             "a coverless folder writes no image, so it gets no .nomedia",
         );
+    }
+
+    #[test]
+    fn nomedia_off_writes_the_cover_but_no_marker() {
+        let sources = TempDir::new("src");
+        let dest = TempDir::new("dest");
+        let covers = TempDir::new("covers");
+        let a_path = sources.path.join("a.flac");
+        fs::write(&a_path, minimal_flac()).unwrap();
+        let blob = jpeg_blob();
+        let hash = blake3::hash(&blob).to_hex().to_string();
+        fs::write(
+            crate::covers::full_res_cache_path(covers.path.as_path(), &hash),
+            &blob,
+        )
+        .unwrap();
+        let container = plan::ExportContainer {
+            album_id: 1,
+            kind: plan::ContainerKind::Album,
+            bucket: plan::Bucket::Root,
+            flat: false,
+            album_artist: Some("Artist".into()),
+            title: Some("Album".into()),
+            year: None,
+            cover: CoverPlan::Store {
+                content_hash: hash,
+                byte_len: blob.len() as i64,
+            },
+            tracks: vec![source_track(1, &a_path, "Song")],
+            skipped: Vec::new(),
+        };
+        let containers = [container];
+        let layout = derive_layout(
+            &containers,
+            folder_dest_len(&dest.path),
+            &AlbumTemplate::resolve("", ""),
+        );
+        let cancel = Arc::new(AtomicBool::new(false));
+        run_containers(
+            &containers,
+            &layout,
+            dest.path.as_path(),
+            covers.path.as_path(),
+            false,
+            &cancel,
+            |_| {},
+        );
+
+        let dir = dest.path.join("Artist").join("Album");
+        assert!(dir.join("cover.jpg").exists());
+        assert!(!dir.join(".nomedia").exists());
     }
 }

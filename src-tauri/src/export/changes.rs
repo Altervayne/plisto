@@ -36,6 +36,7 @@ pub struct PlannedRun {
     files: Vec<ExportFile>,
     write: WriteSet,
     healed: Vec<(String, String)>,
+    nomedia: bool,
     pub dest_key: String,
 }
 
@@ -117,6 +118,7 @@ pub fn plan_run(
         files,
         write,
         healed,
+        nomedia: config.nomedia,
         dest_key: key,
     })
 }
@@ -182,6 +184,7 @@ where
         &run.write.layout,
         destination,
         covers_dir,
+        run.nomedia,
         cancel,
         emit,
     );
@@ -347,6 +350,7 @@ mod tests {
             device_in_place: false,
             changed_only: false,
             lyrics: true,
+            nomedia: true,
         }
     }
 
@@ -1118,6 +1122,21 @@ mod tests {
         assert_eq!(fs::read(dir.join("cover.jpg")).unwrap(), b"marker");
         assert!(!dir.join(".nomedia").exists());
         assert!(dir.join("01 - A One.lrc").exists());
+    }
+
+    #[test]
+    fn the_nomedia_switch_leaves_the_record_and_the_diff_alone() {
+        let mut fx = fixture();
+        let dest = TempDir::new("dest");
+        let mut cfg = config(&dest.path);
+        let with = current_prints(&fx.conn, &cfg);
+        cfg.nomedia = false;
+        assert_eq!(current_prints(&fx.conn, &cfg), with);
+
+        export(&mut fx.conn, &cfg, &dest.path);
+        cfg.nomedia = true;
+        cfg.changed_only = true;
+        assert!(changed_labels(&fx.conn, &cfg).is_empty());
     }
 
     #[test]

@@ -38,6 +38,7 @@ const custom: Setup = {
   deviceInPlace: true,
   scope: "changed",
   lyrics: true,
+  nomedia: true,
 };
 
 describe("destKey", () => {
@@ -186,6 +187,23 @@ describe("lyrics switch", () => {
   it("goes back on with the destination fields when a restore fails its check", () => {
     const plan = restorePlan(rememberRun(parseSetups(undefined), folderA, off, 1));
     expect(settleRestore(plan, false).setup.lyrics).toBe(true);
+  });
+});
+
+describe("nomedia switch", () => {
+  const off: Setup = { ...custom, nomedia: false };
+
+  it("is on for a first visit and for a blob written before the switch existed", () => {
+    expect(DEFAULT_SETUP.nomedia).toBe(true);
+    expect(parseSetups(JSON.stringify({ last: { albums: false } })).last.nomedia).toBe(true);
+  });
+
+  it("is remembered per destination and starts on for a new one", () => {
+    const s = rememberRun(parseSetups(undefined), folderA, off, 1);
+    expect(setupFor(s, folderA).nomedia).toBe(false);
+    expect(setupFor(s, folderB).nomedia).toBe(true);
+    expect(setupOnPick(s, folderB, off).nomedia).toBe(true);
+    expect(parseSetups(JSON.stringify(s)).dests[destKey(folderA)].setup.nomedia).toBe(false);
   });
 });
 

@@ -11,6 +11,7 @@ import { invoke, Channel } from "@tauri-apps/api/core";
 import type {
   AlbumCoverEntry,
   AlbumFields,
+  AlbumPair,
   AlbumRow,
   AnalyzeProgress,
   AppliedResult,
@@ -308,6 +309,7 @@ export interface ExportOptions {
   deviceInPlace?: boolean;
   changedOnly?: boolean;
   lyrics?: boolean;
+  nomedia?: boolean;
 }
 
 /**
@@ -341,6 +343,8 @@ export function exportConfig(
     changed_only: sections.changedOnly ?? false,
     // Lyrics sidecars ride beside the audio unless the switch is off.
     lyrics: sections.lyrics ?? true,
+    // The gallery marker rides beside each cover unless the switch is off.
+    nomedia: sections.nomedia ?? true,
   };
 }
 
@@ -1316,6 +1320,21 @@ export function undismissDuplicates(trackIds: number[]): Promise<void> {
 /** Every dismissed pair, lower id first. */
 export function listDuplicateDismissals(): Promise<DismissedPair[]> {
   return invoke<DismissedPair[]>("list_duplicate_dismissals");
+}
+
+/** Every dismissed album pair, lower id first. */
+export function listAlbumTwinDismissals(): Promise<AlbumPair[]> {
+  return invoke<AlbumPair[]>("list_album_twin_dismissals");
+}
+
+/** Marks every pair among the albums as not twins. Singles and unknown ids are skipped. */
+export function dismissAlbumTwins(albumIds: number[]): Promise<void> {
+  return invoke<void>("dismiss_album_twins", { albumIds });
+}
+
+/** Clears every dismissed pair among the albums. */
+export function undismissAlbumTwins(albumIds: number[]): Promise<void> {
+  return invoke<void>("undismiss_album_twins", { albumIds });
 }
 
 /**
