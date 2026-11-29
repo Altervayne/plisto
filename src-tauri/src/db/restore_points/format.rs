@@ -1,8 +1,10 @@
 /*
- * Restore point file format 1. A point is its own small SQLite file with no foreign keys: the
+ * Restore point file format 2. A point is its own small SQLite file with no foreign keys: the
  * organization tables under their live names and columns, one identity row per track and cover they
  * reference, every root, and a one-row `meta`. The format is versioned apart from the schema, and a
- * reader checks `meta.format` before anything else, so that column stays in every later format.
+ * reader checks `meta.format` before anything else, so that column stays in every later format. A
+ * format only adds tables and meta columns, so an older point is read, hashed and restored over the
+ * tables it holds alone.
  */
 
 // -- Library Imports --
@@ -16,7 +18,7 @@ use crate::normalize::normalize_path_key;
 use crate::paths::relative_under;
 
 /// The format this build writes, and the newest it reads.
-pub const FORMAT_VERSION: i64 = 1;
+pub const FORMAT_VERSION: i64 = 2;
 
 /// The folder beside the database that holds the points.
 pub const DIR_NAME: &str = "restore-points";
@@ -90,6 +92,13 @@ pub(super) struct DataTable {
     pub track_column: Option<&'static str>,
     /// The column naming a cover, whose content hash the point then holds.
     pub cover_column: Option<&'static str>,
+    /// The first format that holds the table.
+    pub since: i64,
+}
+
+/// The captured tables a point of `format` holds, in `DATA_TABLES` order.
+pub(super) fn tables_of(format: i64) -> impl Iterator<Item = &'static DataTable> {
+    DATA_TABLES.iter().filter(move |t| t.since <= format)
 }
 
 pub(super) const DATA_TABLES: &[DataTable] = &[
@@ -110,6 +119,7 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         key: "id",
         track_column: None,
         cover_column: Some("cover_id"),
+        since: 1,
     },
     DataTable {
         name: "album_tracks",
@@ -117,6 +127,7 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         key: "album_id, track_id",
         track_column: Some("track_id"),
         cover_column: None,
+        since: 1,
     },
     DataTable {
         name: "playlists",
@@ -131,6 +142,7 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         key: "id",
         track_column: None,
         cover_column: Some("cover_id"),
+        since: 1,
     },
     DataTable {
         name: "playlist_tracks",
@@ -145,6 +157,7 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         key: "id",
         track_column: Some("track_id"),
         cover_column: None,
+        since: 1,
     },
     DataTable {
         name: "track_edits",
@@ -161,6 +174,7 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         key: "track_id",
         track_column: Some("track_id"),
         cover_column: None,
+        since: 1,
     },
     DataTable {
         name: "genres",
@@ -168,6 +182,7 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         key: "id",
         track_column: None,
         cover_column: None,
+        since: 1,
     },
     DataTable {
         name: "track_genres",
@@ -175,6 +190,7 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         key: "track_id, genre_id",
         track_column: Some("track_id"),
         cover_column: None,
+        since: 1,
     },
     DataTable {
         name: "track_covers",
@@ -182,6 +198,7 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         key: "track_id",
         track_column: Some("track_id"),
         cover_column: Some("cover_id"),
+        since: 1,
     },
     DataTable {
         name: "track_visualizers",
@@ -189,6 +206,21 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         key: "track_id",
         track_column: Some("track_id"),
         cover_column: None,
+        since: 1,
+    },
+    DataTable {
+        name: "track_ratings",
+        columns: &[
+            "track_id",
+            "stars",
+            "favourite",
+            "favourite_at",
+            "updated_at",
+        ],
+        key: "track_id",
+        track_column: Some("track_id"),
+        cover_column: None,
+        since: 2,
     },
 ];
 
@@ -209,7 +241,6 @@ pub(super) const EXCLUDED_TABLES: &[(&str, &str)] = &[
     ("file_write_journal", "crash recovery state for files on disk"),
     ("file_write_undo", "describes writes to files on disk"),
     ("meta", "legacy workspace row"),
-    ("track_ratings", "captured from point format 2"),
 ];
 
 /// Columns of a captured table a point leaves out, as (table, column, reason).
@@ -235,7 +266,8 @@ CREATE TABLE restore_point.meta (
     filed_tracks   INTEGER NOT NULL,
     edited_tracks  INTEGER NOT NULL,
     genre_tracks   INTEGER NOT NULL,
-    content_hash   TEXT NOT NULL
+    content_hash   TEXT NOT NULL,
+    rated_tracks   INTEGER
 );
 CREATE TABLE restore_point.roots (
     id       INTEGER PRIMARY KEY,
@@ -321,6 +353,13 @@ CREATE TABLE restore_point.track_visualizers (
     kind       TEXT NOT NULL,
     updated_at INTEGER NOT NULL
 );
+CREATE TABLE restore_point.track_ratings (
+    track_id     INTEGER PRIMARY KEY,
+    stars        INTEGER,
+    favourite    INTEGER NOT NULL,
+    favourite_at INTEGER,
+    updated_at   INTEGER NOT NULL
+);
 ";
 
 /// The one path a track identity row stores: its real-case path below its root, with `path_key` None,
@@ -367,12 +406,16 @@ pub(super) fn track_paths(
     }
 }
 
-/// The blake3 hex of the data tables in `schema` (`main` or the attached point), read in key order
-/// with every value tagged by its type. A library and a point taken from it hash the same, so a
-/// caller can tell an unchanged library without writing anything.
-pub(super) fn content_hash(conn: &Connection, schema: &str) -> rusqlite::Result<String> {
+/// The blake3 hex of the data tables a point of `format` holds, read from `schema` (`main` or the
+/// attached point) in key order with every value tagged by its type. A library and a point taken from
+/// it hash the same, so a caller can tell an unchanged library without writing anything.
+pub(super) fn content_hash(
+    conn: &Connection,
+    schema: &str,
+    format: i64,
+) -> rusqlite::Result<String> {
     let mut hasher = blake3::Hasher::new();
-    for table in DATA_TABLES {
+    for table in tables_of(format) {
         hasher.update(&[0xfe]);
         feed_bytes(&mut hasher, table.name.as_bytes());
         let sql = format!(

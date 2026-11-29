@@ -1700,6 +1700,8 @@ export interface RestoreSummary {
   collapsed: number;
   dropped_entries: number;
   cleared_tracks: number;
+  /** Tracks whose rating comes back; null for a point taken before ratings, which leaves them as they are. */
+  rated_tracks: number | null;
   unmatched: UnmatchedGroup[];
 }
 

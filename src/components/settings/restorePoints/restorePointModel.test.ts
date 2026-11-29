@@ -2,7 +2,17 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { groupUnmatched, isBusyRefusal, lostItems, pointKind, shouldClearResult, unmatchedText } from "./restorePointModel";
+import {
+  clearedKey,
+  groupUnmatched,
+  isBusyRefusal,
+  lostItems,
+  pointKind,
+  ratingsFact,
+  sheetPromptKey,
+  shouldClearResult,
+  unmatchedText,
+} from "./restorePointModel";
 
 // -- Type Imports --
 import type { RestoreResult } from "../../../state/restorePoints/store";
@@ -36,6 +46,7 @@ const summary = (over: Partial<RestoreSummary> = {}): RestoreSummary => ({
   collapsed: 0,
   dropped_entries: 0,
   cleared_tracks: 0,
+  rated_tracks: 0,
   unmatched: [],
   ...over,
 });
@@ -77,6 +88,29 @@ describe("pointKind", () => {
   it("keeps an unknown action as no action, never a raw key", () => {
     expect(pointKind(ready("action", "something_new"))).toEqual({ reason: "action", action: null });
     expect(pointKind(ready("action", null))).toEqual({ reason: "action", action: null });
+  });
+});
+
+describe("ratingsFact", () => {
+  it("keeps ratings for a point taken before them, and counts those a later point brings back", () => {
+    expect(ratingsFact(summary({ rated_tracks: null }))).toEqual({ kind: "kept" });
+    expect(ratingsFact(summary({ rated_tracks: 7 }))).toEqual({ kind: "back", n: 7 });
+    expect(ratingsFact(summary({ rated_tracks: 0 }))).toBeNull();
+  });
+});
+
+describe("sheetPromptKey", () => {
+  it("leaves ratings out of the prompt for a point taken before them", () => {
+    expect(sheetPromptKey(summary({ rated_tracks: null }))).toBe("sheetPromptBeforeRatings");
+    expect(sheetPromptKey(summary({ rated_tracks: 0 }))).toBe("sheetPrompt");
+    expect(sheetPromptKey(summary({ rated_tracks: 5 }))).toBe("sheetPrompt");
+  });
+});
+
+describe("clearedKey", () => {
+  it("leaves ratings out of the cleared line for a point taken before them", () => {
+    expect(clearedKey(summary({ rated_tracks: null }))).toBe("clearedBeforeRatings");
+    expect(clearedKey(summary({ rated_tracks: 0 }))).toBe("cleared");
   });
 });
 

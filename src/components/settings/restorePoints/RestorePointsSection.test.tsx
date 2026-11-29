@@ -183,6 +183,7 @@ describe("RestorePointsSection", () => {
           collapsed: 0,
           dropped_entries: 0,
           cleared_tracks: 0,
+          rated_tracks: 0,
           unmatched: [],
         },
       },

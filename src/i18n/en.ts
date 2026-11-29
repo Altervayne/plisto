@@ -577,6 +577,7 @@ export const en = {
       filename: "File",
       last_played: "Last played",
       plays: "Plays",
+      rating: "Rating",
     },
     fields: {
       title: "Title",
@@ -595,6 +596,21 @@ export const en = {
       filename: "Filename",
       sourcePath: "Source path",
     },
+  },
+
+  ratings: {
+    field: "Rating",
+    rated: "Rated {{n}} of 5",
+    notRated: "Not rated",
+    outOfFive: "{{n}} of 5",
+    fromFile: "From the file",
+    rateStars: {
+      one: "Rate {{n}} star",
+      other: "Rate {{n}} stars",
+    },
+    favourite: "Favourite",
+    removeFavourite: "Remove from favourites",
+    favouriteName: "{title}, favourite",
   },
 
   splice: {
@@ -2245,7 +2261,7 @@ export const en = {
   restorePoints: {
     section: "Restore points",
     helper:
-      "Plisto saves these on its own: when it updates, once a day, and before big changes. They hold your albums, singles, playlists, track edits and genres. Never your music files.",
+      "Plisto saves these on its own: when it updates, once a day, and before big changes. They hold your albums, singles, playlists, track edits, genres and ratings. Never your music files.",
     kindVersion: "Before updating to {version}",
     kindDaily: "Daily",
     kindRestore: "Before a restore",
@@ -2271,9 +2287,11 @@ export const en = {
     retry: "Try again",
     emptyTitle: "No restore points yet",
     emptyLine:
-      "Plisto saves one when it updates, once a day, and before big changes, as soon as your library has albums or playlists.",
+      "Plisto saves one when it updates, once a day, and before big changes, as soon as your library has albums, playlists or ratings.",
     sheetTitle: "Restore the point of {when}?",
     sheetPrompt:
+      "Your albums, singles, playlists, track edits, genres and ratings go back to how they were then. What you have now is replaced. Your music files are not touched.",
+    sheetPromptBeforeRatings:
       "Your albums, singles, playlists, track edits and genres go back to how they were then. What you have now is replaced. Your music files are not touched.",
     statAlbums: "Albums",
     statSingles: "Singles",
@@ -2281,6 +2299,8 @@ export const en = {
     comeBackEdits: "Edits on {tracks} come back.",
     comeBackGenres: "Genres on {tracks} come back.",
     comeBackBoth: "Edits on {edits} and genres on {genres} come back.",
+    ratingsBack: "Ratings on {tracks} come back.",
+    ratingsKept: "Taken before ratings. Your ratings stay as they are.",
     allFound: "Every track in this point was found in your library.",
     notFound: {
       one: "{{n}} track not found in your library",
@@ -2295,8 +2315,12 @@ export const en = {
       other: "All {{n}} albums and singles are not recreated",
     },
     cleared: {
-      one: "Edits on {{n}} track added since are cleared",
-      other: "Edits on {{n}} tracks added since are cleared",
+      one: "{{n}} track not in this point loses its edits, genres and rating",
+      other: "{{n}} tracks not in this point lose their edits, genres and ratings",
+    },
+    clearedBeforeRatings: {
+      one: "{{n}} track not in this point loses its edits and genres",
+      other: "{{n}} tracks not in this point lose their edits and genres",
     },
     safe: "A restore point of right now is saved first, so you can undo this.",
     confirm: "Restore",

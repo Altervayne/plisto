@@ -5,7 +5,7 @@ import { UnmatchedList } from "./UnmatchedList";
 
 // -- Utils Imports --
 import { formatDateTime } from "../../../lib/format";
-import { lostItems } from "./restorePointModel";
+import { lostItems, ratingsFact, sheetPromptKey } from "./restorePointModel";
 
 // -- i18n Imports --
 import { useLocale, useT } from "../../../i18n";
@@ -26,10 +26,10 @@ function Stat({ n, label, locale }: { n: number; label: string; locale: string }
 }
 
 /**
- * The sheet before a restore, from the dry run: the counts that come back, then only what is lost, the
- * unmatched tracks when some are missing, and the line that a point of right now is saved first. The
- * confirm is plain, since a restore is undoable; when no track is found it warns and still lets it
- * through. Cancel holds focus.
+ * The sheet before a restore, from the dry run: the counts that come back, what happens to ratings, then
+ * only what is lost, the unmatched tracks when some are missing, and the line that a point of right now
+ * is saved first. The confirm is plain, since a restore is undoable; when no track is found it warns and
+ * still lets it through. Cancel holds focus.
  */
 export function RestoreSheet({
   row,
@@ -63,12 +63,20 @@ export function RestoreSheet({
     }
   }
 
+  const ratings = ratingsFact(summary);
+  let ratingsLine: string | null = null;
+  if (ratings?.kind === "kept") {
+    ratingsLine = t((d) => d.restorePoints.ratingsKept);
+  } else if (ratings?.kind === "back") {
+    ratingsLine = t((d) => d.restorePoints.ratingsBack, { tracks: t((d) => d.restorePoints.tracks, { n: ratings.n }) });
+  }
+
   return (
     <ConfirmDialog
       open
       width="wide"
       title={t((d) => d.restorePoints.sheetTitle, { when: formatDateTime(row.created_at, locale) })}
-      prompt={t((d) => d.restorePoints.sheetPrompt)}
+      prompt={t((d) => d.restorePoints[sheetPromptKey(summary)])}
       confirmLabel={t((d) => d.restorePoints.confirm)}
       cancelLabel={t((d) => d.common.cancel)}
       onConfirm={onConfirm}
@@ -93,7 +101,12 @@ export function RestoreSheet({
         <LostFacts
           summary={summary}
           foundLine
-          lead={comeBack ? <li>{comeBack}</li> : null}
+          lead={
+            <>
+              {comeBack ? <li>{comeBack}</li> : null}
+              {ratingsLine ? <li>{ratingsLine}</li> : null}
+            </>
+          }
         />
         {summary.unmatched.length > 0 && !lost.allUnmatched ? <UnmatchedList groups={summary.unmatched} showPaths={false} /> : null}
         <p className={styles.safe}>{t((d) => d.restorePoints.safe)}</p>

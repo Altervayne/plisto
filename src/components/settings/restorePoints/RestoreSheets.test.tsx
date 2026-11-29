@@ -52,6 +52,7 @@ const summary = (over: Partial<RestoreSummary> = {}): RestoreSummary => ({
   collapsed: 0,
   dropped_entries: 0,
   cleared_tracks: 0,
+  rated_tracks: 0,
   unmatched: [],
   ...over,
 });
@@ -76,7 +77,7 @@ describe("RestoreSheet", () => {
     expect(html).toContain(en.restorePoints.allFound);
     expect(html).not.toContain("not found in your library");
     expect(html).not.toContain("not recreated");
-    expect(html).not.toContain("are cleared");
+    expect(html).not.toContain("not in this point");
   });
 
   it("says what edits and genres come back", () => {
@@ -84,6 +85,14 @@ describe("RestoreSheet", () => {
     expect(sheet(summary(), row({ genre_tracks: 0 }))).toContain("Edits on 48 tracks come back.");
     expect(sheet(summary(), row({ edited_tracks: 0 }))).toContain("Genres on 3,120 tracks come back.");
     expect(sheet(summary(), row({ edited_tracks: 0, genre_tracks: 0 }))).not.toContain("come back");
+  });
+
+  it("counts the ratings that come back, and says a point taken before ratings keeps them", () => {
+    expect(sheet(summary({ rated_tracks: 12 }))).toContain("Ratings on 12 tracks come back.");
+    expect(sheet(summary({ rated_tracks: 0 }))).not.toContain("Ratings");
+    const kept = sheet(summary({ rated_tracks: null }));
+    expect(kept).toContain(en.restorePoints.ratingsKept);
+    expect(kept).not.toContain("Ratings on");
   });
 
   it("lists only what is lost, and the grouped unmatched list, when tracks are missing", () => {
@@ -97,7 +106,7 @@ describe("RestoreSheet", () => {
     );
     expect(html).toContain("1,284 tracks not found in your library");
     expect(html).toContain("3 albums not recreated");
-    expect(html).toContain("Edits on 9 tracks added since are cleared");
+    expect(html).toContain("9 tracks not in this point lose their edits, genres and ratings");
     expect(html).not.toContain(en.restorePoints.allFound);
     expect(html).toContain("Mezzanine");
     expect(html).toContain("3 tracks");

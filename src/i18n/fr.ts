@@ -579,6 +579,7 @@ export const fr: Dict = {
       filename: "Fichier",
       last_played: "Dernière écoute",
       plays: "Écoutes",
+      rating: "Note",
     },
     fields: {
       title: "Titre",
@@ -597,6 +598,21 @@ export const fr: Dict = {
       filename: "Nom de fichier",
       sourcePath: "Chemin source",
     },
+  },
+
+  ratings: {
+    field: "Note",
+    rated: "Noté {{n}} sur 5",
+    notRated: "Non noté",
+    outOfFive: "{{n}} sur 5",
+    fromFile: "Depuis le fichier",
+    rateStars: {
+      one: "Noter {{n}} étoile",
+      other: "Noter {{n}} étoiles",
+    },
+    favourite: "Ajouter aux favoris",
+    removeFavourite: "Retirer des favoris",
+    favouriteName: "{title}, favori",
   },
 
   splice: {
@@ -2289,7 +2305,7 @@ export const fr: Dict = {
   restorePoints: {
     section: "Points de restauration",
     helper:
-      "Plisto les enregistre tout seul : à chaque mise à jour, une fois par jour et avant les gros changements. Ils contiennent vos albums, singles, playlists, modifications de pistes et genres. Jamais vos fichiers musicaux.",
+      "Plisto les enregistre tout seul : à chaque mise à jour, une fois par jour et avant les gros changements. Ils contiennent vos albums, singles, playlists, modifications de pistes, genres et notes. Jamais vos fichiers musicaux.",
     kindVersion: "Avant la mise à jour vers {version}",
     kindDaily: "Quotidien",
     kindRestore: "Avant une restauration",
@@ -2315,9 +2331,11 @@ export const fr: Dict = {
     retry: "Réessayer",
     emptyTitle: "Aucun point de restauration",
     emptyLine:
-      "Plisto en enregistre un à chaque mise à jour, une fois par jour et avant les gros changements, dès que votre audiothèque contient des albums ou des playlists.",
+      "Plisto en enregistre un à chaque mise à jour, une fois par jour et avant les gros changements, dès que votre audiothèque contient des albums, des playlists ou des notes.",
     sheetTitle: "Restaurer le point du {when} ?",
     sheetPrompt:
+      "Vos albums, singles, playlists, modifications de pistes, genres et notes reviennent à leur état d'alors. Ce que vous avez maintenant est remplacé. Vos fichiers musicaux ne sont pas touchés.",
+    sheetPromptBeforeRatings:
       "Vos albums, singles, playlists, modifications de pistes et genres reviennent à leur état d'alors. Ce que vous avez maintenant est remplacé. Vos fichiers musicaux ne sont pas touchés.",
     statAlbums: "Albums",
     statSingles: "Singles",
@@ -2325,6 +2343,8 @@ export const fr: Dict = {
     comeBackEdits: "Les modifications de {tracks} reviennent.",
     comeBackGenres: "Les genres de {tracks} reviennent.",
     comeBackBoth: "Les modifications de {edits} et les genres de {genres} reviennent.",
+    ratingsBack: "Les notes de {tracks} reviennent.",
+    ratingsKept: "Pris avant les notes. Vos notes restent telles quelles.",
     allFound: "Toutes les pistes de ce point ont été trouvées dans votre audiothèque.",
     notFound: {
       one: "{{n}} piste introuvable dans votre audiothèque",
@@ -2339,8 +2359,12 @@ export const fr: Dict = {
       other: "Les {{n}} albums et singles ne sont pas recréés",
     },
     cleared: {
-      one: "Les modifications de {{n}} piste ajoutée depuis sont effacées",
-      other: "Les modifications de {{n}} pistes ajoutées depuis sont effacées",
+      one: "{{n}} piste absente de ce point perd ses modifications, genres et note",
+      other: "{{n}} pistes absentes de ce point perdent leurs modifications, genres et notes",
+    },
+    clearedBeforeRatings: {
+      one: "{{n}} piste absente de ce point perd ses modifications et genres",
+      other: "{{n}} pistes absentes de ce point perdent leurs modifications et genres",
     },
     safe: "Un point de restauration de l'instant est enregistré d'abord, pour pouvoir annuler.",
     confirm: "Restaurer",

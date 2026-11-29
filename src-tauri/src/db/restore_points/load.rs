@@ -1,8 +1,9 @@
 /*
  * Reading a point back for a restore. The file is opened read-only on a connection of its own and
  * checked before any row is used: its length against its header, `integrity_check`, the format, then
- * the meta counts and content hash against the rows it holds. Every row is read into memory, so the
- * file may be pruned while the restore that read it is still writing.
+ * the meta counts and content hash against the rows it holds. Only the tables its format holds are
+ * read. Every row is read into memory, so the file may be pruned while the restore that read it is
+ * still writing.
  */
 
 // -- Library Imports --
@@ -13,7 +14,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, OpenFlags};
 
 // -- Local Imports --
-use super::format::{content_hash, track_paths, DataTable, DATA_TABLES, FORMAT_VERSION};
+use super::format::{content_hash, tables_of, track_paths, DataTable, FORMAT_VERSION};
 use super::list::{check_length, meta_row, PointMeta};
 use super::restore::RestoreError;
 use crate::db::{ALBUM_KIND, SINGLE_KIND};
@@ -62,16 +63,20 @@ pub(super) struct PointData {
     pub tracks: Vec<PointTrack>,
     /// Cover id to content hash.
     pub covers: HashMap<i64, String>,
-    /// One per captured table, in `DATA_TABLES` order.
+    /// One per table the point's format holds, in `DATA_TABLES` order.
     pub tables: Vec<Rows>,
 }
 
 impl PointData {
+    /// A table every format holds.
     pub fn table(&self, name: &str) -> &Rows {
-        self.tables
-            .iter()
-            .find(|t| t.table.name == name)
+        self.held(name)
             .unwrap_or_else(|| panic!("{name} is a captured table"))
+    }
+
+    /// A table, None when the point's format predates it.
+    pub fn held(&self, name: &str) -> Option<&Rows> {
+        self.tables.iter().find(|t| t.table.name == name)
     }
 }
 
@@ -103,7 +108,7 @@ pub(super) fn load(path: &Path) -> Result<PointData, RestoreError> {
     let data = read(&conn, meta).map_err(unreadable)?;
     check_counts(&data)?;
     check_identities(&data)?;
-    let hash = content_hash(&conn, "main").map_err(unreadable)?;
+    let hash = content_hash(&conn, "main", format).map_err(unreadable)?;
     if hash != data.meta.content_hash {
         return Err(RestoreError::Integrity(
             "the rows do not match the recorded content hash".to_string(),
@@ -164,8 +169,8 @@ fn read(conn: &Connection, meta: PointMeta) -> rusqlite::Result<PointData> {
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
 
-    let mut tables = Vec::with_capacity(DATA_TABLES.len());
-    for table in DATA_TABLES {
+    let mut tables = Vec::new();
+    for table in tables_of(meta.format) {
         let sql = format!(
             "SELECT {} FROM {} ORDER BY {}",
             table.columns.join(", "),
@@ -216,21 +221,23 @@ fn check_counts(data: &PointData) -> Result<(), RestoreError> {
         .collect::<HashSet<_>>()
         .len() as i64;
     let found = [
-        of_kind(ALBUM_KIND),
-        of_kind(SINGLE_KIND),
-        data.table("playlists").rows.len() as i64,
-        data.table("album_tracks").rows.len() as i64,
-        data.table("track_edits").rows.len() as i64,
-        genre_tracks,
+        Some(of_kind(ALBUM_KIND)),
+        Some(of_kind(SINGLE_KIND)),
+        Some(data.table("playlists").rows.len() as i64),
+        Some(data.table("album_tracks").rows.len() as i64),
+        Some(data.table("track_edits").rows.len() as i64),
+        Some(genre_tracks),
+        data.held("track_ratings").map(|r| r.rows.len() as i64),
     ];
     let m = &data.meta;
     let recorded = [
-        m.albums,
-        m.singles,
-        m.playlists,
-        m.filed_tracks,
-        m.edited_tracks,
-        m.genre_tracks,
+        Some(m.albums),
+        Some(m.singles),
+        Some(m.playlists),
+        Some(m.filed_tracks),
+        Some(m.edited_tracks),
+        Some(m.genre_tracks),
+        m.rated_tracks,
     ];
     if found != recorded {
         return Err(RestoreError::Integrity(format!(

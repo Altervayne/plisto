@@ -59,7 +59,7 @@ export interface LostItems {
   notFound: number;
   /** Albums and singles whose every track is gone. */
   notRecreated: number;
-  /** Tracks added since the point, whose edits are cleared. */
+  /** Tracks the point holds nothing for, whose edits, genres and ratings are cleared. */
   cleared: number;
   /** No track of the point is in the library: nothing of it comes back. */
   allUnmatched: boolean;
@@ -72,6 +72,27 @@ export function lostItems(summary: RestoreSummary): LostItems {
     cleared: summary.cleared_tracks,
     allUnmatched: summary.unmatched_tracks > 0 && summary.filed_tracks === 0,
   };
+}
+
+/**
+ * What a restore does to ratings: a point taken before ratings keeps them as they are, a later one
+ * brings back `n`. Null when it brings back none.
+ */
+export type RatingsFact = { kind: "kept" } | { kind: "back"; n: number } | null;
+
+export function ratingsFact(summary: RestoreSummary): RatingsFact {
+  if (summary.rated_tracks === null) return { kind: "kept" };
+  return summary.rated_tracks > 0 ? { kind: "back", n: summary.rated_tracks } : null;
+}
+
+/** The sheet's prompt: a point taken before ratings leaves them out of what goes back. */
+export function sheetPromptKey(summary: RestoreSummary): "sheetPrompt" | "sheetPromptBeforeRatings" {
+  return summary.rated_tracks === null ? "sheetPromptBeforeRatings" : "sheetPrompt";
+}
+
+/** The cleared line: a point taken before ratings leaves them in place, so they are not among what is lost. */
+export function clearedKey(summary: RestoreSummary): "cleared" | "clearedBeforeRatings" {
+  return summary.rated_tracks === null ? "clearedBeforeRatings" : "cleared";
 }
 
 /** The unmatched groups by the heading they sit under; a single reads as an album. */

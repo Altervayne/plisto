@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 
 // -- Utils Imports --
-import { lostItems } from "./restorePointModel";
+import { clearedKey, lostItems } from "./restorePointModel";
 
 // -- i18n Imports --
 import { useT } from "../../../i18n";
@@ -44,7 +44,7 @@ export function LostFacts({
             : t((d) => d.restorePoints.notRecreated, { n: lost.notRecreated })}
         </li>
       ) : null}
-      {lost.cleared > 0 ? <li>{t((d) => d.restorePoints.cleared, { n: lost.cleared })}</li> : null}
+      {lost.cleared > 0 ? <li>{t((d) => d.restorePoints[clearedKey(summary)], { n: lost.cleared })}</li> : null}
     </ul>
   );
 }

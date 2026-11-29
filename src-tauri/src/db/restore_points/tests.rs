@@ -139,7 +139,9 @@ pub(super) fn seed(conn: &Connection) {
          INSERT INTO track_genres (track_id, genre_id, position) VALUES
             (1, 1, 1), (1, 2, 2), (5, 2, 1);
          INSERT INTO track_covers (track_id, cover_id, created_at) VALUES (3, 3, 50);
-         INSERT INTO track_visualizers (track_id, kind, updated_at) VALUES (4, 'glass', 60);",
+         INSERT INTO track_visualizers (track_id, kind, updated_at) VALUES (4, 'glass', 60);
+         INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at) VALUES
+            (2, 4, 1, 70, 71);",
     )
     .unwrap();
 }
@@ -265,7 +267,7 @@ fn the_meta_row_records_the_point() {
     assert_eq!(
         listed[0].status,
         PointStatus::Ready(PointMeta {
-            format: 1,
+            format: 2,
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             schema_version: schema,
             created_at: 1000,
@@ -278,6 +280,7 @@ fn the_meta_row_records_the_point() {
             edited_tracks: 1,
             genre_tracks: 2,
             content_hash: taken.content_hash.clone(),
+            rated_tracks: Some(1),
         })
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -669,7 +672,7 @@ fn newer_truncated_and_foreign_files_are_flagged() {
 
     Connection::open(dir.join(&newer.file))
         .unwrap()
-        .execute("UPDATE meta SET format = 2", [])
+        .execute("UPDATE meta SET format = 3", [])
         .unwrap();
     let cut_path = dir.join(&cut.file);
     let file = std::fs::OpenOptions::new().write(true).open(&cut_path).unwrap();
@@ -690,7 +693,7 @@ fn newer_truncated_and_foreign_files_are_flagged() {
     assert!(matches!(listed[0].status, PointStatus::Unreadable { .. }));
     assert_eq!(listed[0].reason, Reason::Version);
     assert!(matches!(listed[1].status, PointStatus::Unreadable { .. }));
-    assert_eq!(listed[2].status, PointStatus::Newer { format: 2 });
+    assert_eq!(listed[2].status, PointStatus::Newer { format: 3 });
     assert!(matches!(listed[3].status, PointStatus::Ready(_)));
     let _ = std::fs::remove_dir_all(&dir);
 }

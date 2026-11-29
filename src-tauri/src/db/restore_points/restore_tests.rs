@@ -53,8 +53,8 @@ fn int(v: i64) -> Value {
 // rows as well as bring them back.
 fn wreck(conn: &Connection) {
     conn.execute_batch(
-        "DELETE FROM track_visualizers; DELETE FROM track_covers; DELETE FROM track_genres;
-         DELETE FROM genres; DELETE FROM track_edits; DELETE FROM playlist_tracks;
+        "DELETE FROM track_ratings; DELETE FROM track_visualizers; DELETE FROM track_covers;
+         DELETE FROM track_genres; DELETE FROM genres; DELETE FROM track_edits; DELETE FROM playlist_tracks;
          DELETE FROM playlists; DELETE FROM album_tracks; DELETE FROM albums;
          INSERT INTO albums (id, title, created_at, updated_at) VALUES (40, 'Since', 1, 1);
          INSERT INTO genres (id, name, name_key, created_at) VALUES (7, 'Rock', 'rock', 1);",
@@ -82,6 +82,7 @@ fn a_round_trip_restores_every_captured_row() {
             singles: 1,
             playlists: 2,
             filed_tracks: 3,
+            rated_tracks: Some(1),
             ..RestoreSummary::default()
         }
     );
@@ -474,14 +475,14 @@ fn a_newer_format_is_refused_and_nothing_changes() {
     let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
     Connection::open(&point)
         .unwrap()
-        .execute("UPDATE meta SET format = 2", [])
+        .execute("UPDATE meta SET format = 3", [])
         .unwrap();
     wreck(&conn);
     let wrecked = whole_state(&conn);
 
-    assert!(matches!(plan(&conn, &point), Err(RestoreError::Newer { format: 2 })));
+    assert!(matches!(plan(&conn, &point), Err(RestoreError::Newer { format: 3 })));
     let err = refused(&mut conn, &point, &dir.0);
-    assert!(matches!(err, RestoreError::Newer { format: 2 }));
+    assert!(matches!(err, RestoreError::Newer { format: 3 }));
     assert_eq!(err.refusal(), Some("newer"));
     assert_eq!(whole_state(&conn), wrecked);
     assert_eq!(names_in(&dir.0), vec!["rp-1000-daily.sqlite"], "no before-restore point");
@@ -690,7 +691,7 @@ fn a_write_that_fails_partway_leaves_the_library_unchanged() {
             [],
         )
         .unwrap();
-        let hash = super::format::content_hash(&edit, "main").unwrap();
+        let hash = super::format::content_hash(&edit, "main", 2).unwrap();
         edit.execute("UPDATE meta SET content_hash = ?1", params![hash]).unwrap();
     }
     let loaded = load_point(&point).unwrap();
@@ -757,4 +758,105 @@ fn a_folder_added_again_in_another_letter_case_matches() {
     let applied = apply(&mut conn, &point, &dir.0, 2000);
     assert_eq!(applied.summary.unmatched_tracks, 0);
     assert_eq!(whole_state(&conn), before, "the same ids come back on the same files");
+}
+
+// ---- Ratings ----
+
+fn ratings(conn: &Connection) -> Vec<Vec<Value>> {
+    rows(conn, "SELECT * FROM track_ratings ORDER BY track_id")
+}
+
+#[test]
+fn a_restore_rolls_ratings_back_to_the_point() {
+    let dir = scratch("ratings_back");
+    let mut conn = db::open_in_memory().unwrap();
+    seed(&conn);
+    conn.execute_batch(
+        "INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at) VALUES
+            (1, 0, 0, NULL, 72), (4, NULL, 1, 73, 73);",
+    )
+    .unwrap();
+    let rated = ratings(&conn);
+    let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
+    conn.execute_batch(
+        "UPDATE track_ratings SET stars = 1, favourite = 0, favourite_at = NULL, updated_at = 90
+            WHERE track_id = 2;
+         DELETE FROM track_ratings WHERE track_id = 1;
+         INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at) VALUES
+            (3, 5, 0, NULL, 91);",
+    )
+    .unwrap();
+
+    let planned = plan(&conn, &point).unwrap();
+    let applied = apply(&mut conn, &point, &dir.0, 2000);
+    assert_eq!(applied.summary, planned);
+    assert_eq!(applied.summary.rated_tracks, Some(3));
+    assert_eq!(ratings(&conn), rated);
+}
+
+#[test]
+fn ratings_follow_a_folder_added_again_onto_its_new_ids() {
+    let dir = scratch("ratings_readd");
+    let mut conn = db::open_in_memory().unwrap();
+    seed(&conn);
+    let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
+
+    db::remove_root(&mut conn, 1).unwrap();
+    assert!(ratings(&conn).is_empty(), "the rating goes with its track");
+    let root = db::insert_root(&conn, &normalize_path_key(MAIN), MAIN, 5).unwrap();
+    add_track(&conn, 11, root, &walk(MAIN, &["Band", "A.flac"]), true);
+    add_track(&conn, 12, root, &walk(MAIN, &["Band", "B.flac"]), true);
+
+    apply(&mut conn, &point, &dir.0, 2000);
+    assert_eq!(
+        ratings(&conn),
+        vec![vec![int(12), int(4), int(1), int(70), int(71)]]
+    );
+}
+
+#[test]
+fn merged_tracks_keep_the_rating_of_the_lowest_point_id() {
+    let dir = scratch("ratings_merged");
+    let mut conn = db::open_in_memory().unwrap();
+    let (old, new) = ("/Music/Old", "/Music/New");
+    let keep = db::insert_root(&conn, &normalize_path_key(old), old, 1).unwrap();
+    let absorb = db::insert_root(&conn, &normalize_path_key(new), new, 1).unwrap();
+    add_track(&conn, 1, keep, &walk(old, &["x.mp3"]), true);
+    add_track(&conn, 3, absorb, &walk(new, &["x.mp3"]), true);
+    conn.execute_batch(
+        "INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at) VALUES
+            (1, 2, 0, NULL, 10), (3, 5, 1, 11, 11);",
+    )
+    .unwrap();
+    let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
+
+    db::merge_root(&mut conn, keep, absorb, 5).unwrap();
+    conn.execute("DELETE FROM track_ratings", []).unwrap();
+
+    let applied = apply(&mut conn, &point, &dir.0, 2000);
+    assert_eq!(applied.summary.rated_tracks, Some(1));
+    assert_eq!(
+        ratings(&conn),
+        vec![vec![int(1), int(2), int(0), Value::Null, int(10)]]
+    );
+}
+
+#[test]
+fn a_rated_track_the_point_holds_nothing_for_is_cleared() {
+    let dir = scratch("ratings_cleared");
+    let mut conn = db::open_in_memory().unwrap();
+    seed(&conn);
+    let before = whole_state(&conn);
+    let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
+    add_track(&conn, 7, 1, &walk(MAIN, &["G.flac"]), true);
+    conn.execute(
+        "INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at)
+         VALUES (7, 3, 0, NULL, 1)",
+        [],
+    )
+    .unwrap();
+
+    let applied = apply(&mut conn, &point, &dir.0, 2000);
+    assert_eq!(applied.summary.cleared_tracks, 1);
+    assert_eq!(whole_state(&conn), before);
 }

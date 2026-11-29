@@ -3,9 +3,9 @@
  * ids stay as the point holds them, so album entries and slot ties keep their meaning; track ids become
  * the live ids they matched, and cover ids the live cover with the same content hash, else NULL. When
  * several point tracks matched one live track, that track keeps the membership first by (album id,
- * track number, point id), the edits, cover and visualizer of the lowest point id, the union of their
- * genres, and every playlist slot. An album left with no member is not recreated unless the point held
- * it empty. Pure.
+ * track number, point id), the edits, cover, visualizer and rating of the lowest point id, the union of
+ * their genres, and every playlist slot. An album left with no member is not recreated unless the point
+ * held it empty. Only the tables the point holds are rebuilt. Pure.
  */
 
 // -- Library Imports --
@@ -14,20 +14,20 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use rusqlite::types::Value;
 
 // -- Local Imports --
-use super::format::{DataTable, DATA_TABLES};
+use super::format::{tables_of, DataTable};
 use super::load::{int, PointData, Rows};
 use super::matching::TrackMap;
 use crate::db::{ALBUM_KIND, SINGLE_KIND};
 use crate::dto::{RestoreSummary, UnmatchedGroup, UnmatchedKind};
 
-/// The rows to insert per captured table, in `DATA_TABLES` order, and what they amount to.
+/// The rows to insert per table the point holds, in `DATA_TABLES` order, and what they amount to.
 /// `summary.cleared_tracks` is left at zero: it depends on the library, not the point.
 pub(super) struct Rebuilt {
     pub tables: Vec<(&'static DataTable, Vec<Vec<Value>>)>,
     pub summary: RestoreSummary,
 }
 
-/// Rebuilds every captured table of `point` against the library. `live_covers` maps a content hash to
+/// Rebuilds every table `point` holds against the library. `live_covers` maps a content hash to
 /// the live cover id.
 pub(super) fn rebuild(
     point: &PointData,
@@ -79,8 +79,12 @@ pub(super) fn rebuild(
         ("track_covers", covers),
         ("track_visualizers", remap.first_wins(point.table("track_visualizers"))),
     ]);
-    let tables = DATA_TABLES
-        .iter()
+    if let Some(rows) = point.held("track_ratings") {
+        let ratings = remap.first_wins(rows);
+        summary.rated_tracks = Some(ratings.len() as i64);
+        built.insert("track_ratings", ratings);
+    }
+    let tables = tables_of(point.meta.format)
         .map(|t| {
             let rows = built
                 .remove(t.name)

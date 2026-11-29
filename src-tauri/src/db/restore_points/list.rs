@@ -48,6 +48,8 @@ pub struct PointMeta {
     pub edited_tracks: i64,
     pub genre_tracks: i64,
     pub content_hash: String,
+    /// Tracks with a rating row; None for a format-1 point, taken before ratings.
+    pub rated_tracks: Option<i64>,
 }
 
 /// Every finished point in `dir`, newest first. A missing folder lists nothing.
@@ -125,7 +127,7 @@ fn read_meta(path: &Path) -> rusqlite::Result<PointStatus> {
 
 /// The meta row of an open point whose format this build reads.
 pub(super) fn meta_row(conn: &Connection) -> rusqlite::Result<PointMeta> {
-    conn.query_row(
+    let mut meta = conn.query_row(
         "SELECT format, app_version, schema_version, created_at, reason, detail, albums, singles,
                 playlists, filed_tracks, edited_tracks, genre_tracks, content_hash
          FROM meta WHERE id = 1",
@@ -145,7 +147,16 @@ pub(super) fn meta_row(conn: &Connection) -> rusqlite::Result<PointMeta> {
                 edited_tracks: r.get(10)?,
                 genre_tracks: r.get(11)?,
                 content_hash: r.get(12)?,
+                rated_tracks: None,
             })
         },
-    )
+    )?;
+    // A format-1 meta has no `rated_tracks` column.
+    if meta.format >= 2 {
+        meta.rated_tracks =
+            conn.query_row("SELECT rated_tracks FROM meta WHERE id = 1", [], |r| {
+                r.get(0)
+            })?;
+    }
+    Ok(meta)
 }

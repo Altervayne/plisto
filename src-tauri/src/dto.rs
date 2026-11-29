@@ -1497,7 +1497,9 @@ pub enum RestorePointStatus {
 /// `albums_not_recreated` had every member unmatched or merged away; `collapsed` counts memberships
 /// lost where several of the point's tracks are now one track; `dropped_entries` are playlist entries
 /// of albums not recreated; `cleared_tracks` are tracks the point holds nothing for, such as tracks
-/// added since, whose edits, genres, cover or visualizer go. Mirrors RestoreSummary in types.ts.
+/// added since, whose edits, genres, cover, visualizer or rating go; `rated_tracks` are the tracks whose
+/// rating comes back, None for a point taken before ratings, which leaves them as they are. Mirrors
+/// RestoreSummary in types.ts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct RestoreSummary {
     pub albums: i64,
@@ -1509,6 +1511,7 @@ pub struct RestoreSummary {
     pub collapsed: i64,
     pub dropped_entries: i64,
     pub cleared_tracks: i64,
+    pub rated_tracks: Option<i64>,
     pub unmatched: Vec<UnmatchedGroup>,
 }
 

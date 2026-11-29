@@ -1,10 +1,11 @@
 /*
- * Restoring a point: the library's organization is replaced by the point's, never merged. The point is
- * read and checked whole into memory first, with no library lock needed, and every apply rebuilds its
- * plan inside its own write transaction rather than trusting an earlier dry run. Before the write, a
- * point of the library as it is goes into the restore ring; that point is the undo, and when it cannot
- * be saved nothing is written. The point being restored is in memory by then, so the ring's prune may
- * remove it.
+ * Restoring a point: the library's organization is replaced by the point's, never merged, in the tables
+ * the point holds; a table its format predates, such as ratings in a format-1 point, is left as it is.
+ * The point is read and checked whole into memory first, with no library lock needed, and every apply
+ * rebuilds its plan inside its own write transaction rather than trusting an earlier dry run. Before
+ * the write, a point of the library as it is goes into the restore ring; that point is the undo, and
+ * when it cannot be saved nothing is written. The point being restored is in memory by then, so the
+ * ring's prune may remove it.
  */
 
 // -- Library Imports --
@@ -155,11 +156,15 @@ fn plan(conn: &Connection, data: &PointData) -> rusqlite::Result<Rebuilt> {
     let mut rebuilt = rebuild(data, &map, &live_covers);
 
     // Tracks the point holds nothing for lose their per-track rows to the replace.
+    let mut carrying_sql = String::from(
+        "SELECT track_id FROM track_edits UNION SELECT track_id FROM track_genres
+         UNION SELECT track_id FROM track_covers UNION SELECT track_id FROM track_visualizers",
+    );
+    if data.held("track_ratings").is_some() {
+        carrying_sql.push_str(" UNION SELECT track_id FROM track_ratings");
+    }
     let carrying: HashSet<i64> = conn
-        .prepare(
-            "SELECT track_id FROM track_edits UNION SELECT track_id FROM track_genres
-             UNION SELECT track_id FROM track_covers UNION SELECT track_id FROM track_visualizers",
-        )?
+        .prepare(&carrying_sql)?
         .query_map([], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let restored: HashSet<i64> = map.matched.values().copied().collect();
