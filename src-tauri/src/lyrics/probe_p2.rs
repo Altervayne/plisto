@@ -64,7 +64,7 @@ pub(crate) fn synchsafe(n: usize) -> [u8; 4] {
     ]
 }
 
-pub(super) fn raw_frame(version: u8, id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+pub(crate) fn raw_frame(version: u8, id: &[u8; 4], body: &[u8]) -> Vec<u8> {
     let mut f = id.to_vec();
     if version == 4 {
         f.extend_from_slice(&synchsafe(body.len()));

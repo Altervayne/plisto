@@ -19,6 +19,8 @@ pub(crate) mod issues;
 pub(crate) mod log;
 pub mod progress;
 pub(crate) mod retry;
+#[cfg(test)]
+mod rating;
 mod tags;
 
 // -- Library Imports --
