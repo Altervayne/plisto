@@ -670,9 +670,7 @@ export const en = {
     splitTitle: "Split into tracks",
     trimTitle: "Trim silence",
     reading: "Reading waveform...",
-    openError: "This file could not be read for splitting. It may be truncated or corrupt.",
     cancel: "Cancel",
-    close: "Close",
     waveform: "Waveform",
     toolLabel: "Tool",
     toolMove: "Move (V)",
@@ -751,6 +749,17 @@ export const en = {
     trimAgain: "Trim another",
     picker: {
       writeRunning: "A write is running. Open another file when it finishes.",
+      notInLibrary: "Not in your library",
+    },
+    openFail: {
+      goneTitle: "This file is no longer there",
+      goneLine: "Plisto could not read {name}. It was moved, renamed or deleted since you opened it.",
+      offlineTitle: "The drive is not connected",
+      offlineLine: "Plisto could not read {name}. {folder} is not connected. Reconnect the drive.",
+      unreadableTitle: "This file could not be read",
+      unreadableLine: "Plisto could not read {name}. The file may be damaged or in a format it cannot decode.",
+      chooseAnother: "Choose another file",
+      back: "Back",
     },
     switch: {
       trimTitle: "Discard your trim?",
@@ -2661,7 +2670,7 @@ export const en = {
       why: {
         inUse:
           "This track is playing or next in the queue, so its file cannot be replaced now. Stop playback or choose another track, then try again.",
-        adHoc: "This file is not in your library, so it can only be saved as a new file.",
+        adHoc: "Replace the original is unavailable for a file outside the library.",
         flac: "There is no safe way to write FLAC in place yet; support is planned. Rebuilding it here would drop its seek table and checksum, so a FLAC is saved as a new file.",
         format:
           "There is no safe way to write {format} in place yet; support is planned. Only Opus can be replaced, so this file is saved as a new file.",
@@ -2673,12 +2682,10 @@ export const en = {
       rereadFirst: "Reread the file before saving this trim.",
       rereadFailed: "Plisto could not read the file again, so nothing can be saved from this trim until it can.",
       rereadRetry: "Try again",
-      unavailableTitle: "This file could not be opened",
       missingLine:
         "The file is gone from disk (Plisto lists it as missing). Nothing can be trimmed or replaced until it is back or located.",
       offlineLine:
         "Its folder, {folder}, is offline. Reconnect the drive and open the track again. Nothing can be trimmed or replaced while the file is out of reach.",
-      backToEditor: "Back to Track Editor",
       confirmTitle: "Replace {name}?",
       confirmAudio:
         "The file keeps its place in your library, its tags and its cover. Its audio goes from {from} to {to}.",

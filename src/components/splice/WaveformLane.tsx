@@ -35,11 +35,12 @@ import { useT } from "../../i18n";
 // -- Style Imports --
 import styles from "./WaveformLane.module.css";
 
-/** The imperative zoom the body's control and the keyboard drive; each anchors to the playhead. */
+/** The imperative zoom the body's control and the keyboard drive, each anchored to the playhead, and focus. */
 export interface WaveformLaneHandle {
   zoomIn: () => void;
   zoomOut: () => void;
   fit: () => void;
+  focus: () => void;
 }
 
 /** The zoom snapshot the lane reports up, so the body can render the readout and gate the buttons. */
@@ -318,7 +319,8 @@ export const WaveformLane = forwardRef<WaveformLaneHandle, WaveformLaneProps>(fu
   // Fit: the floor scale clamps up from zero, and the anchor is moot since the lane no longer scrolls.
   const fitZoom = useCallback(() => applyPx(0, 0, 0), [applyPx]);
 
-  useImperativeHandle(ref, () => ({ zoomIn, zoomOut, fit: fitZoom }), [zoomIn, zoomOut, fitZoom]);
+  const focusLane = useCallback(() => scrollRef.current?.focus({ preventScroll: true }), []);
+  useImperativeHandle(ref, () => ({ zoomIn, zoomOut, fit: fitZoom, focus: focusLane }), [zoomIn, zoomOut, fitZoom, focusLane]);
 
   // Shift+wheel zooms toward the cursor; a plain wheel keeps its native pan. The listener is native and
   // non-passive so the Shift case can preventDefault, holding the page and the lane still under the zoom.
@@ -523,7 +525,14 @@ export const WaveformLane = forwardRef<WaveformLaneHandle, WaveformLaneProps>(fu
 
   return (
     <div className={styles.wrap} data-crop={crop ? "" : undefined}>
-      <div className={styles.scroll} ref={scrollRef} onScroll={onScroll}>
+      <div
+        className={styles.scroll}
+        ref={scrollRef}
+        onScroll={onScroll}
+        tabIndex={-1}
+        role="group"
+        aria-label={t((d) => d.splice.waveform)}
+      >
         <div
           className={styles.lane}
           ref={laneRef}

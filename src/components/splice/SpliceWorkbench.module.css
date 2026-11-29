@@ -93,3 +93,12 @@
 .foot {
   margin-top: 4px;
 }
+
+/* The file being read, under the opening title. */
+.fileLine {
+  margin: 0;
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}

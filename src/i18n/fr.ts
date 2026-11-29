@@ -672,9 +672,7 @@ export const fr: Dict = {
     splitTitle: "Découper en pistes",
     trimTitle: "Rogner les silences",
     reading: "Lecture de la forme d'onde...",
-    openError: "Ce fichier n'a pas pu être lu pour le découpage. Il est peut-être tronqué ou corrompu.",
     cancel: "Annuler",
-    close: "Fermer",
     waveform: "Forme d'onde",
     toolLabel: "Outil",
     toolMove: "Déplacer (V)",
@@ -753,6 +751,17 @@ export const fr: Dict = {
     trimAgain: "Rogner un autre",
     picker: {
       writeRunning: "Une écriture est en cours. Ouvrez un autre fichier quand elle sera terminée.",
+      notInLibrary: "Hors de votre audiothèque",
+    },
+    openFail: {
+      goneTitle: "Ce fichier n'est plus là",
+      goneLine: "Plisto n'a pas pu lire {name}. Il a été déplacé, renommé ou supprimé depuis son ouverture.",
+      offlineTitle: "Le disque n'est pas connecté",
+      offlineLine: "Plisto n'a pas pu lire {name}. {folder} n'est pas connecté. Reconnectez le disque.",
+      unreadableTitle: "Ce fichier n'a pas pu être lu",
+      unreadableLine: "Plisto n'a pas pu lire {name}. Le fichier est peut-être endommagé ou dans un format qu'il ne sait pas décoder.",
+      chooseAnother: "Choisir un autre fichier",
+      back: "Retour",
     },
     switch: {
       trimTitle: "Abandonner votre rognage ?",
@@ -2702,7 +2711,7 @@ export const fr: Dict = {
       why: {
         inUse:
           "Cette piste est en lecture ou suivante dans la file : son fichier ne peut pas être remplacé maintenant. Arrêtez la lecture ou choisissez une autre piste, puis réessayez.",
-        adHoc: "Ce fichier n'est pas dans votre audiothèque : il ne peut être enregistré qu'en nouveau fichier.",
+        adHoc: "Remplacer l'original n'est pas disponible pour un fichier hors de l'audiothèque.",
         flac: "Il n'existe pas encore de moyen sûr d'écrire un FLAC sur place ; la prise en charge est prévue. Le reconstruire ici ferait perdre sa table de recherche et sa somme de contrôle : un FLAC est enregistré en nouveau fichier.",
         format:
           "Il n'existe pas encore de moyen sûr d'écrire un {format} sur place ; la prise en charge est prévue. Seul l'Opus peut être remplacé : ce fichier est enregistré en nouveau fichier.",
@@ -2715,12 +2724,10 @@ export const fr: Dict = {
       rereadFailed:
         "Plisto n'a pas pu relire le fichier : rien ne peut être enregistré à partir de ce rognage tant qu'il n'y parvient pas.",
       rereadRetry: "Réessayer",
-      unavailableTitle: "Ce fichier n'a pas pu être ouvert",
       missingLine:
         "Le fichier a disparu du disque (Plisto le liste comme absent). Rien ne peut être rogné ni remplacé tant qu'il n'est pas revenu ou localisé.",
       offlineLine:
         "Son répertoire, {folder}, est hors ligne. Rebranchez le disque et rouvrez la piste. Rien ne peut être rogné ni remplacé tant que le fichier est inaccessible.",
-      backToEditor: "Retour à l'Éditeur de piste",
       confirmTitle: "Remplacer {name} ?",
       confirmAudio:
         "Le fichier garde sa place dans l'audiothèque, ses tags et sa pochette. Son audio passe de {from} à {to}.",

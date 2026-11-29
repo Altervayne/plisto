@@ -87,6 +87,7 @@ describe("replaceBlock", () => {
 
   it("refuses a file that is not in the library", () => {
     expect(replaceBlock(input({ track: null }))).toEqual({ kind: "adHoc" });
+    expect(replaceBlock(input({ trackId: -1 }))).toEqual({ kind: "adHoc" });
     expect(replaceBlock(input({ trackId: -3 }))).toEqual({ kind: "adHoc" });
   });
 

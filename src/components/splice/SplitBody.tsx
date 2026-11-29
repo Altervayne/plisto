@@ -99,6 +99,7 @@ export function SplitBody({
   analysis,
   path,
   ext,
+  focusLane,
   onEdit,
   onRunning,
   onRequestClose,
@@ -106,6 +107,7 @@ export function SplitBody({
   analysis: WaveformAnalysis;
   path: string;
   ext: string;
+  focusLane: boolean;
   onEdit: (edit: EditorEdit | null) => void;
   onRunning: (run: EditorRun | null) => void;
   onRequestClose: () => void;
@@ -115,6 +117,10 @@ export function SplitBody({
 
   const [playheadSecs, setPlayheadSecs] = useState(0);
   const laneZoomRef = useRef<WaveformLaneHandle>(null);
+  // A picker open lands on the lane, so the keyboard continues from the waveform.
+  useEffect(() => {
+    if (focusLane) laneZoomRef.current?.focus();
+  }, [focusLane]);
   const [zoomState, setZoomState] = useState<ZoomState>(INITIAL_ZOOM);
   const [tool, setTool] = useState<Tool>("move");
   const [hoveredSegmentId, setHoveredSegmentId] = useState<string | null>(null);

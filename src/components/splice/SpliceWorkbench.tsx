@@ -9,22 +9,25 @@ import { StaffSpinner } from "../scan/StaffSpinner";
 import { WorkbenchHeader } from "./WorkbenchHeader";
 import { SplitBody } from "./SplitBody";
 import { TrimBody } from "./TrimBody";
-import { TrimUnavailable } from "./TrimReplaceStage";
+import { OpenErrorStage } from "./OpenErrorStage";
+import { useEditorSource } from "./useEditorSource";
+import { useOpenFailure } from "./useOpenFailure";
 
 // -- State Imports --
-import { useAppStore, useOfflineRoots, useRoots, useTrack } from "../../state/store";
+import { useAppStore } from "../../state/store";
 import { appLibraryHold as libraryHold } from "../../state/player/appLibraryHold";
 import { showFileWriteBusy } from "../../state/fileWrites/store";
 import { closeEditor, editorGuard } from "../../state/trackEditor/editorGuard";
+import { askPicker } from "../../state/trackEditor/pickerAsk";
 
 // -- IPC Imports --
 import { createAnalyzeChannel, getTracksByIds, spliceAnalyze } from "../../lib/ipc";
 
 // -- Utils Imports --
-import { analysisStale, reachBlock } from "../../lib/trimReplace";
+import { analysisStale } from "../../lib/trimReplace";
 
 // -- Type Imports --
-import type { AnalyzeProgress, WaveformAnalysis } from "../../types";
+import type { AnalyzeProgress, TrackRow, WaveformAnalysis } from "../../types";
 import type { ReplaceExpect } from "../../lib/trimReplace";
 import type { TrimSource } from "./useTrimReplaceFlow";
 import type { ToolSession } from "../../state/shell/store";
@@ -48,16 +51,18 @@ const BUCKETS_PER_SEC = 20;
 const MIN_BUCKETS = 2000;
 const MAX_BUCKETS = 10000;
 
-/** The bucket count for a file of `durationSecs`, at a fixed density clamped to a sane range. */
+/** The bucket count for a file of `durationSecs`, at a fixed density clamped to a sane range; an unknown length gets the most. */
 function bucketCount(durationSecs: number | null): number {
-  const raw = Math.round((durationSecs ?? 0) * BUCKETS_PER_SEC);
+  if (durationSecs == null) return MAX_BUCKETS;
+  const raw = Math.round(durationSecs * BUCKETS_PER_SEC);
   return Math.min(MAX_BUCKETS, Math.max(MIN_BUCKETS, raw));
 }
 
 /**
  * The splice workbench: the Track Editor destination's surface, built on the album pane's
  * breadcrumb-over-body chassis. One shared shell serves both verbs, each with its own body: the
- * splitter's cut surface or the cropper's stub. On mount it analyzes the source into a waveform that
+ * splitter's cut surface or the cropper's stub. The source is a library track or a file outside the
+ * library. Every phase shows the header. On mount it analyzes the source into a waveform that
  * drives the body; the session outlives navigating off the destination, so analysis runs once per file,
  * and again after a finished trim or undo, or on Reread. The library pause keys on `active`, the
  * destination's visibility, not the mount. Every close goes through the editor guard, which the body
@@ -65,11 +70,10 @@ function bucketCount(durationSecs: number | null): number {
  */
 export function SpliceWorkbench({ session, active }: { session: ToolSession; active: boolean }) {
   const t = useT();
-  const { verb, seq } = session;
-  const trackId = session.source.kind === "track" ? session.source.trackId : -1;
-  const track = useTrack(trackId);
-  const roots = useRoots();
-  const offlineRootIds = useOfflineRoots();
+  const { verb, seq, focusLane } = session;
+  const file = useEditorSource(session.source);
+  const { trackId, track, outside } = file;
+  const outsidePath = session.source.kind === "file" ? session.source.path : null;
 
   const [phase, setPhase] = useState<Phase>("opening");
   const [analysis, setAnalysis] = useState<WaveformAnalysis | null>(null);
@@ -113,8 +117,8 @@ export function SpliceWorkbench({ session, active }: { session: ToolSession; act
 
     // Resolve the source once, non-reactively: a tag edit repatches the row, and depending on it
     // would re-run the analysis.
-    const stored = useAppStore.getState().tracks.find((r) => r.id === trackId);
-    if (first && !stored) {
+    const stored = outsidePath == null ? useAppStore.getState().tracks.find((r) => r.id === trackId) : undefined;
+    if (first && outsidePath == null && !stored) {
       closeEditor();
       return;
     }
@@ -124,11 +128,14 @@ export function SpliceWorkbench({ session, active }: { session: ToolSession; act
     });
     // A reread asks the back end for the row: the store may not have caught up with the write yet.
     const read = async () => {
-      const row = first ? stored : (await getTracksByIds([trackId]))[0];
-      if (!row) throw new Error("track not in the library");
+      let row: TrackRow | undefined;
+      if (outsidePath == null) {
+        row = first ? stored : (await getTracksByIds([trackId]))[0];
+        if (!row) throw new Error("track not in the library");
+      }
       const result = await spliceAnalyze(
-        row.source_path,
-        bucketCount(row.duration_secs),
+        row ? row.source_path : (outsidePath ?? ""),
+        bucketCount(row?.duration_secs ?? null),
         DEFAULT_THRESHOLD_DB,
         DEFAULT_MIN_SILENCE_SECS,
         channel,
@@ -138,11 +145,11 @@ export function SpliceWorkbench({ session, active }: { session: ToolSession; act
     void read()
       .then(({ row, result }) => {
         if (cancelled) return;
-        const fresh = { sizeBytes: row.size_bytes, mtime: row.mtime };
+        const fresh = row ? { sizeBytes: row.size_bytes, mtime: row.mtime } : null;
         const now = useAppStore.getState().tracks.find((r) => r.id === trackId);
         setAnalysis(result);
         setExpect(fresh);
-        setLagging(now && analysisStale(fresh, now) ? { sizeBytes: now.size_bytes, mtime: now.mtime } : null);
+        setLagging(fresh && now && analysisStale(fresh, now) ? { sizeBytes: now.size_bytes, mtime: now.mtime } : null);
         setRereadFailed(false);
         setPhase("editing");
       })
@@ -158,7 +165,7 @@ export function SpliceWorkbench({ session, active }: { session: ToolSession; act
     return () => {
       cancelled = true;
     };
-  }, [trackId, analysisRun]);
+  }, [trackId, outsidePath, analysisRun]);
 
   // The library pause, keyed on the destination's visibility rather than the mount. A preview clears
   // the sink, so reopening the source is what brings the library back; a resume alone would play silence.
@@ -195,6 +202,11 @@ export function SpliceWorkbench({ session, active }: { session: ToolSession; act
     busy: libraryHold.busy,
   };
 
+  const failure = useOpenFailure(file, phase === "open-error");
+  const header = (
+    <WorkbenchHeader verb={verb} filename={file.filename} ext={file.ext} outside={outside} onBack={closeEditor} />
+  );
+
   if (phase === "opening") {
     const value =
       progress && progress.total_frames > 0
@@ -202,10 +214,12 @@ export function SpliceWorkbench({ session, active }: { session: ToolSession; act
         : null;
     return (
       <div className={styles.view}>
+        {header}
         <CenteredStage>
           <div className={styles.centered}>
             <StaffSpinner />
             <h1 className={styles.title}>{t((d) => d.splice.reading)}</h1>
+            <p className={styles.fileLine}>{file.filename}</p>
             <ProgressLine value={value} />
             <div className={styles.foot}>
               <QuietButton onClick={closeEditor}>{t((d) => d.splice.cancel)}</QuietButton>
@@ -216,33 +230,20 @@ export function SpliceWorkbench({ session, active }: { session: ToolSession; act
     );
   }
 
-  // A trim that cannot reach its file says why, with the way back; anything else is the plain error.
-  const reach = verb === "trim" && track ? reachBlock(track, roots, offlineRootIds) : null;
-  if (phase === "open-error" && track && reach) {
+  if (phase === "open-error" || !analysis) {
     return (
       <div className={styles.view}>
-        <WorkbenchHeader verb={verb} filename={track.filename} ext={track.ext} onBack={closeEditor} />
-        <TrimUnavailable block={reach} onBack={closeEditor} />
-      </div>
-    );
-  }
-
-  if (phase === "open-error" || !track || !analysis) {
-    return (
-      <div className={styles.view}>
-        <CenteredStage>
-          <div className={styles.centered}>
-            <p className={styles.error}>{t((d) => d.splice.openError)}</p>
-            <QuietButton onClick={closeEditor}>{t((d) => d.splice.close)}</QuietButton>
-          </div>
-        </CenteredStage>
+        {header}
+        {failure ? (
+          <OpenErrorStage failure={failure} name={file.filename} onChoose={askPicker} onBack={closeEditor} />
+        ) : null}
       </div>
     );
   }
 
   return (
     <div className={styles.view}>
-      <WorkbenchHeader verb={verb} filename={track.filename} ext={track.ext} onBack={closeEditor} />
+      {header}
       {rereadFailed && !reading ? (
         <p className={styles.rereadError} role="alert">
           {t((d) => d.fileWrites.trim.rereadFailed)}{" "}
@@ -254,8 +255,9 @@ export function SpliceWorkbench({ session, active }: { session: ToolSession; act
       {verb === "split" ? (
         <SplitBody
           analysis={analysis}
-          path={track.source_path}
-          ext={track.ext}
+          path={file.path}
+          ext={file.ext}
+          focusLane={focusLane}
           onEdit={onEdit}
           onRunning={onRunning}
           onRequestClose={closeEditor}
@@ -263,11 +265,12 @@ export function SpliceWorkbench({ session, active }: { session: ToolSession; act
       ) : (
         <TrimBody
           analysis={analysis}
-          path={track.source_path}
-          name={track.filename}
-          ext={track.ext}
+          path={file.path}
+          name={file.filename}
+          ext={file.ext}
           trackId={trackId}
           source={source}
+          focusLane={focusLane}
           onEdit={onEdit}
           onRunning={onRunning}
           onRequestClose={closeEditor}

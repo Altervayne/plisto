@@ -1,0 +1,38 @@
+/* The open-error stage: one centered column, the title over its line, then the two actions. */
+
+.centered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 660;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* The icon sits left of the label with the button's own gap. */
+.actions svg {
+  margin-right: 8px;
+  vertical-align: -3px;
+}

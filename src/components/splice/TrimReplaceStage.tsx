@@ -17,7 +17,6 @@ import { openKeptBackups } from "../../state/fileWrites/store";
 // -- Utils Imports --
 import { formatShortDate } from "../../lib/format";
 import { trimFailureWords, undoFailureText } from "../../lib/trimFailureText";
-import type { ReachBlock } from "../../lib/trimReplace";
 
 // -- Type Imports --
 import type { TrimReplaceFlow } from "./useTrimReplaceFlow";
@@ -173,30 +172,6 @@ export function TrimReplaceStage({
           <QuietButton onClick={replace.reset} autoFocus={flow.failure.kind === "unavailable"}>
             {t((d) => d.fileWrites.trim.saveAsNew)}
           </QuietButton>
-        </div>
-      </div>
-    </CenteredStage>
-  );
-}
-
-/**
- * The trim workbench when the file is out of reach: gone from disk, or on an offline folder. Nothing can
- * be trimmed or replaced, so the only way is back to the Track Editor.
- */
-export function TrimUnavailable({ block, onBack }: { block: ReachBlock; onBack: () => void }) {
-  const t = useT();
-  return (
-    <CenteredStage>
-      <div className={styles.centered}>
-        <span className={`${styles.dot} ${styles.dotWarn}`} aria-hidden="true" />
-        <h1 className={styles.title}>{t((d) => d.fileWrites.trim.unavailableTitle)}</h1>
-        <p className={styles.line}>
-          {block.kind === "offline"
-            ? t((d) => d.fileWrites.trim.offlineLine, { folder: block.folder })
-            : t((d) => d.fileWrites.trim.missingLine)}
-        </p>
-        <div className={styles.actions}>
-          <PrimaryButton onClick={onBack}>{t((d) => d.fileWrites.trim.backToEditor)}</PrimaryButton>
         </div>
       </div>
     </CenteredStage>

@@ -1,4 +1,4 @@
-/* The trim's centered screens - running, done, failed, unreachable - one column, mirroring the split and
+/* The trim's centered screens - running, done, failed - one column, mirroring the split and
  * export views. */
 
 .centered {
@@ -46,8 +46,7 @@
   color: var(--ink-3);
 }
 
-/* The status dot, the outcome signal in place of any accent: good when done, danger when failed, warn
- * when the file is out of reach. */
+/* The status dot, the outcome signal in place of any accent: good when done, danger when failed. */
 .dot {
   width: 7px;
   height: 7px;
@@ -57,10 +56,6 @@
 
 .dotBad {
   background: var(--danger);
-}
-
-.dotWarn {
-  background: var(--warn);
 }
 
 /* Live counts; digits align via tabular-nums, the line stays quiet meta ink. */
