@@ -6,47 +6,19 @@ import { ScrollArea } from "../common/ScrollArea/ScrollArea";
 
 // -- Unit Imports --
 import { BOX_ORDER, boxInMode, boxShape } from "./boxCatalog";
+import { BOX_DESC, BOX_LABEL } from "./boxLabels";
 
 // -- State Imports --
 import { useAppMode } from "../../state/player/store";
 
 // -- Type Imports --
 import type { BoxSeed, BoxType } from "./boxCatalog";
-import type { Dict } from "../../i18n/en";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
 
 // -- Style Imports --
 import styles from "./BoxPicker.module.css";
-
-/** Each type's picker label. Two unsorted boxes share the wall label; their descriptions tell them apart. */
-export const BOX_LABEL: Record<BoxType, (d: Dict) => string> = {
-  missingCovers: (d) => d.home.missingCoversLabel,
-  unsortedStat: (d) => d.home.unsortedLabel,
-  unsortedPreview: (d) => d.home.unsortedLabel,
-  recentlyPlayed: (d) => d.home.recentlyPlayedLabel,
-  mostPlayed: (d) => d.home.mostPlayedLabel,
-  missingMetadata: (d) => d.home.missingMetaLabel,
-  lyricsMissing: (d) => d.home.lyricsMissingLabel,
-  playNext: (d) => d.home.playNextLabel,
-  moreFromArtist: (d) => d.home.moreFromArtistLabel,
-  favourites: (d) => d.home.favouritesLabel,
-};
-
-/** Each type's one-line picker description. */
-const DESC: Record<BoxType, (d: Dict) => string> = {
-  missingCovers: (d) => d.home.boxDesc.missingCovers,
-  unsortedStat: (d) => d.home.boxDesc.unsortedStat,
-  unsortedPreview: (d) => d.home.boxDesc.unsortedPreview,
-  recentlyPlayed: (d) => d.home.boxDesc.recentlyPlayed,
-  mostPlayed: (d) => d.home.boxDesc.mostPlayed,
-  missingMetadata: (d) => d.home.boxDesc.missingMetadata,
-  lyricsMissing: (d) => d.home.boxDesc.lyricsMissing,
-  playNext: (d) => d.home.boxDesc.playNext,
-  moreFromArtist: (d) => d.home.boxDesc.moreFromArtist,
-  favourites: (d) => d.home.boxDesc.favourites,
-};
 
 /**
  * The add-box picker: a floating menu listing the current mode's catalog boxes grouped by shape, each
@@ -112,7 +84,7 @@ export function BoxPicker({
             }}
           >
             <span className={styles.optionName}>{t(BOX_LABEL[type])}</span>
-            <span className={styles.optionDesc}>{t(DESC[type])}</span>
+            <span className={styles.optionDesc}>{t(BOX_DESC[type])}</span>
             {added ? <span className={styles.added}>{t((d) => d.home.added)}</span> : null}
           </button>
         );

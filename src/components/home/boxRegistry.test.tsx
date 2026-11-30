@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 // -- Unit Imports --
 import { BOX_COMPONENTS } from "./boxRegistry";
+import { BOX_CATALOG } from "./boxCatalog";
 import { chipCounts } from "../../state/lyrics/listModel";
 
 // -- Type Imports --
@@ -72,7 +73,13 @@ vi.mock("../../state/store", () => ({
 }));
 
 const render = (type: "unsortedStat" | "unsortedPreview" | "missingMetadata" | "favourites" | "lyricsMissing") =>
-  renderToStaticMarkup(createElement(BOX_COMPONENTS[type], { onNavigate: () => {} }));
+  renderToStaticMarkup(
+    createElement(BOX_COMPONENTS[type], {
+      onNavigate: () => {},
+      box: { id: type, type, size: BOX_CATALOG[type].size },
+      configure: () => {},
+    }),
+  );
 
 describe("Home boxes while the albums have not loaded", () => {
   it("gives the stat boxes no count", () => {

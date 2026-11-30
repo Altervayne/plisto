@@ -41,7 +41,7 @@ import { useFavourites } from "../../state/ratings/favourites";
 import { useSetLibraryFacets, useSetLibraryMissingMetadata, useTracks } from "../../state/store";
 
 // -- Type Imports --
-import type { BoxType } from "./boxCatalog";
+import type { BoxConfig, BoxSeed, BoxType } from "./boxCatalog";
 import type { NavTarget } from "../shell/navVisibility";
 import type { TrackRow } from "../../types";
 import type { ReactNode } from "react";
@@ -59,9 +59,13 @@ const RECENT_ARTIST_WINDOW = 24;
 /** How long the albums may stay unloaded before the Unsorted preview says so; a normal launch never shows it. */
 const NOTE_DELAY_MS = 400;
 
-/** The props every box takes: the one nav path the whole landing shares. */
+/** The props every box takes: the one nav path the whole landing shares, the placed box it draws (its
+ *  instance id, size, layout and config), and the writer for that box's config. configure answers user
+ *  actions only, never an effect: the drag and Arrange copies get a no-op. */
 export interface HomeBoxProps {
   onNavigate: (target: NavTarget) => void;
+  box: BoxSeed;
+  configure: (config: BoxConfig) => void;
 }
 
 /**

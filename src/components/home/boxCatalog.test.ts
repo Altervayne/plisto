@@ -2,44 +2,53 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { BOX_CATALOG, BOX_ORDER, SIZE_SPAN, boxInMode, seedLayout } from "./boxCatalog";
+import {
+  BOX_CATALOG,
+  BOX_ORDER,
+  LAYOUT_FIT,
+  LAYOUT_KINDS,
+  SIZE_SPAN,
+  boxInMode,
+  sectionOrder,
+  seedLayout,
+} from "./boxCatalog";
 
 // -- Type Imports --
-import type { BoxSize, BoxType } from "./boxCatalog";
+import type { BoxSection, BoxSize, BoxType } from "./boxCatalog";
 
 describe("seedLayout", () => {
   it("seeds the organizer landing with the covers, unsorted, missing-metadata, and lyrics-missing boxes", () => {
     expect(seedLayout("organizer")).toEqual([
-      { type: "lyricsMissing", size: "1x1" },
-      { type: "missingCovers", size: "1x1" },
-      { type: "unsortedStat", size: "1x1" },
-      { type: "unsortedPreview", size: "2x1" },
-      { type: "missingMetadata", size: "1x1" },
+      { id: "lyricsMissing", type: "lyricsMissing", size: "1x1" },
+      { id: "missingCovers", type: "missingCovers", size: "1x1" },
+      { id: "unsortedStat", type: "unsortedStat", size: "1x1" },
+      { id: "unsortedPreview", type: "unsortedPreview", size: "2x1" },
+      { id: "missingMetadata", type: "missingMetadata", size: "1x1" },
     ]);
   });
 
   it("seeds the player landing with the play-history previews and the suggestions", () => {
     expect(seedLayout("player")).toEqual([
-      { type: "recentlyPlayed", size: "2x1" },
-      { type: "mostPlayed", size: "2x1" },
-      { type: "playNext", size: "2x1" },
-      { type: "moreFromArtist", size: "2x1" },
-      { type: "favourites", size: "2x1" },
+      { id: "recentlyPlayed", type: "recentlyPlayed", size: "2x1" },
+      { id: "mostPlayed", type: "mostPlayed", size: "2x1" },
+      { id: "playNext", type: "playNext", size: "2x1" },
+      { id: "moreFromArtist", type: "moreFromArtist", size: "2x1" },
+      { id: "favourites", type: "favourites", size: "2x1" },
     ]);
   });
 
   it("seeds the both landing with the stats, the play-history previews, and the suggestions", () => {
     expect(seedLayout("both")).toEqual([
-      { type: "lyricsMissing", size: "1x1" },
-      { type: "missingCovers", size: "1x1" },
-      { type: "unsortedStat", size: "1x1" },
-      { type: "unsortedPreview", size: "2x1" },
-      { type: "recentlyPlayed", size: "2x1" },
-      { type: "mostPlayed", size: "2x1" },
-      { type: "missingMetadata", size: "1x1" },
-      { type: "playNext", size: "2x1" },
-      { type: "moreFromArtist", size: "2x1" },
-      { type: "favourites", size: "2x1" },
+      { id: "lyricsMissing", type: "lyricsMissing", size: "1x1" },
+      { id: "missingCovers", type: "missingCovers", size: "1x1" },
+      { id: "unsortedStat", type: "unsortedStat", size: "1x1" },
+      { id: "unsortedPreview", type: "unsortedPreview", size: "2x1" },
+      { id: "recentlyPlayed", type: "recentlyPlayed", size: "2x1" },
+      { id: "mostPlayed", type: "mostPlayed", size: "2x1" },
+      { id: "missingMetadata", type: "missingMetadata", size: "1x1" },
+      { id: "playNext", type: "playNext", size: "2x1" },
+      { id: "moreFromArtist", type: "moreFromArtist", size: "2x1" },
+      { id: "favourites", type: "favourites", size: "2x1" },
     ]);
   });
 
@@ -118,5 +127,83 @@ describe("BOX_CATALOG", () => {
     for (const type of stats) {
       expect(BOX_CATALOG[type].allowedSizes).toEqual<BoxSize[]>(["1x1"]);
     }
+  });
+});
+
+describe("sections", () => {
+  /** The types a mode's picker lists under a section, in catalog order. */
+  const listed = (section: BoxSection, mode: "player" | "organizer" | "both") =>
+    BOX_ORDER.filter((type) => BOX_CATALOG[type].section === section && boxInMode(type, mode));
+
+  it("files every existing box under its section", () => {
+    const expected: Record<BoxType, BoxSection> = {
+      playNext: "listening",
+      recentlyPlayed: "listening",
+      mostPlayed: "listening",
+      moreFromArtist: "listening",
+      favourites: "library",
+      lyricsMissing: "organizer",
+      missingCovers: "organizer",
+      unsortedStat: "organizer",
+      unsortedPreview: "organizer",
+      missingMetadata: "organizer",
+    };
+    for (const type of BOX_ORDER) expect(BOX_CATALOG[type].section).toBe(expected[type]);
+  });
+
+  it("leads Organizer mode with its own section and drops Listening", () => {
+    expect(sectionOrder("organizer")).toEqual(["organizer", "library", "yours"]);
+  });
+
+  it("lists every section in Player and Both, Organizer last", () => {
+    expect(sectionOrder("player")).toEqual(["listening", "library", "yours", "organizer"]);
+    expect(sectionOrder("both")).toEqual(["listening", "library", "yours", "organizer"]);
+  });
+
+  it("puts Lyrics missing first in the Organizer section", () => {
+    expect(listed("organizer", "organizer")[0]).toBe("lyricsMissing");
+    expect(listed("organizer", "both")[0]).toBe("lyricsMissing");
+  });
+
+  it("offers no Organizer box in Player mode and no Listening box in Organizer mode", () => {
+    expect(listed("organizer", "player")).toEqual([]);
+    expect(listed("listening", "organizer")).toEqual([]);
+  });
+
+  it("covers every box a mode offers with one of its sections", () => {
+    for (const mode of ["player", "organizer", "both"] as const) {
+      const offered = BOX_ORDER.filter((type) => boxInMode(type, mode));
+      const sectioned = sectionOrder(mode).flatMap((section) => listed(section, mode));
+      expect([...sectioned].sort()).toEqual([...offered].sort());
+    }
+  });
+});
+
+describe("layouts", () => {
+  it("offers Feature, Cards and List on every list box, and none elsewhere", () => {
+    const withLayouts: BoxType[] = ["recentlyPlayed", "mostPlayed", "moreFromArtist", "unsortedPreview", "favourites"];
+    for (const type of BOX_ORDER) {
+      expect(BOX_CATALOG[type].layouts ?? []).toEqual(withLayouts.includes(type) ? LAYOUT_KINDS : []);
+    }
+  });
+
+  it("fits each layout to an allowed footprint of every box that offers it", () => {
+    expect(LAYOUT_FIT).toEqual({ feature: "2x2", cards: "3x1", list: "2x3" });
+    for (const type of BOX_ORDER) {
+      for (const kind of BOX_CATALOG[type].layouts ?? []) {
+        expect(BOX_CATALOG[type].allowedSizes).toContain(LAYOUT_FIT[kind]);
+      }
+    }
+  });
+});
+
+describe("seeds", () => {
+  it("seeds every existing box, giving each its type as its id", () => {
+    for (const type of BOX_ORDER) expect(BOX_CATALOG[type].seeds).not.toBe(false);
+    for (const seed of seedLayout("both")) expect(seed.id).toBe(seed.type);
+  });
+
+  it("marks no existing box multi-instance", () => {
+    for (const type of BOX_ORDER) expect(BOX_CATALOG[type].multi).toBeFalsy();
   });
 });

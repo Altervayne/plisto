@@ -3,7 +3,8 @@
  * mode. It reads the mode's pref, parses it (seed fallback when absent), and each mutator writes the
  * next layout back through the store. The in-memory pref cache updates synchronously, so the grid
  * re-renders at once; the disk write is best-effort like every other pref. Switching mode swaps to that
- * mode's saved layout and never re-seeds a customized one.
+ * mode's saved layout and never re-seeds a customized one. Reading never writes: a layout stored in an
+ * older shape stays as it is until the user's next edit.
  */
 
 // -- Framework Imports --
@@ -13,19 +14,22 @@ import { useMemo } from "react";
 import { seedLayout } from "./boxCatalog";
 import {
   addBox,
+  configureBox,
   cycleSize,
   parseLayout,
   removeBox,
   reorderLayout,
   resizeLayout,
   serializeLayout,
+  switchLayout,
 } from "./homeLayout";
 
 // -- State Imports --
 import { PREF_KEYS, usePreference, useSetPreference } from "../../state/preferences/store";
 
 // -- Type Imports --
-import type { BoxSeed, BoxSize, BoxType } from "./boxCatalog";
+import type { BoxConfig, BoxSeed, BoxSize, BoxType, LayoutKind } from "./boxCatalog";
+import type { BoxInit } from "./homeLayout";
 import type { AppMode } from "../../state/player/store";
 
 /** Each mode's layout pref key. */
@@ -35,14 +39,17 @@ const MODE_KEY: Record<AppMode, string> = {
   both: PREF_KEYS.homeLayoutBoth,
 };
 
-/** The arrange surface's read and mutators for one mode. */
+/** The arrange surface's read and mutators for one mode, each box addressed by its instance id. */
 export interface HomeLayout {
   layout: BoxSeed[];
-  reorder: (fromType: BoxType, toType: BoxType) => void;
-  cycle: (type: BoxType) => void;
-  resize: (type: BoxType, size: BoxSize) => void;
-  remove: (type: BoxType) => void;
-  add: (type: BoxType) => void;
+  reorder: (fromId: string, toId: string) => void;
+  cycle: (id: string) => void;
+  resize: (id: string, size: BoxSize) => void;
+  remove: (id: string) => void;
+  /** Places a box and returns the id it landed under, or null when its config was refused. */
+  add: (type: BoxType, init?: BoxInit) => string | null;
+  switchLayout: (id: string, kind: LayoutKind) => void;
+  configure: (id: string, config: BoxConfig) => void;
   reset: () => void;
 }
 
@@ -57,11 +64,17 @@ export function useHomeLayout(mode: AppMode): HomeLayout {
     const persist = (next: BoxSeed[]) => setPreference(key, serializeLayout(next));
     return {
       layout,
-      reorder: (fromType, toType) => persist(reorderLayout(layout, fromType, toType)),
-      cycle: (type) => persist(cycleSize(layout, type)),
-      resize: (type, size) => persist(resizeLayout(layout, type, size)),
-      remove: (type) => persist(removeBox(layout, type)),
-      add: (type) => persist(addBox(layout, type)),
+      reorder: (fromId, toId) => persist(reorderLayout(layout, fromId, toId)),
+      cycle: (id) => persist(cycleSize(layout, id)),
+      resize: (id, size) => persist(resizeLayout(layout, id, size)),
+      remove: (id) => persist(removeBox(layout, id)),
+      add: (type, init) => {
+        const next = addBox(layout, type, init);
+        persist(next.layout);
+        return next.id;
+      },
+      switchLayout: (id, kind) => persist(switchLayout(layout, id, kind)),
+      configure: (id, config) => persist(configureBox(layout, id, config)),
       reset: () => persist(seedLayout(mode)),
     };
   }, [layout, key, mode, setPreference]);

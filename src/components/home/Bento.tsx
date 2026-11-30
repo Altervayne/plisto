@@ -37,7 +37,7 @@ import { SIZE_SPAN } from "./boxCatalog";
 import { columnCount } from "../tracks/trackCardLayout";
 
 // -- Type Imports --
-import type { BoxSeed, BoxSize, BoxType } from "./boxCatalog";
+import type { BoxConfig, BoxSeed, BoxSize, BoxType } from "./boxCatalog";
 import type { NavTarget } from "../shell/navVisibility";
 
 // -- i18n Imports --
@@ -57,11 +57,12 @@ interface BentoProps {
   layout: BoxSeed[];
   arranging: boolean;
   onNavigate: (target: NavTarget) => void;
-  reorder: (fromType: BoxType, toType: BoxType) => void;
-  resize: (type: BoxType, size: BoxSize) => void;
-  cycle: (type: BoxType) => void;
-  remove: (type: BoxType) => void;
+  reorder: (fromId: string, toId: string) => void;
+  resize: (id: string, size: BoxSize) => void;
+  cycle: (id: string) => void;
+  remove: (id: string) => void;
   add: (type: BoxType) => void;
+  configure: (id: string, config: BoxConfig) => void;
 }
 
 /**
@@ -79,14 +80,15 @@ export function Bento({
   cycle,
   remove,
   add,
+  configure,
 }: BentoProps) {
   const t = useT();
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [cols, setCols] = useState(1);
   const [cellWidth, setCellWidth] = useState(BASE_COL);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [activeType, setActiveType] = useState<BoxType | null>(null);
-  const [overType, setOverType] = useState<BoxType | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
@@ -113,27 +115,23 @@ export function Bento({
   );
 
   // The overlay renders the lifted box, so track it from the start.
-  const onDragStart = ({ active }: DragStartEvent) => setActiveType(active.id as BoxType);
+  const onDragStart = ({ active }: DragStartEvent) => setActiveId(String(active.id));
   const clearDrag = () => {
-    setActiveType(null);
-    setOverType(null);
+    setActiveId(null);
+    setOverId(null);
   };
 
   // Outline the box the drop will land before. Visual only: an outline never shifts the grid, so the
   // over target stays put and the drag can't loop.
   const onDragOver = ({ active, over }: DragOverEvent) => {
-    setOverType(over && over.id !== active.id ? (over.id as BoxType) : null);
+    setOverId(over && over.id !== active.id ? String(over.id) : null);
   };
 
   // Commit the move once, on drop: reorderLayout slots the box before the target. The grid holds still
   // through the drag and reflows only here, so the over target never shifts under the cursor mid-drag -
   // the reorder-render-reorder loop that a live reflow would spin.
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over && active.id !== over.id) {
-      const from = layout.findIndex((box) => box.type === active.id);
-      const to = layout.findIndex((box) => box.type === over.id);
-      if (from >= 0 && to >= 0) reorder(active.id as BoxType, over.id as BoxType);
-    }
+    if (over && active.id !== over.id) reorder(String(active.id), String(over.id));
     clearDrag();
   };
 
@@ -141,12 +139,13 @@ export function Bento({
   useEffect(() => {
     if (!arranging) {
       setPickerOpen(false);
-      setActiveType(null);
-      setOverType(null);
+      setActiveId(null);
+      setOverId(null);
     }
   }, [arranging]);
 
-  const ActiveBox = activeType ? BOX_COMPONENTS[activeType] : null;
+  const activeSeed = activeId ? layout.find((seed) => seed.id === activeId) : undefined;
+  const ActiveBox = activeSeed ? BOX_COMPONENTS[activeSeed.type] : null;
 
   return (
     <div
@@ -167,10 +166,10 @@ export function Bento({
               onDragEnd={onDragEnd}
               onDragCancel={clearDrag}
             >
-              <SortableContext items={layout.map((s) => s.type)} strategy={rectSortingStrategy}>
+              <SortableContext items={layout.map((s) => s.id)} strategy={rectSortingStrategy}>
                 {layout.map((seed) => (
                   <ArrangeBox
-                    key={seed.type}
+                    key={seed.id}
                     seed={seed}
                     layout={layout}
                     metrics={{ cols, cellWidth, rowHeight: ROW_H, gap: GAP }}
@@ -179,7 +178,7 @@ export function Bento({
                     resize={resize}
                     cycle={cycle}
                     remove={remove}
-                    isDropTarget={overType === seed.type}
+                    isDropTarget={overId === seed.id}
                   />
                 ))}
               </SortableContext>
@@ -187,10 +186,14 @@ export function Bento({
               {/* The lifted copy that tracks the cursor at the box's true size, no scaling. It is an inert
                   snapshot: the card chrome and the box content, none of the arrange controls. */}
               <DragOverlay>
-                {ActiveBox ? (
+                {ActiveBox && activeSeed ? (
                   <div className={styles.overlayCard}>
                     <div className={styles.overlayContent} aria-hidden="true">
-                      <ActiveBox onNavigate={onNavigate} />
+                      <ActiveBox
+                        onNavigate={onNavigate}
+                        box={activeSeed}
+                        configure={() => {}}
+                      />
                     </div>
                   </div>
                 ) : null}
@@ -210,8 +213,12 @@ export function Bento({
               gridRow: `span ${displayRows}`,
             };
             return (
-              <div key={seed.type} className={styles.cell} style={cell}>
-                <Box onNavigate={onNavigate} />
+              <div key={seed.id} className={styles.cell} style={cell}>
+                <Box
+                  onNavigate={onNavigate}
+                  box={seed}
+                  configure={(config) => configure(seed.id, config)}
+                />
               </div>
             );
           })}

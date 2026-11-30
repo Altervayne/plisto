@@ -11,13 +11,13 @@ import { X } from "lucide-react";
 // -- Registry Imports --
 import { BOX_COMPONENTS } from "./boxRegistry";
 import { BOX_CATALOG, SIZE_SPAN } from "./boxCatalog";
-import { BOX_LABEL } from "./BoxPicker";
+import { BOX_LABEL } from "./boxLabels";
 
 // -- Unit Imports --
 import { nearestAllowedSize } from "./homeLayout";
 
 // -- Type Imports --
-import type { BoxSeed, BoxSize, BoxType } from "./boxCatalog";
+import type { BoxSeed, BoxSize } from "./boxCatalog";
 import type { NavTarget } from "../shell/navVisibility";
 
 // -- i18n Imports --
@@ -39,10 +39,10 @@ interface ArrangeBoxProps {
   layout: BoxSeed[];
   metrics: GridMetrics;
   onNavigate: (target: NavTarget) => void;
-  reorder: (fromType: BoxType, toType: BoxType) => void;
-  resize: (type: BoxType, size: BoxSize) => void;
-  cycle: (type: BoxType) => void;
-  remove: (type: BoxType) => void;
+  reorder: (fromId: string, toId: string) => void;
+  resize: (id: string, size: BoxSize) => void;
+  cycle: (id: string) => void;
+  remove: (id: string) => void;
   isDropTarget: boolean;
 }
 
@@ -80,7 +80,7 @@ export function ArrangeBox({
   // No transform off useSortable: the boxes are variable-span, so a scale/translate would size a card to
   // whatever slot it slides through. The grid itself reflows in real order, and the DragOverlay carries
   // the moving copy; this hook only feeds the node, collisions, and the lifted/hidden source state.
-  const { attributes, listeners, setNodeRef, isDragging } = useSortable({ id: seed.type });
+  const { attributes, listeners, setNodeRef, isDragging } = useSortable({ id: seed.id });
 
   const span = SIZE_SPAN[seed.size];
   // Clamp the footprint to the live grid, matching the rest render: a box loses one row per column it
@@ -102,9 +102,9 @@ export function ArrangeBox({
     const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
     if (!back && !forward) return;
     event.preventDefault();
-    const index = layout.findIndex((box) => box.type === seed.type);
+    const index = layout.findIndex((box) => box.id === seed.id);
     const target = layout[index + (back ? -1 : 1)];
-    if (target) reorder(seed.type, target.type);
+    if (target) reorder(seed.id, target.id);
   };
 
   // -- Resize grip: read the pointer against the live cell metrics, snap to an allowed size --
@@ -133,7 +133,7 @@ export function ArrangeBox({
   const onGripUp = (event: PointerEvent<HTMLButtonElement>) => {
     event.currentTarget.releasePointerCapture(event.pointerId);
     grippingRef.current = false;
-    if (ghost && ghost !== seed.size) resize(seed.type, ghost);
+    if (ghost && ghost !== seed.size) resize(seed.id, ghost);
     setGhost(null);
   };
 
@@ -158,7 +158,7 @@ export function ArrangeBox({
       onKeyDown={onKeyDown}
     >
       <div className={styles.content} aria-hidden="true">
-        <Box onNavigate={onNavigate} />
+        <Box onNavigate={onNavigate} box={seed} configure={() => {}} />
       </div>
 
       {resizing ? (
@@ -176,7 +176,7 @@ export function ArrangeBox({
           type="button"
           className={styles.remove}
           aria-label={t((d) => d.home.removeBox)}
-          onClick={() => remove(seed.type)}
+          onClick={() => remove(seed.id)}
         >
           <X size={13} strokeWidth={2.4} />
         </button>
@@ -188,7 +188,7 @@ export function ArrangeBox({
             type="button"
             className={styles.sizeChip}
             aria-label={t((d) => d.home.resize)}
-            onClick={() => cycle(seed.type)}
+            onClick={() => cycle(seed.id)}
           >
             {seed.size}
           </button>
