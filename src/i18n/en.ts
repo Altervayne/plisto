@@ -551,6 +551,8 @@ export const en = {
   albumTwins: {
     title: "Same-named albums",
     mergeTitle: "Merge albums",
+    chip: { one: "{{n}} same-named set", other: "{{n}} same-named sets" },
+    verb: "Merge albums",
     summary: {
       sets: { one: "{{n}} same-named set", other: "{{n}} same-named sets" },
       possible: { one: "{{n}} possible", other: "{{n}} possible" },
@@ -642,6 +644,9 @@ export const en = {
       keeper: "{title} exports again too, because the merge fills in {what}.",
       keeperCover: "its cover",
       keeperFields: "its album artist or year",
+      keeperTitle: "its title",
+      keeperFolder: "{title} exports again too, into a new folder.",
+      keeperOther: "{title} exports again too, because its files change.",
       shift: "{from} is another exported album with this name, not part of the merge; it becomes {to}, so it exports again too.",
     },
     receipt: {

@@ -553,6 +553,8 @@ export const fr: Dict = {
   albumTwins: {
     title: "Albums du même nom",
     mergeTitle: "Fusionner des albums",
+    chip: { one: "{{n}} groupe du même nom", other: "{{n}} groupes du même nom" },
+    verb: "Fusionner des albums",
     summary: {
       sets: { one: "{{n}} groupe du même nom", other: "{{n}} groupes du même nom" },
       possible: { one: "{{n}} possible", other: "{{n}} possibles" },
@@ -644,6 +646,9 @@ export const fr: Dict = {
       keeper: "{title} s'exporte de nouveau aussi, car la fusion complète {what}.",
       keeperCover: "sa pochette",
       keeperFields: "son artiste d'album ou son année",
+      keeperTitle: "son titre",
+      keeperFolder: "{title} s'exporte de nouveau aussi, dans un nouveau dossier.",
+      keeperOther: "{title} s'exporte de nouveau aussi, car ses fichiers changent.",
       shift: "{from} est un autre album exporté du même nom, hors de la fusion ; il devient {to} et s'exporte donc de nouveau.",
     },
     receipt: {

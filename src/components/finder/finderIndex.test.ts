@@ -276,6 +276,13 @@ describe("finderDestinations", () => {
     expect(finderDestinations("player")).not.toContain("export");
   });
 
+  it("lists the same-named albums sheet right after the duplicates sheet in every mode", () => {
+    for (const mode of ["both", "player", "organizer"] as const) {
+      const all = finderDestinations(mode);
+      expect(all[all.indexOf("duplicates") + 1]).toBe("albumTwins");
+    }
+  });
+
   it("follows the Collection with its segment rows, Browse left out", () => {
     const both = finderDestinations("both");
     const at = both.indexOf("collection");

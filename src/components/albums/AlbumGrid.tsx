@@ -21,6 +21,8 @@ import { reportPlaylistFailure } from "../playlists/reportPlaylistFailure";
 import { PrimaryButton } from "../common/PrimaryButton";
 import { QuietButton } from "../common/QuietButton";
 import { Tooltip } from "../common/Tooltip";
+import { MergeAlbumsVerb } from "../albumTwins/MergeAlbumsVerb";
+import { SameNamedChip } from "../albumTwins/SameNamedChip";
 
 // -- State Imports --
 import { useCreatePlaylist, usePlaylists, usePlaylistsStore } from "../../state/playlists/store";
@@ -371,6 +373,7 @@ export function AlbumGrid({
           <DateRangePicker value={range} onChange={setRange} />
           {organize ? (
             <div className={styles.toolbarEnd}>
+              {single ? null : <SameNamedChip />}
               <QuietButton onClick={handleSelectAll} disabled={visible.length === 0}>
                 {allVisibleSelected ? t((d) => d.albums.deselectAll) : t((d) => d.albums.selectAll)}
               </QuietButton>
@@ -438,6 +441,7 @@ export function AlbumGrid({
                 {single ? t((d) => d.playlists.addTo) : t((d) => d.playlists.addAlbumTo)}
               </QuietButton>
             </Tooltip>
+            <MergeAlbumsVerb albumIds={pickedAlbumIds(albums, selected)} single={single} />
             <Tooltip label={deleteGate.tip}>
               <QuietButton onClick={openBulkConfirm} disabled={deleteGate.blocked}>
                 {single ? t((d) => d.singles.removeSelected) : t((d) => d.albums.deleteSelected)}

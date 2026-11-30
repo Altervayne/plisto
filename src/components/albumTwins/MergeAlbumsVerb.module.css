@@ -1,0 +1,5 @@
+/* Makes a disabled verb focusable, so its tooltip opens from the keyboard as well. */
+.tipWrap {
+  display: inline-flex;
+  border-radius: var(--r-sm);
+}

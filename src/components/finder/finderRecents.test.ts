@@ -101,11 +101,15 @@ describe("pushRecent", () => {
 
 describe("destination recents", () => {
   it("drops a retired destination id on read and keeps a live one", () => {
-    const live = destinationEntries([{ mode: "duplicates", label: "Duplicates" }]);
+    const live = destinationEntries([
+      { mode: "duplicates", label: "Duplicates" },
+      { mode: "albumTwins", label: "Same-named albums" },
+    ]);
     const refs = [
       { kind: "destination" as const, id: "retired-mode" },
       { kind: "destination" as const, id: "duplicates" },
+      { kind: "destination" as const, id: "albumTwins" },
     ];
-    expect(resolveRecents(refs, lookupOf(live)).map((e) => e.id)).toEqual(["duplicates"]);
+    expect(resolveRecents(refs, lookupOf(live)).map((e) => e.id)).toEqual(["duplicates", "albumTwins"]);
   });
 });

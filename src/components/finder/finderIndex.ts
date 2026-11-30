@@ -364,7 +364,8 @@ export function buildFinderIndex(src: FinderSource): FinderIndex {
 
 /**
  * The destinations a jump can reach under the mode: Home, every visible nav row in order with the
- * Collection's shown segment rows right after it, the possible-duplicates sheet, Settings.
+ * Collection's shown segment rows right after it, the possible-duplicates and same-named albums sheets,
+ * Settings.
  */
 export function finderDestinations(appMode: AppMode): FinderDestination[] {
   const shown = (["home", ...NAV_ORDER] as BuiltInMode[]).filter((mode) =>
@@ -378,6 +379,7 @@ export function finderDestinations(appMode: AppMode): FinderDestination[] {
       mode === "collection" ? [mode, ...segments] : [mode],
     ),
     "duplicates",
+    "albumTwins",
     "settings",
   ];
 }

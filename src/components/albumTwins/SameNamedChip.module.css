@@ -1,0 +1,20 @@
+/* The wall's same-named door: an accent-weak pill, the quiet weight of the filter chips. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--accent-weak);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter var(--dur-fast) ease;
+}
+
+.chip:hover {
+  filter: brightness(1.06);
+}

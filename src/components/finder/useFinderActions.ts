@@ -8,7 +8,7 @@ import {
 } from "../../state/store";
 import { usePlayerActions } from "../../state/player/store";
 import { announceAfterBlock } from "../../state/player/queueToast";
-import { openLyrics, openPluginHub, useOpenDuplicates, useOpenSettings } from "../../state/shell/store";
+import { openLyrics, openPluginHub, useOpenAlbumTwins, useOpenDuplicates, useOpenSettings } from "../../state/shell/store";
 
 // -- Utils Imports --
 import { sourceForContainer } from "../albums/playbackSource";
@@ -74,6 +74,7 @@ export function useFinderActions(nav: FinderNav): FinderActions {
   const reveal = useRevealLibraryTrack();
   const { play, addToQueue, playNext } = usePlayerActions();
   const openDuplicates = useOpenDuplicates();
+  const openAlbumTwins = useOpenAlbumTwins();
   const openSettings = useOpenSettings();
   const t = useT();
 
@@ -132,8 +133,9 @@ export function useFinderActions(nav: FinderNav): FinderActions {
         reveal(entry.id);
         break;
       case "destination":
-        // The duplicates sheet opens over wherever the finder was summoned.
+        // The review sheets open over wherever the finder was summoned.
         if (entry.id === "duplicates") openDuplicates();
+        else if (entry.id === "albumTwins") openAlbumTwins();
         else nav.go(destinationTarget(entry.id));
         break;
       case "plugin":
