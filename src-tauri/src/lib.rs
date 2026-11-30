@@ -517,6 +517,7 @@ pub fn run() {
             commands::album_twins::undismiss_album_twins,
             commands::album_twins::list_album_twin_dismissals,
             commands::album_twins::preview_album_merges,
+            commands::album_twins::album_merge_export_notes,
             commands::album_twins::merge_albums,
             commands::album_twins::undo_merge_albums,
             commands::organize::create_album,

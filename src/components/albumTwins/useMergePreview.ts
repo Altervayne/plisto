@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { RefObject } from "react";
 
 // -- State Imports --
@@ -12,12 +12,16 @@ import { albumMergeExportNotes, previewAlbumMerges } from "../../lib/ipc";
 // -- Utils Imports --
 import { parseSetups } from "../export/exportSetup";
 import { requestFor } from "./reviewModel";
+import { exportNoteKey, NoteBatcher } from "./noteBatcher";
 
 // -- Type Imports --
 import type { TwinGroup } from "../../state/albumTwins/findAlbumTwins";
-import type { AlbumMergeExportLine, AlbumMergePreview, AlbumMergeRequest } from "../../types";
-
-const NO_LINES: AlbumMergeExportLine[] = [];
+import type {
+  AlbumMergeExportLine,
+  AlbumMergeExportNote,
+  AlbumMergePreview,
+  AlbumMergeRequest,
+} from "../../types";
 
 /**
  * The merge previews of the shown groups, keyed by group key. One batch on open and again whenever the
@@ -42,11 +46,6 @@ export function useMergePreview(groups: TwinGroup[]): Map<string, AlbumMergePrev
   }, [groups]);
 
   return previews;
-}
-
-/** What an export note depends on: the keeper and the albums merged into it, in any order. */
-export function exportNoteKey(request: AlbumMergeRequest): string {
-  return `${request.keeper_id}|${[...request.twin_ids].sort((a, b) => a - b).join(",")}`;
 }
 
 /**
@@ -74,32 +73,41 @@ export function useSeen(ref: RefObject<HTMLElement | null>): boolean {
   return seen;
 }
 
+/** Sends a batch of note requests against every remembered destination; none remembered, no call. */
+function sendNotes(requests: AlbumMergeRequest[]): Promise<AlbumMergeExportNote[]> {
+  const raw = usePreferencesStore.getState().getPreference(PREF_KEYS.exportSetups);
+  const targets = mergeExportTargets(parseSetups(raw));
+  if (targets.length === 0) return Promise.resolve([]);
+  return albumMergeExportNotes(requests, targets);
+}
+
+/** The list's one note batcher, disposed with the list so no timer or late read outlives it. */
+export function useNoteBatcher(): NoteBatcher {
+  const [batcher] = useState(() => new NoteBatcher(sendNotes));
+  useEffect(() => () => batcher.dispose(), [batcher]);
+  return batcher;
+}
+
 /**
- * The export note of one request against every remembered destination. Read only once its card has
- * been seen, and again only when the group's own albums or keeper change: each read builds the export
- * job twice per destination under the index lock. Empty when nothing was exported or the read failed.
+ * One group's export note. Asked for once its card has been seen, and again only when the group's
+ * albums or keeper change; the batcher gathers the asks into one call. Empty until it lands.
  */
-export function useExportNote(request: AlbumMergeRequest, seen: boolean): AlbumMergeExportLine[] {
+export function useExportNote(
+  batcher: NoteBatcher,
+  groupKey: string,
+  request: AlbumMergeRequest,
+  seen: boolean,
+): AlbumMergeExportLine[] {
   const key = exportNoteKey(request);
   const latest = useRef(request);
   latest.current = request;
-  const [note, setNote] = useState<{ key: string; lines: AlbumMergeExportLine[] } | null>(null);
 
   useEffect(() => {
-    if (!seen) return;
-    const raw = usePreferencesStore.getState().getPreference(PREF_KEYS.exportSetups);
-    const targets = mergeExportTargets(parseSetups(raw));
-    if (targets.length === 0) return;
-    let live = true;
-    albumMergeExportNotes([latest.current], targets)
-      .then((notes) => {
-        if (live) setNote({ key, lines: notes[0]?.lines ?? NO_LINES });
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [key, seen]);
+    if (seen) batcher.want(groupKey, latest.current);
+  }, [batcher, groupKey, key, seen]);
 
-  return note != null && note.key === key ? note.lines : NO_LINES;
+  useEffect(() => () => batcher.release(groupKey), [batcher, groupKey]);
+
+  const read = () => batcher.linesFor(groupKey);
+  return useSyncExternalStore(batcher.subscribe, read, read);
 }

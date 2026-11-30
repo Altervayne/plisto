@@ -15,8 +15,10 @@ use super::restore_points::point_before;
 use crate::bootlog::BootLog;
 use crate::db;
 use crate::dto::{
-    AlbumMergeOutcome, AlbumMergePreview, AlbumMergeReceipt, AlbumMergeRequest, AlbumPair,
+    AlbumMergeExportNote, AlbumMergeOutcome, AlbumMergePreview, AlbumMergeReceipt,
+    AlbumMergeRequest, AlbumPair, MergeExportTarget,
 };
+use crate::export;
 use crate::state::AppState;
 
 /// Marks every pair among the given plain albums as not twins.
@@ -67,6 +69,20 @@ pub fn preview_album_merges(
         .iter()
         .map(|r| db::preview_album_merge(&conn, r).map_err(|e| e.to_string()))
         .collect()
+}
+
+/// What each request would do at every remembered export destination that has a record: folders left
+/// behind, files that export again, albums whose folder shifts. Applies the merge inside a
+/// copy of the library held in memory. It reads the library once through its own connection, so the
+/// index lock is never held and nothing it does can lock the app out of a write.
+#[tauri::command]
+pub async fn album_merge_export_notes(
+    requests: Vec<AlbumMergeRequest>,
+    targets: Vec<MergeExportTarget>,
+    state: State<'_, AppState>,
+) -> Result<Vec<AlbumMergeExportNote>, String> {
+    let conn = db::open_db(&state.db_path).map_err(|e| e.to_string())?;
+    export::export_notes(&conn, &requests, &targets, super::now_unix())
 }
 
 /// Merges the requested twins into their keepers and returns the receipts the frontend holds for

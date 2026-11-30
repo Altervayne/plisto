@@ -287,7 +287,11 @@ pub fn landed_rows(
 
 /// A track copy's fingerprint: where it lands, the source it copies with that file's stats, the exact
 /// tags written, and the identity of the art it embeds.
-fn track_fingerprint(rel_path: &str, container: &ExportContainer, track: &ExportTrack) -> String {
+pub(super) fn track_fingerprint(
+    rel_path: &str,
+    container: &ExportContainer,
+    track: &ExportTrack,
+) -> String {
     track_fingerprint_as(rel_path, container, track, &|s| Cow::Borrowed(s))
 }
 

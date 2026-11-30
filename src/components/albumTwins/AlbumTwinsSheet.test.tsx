@@ -14,7 +14,7 @@ import type { WriteGate } from "../organize/useWriteGate";
 
 const h = vi.hoisted(() => ({ latest: [] as unknown[] }));
 
-vi.mock("./useMergePreview", () => ({ useExportNote: () => [], useSeen: () => false }));
+vi.mock("./useMergePreview", () => ({ useExportNote: () => [], useSeen: () => false, useNoteBatcher: () => null }));
 vi.mock("../albums/useAlbumCover", () => ({ useAlbumCover: () => ({ src: null, loading: false, reload: () => {} }) }));
 vi.mock("../common/Tooltip", () => ({
   Tooltip: (p: { label?: string; children: unknown }) => <span data-tip={p.label}>{p.children as never}</span>,

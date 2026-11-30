@@ -10,6 +10,9 @@ import { TwinGroupCard } from "./TwinGroupCard";
 // -- State Imports --
 import { usePlaylistsStore } from "../../state/playlists/store";
 
+// -- Hook Imports --
+import { useNoteBatcher } from "./useMergePreview";
+
 // -- Utils Imports --
 import { isTicked, keeperOf, previewFor, splitSections } from "./reviewModel";
 
@@ -32,6 +35,7 @@ import styles from "./AlbumTwinsSheet.module.css";
 export function TwinList({ review, gate }: { review: AlbumTwinsReview; gate: WriteGate }) {
   const t = useT();
   const playlists = usePlaylistsStore((s) => s.playlists);
+  const notes = useNoteBatcher();
   const untitledPlaylist = t((d) => d.playlists.untitled);
   const playlistName = useCallback(
     (id: number) => playlists.find((p) => p.id === id)?.name ?? untitledPlaylist,
@@ -56,6 +60,7 @@ export function TwinList({ review, gate }: { review: AlbumTwinsReview; gate: Wri
         keeperId={keeperId}
         preview={previewFor(review.previews.get(group.key), keeperId)}
         playlistName={playlistName}
+        notes={notes}
         ticked={isTicked(group, review.ticks)}
         gate={gate}
         busy={review.busy != null}

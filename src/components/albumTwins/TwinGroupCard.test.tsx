@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 // -- Unit Imports --
 import { TwinGroupCard } from "./TwinGroupCard";
+import { NoteBatcher } from "./noteBatcher";
 
 // -- Type Imports --
 import type { TwinGroup } from "../../state/albumTwins/findAlbumTwins";
@@ -93,6 +94,7 @@ function render(over: Partial<Parameters<typeof TwinGroupCard>[0]> = {}) {
       keeperId={12}
       preview={previews[0]}
       playlistName={() => "List"}
+      notes={new NoteBatcher(async () => [])}
       ticked
       gate={OPEN}
       busy={false}

@@ -158,6 +158,23 @@ function folderOf(dir: string): string {
   return parts.length > 0 ? parts[parts.length - 1] : dir;
 }
 
+/** Why the kept album exports again, as its own sentence for each reason. */
+function keeperLine(reason: AlbumMergeExportLine["keeper_reason"], title: string, t: Translate): string {
+  const fills = (what: string) => t((d) => d.albumTwins.export.keeper, { title, what });
+  switch (reason) {
+    case "cover":
+      return fills(t((d) => d.albumTwins.export.keeperCover));
+    case "artistOrYear":
+      return fills(t((d) => d.albumTwins.export.keeperFields));
+    case "title":
+      return fills(t((d) => d.albumTwins.export.keeperTitle));
+    case "folder":
+      return t((d) => d.albumTwins.export.keeperFolder, { title });
+    default:
+      return t((d) => d.albumTwins.export.keeperOther, { title });
+  }
+}
+
 /** One warn line per destination the merge touches: folders left behind, re-exports, shifted folders. */
 export function exportLines(lines: AlbumMergeExportLine[], keeperTitle: string, t: Translate): PreviewLine[] {
   const out: PreviewLine[] = [];
@@ -173,11 +190,7 @@ export function exportLines(lines: AlbumMergeExportLine[], keeperTitle: string, 
     }
     if (line.keeper_reexports) {
       if (parts.length === 0) parts.push(t((d) => d.albumTwins.export.keeperIntro, { dest }));
-      const what =
-        line.keeper_reason === "cover"
-          ? t((d) => d.albumTwins.export.keeperCover)
-          : t((d) => d.albumTwins.export.keeperFields);
-      parts.push(t((d) => d.albumTwins.export.keeper, { title: keeperTitle, what }));
+      parts.push(keeperLine(line.keeper_reason, keeperTitle, t));
     }
     for (const shift of line.shifted) {
       parts.push(t((d) => d.albumTwins.export.shift, { from: folderOf(shift.from_dir), to: folderOf(shift.to_dir) }));

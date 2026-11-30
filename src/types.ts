@@ -662,7 +662,8 @@ export interface AlbumMergeExportLine {
   moved: number;
   leftover_dirs: string[];
   keeper_reexports: boolean;
-  keeper_reason: "cover" | "artistOrYear" | null;
+  // Null exactly when keeper_reexports is false.
+  keeper_reason: "cover" | "artistOrYear" | "title" | "folder" | "other" | null;
   shifted: AlbumMergeShift[];
 }
 

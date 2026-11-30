@@ -19,8 +19,8 @@ use super::job::{ExportJob, WriteSet};
 use super::ledger::{
     change_set, changed_with_moves, dest_key, export_files, landed_rows, ExportFile, SourceMoves,
 };
-use super::plan::build_export_plan;
-use super::playlist::playlist_export_plan;
+use super::plan::{build_export_plan, ExportPlan};
+use super::playlist::{playlist_export_plan, PlaylistExportPlan};
 use super::{run_containers, write_playlist_files};
 use crate::db;
 use crate::dto::{ExportChangeSet, ExportConfig, ExportProgress, ExportSummary};
@@ -41,7 +41,7 @@ pub struct PlannedRun {
 }
 
 /// Whether the config is a device export into a fresh dated snapshot folder, which keeps no record.
-fn is_dated_snapshot(config: &ExportConfig) -> bool {
+pub(super) fn is_dated_snapshot(config: &ExportConfig) -> bool {
     config.device.is_some() && !config.device_in_place
 }
 
@@ -49,7 +49,40 @@ fn is_dated_snapshot(config: &ExportConfig) -> bool {
 /// device length, never its staging path, so every run lands the same names. The playlist-file shape
 /// snapshots each playlist's play-order slots so its `.m3u8` renders from the same layout; a scoped
 /// export carries none.
-fn prepare_job(conn: &Connection, config: &ExportConfig) -> Result<ExportJob, String> {
+pub(super) fn prepare_job(conn: &Connection, config: &ExportConfig) -> Result<ExportJob, String> {
+    Ok(read_job_inputs(conn, config)?.lay_out(config))
+}
+
+/// Everything a job reads from the database, so the layout can run after the read transaction ends.
+pub(super) struct JobInputs {
+    plan: ExportPlan,
+    playlists: Vec<PlaylistExportPlan>,
+}
+
+impl JobInputs {
+    /// Lays the snapshot out. Reads no database.
+    pub(super) fn lay_out(self, config: &ExportConfig) -> ExportJob {
+        let template = AlbumTemplate::resolve(&config.folder_pattern, &config.file_pattern);
+        let dest_len = if config.device.is_some() {
+            DEVICE_DEST_LEN
+        } else {
+            folder_dest_len(Path::new(&config.destination))
+        };
+        ExportJob::new(
+            self.plan,
+            config.album_ids.as_deref(),
+            &self.playlists,
+            dest_len,
+            &template,
+        )
+    }
+}
+
+/// The database half of `prepare_job`.
+pub(super) fn read_job_inputs(
+    conn: &Connection,
+    config: &ExportConfig,
+) -> Result<JobInputs, String> {
     let mut plan = build_export_plan(conn, config)?;
     if !config.lyrics {
         for track in plan.containers.iter_mut().flat_map(|c| c.tracks.iter_mut()) {
@@ -65,19 +98,7 @@ fn prepare_job(conn: &Connection, config: &ExportConfig) -> Result<ExportJob, St
             playlists.push(playlist_export_plan(conn, p.id).map_err(|e| e.to_string())?);
         }
     }
-    let template = AlbumTemplate::resolve(&config.folder_pattern, &config.file_pattern);
-    let dest_len = if config.device.is_some() {
-        DEVICE_DEST_LEN
-    } else {
-        folder_dest_len(Path::new(&config.destination))
-    };
-    Ok(ExportJob::new(
-        plan,
-        config.album_ids.as_deref(),
-        &playlists,
-        dest_len,
-        &template,
-    ))
+    Ok(JobInputs { plan, playlists })
 }
 
 /// The earlier source paths of every relocated root.

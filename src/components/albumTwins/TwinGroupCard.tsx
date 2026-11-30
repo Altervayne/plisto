@@ -22,6 +22,7 @@ import { reasonText, refusalReason, requestFor } from "./reviewModel";
 // -- Type Imports --
 import type { TwinGroup } from "../../state/albumTwins/findAlbumTwins";
 import type { WriteGate } from "../organize/useWriteGate";
+import type { NoteBatcher } from "./noteBatcher";
 import type { AlbumMergeKeeperPreview, AlbumRow, AlbumTrackRow } from "../../types";
 
 // -- i18n Imports --
@@ -46,6 +47,7 @@ export function TwinGroupCard({
   keeperId,
   preview,
   playlistName,
+  notes,
   ticked,
   gate,
   busy,
@@ -61,6 +63,7 @@ export function TwinGroupCard({
   keeperId: number;
   preview: AlbumMergeKeeperPreview | null;
   playlistName: (playlistId: number) => string;
+  notes: NoteBatcher;
   ticked: boolean;
   gate: WriteGate;
   busy: boolean;
@@ -135,7 +138,7 @@ export function TwinGroupCard({
       </div>
 
       <PreviewLines plan={preview?.plan ?? null} refusal={refusal} names={names} />
-      <ExportNote request={request} keeperTitle={keeperTitle} seen={seen} />
+      <ExportNote notes={notes} groupKey={group.key} request={request} keeperTitle={keeperTitle} seen={seen} />
 
       <div className={styles.actions}>
         {gate.tip ? (

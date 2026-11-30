@@ -14,6 +14,7 @@ pub mod device;
 pub mod extract;
 mod job;
 mod ledger;
+mod merge_note;
 pub mod plan;
 pub mod playlist;
 mod write;
@@ -43,6 +44,7 @@ use derive::lyrics_filename;
 use write::{export_track, write_lyrics, write_sidecars, ExportError};
 
 pub use changes::{adopt_destination, plan_run, preview_changes, run_planned};
+pub use merge_note::export_notes;
 pub use derive::{folder_dest_len, safe_component, template_preview, AlbumTemplate, DEVICE_DEST_LEN};
 pub use plan::{mimic_album_plan, playlist_folder_plan};
 pub use playlist::{

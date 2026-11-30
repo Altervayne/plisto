@@ -991,6 +991,58 @@ pub struct AlbumMergePreview {
     pub by_keeper: Vec<AlbumMergeKeeperPreview>,
 }
 
+/// A remembered export destination the merge note is computed against. Mirrors MergeExportTarget in
+/// types.ts.
+#[derive(Debug, Clone, Deserialize)]
+pub struct MergeExportTarget {
+    pub label: String,
+    pub config: ExportConfig,
+}
+
+/// An album outside the merge whose export folder shifts because of it. Mirrors AlbumMergeShift in
+/// types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AlbumMergeShift {
+    pub album_id: i64,
+    pub from_dir: String,
+    pub to_dir: String,
+}
+
+/// Why an exported keeper exports again, the first cause that holds: a cover it takes, an album artist
+/// or year it fills, a title it fills, its folder changing, or anything else that moves its files.
+/// Serialized camelCase. Mirrors the keeper_reason of AlbumMergeExportLine in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AlbumMergeKeeperReason {
+    Cover,
+    ArtistOrYear,
+    Title,
+    Folder,
+    Other,
+}
+
+/// What one merge does at one export destination. `moved` counts every track the merge moves;
+/// `moved_exported` says whether any of them was exported there before. Mirrors AlbumMergeExportLine
+/// in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AlbumMergeExportLine {
+    pub destination: String,
+    pub moved_exported: bool,
+    pub moved: usize,
+    pub leftover_dirs: Vec<String>,
+    pub keeper_reexports: bool,
+    // Some exactly when the keeper exports again.
+    pub keeper_reason: Option<AlbumMergeKeeperReason>,
+    pub shifted: Vec<AlbumMergeShift>,
+}
+
+/// The export consequences of one merge request, one line per destination it applies to. Mirrors
+/// AlbumMergeExportNote in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AlbumMergeExportNote {
+    pub keeper_id: i64,
+    pub lines: Vec<AlbumMergeExportLine>,
+}
 /// A playlist slot or play row a merge re-pointed at the keeper, with the track it held before.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeMovedRow {

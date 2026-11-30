@@ -8,7 +8,7 @@ import { andList, boldParts, exportLines, numberRange, previewLines } from "./me
 import { createT } from "../../i18n";
 
 // -- Type Imports --
-import type { AlbumMergePlanView } from "../../types";
+import type { AlbumMergeExportLine, AlbumMergePlanView } from "../../types";
 
 const t = createT("en");
 
@@ -167,11 +167,11 @@ describe("helpers", () => {
 });
 
 describe("exportLines", () => {
-  const line = {
+  const line: AlbumMergeExportLine = {
     destination: "Phone (SD card)",
     moved_exported: true,
     moved: 5,
-    leftover_dirs: ["Daft Punk/Discovery (2)"],
+    leftover_dirs: ["Albums/Daft Punk/Discovery (2)"],
     keeper_reexports: false,
     keeper_reason: null,
     shifted: [],
@@ -188,10 +188,31 @@ describe("exportLines", () => {
     expect(exportLines([keeper], "Salt Meridian", t)[0].text).toBe(
       "Exported to Phone (SD card) before: Salt Meridian exports again too, because the merge fills in its cover.",
     );
-    const shifted = { ...line, shifted: [{ album_id: 9, from_dir: "Night Ferry (4)", to_dir: "Night Ferry (2)" }] };
+    const shifted = { ...line, shifted: [{ album_id: 9, from_dir: "Albums/Oda Brenner/Night Ferry (4)", to_dir: "Albums\\Oda Brenner\\Night Ferry (2)" }] };
     expect(exportLines([shifted], "Night Ferry", t)[0].text).toContain(
       "Night Ferry (4) is another exported album with this name, not part of the merge; it becomes Night Ferry (2), so it exports again too.",
     );
+  });
+
+  it("gives each keeper reason its own sentence, in English and French", () => {
+    const fr = createT("fr");
+    const cases: [AlbumMergeExportLine["keeper_reason"], string, string][] = [
+      ["cover", "X exports again too, because the merge fills in its cover.", "X s'exporte de nouveau aussi, car la fusion complète sa pochette."],
+      [
+        "artistOrYear",
+        "X exports again too, because the merge fills in its album artist or year.",
+        "X s'exporte de nouveau aussi, car la fusion complète son artiste d'album ou son année.",
+      ],
+      ["title", "X exports again too, because the merge fills in its title.", "X s'exporte de nouveau aussi, car la fusion complète son titre."],
+      ["folder", "X exports again too, into a new folder.", "X s'exporte de nouveau aussi, dans un nouveau dossier."],
+      ["other", "X exports again too, because its files change.", "X s'exporte de nouveau aussi, car ses fichiers changent."],
+    ];
+    for (const [reason, en, french] of cases) {
+      const keeper = { ...line, moved_exported: false, keeper_reexports: true, keeper_reason: reason };
+      expect(exportLines([keeper], "X", t)[0].text).toBe(`Exported to Phone (SD card) before: ${en}`);
+      expect(exportLines([keeper], "X", fr)[0].text).toBe(`Déjà exporté vers Phone (SD card) : ${french}`);
+      if (reason !== "artistOrYear") expect(exportLines([keeper], "X", t)[0].text).not.toContain("album artist or year");
+    }
   });
 
   it("gives no line for a destination the merge does not touch", () => {

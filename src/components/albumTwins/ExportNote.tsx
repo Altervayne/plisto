@@ -9,6 +9,7 @@ import { exportLines } from "./mergeLines";
 
 // -- Type Imports --
 import type { AlbumMergeRequest } from "../../types";
+import type { NoteBatcher } from "./noteBatcher";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -19,15 +20,19 @@ import { useT } from "../../i18n";
  * and nothing is read before the card has been seen.
  */
 export function ExportNote({
+  notes,
+  groupKey,
   request,
   keeperTitle,
   seen,
 }: {
+  notes: NoteBatcher;
+  groupKey: string;
   request: AlbumMergeRequest;
   keeperTitle: string;
   seen: boolean;
 }) {
   const t = useT();
-  const lines = useExportNote(request, seen);
+  const lines = useExportNote(notes, groupKey, request, seen);
   return <LineList lines={exportLines(lines, keeperTitle, t)} />;
 }
