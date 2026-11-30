@@ -1,0 +1,37 @@
+/* What a merge will do: one quiet line each, an icon and a sentence, the number that matters in bold. */
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.line svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ink-3);
+}
+
+.line b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.warn {
+  color: var(--warn-text);
+}
+
+.warn svg {
+  color: var(--warn);
+}

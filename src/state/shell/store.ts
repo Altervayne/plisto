@@ -53,6 +53,9 @@ export interface ToolSession {
  *  the timeline is reachable through the destination's own toggle. */
 export type HistoryLens = "recent" | "most" | "timeline";
 
+/** What the same-named albums sheet shows: closed, the detected groups, or one group of picked albums. */
+export type AlbumTwinsView = null | { kind: "review" } | { kind: "manual"; albumIds: number[] };
+
 interface ShellStore {
   openTool: ToolSession | null;
   // The lens the History destination lands on. A Home See-all sets it before navigating, so the two
@@ -84,6 +87,11 @@ interface ShellStore {
   duplicatesOpen: boolean;
   openDuplicates: () => void;
   closeDuplicates: () => void;
+  // The same-named albums sheet: the detected review, or a by-hand merge of picked albums.
+  albumTwins: AlbumTwinsView;
+  openAlbumTwins: () => void;
+  openAlbumMerge: (albumIds: number[]) => void;
+  closeAlbumTwins: () => void;
   // The gone-tracks sheet and the scope it opened on, mounted once in the shell. Opening always sets the scope.
   goneOpen: boolean;
   goneScope: GoneScope;
@@ -160,6 +168,10 @@ const useShellStore = create<ShellStore>((set, get) => ({
   duplicatesOpen: false,
   openDuplicates: () => set({ duplicatesOpen: true }),
   closeDuplicates: () => set({ duplicatesOpen: false }),
+  albumTwins: null,
+  openAlbumTwins: () => set({ albumTwins: { kind: "review" } }),
+  openAlbumMerge: (albumIds) => set({ albumTwins: { kind: "manual", albumIds } }),
+  closeAlbumTwins: () => set({ albumTwins: null }),
   goneOpen: false,
   goneScope: ALL_GONE,
   openGone: (scope = ALL_GONE) => set({ goneOpen: true, goneScope: scope }),
@@ -282,6 +294,11 @@ export const useLyricsTarget = (): LyricsTarget | null => useShellStore((s) => s
 export const useDuplicatesOpen = (): boolean => useShellStore((s) => s.duplicatesOpen);
 export const useOpenDuplicates = (): (() => void) => useShellStore((s) => s.openDuplicates);
 export const useCloseDuplicates = (): (() => void) => useShellStore((s) => s.closeDuplicates);
+
+export const useAlbumTwinsSheet = (): AlbumTwinsView => useShellStore((s) => s.albumTwins);
+export const useOpenAlbumTwins = (): (() => void) => useShellStore((s) => s.openAlbumTwins);
+export const useOpenAlbumMerge = (): ((albumIds: number[]) => void) => useShellStore((s) => s.openAlbumMerge);
+export const useCloseAlbumTwins = (): (() => void) => useShellStore((s) => s.closeAlbumTwins);
 
 export const useGoneOpen = (): boolean => useShellStore((s) => s.goneOpen);
 export const useGoneScope = (): GoneScope => useShellStore((s) => s.goneScope);

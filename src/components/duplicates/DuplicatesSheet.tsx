@@ -120,7 +120,20 @@ export function DuplicatesSheet({ onClose }: { onClose: () => void }) {
                   ),
                 )
               )}
-              <DismissedSection groups={review.dismissed} onRestore={review.restore} />
+              <DismissedSection
+                rows={review.dismissed.map((group) => ({
+                  key: group.key,
+                  title: group.title,
+                  artist: group.artist,
+                  count: t((d) => d.duplicates.files, { n: group.trackIds.length }),
+                }))}
+                label={t((d) => d.duplicates.dismissed, { n: review.dismissed.length })}
+                restoreLabel={t((d) => d.duplicates.restore)}
+                onRestore={(key) => {
+                  const group = review.dismissed.find((g) => g.key === key);
+                  return group ? review.restore(group) : Promise.resolve();
+                }}
+              />
             </div>
           </ScrollArea>
         )}

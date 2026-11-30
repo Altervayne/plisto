@@ -11,8 +11,8 @@ import styles from "./PendingSpinner.module.css";
 /** How long a load must run before the spinner shows, so a normal launch never flashes it. */
 const SPIN_DELAY_MS = 400;
 
-/** The quiet wait for a load: an empty stage at first, then a staff spinner over one line. */
-export function PendingSpinner({ title }: { title: string }) {
+/** The quiet wait for a load: an empty stage at first, then a staff spinner over a title and an optional line. */
+export function PendingSpinner({ title, line }: { title: string; line?: string }) {
   const spinning = useDelayedFlag(true, SPIN_DELAY_MS);
   return (
     <CenteredStage>
@@ -21,6 +21,7 @@ export function PendingSpinner({ title }: { title: string }) {
           <>
             <StaffSpinner />
             <p className={styles.title}>{title}</p>
+            {line ? <p className={styles.line}>{line}</p> : null}
           </>
         ) : null}
       </div>

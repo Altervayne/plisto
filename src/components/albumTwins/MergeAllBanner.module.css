@@ -1,0 +1,22 @@
+/* The Merge all result: an accent-weak strip over the receipts, its Undo all at the end. */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--accent-weak);
+  color: var(--accent-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.banner svg {
+  flex: none;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}

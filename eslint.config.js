@@ -61,6 +61,7 @@ export default tseslint.config(
       "src/components/organize/**/*.{ts,tsx}",
       "src/components/splice/picker/**/*.{ts,tsx}",
       "src/state/trackEditor/**/*.ts",
+      "src/components/albumTwins/**/*.{ts,tsx}",
     ],
     rules: {
       "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],

@@ -1,0 +1,237 @@
+/*
+ * The same-named albums sheet. The same dimmed scrim and lifted card as the possible-duplicates review: a
+ * header carrying the summary, the safety line, Merge all and Close, then the groups under their section
+ * labels with the dismissed list at their foot. Picked by hand, the card is narrower. The scrim is one
+ * translucent black on purpose - it dims the light ground and deepens the dark one alike.
+ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 8, 12, 0.55);
+}
+
+.overlay[data-state="enter"] .backdrop {
+  animation: scrim-in var(--dur-slow) var(--ease-cover) both;
+}
+
+.overlay[data-state="exit"] .backdrop {
+  animation: scrim-out var(--dur-soft) var(--ease-exit) both;
+}
+
+.overlay[data-state="enter"] .panel {
+  animation: card-in var(--dur-slow) var(--ease-cover) both;
+}
+
+.overlay[data-state="exit"] .panel {
+  animation: card-out var(--dur-soft) var(--ease-exit) both;
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scrim-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes card-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+.panel {
+  position: relative;
+  transform-origin: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(940px, 94vw);
+  max-height: min(860px, 90vh);
+  padding: 20px 22px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+
+.short {
+  width: min(760px, 94vw);
+}
+
+/* -- Header -- */
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.summary {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.safety {
+  margin: 2px 0 0;
+  max-width: 72ch;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+.headerActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The disabled button passes the pointer to its wrapper, so the wrapper's tooltip shows on hover. */
+.tipWrap {
+  display: inline-flex;
+  border-radius: var(--r-sm);
+}
+
+.tipWrap > :disabled {
+  pointer-events: none;
+}
+
+.tipWrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* A refused merge, under the header: it opens on "Nothing changed." and outlives the list reload. */
+.refusal {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--warn-text);
+  font-size: 12.5px;
+}
+
+.refusal svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.refusal p {
+  margin: 0;
+}
+
+.refusal b {
+  font-weight: 650;
+}
+
+/* -- Body -- */
+
+.pending {
+  display: flex;
+  justify-content: center;
+  padding: 32px 0;
+}
+
+/* The list takes the card's spare height and scrolls on the app's own bar once it runs long. */
+.list {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.list :global(.hide-native-scrollbar) {
+  max-height: 70vh;
+}
+
+.sets {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 10px;
+}
+
+.sectionLabel {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 2px 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.sectionWhy {
+  font-size: 12px;
+  font-weight: 450;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.empty {
+  margin: 0;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--ink-3);
+}

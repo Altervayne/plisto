@@ -25,8 +25,19 @@ function tryAgain(): void {
 /**
  * What a view shows in place of albums or playlists while they have not loaded: a quiet spinner once the
  * wait is noticeable, and a warn state with Try again once it has stalled. Renders nothing when ready.
+ * A surface can word both states itself; `onRetry` runs beside the loaders on Try again.
  */
-export function ProjectionPending({ state }: { state: ProjectionState }) {
+export function ProjectionPending({
+  state,
+  title,
+  line,
+  onRetry,
+}: {
+  state: ProjectionState;
+  title?: string;
+  line?: string;
+  onRetry?: () => void;
+}) {
   const t = useT();
 
   if (state === "ready") return null;
@@ -37,12 +48,21 @@ export function ProjectionPending({ state }: { state: ProjectionState }) {
       {state === "stalled" ? (
         <EmptyState
           tone="warn"
-          title={t((d) => d.projections.stalledTitle)}
-          line={t((d) => d.projections.stalledLine)}
-          action={<QuietButton onClick={tryAgain}>{t((d) => d.projections.tryAgain)}</QuietButton>}
+          title={title ?? t((d) => d.projections.stalledTitle)}
+          line={line ?? t((d) => d.projections.stalledLine)}
+          action={
+            <QuietButton
+              onClick={() => {
+                tryAgain();
+                onRetry?.();
+              }}
+            >
+              {t((d) => d.projections.tryAgain)}
+            </QuietButton>
+          }
         />
       ) : (
-        <PendingSpinner title={t((d) => d.projections.loadingTitle)} />
+        <PendingSpinner title={title ?? t((d) => d.projections.loadingTitle)} line={line} />
       )}
     </div>
   );
