@@ -164,7 +164,7 @@ describe("organize write gate", () => {
     await orgLoader.start();
     const merge = { kind: "duplicateMerge", keeperId: 1, discardIds: [2], receipt: {}, applied: true } as never;
     useOrganizeStore.setState({ past: [merge], future: [merge] });
-    useOrganizeStore.getState().undo();
+    await expect(useOrganizeStore.getState().undo()).resolves.toBe(false);
     useOrganizeStore.getState().redo();
     expect(writeCalls()).toEqual([]);
     expect(useOrganizeStore.getState().past).toEqual([merge]);

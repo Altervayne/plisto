@@ -115,7 +115,8 @@ interface OrganizeStore {
   unassignTracks: (albumId: number, trackIds: number[]) => void;
 
   recordRatings: (priors: RatingPrior[]) => void;
-  undo: () => void;
+  // Resolves true once the step is undone; false when the gate, a replay in flight or a failed replay kept it.
+  undo: () => Promise<boolean>;
   redo: () => void;
 
   createAlbum: (fields: AlbumFields, trackIds: number[]) => Promise<number>;
@@ -222,17 +223,19 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
     side: DuplicateMerge,
     entry: DuplicateMerge,
     restore: () => void,
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     replaying = true;
     try {
       const next = await replayDuplicateMerge(side);
       if (next !== side) set((s) => ({ past: s.past.map((c) => (c === entry ? next : c)) }));
       await reloadAfterMerge();
+      return true;
     } catch (e) {
       await reloadAfterMerge();
       if (isStaleMerge(e)) set({ past: [], future: [] });
       else restore();
       set({ error: SAVE_ERROR });
+      return false;
     } finally {
       replaying = false;
     }
@@ -260,17 +263,19 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
     side: AlbumMerge,
     entry: AlbumMerge,
     restore: () => void,
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     replaying = true;
     try {
       const next = await replayAlbumMerge(side);
       if (next !== side) set((s) => ({ past: s.past.map((c) => (c === entry ? next : c)) }));
       await reloadAfterAlbumMerge(side.requests);
+      return true;
     } catch (e) {
       await reloadAfterAlbumMerge(side.requests);
       if (isStaleMerge(e) || e instanceof AlbumMergeRefusedError) set({ past: [], future: [] });
       else restore();
       set({ error: SAVE_ERROR });
+      return false;
     } finally {
       replaying = false;
     }
@@ -488,9 +493,9 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
 
     undo: () => {
       const { past } = get();
-      if (past.length === 0 || replaying) return;
+      if (past.length === 0 || replaying) return Promise.resolve(false);
       const cmd = past[past.length - 1];
-      if (!writable(cmd.kind === "duplicateMerge" || cmd.kind === "albumMerge")) return;
+      if (!writable(cmd.kind === "duplicateMerge" || cmd.kind === "albumMerge")) return Promise.resolve(false);
       const inverse = invertCommand(cmd);
       const before = get().org;
       set((s) => ({
@@ -503,18 +508,17 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
         set((s) => ({ past: [...s.past, cmd], future: s.future.filter((c) => c !== cmd) }));
       if (inverse.kind === "tagBatch") {
         void replayTagBatch(inverse, putBack);
-        return;
+        return Promise.resolve(true);
       }
       if (inverse.kind === "duplicateMerge" && cmd.kind === "duplicateMerge") {
-        void replayMerge(inverse, cmd, putBack);
-        return;
+        return replayMerge(inverse, cmd, putBack);
       }
       if (inverse.kind === "albumMerge" && cmd.kind === "albumMerge") {
-        void replayAlbumMergeStep(inverse, cmd, putBack);
-        return;
+        return replayAlbumMergeStep(inverse, cmd, putBack);
       }
       if (inverse.kind === "rateTracks") patchRatingSide(inverse);
       persist(inverse, before);
+      return Promise.resolve(true);
     },
 
     redo: () => {

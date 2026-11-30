@@ -1,8 +1,12 @@
+// -- Framework Imports --
+import { useState } from "react";
+
 // -- Component Imports --
 import { QuietButton } from "../common/QuietButton";
 
 // -- State Imports --
 import { useIsLatestMerge, useUndo } from "../../state/organize/store";
+import { undoThen } from "../../state/organize/undoThen";
 
 // -- Type Imports --
 import type { MergeReceipt } from "../../types";
@@ -15,7 +19,8 @@ import styles from "./DuplicateSetCard.module.css";
 
 /**
  * A set just merged, collapsed to its receipt line. Undo shows while the merge is still the latest
- * undo step, the same rule the albums-from-tags result follows.
+ * undo step, the same rule the albums-from-tags result follows. The line drops only once the undo
+ * landed; an undo that did not run keeps it and says so.
  */
 export function MergedSetCard({
   title,
@@ -36,6 +41,7 @@ export function MergedSetCard({
   const t = useT();
   const undo = useUndo();
   const canUndo = useIsLatestMerge(receipt);
+  const [kept, setKept] = useState(false);
 
   return (
     <section className={`${styles.card} ${styles.merged}`} aria-label={`${title} - ${artist}`}>
@@ -52,14 +58,19 @@ export function MergedSetCard({
         {canUndo ? (
           <QuietButton
             onClick={() => {
-              undo();
-              onUndo();
+              setKept(false);
+              void undoThen(undo, onUndo, () => setKept(true));
             }}
           >
             {t((d) => d.common.undo)}
           </QuietButton>
         ) : null}
       </div>
+      {kept ? (
+        <p className={styles.error} role="alert">
+          {t((d) => d.duplicates.undoKept)}
+        </p>
+      ) : null}
     </section>
   );
 }

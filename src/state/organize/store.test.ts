@@ -399,6 +399,16 @@ describe("album merge", () => {
     expect(useOrganizeStore.getState().future).toEqual([]);
   });
 
+  it("resolves true once an undo landed and false when its replay failed", async () => {
+    const [entry] = landed();
+    vi.mocked(ipc.undoMergeAlbums).mockResolvedValue(undefined);
+    useOrganizeStore.setState({ past: [entry], future: [] });
+    await expect(settle(useOrganizeStore.getState().undo())).resolves.toBe(true);
+    vi.mocked(ipc.undoMergeAlbums).mockRejectedValue(new Error("db busy"));
+    useOrganizeStore.setState({ past: [entry], future: [] });
+    await expect(settle(useOrganizeStore.getState().undo())).resolves.toBe(false);
+  });
+
   it("redo swaps the new receipts into the entry", async () => {
     const fresh = [receipt(1), receipt(7)];
     vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: fresh, refused: [] });
