@@ -1009,6 +1009,37 @@ export interface PlaylistSnapshot {
   album_entries: PlaylistAlbumEntryRow[];
 }
 
+/**
+ * One pinned Home box. `mode` is the app mode it was made in, so that mode's layout can always place it.
+ * Ids are never reused. Mirrors PinRow in dto.rs.
+ */
+export interface PinRow {
+  id: number;
+  label: string;
+  mode: "player" | "organizer" | "both";
+  created_at: number;
+  updated_at: number;
+}
+
+/**
+ * One item of a pinned box: exactly one of `track_id` and `album_id` is set. Items are read ordered by
+ * (position, id); positions can have gaps after a track or album delete cascades an item away. A removal
+ * returns these rows whole for its undo. Mirrors PinItemRow in dto.rs.
+ */
+export interface PinItemRow {
+  id: number;
+  pin_id: number;
+  track_id: number | null;
+  album_id: number | null;
+  position: number;
+}
+
+/** A playlist copied into a pinned box: the new item ids and how many entries were skipped. Mirrors PinCopyResult. */
+export interface PinCopyResult {
+  added: number[];
+  skipped: number;
+}
+
 /** A run of queue rows that play together, as `[start, length]` over the queue's ids. */
 export type QueueBlock = [number, number];
 

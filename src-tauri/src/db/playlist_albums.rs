@@ -242,7 +242,7 @@ fn entry(conn: &Connection, slot_id: i64) -> rusqlite::Result<Option<(i64, i64)>
 }
 
 /// Every member of an album in album order, missing files included.
-fn album_members(conn: &Connection, album_id: i64) -> rusqlite::Result<Vec<i64>> {
+pub(super) fn album_members(conn: &Connection, album_id: i64) -> rusqlite::Result<Vec<i64>> {
     let sql = format!(
         "SELECT t.id FROM album_tracks at JOIN tracks t ON t.id = at.track_id
          LEFT JOIN track_edits te ON te.track_id = t.id

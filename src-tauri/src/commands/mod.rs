@@ -17,6 +17,7 @@ pub mod duplicates;
 pub mod export;
 pub mod extract;
 pub mod file_writes;
+pub mod home_pins;
 #[cfg(windows)]
 pub mod kept_backups;
 pub mod library_sync;

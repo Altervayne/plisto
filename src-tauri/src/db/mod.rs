@@ -15,6 +15,7 @@ mod duplicates;
 mod export_ledger;
 pub(crate) mod file_writes;
 mod folder_moves;
+mod home_pins;
 mod locate_folder;
 mod migrations;
 mod playlist_albums;
@@ -44,6 +45,10 @@ pub use playlist_albums::{
     unpack_album_entry, ALBUM_MEMBER_KEY,
 };
 pub use folder_moves::{folder_moves, FolderMove};
+pub use home_pins::{
+    add_pin_albums, add_pin_tracks, add_playlist_to_pin, create_pin, create_pin_from_playlist,
+    delete_pin, list_pins, remove_pin_items, rename_pin, reorder_pin, restore_pin_items,
+};
 pub use locate_folder::{
     locate_folder, locate_targets, plan_locate_folder, LocateFolderError, LocateFolderPlan,
     LocateTarget,
@@ -2725,7 +2730,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 26);
+        assert_eq!(version, 27);
 
         for table in [
             "tracks",
@@ -2748,6 +2753,8 @@ mod tests {
             "track_visualizers",
             "track_ratings",
             "album_twin_dismissals",
+            "home_pins",
+            "home_pin_items",
         ] {
             let found: i64 = conn
                 .query_row(
@@ -2818,7 +2825,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 26);
+        assert_eq!(version, 27);
     }
 
     #[test]

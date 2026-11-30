@@ -14,7 +14,7 @@ use std::time::Instant;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 // The latest schema version. user_version below this triggers the migrations up to it.
-const LATEST_VERSION: i64 = 26;
+const LATEST_VERSION: i64 = 27;
 
 // Version 1: the sole `tracks` table plus a single-row `meta` holding the active workspace.
 // No tag-column indexes; UNIQUE(source_path) is the only one and doubles as the upsert key.
@@ -608,6 +608,36 @@ CREATE TABLE album_twin_dismissals (
 CREATE INDEX idx_album_twin_dismissals_hi ON album_twin_dismissals(album_hi);
 ";
 
+// Version 27: pinned Home boxes. `home_pins` is one box, named and tied to the app mode it was made in;
+// AUTOINCREMENT keeps a deleted box's id from coming back, since a saved Home layout names a box by its
+// id. `home_pin_items` holds the box's tracks and albums, exactly one of the two per row, ordered by
+// position; its ids never come back either, since an undo names the items it removes by id. Every FK CASCADEs. Each item once per box is left to the writers rather than a UNIQUE index,
+// so a merge that points two items at one keeper still succeeds. `idx_plays_track_at` replaces
+// `idx_plays_track`: it left-prefixes the old index and covers the per-track MAX(played_at) read. New
+// tables and an index swap only, so every existing row is untouched.
+const MIGRATION_V27: &str = "
+CREATE TABLE home_pins (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    label      TEXT NOT NULL CHECK (length(label) BETWEEN 1 AND 40),
+    mode       TEXT NOT NULL CHECK (mode IN ('player', 'organizer', 'both')),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE home_pin_items (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    pin_id   INTEGER NOT NULL REFERENCES home_pins(id) ON DELETE CASCADE,
+    track_id INTEGER REFERENCES tracks(id) ON DELETE CASCADE,
+    album_id INTEGER REFERENCES albums(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    CHECK ((track_id IS NULL) <> (album_id IS NULL))
+);
+CREATE INDEX idx_home_pin_items_pin   ON home_pin_items(pin_id, position);
+CREATE INDEX idx_home_pin_items_track ON home_pin_items(track_id);
+CREATE INDEX idx_home_pin_items_album ON home_pin_items(album_id);
+CREATE INDEX idx_plays_track_at ON plays(track_id, played_at);
+DROP INDEX IF EXISTS idx_plays_track;
+";
+
 // The whole-database copy written beside the file before a schema bump.
 const PRE_MIGRATION_BACKUP: &str = "plisto.pre-migration-backup.sqlite";
 
@@ -671,6 +701,7 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<MigrationReport> {
             23 => migrate_v24(conn)?,
             24 => migrate_v25(conn)?,
             25 => migrate_v26(conn)?,
+            26 => migrate_v27(conn)?,
             _ => unreachable!("no migration defined for user_version {version}"),
         }
         version += 1;
@@ -789,6 +820,15 @@ fn migrate_v26(conn: &Connection) -> rusqlite::Result<()> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     tx.execute_batch(MIGRATION_V26)?;
     tx.pragma_update(None, "user_version", 26)?;
+    tx.commit()
+}
+
+/// Adds the pinned box tables and swaps the plays index in one transaction, so a failed step leaves the
+/// v26 schema whole and the version unbumped.
+fn migrate_v27(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(MIGRATION_V27)?;
+    tx.pragma_update(None, "user_version", 27)?;
     tx.commit()
 }
 
@@ -2448,6 +2488,157 @@ mod tests {
         );
     }
 
+    // ---- v27 pinned boxes ----
+
+    // Every row of the tables a v26 library already holds, in a fixed order.
+    fn v26_dump(conn: &Connection) -> Vec<String> {
+        let mut out = Vec::new();
+        for (table, key) in [
+            ("tracks", "id"),
+            ("albums", "id"),
+            ("album_tracks", "album_id, track_id"),
+            ("playlists", "id"),
+            ("playlist_tracks", "id"),
+            ("plays", "id"),
+        ] {
+            let mut stmt = conn
+                .prepare(&format!("SELECT * FROM {table} ORDER BY {key}"))
+                .unwrap();
+            let columns = stmt.column_count();
+            let rows = stmt
+                .query_map([], |r| {
+                    let values = (0..columns)
+                        .map(|i| r.get::<_, rusqlite::types::Value>(i).map(|v| format!("{v:?}")))
+                        .collect::<rusqlite::Result<Vec<_>>>()?;
+                    Ok(format!("{table}: {}", values.join(", ")))
+                })
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .unwrap();
+            out.extend(rows);
+        }
+        out
+    }
+
+    fn plays_indexes(conn: &Connection) -> Vec<String> {
+        conn.prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'plays' ORDER BY name",
+        )
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap()
+    }
+
+    /// A v26 library with tracks, albums, playlists and plays gains empty pin tables: every row
+    /// survives, both CHECKs refuse a bad row, and the plays index swap keeps every play.
+    #[test]
+    fn v26_db_with_rows_gains_pins_with_nothing_lost() {
+        let conn = v23_db_with_batches();
+        migrate_v24(&conn).unwrap();
+        migrate_v25(&conn).unwrap();
+        migrate_v26(&conn).unwrap();
+        insert_track(&conn, 2, Some(1));
+        insert_track(&conn, 3, None);
+        conn.execute_batch(
+            "INSERT INTO albums (id, title, created_at, updated_at) VALUES (1, 'Record', 0, 0);
+             INSERT INTO album_tracks (album_id, track_id, track_no) VALUES (1, 1, 1), (1, 2, 2);
+             INSERT INTO playlists (id, name, created_at, updated_at) VALUES (1, 'Mix', 0, 0);
+             INSERT INTO playlist_tracks (playlist_id, track_id, album_id, position) VALUES
+                (1, 3, NULL, 1), (1, NULL, 1, 2);
+             INSERT INTO plays (track_id, played_at, completed) VALUES
+                (1, 100, 1), (1, 200, 0), (2, 150, 1), (3, 300, 1);",
+        )
+        .unwrap();
+        let before = v26_dump(&conn);
+        assert!(plays_indexes(&conn).contains(&"idx_plays_track".to_string()));
+
+        let report = migrate(&conn).unwrap();
+
+        assert_eq!((report.from, report.to), (26, LATEST_VERSION));
+        assert_eq!(v26_dump(&conn), before, "every row survives");
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM home_pins"), 0);
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM home_pin_items"), 0);
+        assert_eq!(
+            plays_indexes(&conn),
+            vec!["idx_plays_played_at", "idx_plays_track_at"],
+            "the new index replaces the one it left-prefixes"
+        );
+        let integrity: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(integrity, "ok");
+
+        let pin = |label: &str, mode: &str| {
+            conn.execute(
+                "INSERT INTO home_pins (label, mode, created_at, updated_at) VALUES (?1, ?2, 5, 5)",
+                rusqlite::params![label, mode],
+            )
+        };
+        assert!(pin("", "player").is_err(), "an empty label is refused");
+        assert!(pin(&"a".repeat(41), "player").is_err(), "a 41-character label is refused");
+        assert!(pin("Car", "radio").is_err(), "an unknown mode is refused");
+        pin(&"\u{e9}".repeat(40), "both").unwrap();
+        let pin_id = conn.last_insert_rowid();
+
+        let item = |track: Option<i64>, album: Option<i64>| {
+            conn.execute(
+                "INSERT INTO home_pin_items (pin_id, track_id, album_id, position) VALUES (?1, ?2, ?3, 1)",
+                rusqlite::params![pin_id, track, album],
+            )
+        };
+        assert!(item(Some(1), Some(1)).is_err(), "both a track and an album is refused");
+        assert!(item(None, None).is_err(), "neither is refused");
+        assert!(item(Some(9), None).is_err(), "an unknown track is refused");
+        item(Some(3), None).unwrap();
+        item(None, Some(1)).unwrap();
+
+        conn.execute("DELETE FROM tracks WHERE id = 3", []).unwrap();
+        conn.execute("DELETE FROM albums WHERE id = 1", []).unwrap();
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM home_pin_items"), 0, "both items cascade");
+    }
+
+    /// The v27 step timed on a throwaway file holding the 50k-track seed and 250k plays.
+    #[test]
+    fn v27_on_50k_tracks_and_250k_plays_is_timed() {
+        let dir = fresh_temp_dir("v27_scale");
+        let path = dir.join("plisto.sqlite");
+        let mut conn = crate::db::open_db(&path).unwrap();
+        crate::db::restore_points::seed_50k(&mut conn);
+        {
+            let tx = conn.transaction().unwrap();
+            let mut play = tx
+                .prepare("INSERT INTO plays (track_id, played_at, completed) VALUES (?1, ?2, ?3)")
+                .unwrap();
+            for n in 0..250_000i64 {
+                play.execute(rusqlite::params![n * 7919 % 50_000 + 1, 1_700_000_000 + n * 60, n % 3 % 2])
+                    .unwrap();
+            }
+            drop(play);
+            tx.commit().unwrap();
+        }
+        // Step back to the v26 shape.
+        conn.execute_batch(
+            "DROP TABLE home_pin_items;
+             DROP TABLE home_pins;
+             DROP INDEX idx_plays_track_at;
+             CREATE INDEX idx_plays_track ON plays(track_id);",
+        )
+        .unwrap();
+        conn.pragma_update(None, "user_version", 26).unwrap();
+
+        let started = Instant::now();
+        migrate_v27(&conn).unwrap();
+        let ms = started.elapsed().as_millis();
+        eprintln!("migration v27 on 50k tracks and 250k plays: {ms} ms");
+
+        assert_eq!(user_version(&conn), 27);
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM plays"), 250_000);
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// A file-backed library behind the latest version gets a copy beside it holding the old rows.
     #[test]
     fn a_bump_copies_the_old_database() {
@@ -2744,6 +2935,8 @@ mod tests {
             "file_write_undo",
             "folder_covers",
             "genres",
+            "home_pin_items",
+            "home_pins",
             "meta",
             "playlist_tracks",
             "playlists",
@@ -2751,6 +2944,7 @@ mod tests {
             "roots",
             "scan_issues",
             "settings",
+            "sqlite_sequence",
             "track_covers",
             "track_edits",
             "track_genres",

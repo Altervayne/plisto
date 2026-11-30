@@ -58,6 +58,9 @@ import type {
   MergeReceipt,
   OrganizationSnapshot,
   OutputDeviceInfo,
+  PinCopyResult,
+  PinItemRow,
+  PinRow,
   PlayEvent,
   PlayerNotice,
   PlayerStatus,
@@ -1001,6 +1004,70 @@ export function exportPlaylistRichM3u8(
 /** Signals the running folder export to stop. The backend finishes its current file and reports cancelled. */
 export function cancelPlaylistExport(): Promise<void> {
   return invoke("cancel_playlist_export");
+}
+
+// -- Pinned boxes --
+// A box holds each track or album once: adds and copies skip what it already holds, and every write
+// renumbers its items 1..K. Writes are not on the organize undo stack; adds return the new item ids and
+// a removal returns the rows it took, which is what a toast's Undo hands back.
+
+/** Every pinned box in id order, and every item across them in (box, position, id) order. */
+export function listPins(): Promise<[PinRow[], PinItemRow[]]> {
+  return invoke<[PinRow[], PinItemRow[]]>("list_pins");
+}
+
+/** Creates an empty box. The label is trimmed and cut to 40 characters; an empty one is refused. */
+export function createPin(label: string, mode: PinRow["mode"]): Promise<PinRow> {
+  return invoke<PinRow>("create_pin", { label, mode });
+}
+
+/** Creates a box holding a playlist's tracks and albums in playlist order. Refuses an empty playlist. */
+export function createPinFromPlaylist(
+  label: string,
+  mode: PinRow["mode"],
+  playlistId: number,
+): Promise<PinRow> {
+  return invoke<PinRow>("create_pin_from_playlist", { label, mode, playlistId });
+}
+
+/** Renames a box. An empty label is refused. */
+export function renamePin(pinId: number, label: string): Promise<void> {
+  return invoke("rename_pin", { pinId, label });
+}
+
+/** Deletes a box and its items. The tracks and albums themselves stay. */
+export function deletePin(pinId: number): Promise<void> {
+  return invoke("delete_pin", { pinId });
+}
+
+/** Appends tracks the box does not hold yet; resolves with the new item ids. */
+export function addPinTracks(pinId: number, trackIds: number[]): Promise<number[]> {
+  return invoke<number[]>("add_pin_tracks", { pinId, trackIds });
+}
+
+/** Appends albums the box does not hold yet; a single lands as its track. Resolves with the new item ids. */
+export function addPinAlbums(pinId: number, albumIds: number[]): Promise<number[]> {
+  return invoke<number[]>("add_pin_albums", { pinId, albumIds });
+}
+
+/** Appends a playlist's tracks and albums the box does not hold yet, in playlist order. */
+export function addPlaylistToPin(pinId: number, playlistId: number): Promise<PinCopyResult> {
+  return invoke<PinCopyResult>("add_playlist_to_pin", { pinId, playlistId });
+}
+
+/** Removes items by id; resolves with the rows as they stood, for `restorePinItems`. */
+export function removePinItems(itemIds: number[]): Promise<PinItemRow[]> {
+  return invoke<PinItemRow[]>("remove_pin_items", { itemIds });
+}
+
+/** Puts removed rows back at their positions. A row whose box, track or album is gone is skipped. */
+export function restorePinItems(rows: PinItemRow[]): Promise<void> {
+  return invoke("restore_pin_items", { rows });
+}
+
+/** Rewrites a box's order to `itemIds`; items the list leaves out follow in their current order. */
+export function reorderPin(pinId: number, itemIds: number[]): Promise<void> {
+  return invoke("reorder_pin", { pinId, itemIds });
 }
 
 // -- Player --

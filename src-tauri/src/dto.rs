@@ -1368,6 +1368,39 @@ pub struct PlaylistSnapshot {
     pub album_entries: Vec<PlaylistAlbumEntryRow>,
 }
 
+/// One pinned Home box. `mode` is the app mode it was made in ('player', 'organizer' or 'both'), so the
+/// layout of that mode can always place it. Ids are never reused. Mirrors PinRow in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PinRow {
+    pub id: i64,
+    pub label: String,
+    pub mode: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// One item of a pinned box: exactly one of `track_id` and `album_id` is set. Items are read ordered by
+/// (position, id); positions can have gaps after a track or album delete cascades an item away. A
+/// removal hands these rows back whole, so its undo puts them back as they were. Mirrors PinItemRow in
+/// types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PinItemRow {
+    pub id: i64,
+    pub pin_id: i64,
+    pub track_id: Option<i64>,
+    pub album_id: Option<i64>,
+    pub position: i64,
+}
+
+/// What copying a playlist into a pinned box did: the new item ids, which an undo removes, and how
+/// many of the playlist's entries were already in the box or no longer exist. Mirrors PinCopyResult in
+/// types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PinCopyResult {
+    pub added: Vec<i64>,
+    pub skipped: i64,
+}
+
 /// The result of writing an in-place playlist `.m3u8`: `written` is how many slots the file lists,
 /// `skipped_missing` how many were left out because their source is gone. Mirrors PlaylistM3uSummary
 /// in types.ts. The self-contained folder export reuses ExportSummary instead.

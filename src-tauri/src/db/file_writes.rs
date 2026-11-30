@@ -818,6 +818,10 @@ mod tests {
              ALTER TABLE tracks DROP COLUMN lyrics_sidecar_mtime;
              DROP TABLE track_ratings;
              DROP TABLE album_twin_dismissals;
+             DROP TABLE home_pin_items;
+             DROP TABLE home_pins;
+             DROP INDEX idx_plays_track_at;
+             CREATE INDEX idx_plays_track ON plays(track_id);
              ALTER TABLE tracks DROP COLUMN raw_rating;
              ALTER TABLE tracks DROP COLUMN added_at;
              INSERT INTO tracks (source_path, filename, ext, size_bytes, mtime, scanned_at)
