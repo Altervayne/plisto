@@ -239,13 +239,20 @@ function startedTokens(text: string, marks: readonly WordMark[], tokens: readonl
 
 const CASES_RUN = 3000;
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 describe("a random line under one random edit", () => {
   it(`keeps every marker of every untouched word, and no marker changes its word, ${CASES_RUN} cases`, () => {
+    // Failures are gathered and asserted once: an expect per check is too slow for the whole run under load.
+    const fails: string[] = [];
+    const check = (ok: boolean, msg: string) => {
+      if (!ok) fails.push(msg);
+    };
     for (let seed = 1; seed <= CASES_RUN; seed++) {
       const next = random(seed);
       const { text, marks, tokens } = build(next);
       const words = wordsOf(text, marks);
-      expect(parseWords(render(words)), `seed ${seed}`).toEqual(words);
+      check(same(parseWords(render(words)), words), `seed ${seed}: words round trip`);
 
       let kind = Math.floor(next() * 3);
       const k = Math.floor(next() * tokens.length);
@@ -288,25 +295,26 @@ describe("a random line under one random edit", () => {
         if (was == null) {
           // An end marker that stays still ends the same word, or nothing when it ended nothing.
           if (j < 0) return;
-          expect(now[j], `seed ${seed}: end marker ${m.ms} starts nothing`).toBeNull();
+          check(now[j] === null, `seed ${seed}: end marker ${m.ms} starts nothing`);
           const ended = tokens.filter((t) => t.to <= m.at).length - 1;
           const endsNow = newTokens.filter((t) => t.to <= moved[j].at).length - 1;
-          expect(endsNow, `seed ${seed}: end marker ${m.ms} ends its word`).toBe(ended < 0 ? -1 : map(ended));
+          check(endsNow === (ended < 0 ? -1 : map(ended)), `seed ${seed}: end marker ${m.ms} ends its word`);
           return;
         }
         const target = map(was);
         if (target == null) {
-          expect(j, `seed ${seed}: edited word's marker ${m.ms} dropped`).toBe(-1);
+          check(j === -1, `seed ${seed}: edited word's marker ${m.ms} dropped`);
           return;
         }
-        expect(j, `seed ${seed}: marker ${m.ms} kept`).toBeGreaterThanOrEqual(0);
-        expect(now[j], `seed ${seed}: marker ${m.ms} still starts its word`).toBe(target);
+        check(j >= 0, `seed ${seed}: marker ${m.ms} kept`);
+        check(now[j] === target, `seed ${seed}: marker ${m.ms} still starts its word`);
       });
       const out = wordsOf(after, moved);
       // With no mark left the line saves as plain text.
-      expect(out.map((w) => w.text).join(""), `seed ${seed}`).toBe(moved.length > 0 ? after : "");
-      expect(parseWords(render(out)), `seed ${seed}`).toEqual(out);
+      check(out.map((w) => w.text).join("") === (moved.length > 0 ? after : ""), `seed ${seed}: saved text`);
+      check(same(parseWords(render(out)), out), `seed ${seed}: saved round trip`);
     }
+    expect(fails.slice(0, 5)).toEqual([]);
   });
 });
 

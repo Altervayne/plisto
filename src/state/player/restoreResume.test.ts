@@ -1,5 +1,5 @@
 // -- Test Imports --
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 // -- Type Imports --
 import type { PlayerStatus } from "../../types";
@@ -54,6 +54,11 @@ const seated = (parked: { track_id: number; secs: number } | null, parked_cleare
 });
 
 describe("boot restore", () => {
+  // The first import of the module graph is the slow part under a loaded machine; pay it here, outside the 5 s test timeout.
+  beforeAll(async () => {
+    await import("./restoreResume");
+  }, 60_000);
+
   it("loads the saved queue when nothing plays", async () => {
     const ipc = await restore({});
     expect(ipc.playerLoad).toHaveBeenCalledWith([3, 5, 8], 5, 12, undefined, undefined);

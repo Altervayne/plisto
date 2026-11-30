@@ -148,6 +148,11 @@ describe("stepServerRoom", () => {
       ["calm", (i) => ({ ...capped(i, i < 1200 ? 0.1 : 0.9), drive: 0 }), true],
       ["paused", (i) => capped(i, i < 1200 ? 0.1 : 0.9), false],
     ];
+    // Failures are gathered and asserted once: an expect per value is too slow for 4800 frames under load.
+    const fails: string[] = [];
+    const check = (ok: boolean, what: string, name: string) => {
+      if (!ok) fails.push(`${name}: ${what}`);
+    };
     for (const [name, signal, playing] of cases) {
       const st = createServerRoomState();
       const rng = createRng(4);
@@ -156,19 +161,21 @@ describe("stepServerRoom", () => {
         stepServerRoom(st, sig, DT, cyberGain(sig, playing), rng);
         // No wave was ever launched: the step's own state, not the masked output.
         for (const f of st.fronts) {
-          expect(f.a, name).toBe(0);
-          expect(f.z, name).toBeLessThan(SERVER_WAVES.START_Z);
+          check(f.a === 0, `front a ${f.a} at frame ${i}`, name);
+          check(f.z < SERVER_WAVES.START_Z, `front z ${f.z} at frame ${i}`, name);
         }
-        expect(st.rr, name).toBe(0);
-        expect(waveMax(st), name).toBe(0);
-        expect(st.beatEnv, name).toBe(0);
-        expect(columnMax(st).level, name).toBe(0);
-        expect(columnMax(st).peak, name).toBe(0);
-        expect(st.beat.seed, name).toBe(1);
+        check(st.rr === 0, `rr ${st.rr} at frame ${i}`, name);
+        check(waveMax(st) === 0, `wave at frame ${i}`, name);
+        check(st.beatEnv === 0, `beatEnv at frame ${i}`, name);
+        const cm = columnMax(st);
+        check(cm.level === 0, `column level at frame ${i}`, name);
+        check(cm.peak === 0, `column peak at frame ${i}`, name);
+        check(st.beat.seed === 1, `beat seed at frame ${i}`, name);
         // The glow still follows the level: it is the one brightness input.
-        expect(st.glow, name).toBeCloseTo(Math.min(1, sig.level * 1.5), 6);
+        check(Math.abs(st.glow - Math.min(1, sig.level * 1.5)) < 5e-7, `glow at frame ${i}`, name);
       }
     }
+    expect(fails.slice(0, 5)).toEqual([]);
   });
 
   /** Beats alone every `period` frames: the slot each takes and the strength its previous wave still had. */
