@@ -36,6 +36,8 @@ pub use take::{finish, live_hash, stage, take, PointError, Staged, Taken};
 
 // Read by the tests only.
 #[cfg(test)]
+pub(crate) use tests::seed_50k;
+#[cfg(test)]
 pub use due::DAILY_INTERVAL_MS;
 #[cfg(test)]
 pub use list::PointMeta;

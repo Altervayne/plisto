@@ -797,12 +797,113 @@ pub struct AlbumPair {
 }
 
 /// A whole `album_twin_dismissals` row, as a merge records it to put it back on undo.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AlbumTwinDismissal {
     pub album_lo: i64,
     pub album_hi: i64,
     pub dismissed_at: i64,
+}
+
+/// One album merge to run: the album that stays and the albums folded into it. Mirrors
+/// AlbumMergeRequest in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeRequest {
+    pub keeper_id: i64,
+    pub twin_ids: Vec<i64>,
+}
+
+/// The keeper fields a merge may fill, with the row stamp. Mirrors AlbumMergeFields in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeFields {
+    pub title: Option<String>,
+    pub album_artist: Option<String>,
+    pub year: Option<i64>,
+    pub genre: Option<String>,
+    pub cover_id: Option<i64>,
+    pub visualizer: Option<String>,
+    pub updated_at: i64,
+}
+
+/// A whole `albums` row a merge deleted, every column kept so the undo re-creates it under its id.
+/// Mirrors AlbumMergeRemovedAlbum in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeRemovedAlbum {
+    pub id: i64,
+    pub title: Option<String>,
+    pub album_artist: Option<String>,
+    pub year: Option<i64>,
+    pub genre: Option<String>,
+    pub cover_id: Option<i64>,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub kind: String,
+    pub visualizer: Option<String>,
+}
+
+/// One member a merge moved into the keeper, with its number before and after. Mirrors
+/// AlbumMergeMovedMember in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeMovedMember {
+    pub track_id: i64,
+    pub from_album_id: i64,
+    pub track_no_before: Option<i64>,
+    pub track_no_after: i64,
+    pub keep_own_cover: bool,
+}
+
+/// A playlist album entry a merge re-pointed at the keeper, with its playlist and the album it named
+/// before. Mirrors AlbumMergeMovedEntry in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeMovedEntry {
+    pub slot_id: i64,
+    pub playlist_id: i64,
+    pub from_album_id: i64,
+}
+
+/// Everything one album merge wrote. It travels to the frontend and back, so the undo replays exactly
+/// these rows. `removed_dismissals` are the dismissed pairs the twins took with them. Mirrors
+/// AlbumMergeReceipt in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeReceipt {
+    pub keeper_id: i64,
+    pub keeper_before: AlbumMergeFields,
+    pub keeper_after: AlbumMergeFields,
+    pub removed_albums: Vec<AlbumMergeRemovedAlbum>,
+    pub moved_members: Vec<AlbumMergeMovedMember>,
+    pub moved_entries: Vec<AlbumMergeMovedEntry>,
+    pub removed_dismissals: Vec<AlbumTwinDismissal>,
+}
+
+/// Why one requested merge was refused, serialized snake_case. Mirrors AlbumMergeRefusal in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AlbumMergeRefusalReason {
+    KeeperGone,
+    KeeperSingle,
+    TwinSingle,
+    TwinGone,
+    KeeperInTwins,
+    RepeatedTwin,
+    NoTwins,
+}
+
+/// A refused merge: the request's keeper, the reason, and the album the reason names with its title,
+/// None when that album is gone or untitled. Mirrors AlbumMergeRefusal in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeRefusal {
+    pub keeper_id: i64,
+    pub reason: AlbumMergeRefusalReason,
+    pub album_id: i64,
+    pub album_title: Option<String>,
+}
+
+/// What a batch of album merges did: one receipt per merged group, and every refused group. Mirrors
+/// AlbumMergeOutcome in types.ts.
+#[allow(dead_code)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeOutcome {
+    pub receipts: Vec<AlbumMergeReceipt>,
+    pub refused: Vec<AlbumMergeRefusal>,
 }
 
 /// A playlist slot or play row a merge re-pointed at the keeper, with the track it held before.

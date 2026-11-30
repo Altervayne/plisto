@@ -877,7 +877,7 @@ fn the_guard_trips_on_a_new_table_or_column() {
 // A synthetic 50k-track library: 3900 albums of 12, 2000 singles, 1200 loose tracks, 100 playlists of
 // 100 slots with every tenth an album entry, 5000 edited tracks, 40 genres on every filed track (two on
 // half of them), 2000 track covers and 1000 track visualizers.
-fn seed_50k(conn: &mut Connection) {
+pub(crate) fn seed_50k(conn: &mut Connection) {
     let tx = conn.transaction().unwrap();
     let root = "/Music/Library";
     tx.execute(

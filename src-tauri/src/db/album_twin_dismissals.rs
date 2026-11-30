@@ -87,7 +87,6 @@ pub fn list_album_twin_dismissals(conn: &Connection) -> rusqlite::Result<Vec<Alb
 
 /// Every whole row naming any of `album_ids` on either side, each once, ordered by lower then higher
 /// id: the rows deleting those albums would cascade away.
-#[allow(dead_code)]
 pub(super) fn dismissal_rows_touching(
     conn: &Connection,
     album_ids: &[i64],
@@ -115,7 +114,6 @@ pub(super) fn dismissal_rows_touching(
 
 /// Puts back each row whose two albums both exist, with its own stamp. A row already present is
 /// left as it is, and one naming a missing album is skipped.
-#[allow(dead_code)]
 pub(super) fn reinsert_dismissals(
     conn: &Connection,
     rows: &[AlbumTwinDismissal],

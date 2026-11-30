@@ -744,6 +744,81 @@ mod tests {
     }
 
     #[test]
+    fn a_merge_leaves_untouched_albums_fingerprints_equal() {
+        use crate::db;
+        use crate::db::album_merge::{check_album_merges, merge_albums};
+        use crate::dto::AlbumMergeRequest;
+        use crate::export::derive::AlbumTemplate;
+        use crate::export::plan::build_plan;
+
+        let mut conn = db::open_in_memory().unwrap();
+        let mut filed = Vec::new();
+        for (n, album) in ["Same", "Same", "Other", "Third"].iter().enumerate() {
+            conn.execute(
+                "INSERT INTO tracks (source_path, display_path, filename, ext, size_bytes, mtime,
+                                     raw_title, raw_artist, has_embedded_cover, scanned_at)
+                 VALUES (?1, ?1, 'x.mp3', 'mp3', 10, 20, ?2, 'Artist', 1, 30)",
+                rusqlite::params![format!("/m/{n}.mp3"), format!("Song {n}")],
+            )
+            .unwrap();
+            let track = conn.last_insert_rowid();
+            let row = db::create_album(
+                &mut conn,
+                Some(album.to_string()),
+                Some("Artist".into()),
+                None,
+                None,
+                None,
+                &[track],
+                "album",
+                1,
+            )
+            .unwrap();
+            filed.push((row.id, track));
+        }
+        let prints = |conn: &rusqlite::Connection| -> HashMap<i64, String> {
+            let job = ExportJob::new(
+                build_plan(conn).unwrap(),
+                None,
+                &[],
+                0,
+                &AlbumTemplate::resolve("", ""),
+            );
+            export_files(&job)
+                .into_iter()
+                .filter_map(|f| match f.kind {
+                    FileKind::Track { container, track } => Some((
+                        job.plan.containers[container].tracks[track].track_id,
+                        f.fingerprint,
+                    )),
+                    _ => None,
+                })
+                .collect()
+        };
+        let before = prints(&conn);
+
+        let requests = [AlbumMergeRequest {
+            keeper_id: filed[0].0,
+            twin_ids: vec![filed[1].0],
+        }];
+        let (plans, _) = check_album_merges(&conn, &requests).unwrap();
+        merge_albums(&mut conn, &plans, 50).unwrap();
+        let after = prints(&conn);
+
+        for (_, track) in &filed[2..] {
+            assert_eq!(
+                after[track], before[track],
+                "an untouched album keeps its prints"
+            );
+        }
+        let moved = filed[1].1;
+        assert_ne!(
+            after[&moved], before[&moved],
+            "the twin's track lands in the keeper's folder"
+        );
+    }
+
+    #[test]
     fn a_member_cover_follows_its_members_stats() {
         // The second track embeds the first track's art, so the first file's stats reach it.
         let mut second = track();

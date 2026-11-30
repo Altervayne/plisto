@@ -6,6 +6,9 @@
  */
 
 // -- Module Declarations --
+pub(crate) mod album_merge;
+#[cfg(test)]
+mod album_merge_tests;
 mod album_numbering;
 mod album_twin_dismissals;
 mod duplicates;
