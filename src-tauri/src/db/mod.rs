@@ -26,6 +26,9 @@ pub(crate) mod scan_issues;
 mod tag_albums;
 mod visualizer_defaults;
 
+pub use album_merge::{
+    check_album_merges, merge_albums, preview_album_merge, undo_merge_albums,
+};
 pub use album_twin_dismissals::{
     dismiss_album_twins, list_album_twin_dismissals, undismiss_album_twins,
 };

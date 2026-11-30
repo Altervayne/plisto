@@ -892,6 +892,132 @@ fn undo_skips_a_dismissal_whose_other_album_is_gone() {
     assert!(db::get_album(&conn, twin).unwrap().is_some());
 }
 
+// ---- Preview ----
+
+// Three albums with colliding, free and unset numbers across two discs, one playlist holding the
+// second, and a cover on the third.
+fn three_albums(conn: &Connection) -> Vec<i64> {
+    let (a, _) = album_with(conn, "Trio", &[(1, Some(1)), (1, Some(2)), (1, Some(3))]);
+    let (b, _) = album_with(conn, "Trio", &[(1, Some(2)), (1, Some(3)), (1, Some(4)), (1, None)]);
+    let (c, _) = album_with(conn, "Trio", &[(1, Some(3)), (1, Some(5)), (2, Some(1))]);
+    let list = playlist(conn);
+    entry(conn, list, b, 0);
+    let art = cover(conn, 1);
+    conn.execute("UPDATE albums SET cover_id = ?1 WHERE id = ?2", params![art, c])
+        .unwrap();
+    vec![a, b, c]
+}
+
+// The (disc, number) of every moved member, sorted.
+fn written_numbers(conn: &Connection, receipt: &AlbumMergeReceipt) -> Vec<(i64, i64)> {
+    let mut written: Vec<(i64, i64)> = receipt
+        .moved_members
+        .iter()
+        .map(|m| {
+            let disc: i64 = conn
+                .query_row(
+                    "SELECT COALESCE(raw_disc_no, 1) FROM tracks WHERE id = ?1",
+                    params![m.track_id],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            (disc, m.track_no_after)
+        })
+        .collect();
+    written.sort();
+    written
+}
+
+#[test]
+fn the_preview_numbers_equal_what_the_merge_writes_for_every_keeper() {
+    for pick in 0..3 {
+        let mut conn = db::open_in_memory().unwrap();
+        let ids = three_albums(&conn);
+        let group = request(ids[0], &ids[1..]);
+        let preview = db::preview_album_merge(&conn, &group).unwrap();
+        assert_eq!(preview.keeper_id, ids[0]);
+        assert_eq!(preview.twin_ids, ids[1..].to_vec());
+        assert_eq!(preview.by_keeper.len(), 3);
+        let view = preview.by_keeper[pick].plan.clone().unwrap();
+        assert_eq!(view.keeper_id, ids[pick]);
+        assert!(preview.by_keeper[pick].refusal.is_none());
+
+        let twins: Vec<i64> = ids.iter().copied().filter(|&id| id != ids[pick]).collect();
+        let receipt = merge(&mut conn, ids[pick], &twins, 50);
+
+        let mut previewed: Vec<(i64, i64)> = view
+            .kept_numbers
+            .iter()
+            .map(|n| (n.disc, n.no))
+            .chain(view.renumbered.iter().map(|n| (n.disc, n.to)))
+            .collect();
+        previewed.sort();
+        assert_eq!(previewed, written_numbers(&conn, &receipt), "keeper {pick}");
+        assert_eq!(view.moved, receipt.moved_members.len() as i64);
+        let renumbered_from: Vec<Option<i64>> = receipt
+            .moved_members
+            .iter()
+            .filter(|m| m.track_no_before != Some(m.track_no_after))
+            .map(|m| m.track_no_before)
+            .collect();
+        let mut previewed_from: Vec<Option<i64>> = view.renumbered.iter().map(|n| n.from).collect();
+        let mut written_from = renumbered_from;
+        previewed_from.sort();
+        written_from.sort();
+        assert_eq!(previewed_from, written_from, "keeper {pick}");
+        let members_now: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM album_tracks WHERE album_id = ?1",
+                params![ids[pick]],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(view.total_tracks, members_now);
+        let moved_slots: i64 = view.entries.iter().map(|e| e.slots).sum();
+        assert_eq!(moved_slots, receipt.moved_entries.len() as i64);
+    }
+}
+
+#[test]
+fn the_preview_reports_cover_playlists_and_refusals_and_writes_nothing() {
+    let conn = db::open_in_memory().unwrap();
+    let ids = three_albums(&conn);
+    let single = album(&conn, "Trio", SINGLE_KIND);
+    let before = index_state(&conn);
+
+    let preview = db::preview_album_merge(&conn, &request(ids[0], &ids[1..])).unwrap();
+    let by_b = preview.by_keeper[1].plan.clone().unwrap();
+    assert_eq!(by_b.cover.kind, crate::dto::AlbumMergeCoverKind::Filled);
+    assert_eq!(by_b.cover.from_album_id, Some(ids[2]));
+    assert_eq!(by_b.keeper_playlists.len(), 1);
+    assert!(by_b.entries.is_empty());
+    let by_a = preview.by_keeper[0].plan.clone().unwrap();
+    assert_eq!(by_a.entries.len(), 1);
+    assert_eq!(by_a.entries[0].slots, 1);
+    assert!(by_a.keeper_playlists.is_empty());
+
+    let with_single = db::preview_album_merge(&conn, &request(ids[0], &[ids[1], single])).unwrap();
+    assert_eq!(
+        with_single.by_keeper[2].refusal.as_ref().unwrap().reason,
+        AlbumMergeRefusalReason::KeeperSingle
+    );
+    assert_eq!(
+        with_single.by_keeper[0].refusal.as_ref().unwrap().reason,
+        AlbumMergeRefusalReason::TwinSingle
+    );
+    assert_eq!(index_state(&conn), before);
+}
+
+#[test]
+fn the_cover_kind_serializes_camel_case() {
+    use crate::dto::AlbumMergeCoverKind::*;
+    let names: Vec<String> = [Keeper, KeeperOverOther, Filled, Members]
+        .iter()
+        .map(|k| serde_json::to_value(k).unwrap().as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(names, ["keeper", "keeperOverOther", "filled", "members"]);
+}
+
 // ---- Scale ----
 
 #[test]

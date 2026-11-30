@@ -899,11 +899,96 @@ pub struct AlbumMergeRefusal {
 
 /// What a batch of album merges did: one receipt per merged group, and every refused group. Mirrors
 /// AlbumMergeOutcome in types.ts.
-#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AlbumMergeOutcome {
     pub receipts: Vec<AlbumMergeReceipt>,
     pub refused: Vec<AlbumMergeRefusal>,
+}
+
+/// A disc and track number as the preview names them. Mirrors AlbumMergeDiscNumber in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeDiscNumber {
+    pub disc: i64,
+    pub no: i64,
+}
+
+/// A moved member that takes a new number on its disc, `from` None when it had none. Mirrors
+/// AlbumMergeRenumber in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeRenumber {
+    pub disc: i64,
+    pub from: Option<i64>,
+    pub to: i64,
+}
+
+/// What a merge does to one keeper field: the value kept, the twin values dropped, or the one filled
+/// in. Mirrors AlbumMergeFieldOutcome in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeFieldOutcome {
+    pub field: String,
+    pub kept: Option<String>,
+    pub dropped: Vec<String>,
+    pub filled: Option<String>,
+}
+
+/// Where the merged album's cover comes from, serialized camelCase. Mirrors AlbumMergeCoverKind in
+/// types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AlbumMergeCoverKind {
+    Keeper,
+    KeeperOverOther,
+    Filled,
+    Members,
+}
+
+/// The cover outcome; `from_album_id` names the twin a filled cover comes from. Mirrors
+/// AlbumMergeCover in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeCover {
+    pub kind: AlbumMergeCoverKind,
+    pub from_album_id: Option<i64>,
+}
+
+/// The slots a playlist holds on the twins that move to the keeper. Mirrors AlbumMergeEntryMove in
+/// types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeEntryMove {
+    pub playlist_id: i64,
+    pub slots: i64,
+}
+
+/// What merging into one keeper would do, as the preview lists it. Mirrors AlbumMergePlanView in
+/// types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergePlanView {
+    pub keeper_id: i64,
+    pub moved: i64,
+    pub total_tracks: i64,
+    pub kept_numbers: Vec<AlbumMergeDiscNumber>,
+    pub renumbered: Vec<AlbumMergeRenumber>,
+    pub shared_titles: i64,
+    pub fields: Vec<AlbumMergeFieldOutcome>,
+    pub cover: AlbumMergeCover,
+    pub entries: Vec<AlbumMergeEntryMove>,
+    pub keeper_playlists: Vec<i64>,
+}
+
+/// One candidate keeper's preview: its plan, or the refusal that stops it. Mirrors
+/// AlbumMergeKeeperPreview in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeKeeperPreview {
+    pub plan: Option<AlbumMergePlanView>,
+    pub refusal: Option<AlbumMergeRefusal>,
+}
+
+/// The previews of one request, one per album of the group taken as keeper: the request's keeper
+/// first, then its twins in request order. Mirrors AlbumMergePreview in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergePreview {
+    pub keeper_id: i64,
+    pub twin_ids: Vec<i64>,
+    pub by_keeper: Vec<AlbumMergeKeeperPreview>,
 }
 
 /// A playlist slot or play row a merge re-pointed at the keeper, with the track it held before.

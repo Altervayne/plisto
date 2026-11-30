@@ -22,8 +22,11 @@ use super::playlist_albums::ALBUM_MEMBER_KEY;
 use super::tag_albums::{album_updated_at, set_updated_at};
 use super::{album_kind, membership_album, ALBUM_KIND};
 use crate::dto::{
-    AlbumMergeFields, AlbumMergeMovedEntry, AlbumMergeMovedMember, AlbumMergeReceipt,
-    AlbumMergeRefusal, AlbumMergeRefusalReason, AlbumMergeRemovedAlbum, AlbumMergeRequest,
+    AlbumMergeCover, AlbumMergeCoverKind, AlbumMergeDiscNumber, AlbumMergeEntryMove,
+    AlbumMergeFieldOutcome, AlbumMergeFields, AlbumMergeKeeperPreview, AlbumMergeMovedEntry,
+    AlbumMergeMovedMember, AlbumMergePlanView, AlbumMergePreview, AlbumMergeReceipt,
+    AlbumMergeRefusal, AlbumMergeRefusalReason, AlbumMergeRemovedAlbum, AlbumMergeRenumber,
+    AlbumMergeRequest,
 };
 use crate::normalize::normalize_genre_key;
 
@@ -101,7 +104,6 @@ pub enum MergeCover {
 /// album order with their new numbers, the keeper fields before and after, the shown field and cover
 /// outcomes, the entries that re-point, and how many moved members share a title with a keeper
 /// member. `keeper_after` carries the keeper's current stamp; the writer stamps the merge time.
-#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MergePlan {
     pub keeper_id: i64,
@@ -276,7 +278,6 @@ pub fn plan_album_merge(
 
 /// Plans every request of a batch. A request refused on its own is reported and skipped; an album
 /// named in two requests refuses the whole batch.
-#[allow(dead_code)]
 pub fn check_album_merges(
     conn: &Connection,
     requests: &[AlbumMergeRequest],
@@ -300,6 +301,121 @@ pub fn check_album_merges(
     Ok((plans, refused))
 }
 
+/// The plan as the preview lists it: numbers kept and renumbered per disc, the field and cover
+/// outcomes, the entries that re-point per playlist, and the playlists that already hold the keeper.
+pub fn album_merge_view(
+    conn: &Connection,
+    plan: &MergePlan,
+) -> rusqlite::Result<AlbumMergePlanView> {
+    let keeper_members: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM album_tracks WHERE album_id = ?1",
+        params![plan.keeper_id],
+        |r| r.get(0),
+    )?;
+    let mut kept_numbers = Vec::new();
+    let mut renumbered = Vec::new();
+    for m in &plan.members {
+        if m.track_no_before == Some(m.track_no_after) {
+            kept_numbers.push(AlbumMergeDiscNumber {
+                disc: m.disc,
+                no: m.track_no_after,
+            });
+        } else {
+            renumbered.push(AlbumMergeRenumber {
+                disc: m.disc,
+                from: m.track_no_before,
+                to: m.track_no_after,
+            });
+        }
+    }
+    let mut entries: Vec<AlbumMergeEntryMove> = Vec::new();
+    for e in &plan.entries {
+        match entries.iter_mut().find(|m| m.playlist_id == e.playlist_id) {
+            Some(m) => m.slots += 1,
+            None => entries.push(AlbumMergeEntryMove {
+                playlist_id: e.playlist_id,
+                slots: 1,
+            }),
+        }
+    }
+    entries.sort_by_key(|m| m.playlist_id);
+    let mut stmt = conn.prepare_cached(
+        "SELECT DISTINCT playlist_id FROM playlist_tracks WHERE album_id = ?1 ORDER BY playlist_id",
+    )?;
+    let keeper_playlists = stmt
+        .query_map(params![plan.keeper_id], |r| r.get(0))?
+        .collect::<rusqlite::Result<Vec<i64>>>()?;
+    let (kind, from_album_id) = match plan.cover {
+        MergeCover::Keeper => (AlbumMergeCoverKind::Keeper, None),
+        MergeCover::KeeperOverOther => (AlbumMergeCoverKind::KeeperOverOther, None),
+        MergeCover::Filled { from_album_id } => (AlbumMergeCoverKind::Filled, Some(from_album_id)),
+        MergeCover::Members => (AlbumMergeCoverKind::Members, None),
+    };
+    Ok(AlbumMergePlanView {
+        keeper_id: plan.keeper_id,
+        moved: plan.members.len() as i64,
+        total_tracks: keeper_members + plan.members.len() as i64,
+        kept_numbers,
+        renumbered,
+        shared_titles: plan.shared_titles as i64,
+        fields: plan
+            .fields
+            .iter()
+            .map(|f| AlbumMergeFieldOutcome {
+                field: f.field.to_string(),
+                kept: f.kept.clone(),
+                dropped: f.dropped.clone(),
+                filled: f.filled.clone(),
+            })
+            .collect(),
+        cover: AlbumMergeCover {
+            kind,
+            from_album_id,
+        },
+        entries,
+        keeper_playlists,
+    })
+}
+
+/// Previews a request with each of its albums taken as the keeper and the rest as twins, so a keeper
+/// switch needs no second read. Nothing is written.
+pub fn preview_album_merge(
+    conn: &Connection,
+    request: &AlbumMergeRequest,
+) -> rusqlite::Result<AlbumMergePreview> {
+    let group: Vec<i64> = std::iter::once(request.keeper_id)
+        .chain(request.twin_ids.iter().copied())
+        .collect();
+    let mut by_keeper = Vec::with_capacity(group.len());
+    for (i, &candidate) in group.iter().enumerate() {
+        let others = group
+            .iter()
+            .enumerate()
+            .filter(|&(j, _)| j != i)
+            .map(|(_, &id)| id)
+            .collect();
+        let as_keeper = AlbumMergeRequest {
+            keeper_id: candidate,
+            twin_ids: others,
+        };
+        by_keeper.push(match plan_album_merge(conn, &as_keeper)? {
+            Ok(plan) => AlbumMergeKeeperPreview {
+                plan: Some(album_merge_view(conn, &plan)?),
+                refusal: None,
+            },
+            Err(refusal) => AlbumMergeKeeperPreview {
+                plan: None,
+                refusal: Some(refusal),
+            },
+        });
+    }
+    Ok(AlbumMergePreview {
+        keeper_id: request.keeper_id,
+        twin_ids: request.twin_ids.clone(),
+        by_keeper,
+    })
+}
+
 /// Writes each plan inside the caller's transaction and returns what was written, one receipt per
 /// plan. Members, keeper fields and twin rows are read again here, so a receipt holds what the
 /// database held at the write; a member that left its twin since the plan stays where it is. Stale
@@ -313,7 +429,6 @@ pub(crate) fn apply_merge_plans(
 }
 
 /// Merges every plan in one transaction. Nothing is written when any plan fails.
-#[allow(dead_code)]
 pub fn merge_albums(
     conn: &mut Connection,
     plans: &[MergePlan],
@@ -331,7 +446,6 @@ pub fn merge_albums(
 /// it still holds what the merge wrote. Refused with Stale, nothing changed, when the keeper is gone,
 /// a twin id is taken, a moved member left the keeper, or a moved entry is no longer the keeper entry
 /// it became in its playlist.
-#[allow(dead_code)]
 pub fn undo_merge_albums(
     conn: &mut Connection,
     receipts: &[AlbumMergeReceipt],

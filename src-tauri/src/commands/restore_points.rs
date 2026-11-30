@@ -40,6 +40,7 @@ struct Action {
 const ACTIONS: &[Action] = &[
     Action { key: "tags_apply", from_front_end: false, waits: false },
     Action { key: "merge_duplicates", from_front_end: false, waits: false },
+    Action { key: "merge_albums", from_front_end: false, waits: false },
     Action { key: "delete_albums", from_front_end: true, waits: false },
     Action { key: "remove_root", from_front_end: false, waits: false },
     Action { key: "purge", from_front_end: false, waits: true },
@@ -489,6 +490,7 @@ mod tests {
         for key in [
             "tags_apply",
             "merge_duplicates",
+            "merge_albums",
             "remove_root",
             "purge",
             "relocate",
