@@ -10,6 +10,7 @@
 // -- IPC Imports --
 import {
   addTracksToAlbum,
+  mergeAlbums,
   mergeDuplicates,
   reapplyAlbumsFromTags,
   restoreTrackRatings,
@@ -21,12 +22,15 @@ import {
   setTrackFavourite,
   setTrackStars,
   setTrackOverrides as ipcSetTrackOverrides,
+  undoMergeAlbums,
   undoMergeDuplicates,
 } from "../../lib/ipc";
 
 // -- Type Imports --
 import type {
   AlbumFields,
+  AlbumMergeReceipt,
+  AlbumMergeRequest,
   AlbumRow,
   AlbumTrackRow,
   MergeReceipt,
@@ -120,6 +124,18 @@ export interface DuplicateMerge {
 }
 
 /**
+ * A same-named albums merge, already written when it lands on the stack. `requests` are the groups that
+ * landed. Undo replays the receipts back; redo merges the same requests again, which yields fresh receipts.
+ * The store reloads from the backend after each replay.
+ */
+export interface AlbumMerge {
+  kind: "albumMerge";
+  requests: AlbumMergeRequest[];
+  receipts: AlbumMergeReceipt[];
+  applied: boolean;
+}
+
+/**
  * A star or heart write over more than one track, already written when it lands on the stack. `priors`
  * hold each track's field before and after: undo restores them verbatim, redo runs the forward write
  * again. Like the tag batch it is not applied to the projection; the app store rows are patched instead.
@@ -131,8 +147,8 @@ export interface RateTracks {
 }
 
 /**
- * The undoable edits: five in-place edits plus the albums-from-tags batch, the duplicate merge and the
- * multi-track rating write.
+ * The undoable edits: five in-place edits plus the albums-from-tags batch, the duplicate merge, the album
+ * merge and the multi-track rating write.
  * Create, delete and cover-set are structural, not on this stack.
  */
 export type Command =
@@ -143,6 +159,7 @@ export type Command =
   | UnassignTracks
   | TagBatch
   | DuplicateMerge
+  | AlbumMerge
   | RateTracks;
 
 /** Applies a Command to the projection, returning the next one. Pure: no clock, no IO, no mutation. */
@@ -195,6 +212,7 @@ export function applyCommand(state: OrgState, cmd: Command): OrgState {
 
     case "tagBatch":
     case "duplicateMerge":
+    case "albumMerge":
     case "rateTracks":
       return state;
   }
@@ -238,6 +256,7 @@ export function invertCommand(cmd: Command): Command {
 
     case "tagBatch":
     case "duplicateMerge":
+    case "albumMerge":
     case "rateTracks":
       return { ...cmd, applied: !cmd.applied };
   }
@@ -271,6 +290,10 @@ export async function commandToIpc(cmd: Command): Promise<void> {
       await replayDuplicateMerge(cmd);
       return;
 
+    case "albumMerge":
+      await replayAlbumMerge(cmd);
+      return;
+
     case "rateTracks":
       await replayRateTracks(cmd);
       return;
@@ -300,6 +323,29 @@ export async function replayDuplicateMerge(cmd: DuplicateMerge): Promise<Duplica
     return cmd;
   }
   return { ...cmd, receipt: await mergeDuplicates(cmd.keeperId, cmd.discardIds) };
+}
+
+/** A redo merge in which the backend refused a group: what passed is written, the entry is no longer exact. */
+export class AlbumMergeRefusedError extends Error {
+  constructor() {
+    super("album merge refused");
+    this.name = "AlbumMergeRefusedError";
+  }
+}
+
+/**
+ * Writes one side of an album merge and returns the entry as it now stands: undoing replays the
+ * receipts, merging again swaps in the receipts that run produced. A refusal on the second run throws
+ * after what passed is written.
+ */
+export async function replayAlbumMerge(cmd: AlbumMerge): Promise<AlbumMerge> {
+  if (!cmd.applied) {
+    await undoMergeAlbums(cmd.receipts);
+    return cmd;
+  }
+  const outcome = await mergeAlbums(cmd.requests);
+  if (outcome.refused.length > 0) throw new AlbumMergeRefusedError();
+  return { ...cmd, receipts: outcome.receipts };
 }
 
 // ---- Membership transition ----

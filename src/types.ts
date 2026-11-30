@@ -487,6 +487,191 @@ export interface AlbumPair {
   album_hi: number;
 }
 
+/** One album merge: the keeper and the twins folded into it. Mirrors AlbumMergeRequest in dto.rs. */
+export interface AlbumMergeRequest {
+  keeper_id: number;
+  twin_ids: number[];
+}
+
+/** The keeper fields a merge can fill, with its stamp. Mirrors AlbumMergeFields in dto.rs. */
+export interface AlbumMergeFields {
+  title: string | null;
+  album_artist: string | null;
+  year: number | null;
+  genre: string | null;
+  cover_id: number | null;
+  visualizer: string | null;
+  updated_at: number;
+}
+
+/** A twin row a merge deleted, every column, so its undo re-inserts it under the same id. */
+export interface AlbumMergeRemovedAlbum {
+  id: number;
+  title: string | null;
+  album_artist: string | null;
+  year: number | null;
+  genre: string | null;
+  cover_id: number | null;
+  created_at: number;
+  updated_at: number;
+  kind: AlbumKind;
+  visualizer: string | null;
+}
+
+/** A member a merge moved into the keeper, with where it stood before. */
+export interface AlbumMergeMovedMember {
+  track_id: number;
+  from_album_id: number;
+  track_no_before: number | null;
+  track_no_after: number;
+  keep_own_cover: boolean;
+}
+
+/** A playlist album entry a merge re-pointed from a twin to the keeper. */
+export interface AlbumMergeMovedEntry {
+  slot_id: number;
+  playlist_id: number;
+  from_album_id: number;
+}
+
+/** A not-twins pair a merge removed with its twin, restored by the undo. */
+export interface AlbumMergeDismissal {
+  album_lo: number;
+  album_hi: number;
+  dismissed_at: number;
+}
+
+/**
+ * Everything one album merge wrote. Held opaque by the frontend and sent back as-is, so the undo replays
+ * exactly these rows. Mirrors AlbumMergeReceipt in dto.rs.
+ */
+export interface AlbumMergeReceipt {
+  keeper_id: number;
+  keeper_before: AlbumMergeFields;
+  keeper_after: AlbumMergeFields;
+  removed_albums: AlbumMergeRemovedAlbum[];
+  moved_members: AlbumMergeMovedMember[];
+  moved_entries: AlbumMergeMovedEntry[];
+  removed_dismissals: AlbumMergeDismissal[];
+}
+
+/** Why a requested merge was not written. Mirrors the snake_case reasons of AlbumMergeRefusal. */
+export type AlbumMergeRefusalReason =
+  | "keeper_gone"
+  | "keeper_single"
+  | "twin_single"
+  | "twin_gone"
+  | "keeper_in_twins"
+  | "repeated_twin"
+  | "no_twins";
+
+/** A merge the backend refused, naming the album at fault. Mirrors AlbumMergeRefusal in dto.rs. */
+export interface AlbumMergeRefusal {
+  keeper_id: number;
+  reason: AlbumMergeRefusalReason;
+  album_id: number;
+  album_title: string | null;
+}
+
+/** What a merge call did: a receipt per group written, and each group refused. */
+export interface AlbumMergeOutcome {
+  receipts: AlbumMergeReceipt[];
+  refused: AlbumMergeRefusal[];
+}
+
+/** A disc and track number as the preview names them. */
+export interface AlbumMergeDiscNumber {
+  disc: number;
+  no: number;
+}
+
+/** A moved member that takes a new number on its disc; `from` is null when it had none. */
+export interface AlbumMergeRenumber {
+  disc: number;
+  from: number | null;
+  to: number;
+}
+
+/** What a merge does to one keeper field: the value kept, the twin values dropped, or the one filled in. */
+export interface AlbumMergeFieldOutcome {
+  field: string;
+  kept: string | null;
+  dropped: string[];
+  filled: string | null;
+}
+
+/** Where the merged album's cover comes from. */
+export type AlbumMergeCoverKind = "keeper" | "keeperOverOther" | "filled" | "members";
+
+/** The cover outcome; `from_album_id` names the twin a filled cover comes from. */
+export interface AlbumMergeCover {
+  kind: AlbumMergeCoverKind;
+  from_album_id: number | null;
+}
+
+/** The slots a playlist holds on the twins that move to the keeper. */
+export interface AlbumMergeEntryMove {
+  playlist_id: number;
+  slots: number;
+}
+
+/** What merging into one keeper would do, as the preview lists it. Mirrors AlbumMergePlanView in dto.rs. */
+export interface AlbumMergePlanView {
+  keeper_id: number;
+  moved: number;
+  total_tracks: number;
+  kept_numbers: AlbumMergeDiscNumber[];
+  renumbered: AlbumMergeRenumber[];
+  shared_titles: number;
+  fields: AlbumMergeFieldOutcome[];
+  cover: AlbumMergeCover;
+  entries: AlbumMergeEntryMove[];
+  keeper_playlists: number[];
+}
+
+/** One candidate keeper's preview: its plan, or the refusal that stops it. */
+export interface AlbumMergeKeeperPreview {
+  plan?: AlbumMergePlanView | null;
+  refusal?: AlbumMergeRefusal | null;
+}
+
+/** The previews of one request, one per album of the group taken as keeper. Mirrors AlbumMergePreview. */
+export interface AlbumMergePreview {
+  keeper_id: number;
+  twin_ids: number[];
+  by_keeper: AlbumMergeKeeperPreview[];
+}
+
+/** A remembered export destination the merge note is computed against. Mirrors MergeExportTarget. */
+export interface MergeExportTarget {
+  label: string;
+  config: ExportConfig;
+}
+
+/** An album outside the merge whose export folder shifts because of it. */
+export interface AlbumMergeShift {
+  album_id: number;
+  from_dir: string;
+  to_dir: string;
+}
+
+/** What a merge would do at one destination. Mirrors the line of AlbumMergeExportNote in dto.rs. */
+export interface AlbumMergeExportLine {
+  destination: string;
+  moved_exported: boolean;
+  moved: number;
+  leftover_dirs: string[];
+  keeper_reexports: boolean;
+  keeper_reason: "cover" | "artistOrYear" | null;
+  shifted: AlbumMergeShift[];
+}
+
+/** The export consequences of one merge, one line per destination it applies to. */
+export interface AlbumMergeExportNote {
+  keeper_id: number;
+  lines: AlbumMergeExportLine[];
+}
+
 /** A playlist slot or play row a merge re-pointed, with the track it held before. Mirrors MergeMovedRow. */
 export interface MergeMovedRow {
   id: number;

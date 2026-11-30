@@ -71,6 +71,7 @@ describe("pointKind", () => {
   it.each([
     "tags_apply",
     "merge_duplicates",
+    "merge_albums",
     "delete_albums",
     "remove_root",
     "purge",

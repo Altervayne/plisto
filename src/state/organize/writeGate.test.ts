@@ -68,6 +68,7 @@ const WRITES: Record<string, (s: Store) => unknown> = {
   createAlbum: (s) => s.createAlbum(FIELDS, [1]),
   createAlbumsFromTags: (s) => s.createAlbumsFromTags([]),
   mergeDuplicates: (s) => s.mergeDuplicates(1, [2]),
+  mergeAlbums: (s) => s.mergeAlbums([{ keeper_id: 4, twin_ids: [5] }]),
   createSingle: (s) => s.createSingle(1),
   deleteAlbum: (s) => s.deleteAlbum(4),
   deleteAlbums: (s) => s.deleteAlbums([4]),
@@ -103,6 +104,7 @@ beforeEach(() => {
     if (cmd === "load_organization") return snapshot;
     if (cmd === "load_playlists") return { playlists: [], tracks: [], album_entries: [] };
     if (cmd === "genre_removal_impact") return { tracks: 0 };
+    if (cmd === "merge_albums") return { receipts: [], refused: [] };
     return { id: 1, created: [], extended: [] };
   });
   orgLoader.reset();

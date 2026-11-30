@@ -11,6 +11,7 @@ import type { RestorePointRow, RestoreSummary, UnmatchedGroup } from "../../../t
 export type ActionKey =
   | "tags_apply"
   | "merge_duplicates"
+  | "merge_albums"
   | "delete_albums"
   | "remove_root"
   | "purge"
@@ -29,6 +30,7 @@ export type PointKind =
 const ACTION_KEYS: readonly string[] = [
   "tags_apply",
   "merge_duplicates",
+  "merge_albums",
   "delete_albums",
   "remove_root",
   "purge",

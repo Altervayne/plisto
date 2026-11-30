@@ -6,7 +6,7 @@
  * structural: they reload from the backend and clear the whole history, since a new or gone album is the
  * natural undo boundary. The albums-from-tags batch and the duplicate merge are the structural writes
  * that do land on the stack: each holds a receipt, so its undo and redo replay against the backend and
- * reload.
+ * reload. The album merge is the same, with one entry for a whole batch.
  * Selection is keyed by track_id so it survives sort and filter, and never lands on the stack.
  */
 
@@ -20,10 +20,19 @@ import { useAppStore } from "../store";
 import { createProjectionLoader } from "../projectionLoad";
 import { refreshAfterMerge } from "../duplicates/store";
 import { usePlaylistsStore } from "../playlists/store";
+import { useAlbumTwinsStore } from "../albumTwins/store";
+import { useVisualizerDefaults } from "../player/visualizerDefaults";
 import { diffOrg, hasLibrarySink, reportLibraryChange } from "../plugins/libraryWatch";
 
 // -- Engine Imports --
-import { applyCommand, commandToIpc, invertCommand, replayDuplicateMerge } from "./orgCommands";
+import {
+  AlbumMergeRefusedError,
+  applyCommand,
+  commandToIpc,
+  invertCommand,
+  replayAlbumMerge,
+  replayDuplicateMerge,
+} from "./orgCommands";
 import { planAssign } from "./assignPlan";
 import { inPlayOrder } from "./groupByAlbumTags";
 
@@ -31,6 +40,7 @@ import { inPlayOrder } from "./groupByAlbumTags";
 import { buildAlbumIndex } from "../../components/tracks/trackAlbum";
 import { compareMemberOrder } from "../../components/albums/albumLayout";
 import { canRate, changedPriors, rowOnSide } from "../../lib/ratings/ratingRows";
+import { invalidateAlbumCover } from "../../components/albums/albumCoverBatch";
 
 // -- IPC Imports --
 import {
@@ -46,6 +56,7 @@ import {
   isStaleProposal,
   listGenres as ipcListGenres,
   loadOrganization as ipcLoadOrganization,
+  mergeAlbums as ipcMergeAlbums,
   mergeDuplicates as ipcMergeDuplicates,
   mergeGenres as ipcMergeGenres,
   notReadyError,
@@ -61,6 +72,9 @@ import {
 // -- Type Imports --
 import type {
   AlbumFields,
+  AlbumMergeOutcome,
+  AlbumMergeReceipt,
+  AlbumMergeRequest,
   AlbumRow,
   AlbumTrackRow,
   GenreRow,
@@ -72,7 +86,7 @@ import type {
   TrackPlacement,
   TrackRow,
 } from "../../types";
-import type { Command, DuplicateMerge, OrgState, Placement, RateTracks, TagBatch } from "./orgCommands";
+import type { AlbumMerge, Command, DuplicateMerge, OrgState, Placement, RateTracks, TagBatch } from "./orgCommands";
 
 interface OrganizeStore {
   org: OrgState;
@@ -107,6 +121,7 @@ interface OrganizeStore {
   createAlbum: (fields: AlbumFields, trackIds: number[]) => Promise<number>;
   createAlbumsFromTags: (plans: TagAlbumPlan[]) => Promise<TagAlbumReceipt>;
   mergeDuplicates: (keeperId: number, discardIds: number[]) => Promise<MergeReceipt>;
+  mergeAlbums: (requests: AlbumMergeRequest[]) => Promise<AlbumMergeOutcome>;
   createSingle: (trackId: number) => Promise<number>;
   deleteAlbum: (albumId: number) => Promise<void>;
   deleteAlbums: (albumIds: number[]) => Promise<void>;
@@ -216,6 +231,44 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
     } catch (e) {
       await reloadAfterMerge();
       if (isStaleMerge(e)) set({ past: [], future: [] });
+      else restore();
+      set({ error: SAVE_ERROR });
+    } finally {
+      replaying = false;
+    }
+  };
+
+  // Reloads what an album merge or its undo touched. No track row changes, so tracks stay. Playlists go
+  // first so no entry is read against an album that is gone; the projection, visualizer defaults and
+  // dismissed pairs follow together. Covers drop last, for the keeper and every twin id.
+  const reloadAfterAlbumMerge = async (requests: AlbumMergeRequest[]): Promise<void> => {
+    await usePlaylistsStore.getState().load();
+    await Promise.all([
+      get().loadOrganization(),
+      useVisualizerDefaults.getState().load(),
+      useAlbumTwinsStore.getState().loadDismissals(),
+    ]);
+    for (const r of requests) {
+      invalidateAlbumCover(r.keeper_id);
+      r.twin_ids.forEach((id) => invalidateAlbumCover(id));
+    }
+  };
+
+  // Replays one side of an album merge, recovering the way a duplicate merge does. A refused redo wrote
+  // what passed, so it resets the history like a stale undo.
+  const replayAlbumMergeStep = async (
+    side: AlbumMerge,
+    entry: AlbumMerge,
+    restore: () => void,
+  ): Promise<void> => {
+    replaying = true;
+    try {
+      const next = await replayAlbumMerge(side);
+      if (next !== side) set((s) => ({ past: s.past.map((c) => (c === entry ? next : c)) }));
+      await reloadAfterAlbumMerge(side.requests);
+    } catch (e) {
+      await reloadAfterAlbumMerge(side.requests);
+      if (isStaleMerge(e) || e instanceof AlbumMergeRefusedError) set({ past: [], future: [] });
       else restore();
       set({ error: SAVE_ERROR });
     } finally {
@@ -437,7 +490,7 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       const { past } = get();
       if (past.length === 0 || replaying) return;
       const cmd = past[past.length - 1];
-      if (!writable(cmd.kind === "duplicateMerge")) return;
+      if (!writable(cmd.kind === "duplicateMerge" || cmd.kind === "albumMerge")) return;
       const inverse = invertCommand(cmd);
       const before = get().org;
       set((s) => ({
@@ -456,6 +509,10 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
         void replayMerge(inverse, cmd, putBack);
         return;
       }
+      if (inverse.kind === "albumMerge" && cmd.kind === "albumMerge") {
+        void replayAlbumMergeStep(inverse, cmd, putBack);
+        return;
+      }
       if (inverse.kind === "rateTracks") patchRatingSide(inverse);
       persist(inverse, before);
     },
@@ -464,7 +521,7 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       const { future } = get();
       if (future.length === 0 || replaying) return;
       const cmd = future[future.length - 1];
-      if (!writable(cmd.kind === "duplicateMerge")) return;
+      if (!writable(cmd.kind === "duplicateMerge" || cmd.kind === "albumMerge")) return;
       const before = get().org;
       set((s) => ({
         org: applyCommand(s.org, cmd),
@@ -480,6 +537,10 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       }
       if (cmd.kind === "duplicateMerge") {
         void replayMerge(cmd, cmd, putBack);
+        return;
+      }
+      if (cmd.kind === "albumMerge") {
+        void replayAlbumMergeStep(cmd, cmd, putBack);
         return;
       }
       if (cmd.kind === "rateTracks") patchRatingSide(cmd);
@@ -523,6 +584,20 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       };
       set((s) => ({ past: [...s.past, entry], future: [], error: null }));
       return receipt;
+    },
+
+    // A refused group is reported in the outcome and written nowhere. The landed groups reload, then go on
+    // the stack as one entry; a batch where every group was refused pushes nothing.
+    mergeAlbums: async (requests) => {
+      if (!writable(true)) throw notReadyError();
+      const outcome = await ipcMergeAlbums(requests);
+      if (outcome.receipts.length === 0) return outcome;
+      const landed = new Set(outcome.receipts.map((r) => r.keeper_id));
+      const merged = requests.filter((r) => landed.has(r.keeper_id));
+      await reloadAfterAlbumMerge(merged);
+      const entry: AlbumMerge = { kind: "albumMerge", requests: merged, receipts: outcome.receipts, applied: true };
+      set((s) => ({ past: [...s.past, entry], future: [], error: null }));
+      return outcome;
     },
 
     createSingle: async (trackId) => {
@@ -896,6 +971,13 @@ export const useIsLatestMerge = (receipt: MergeReceipt | null): boolean =>
     const top = s.past[s.past.length - 1];
     return receipt != null && top?.kind === "duplicateMerge" && top.receipt === receipt;
   });
+
+/** True while the given album merge is the latest undo step, so undo would revert it. */
+export const useIsLatestAlbumMerge = (receipts: AlbumMergeReceipt[] | null): boolean =>
+  useOrganizeStore((s) => {
+    const top = s.past[s.past.length - 1];
+    return receipts != null && top?.kind === "albumMerge" && top.receipts.some((r) => receipts.includes(r));
+  });
 export const useOrgError = (): string | null => useOrganizeStore((s) => s.error);
 
 export const useLoadOrganization = () => useOrganizeStore((s) => s.loadOrganization);
@@ -913,6 +995,7 @@ export const useRedo = () => useOrganizeStore((s) => s.redo);
 export const useCreateAlbum = () => useOrganizeStore((s) => s.createAlbum);
 export const useCreateAlbumsFromTags = () => useOrganizeStore((s) => s.createAlbumsFromTags);
 export const useMergeDuplicates = () => useOrganizeStore((s) => s.mergeDuplicates);
+export const useMergeAlbums = () => useOrganizeStore((s) => s.mergeAlbums);
 export const useCreateSingle = () => useOrganizeStore((s) => s.createSingle);
 export const useDeleteAlbum = () => useOrganizeStore((s) => s.deleteAlbum);
 export const useDeleteAlbums = () => useOrganizeStore((s) => s.deleteAlbums);

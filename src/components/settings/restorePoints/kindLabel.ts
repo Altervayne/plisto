@@ -17,6 +17,8 @@ export function kindLabel(t: Translate, kind: PointKind): string {
           return t((d) => d.restorePoints.kindAction, { action: t((d) => d.tagAlbums.entry) });
         case "merge_duplicates":
           return t((d) => d.restorePoints.kindAction, { action: t((d) => d.restorePoints.actionMerge) });
+        case "merge_albums":
+          return t((d) => d.restorePoints.kindAction, { action: t((d) => d.restorePoints.actionMergeAlbums) });
         case "delete_albums":
           return t((d) => d.restorePoints.kindAction, { action: t((d) => d.restorePoints.actionDeleteAlbums) });
         case "remove_root":

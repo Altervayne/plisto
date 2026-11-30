@@ -63,6 +63,7 @@ describe("RestorePointRow kinds", () => {
     ["purge", en.tracks.removeGone],
     ["relocate", en.settings.locate],
     ["merge_duplicates", en.restorePoints.actionMerge],
+    ["merge_albums", en.restorePoints.actionMergeAlbums],
     ["delete_albums", en.restorePoints.actionDeleteAlbums],
   ])("names the %s action with its existing label", (key, label) => {
     const html = render(point("action", ready({ detail: key })));

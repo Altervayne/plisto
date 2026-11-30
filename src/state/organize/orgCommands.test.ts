@@ -2,19 +2,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // -- Unit Imports --
-import { applyCommand, commandToIpc, invertCommand } from "./orgCommands";
+import {
+  AlbumMergeRefusedError,
+  applyCommand,
+  commandToIpc,
+  invertCommand,
+  replayAlbumMerge,
+} from "./orgCommands";
 import { planAssign } from "./assignPlan";
-import type { Command, OrgState } from "./orgCommands";
+import type { AlbumMerge, Command, OrgState } from "./orgCommands";
 
 // -- IPC Imports --
 import * as ipc from "../../lib/ipc";
 
 // -- Type Imports --
-import type { AlbumRow, AlbumTrackRow } from "../../types";
+import type { AlbumMergeReceipt, AlbumRow, AlbumTrackRow } from "../../types";
 
 // The write sink the engine calls, stubbed so a test can see which writes a command makes.
 vi.mock("../../lib/ipc", () => ({
   addTracksToAlbum: vi.fn(async () => {}),
+  mergeAlbums: vi.fn(),
+  undoMergeAlbums: vi.fn(async () => {}),
   reapplyAlbumsFromTags: vi.fn(async () => {}),
   removeTracksFromAlbum: vi.fn(async () => {}),
   revertAlbumsFromTags: vi.fn(async () => {}),
@@ -23,6 +31,38 @@ vi.mock("../../lib/ipc", () => ({
   setMemberPlacement: vi.fn(async () => {}),
   setTrackOverrides: vi.fn(async () => {}),
 }));
+
+const fields = {
+  title: "X",
+  album_artist: null,
+  year: null,
+  genre: null,
+  cover_id: null,
+  visualizer: null,
+  updated_at: 1,
+};
+
+function receipt(keeperId: number): AlbumMergeReceipt {
+  return {
+    keeper_id: keeperId,
+    keeper_before: fields,
+    keeper_after: fields,
+    removed_albums: [],
+    moved_members: [],
+    moved_entries: [],
+    removed_dismissals: [],
+  };
+}
+
+function albumMerge(over: Partial<AlbumMerge> = {}): AlbumMerge {
+  return {
+    kind: "albumMerge",
+    requests: [{ keeper_id: 1, twin_ids: [2] }],
+    receipts: [receipt(1)],
+    applied: true,
+    ...over,
+  };
+}
 
 // A membership row with the track-level fields a fixture does not care about defaulted.
 function row(albumId: number, trackId: number, trackNo: number, over: Partial<AlbumTrackRow> = {}): AlbumTrackRow {
@@ -171,6 +211,16 @@ describe("invertCommand", () => {
     });
   }
 
+  it("flips an album merge's side and round-trips, leaving the projection alone", () => {
+    const cmd = albumMerge();
+    const inverse = invertCommand(cmd) as AlbumMerge;
+    expect(inverse.applied).toBe(false);
+    expect(inverse.receipts).toBe(cmd.receipts);
+    expect(invertCommand(inverse)).toEqual(cmd);
+    const start = fixture();
+    expect(applyCommand(start, cmd)).toBe(start);
+  });
+
   it("restores a moved track to its origin with the same row values", () => {
     const start = fixture();
     const cmd = moveCommand(start, 2, 11);
@@ -236,6 +286,29 @@ describe("commandToIpc", () => {
     expect(ipc.setMemberPlacement).toHaveBeenLastCalledWith(1, 11, 2, false);
 
     expect(ipc.setTrackOverrides).not.toHaveBeenCalled();
+  });
+
+  it("undoes an album merge from its receipts", async () => {
+    const cmd = albumMerge({ applied: false });
+    await commandToIpc(cmd);
+    expect(ipc.undoMergeAlbums).toHaveBeenCalledWith(cmd.receipts);
+    expect(ipc.mergeAlbums).not.toHaveBeenCalled();
+  });
+
+  it("redoes an album merge over the same requests and swaps in the new receipts", async () => {
+    const fresh = [receipt(1)];
+    vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: fresh, refused: [] });
+    const cmd = albumMerge();
+    const next = await replayAlbumMerge(cmd);
+    expect(ipc.mergeAlbums).toHaveBeenCalledWith(cmd.requests);
+    expect(next.receipts).toBe(fresh);
+    expect(next.requests).toBe(cmd.requests);
+  });
+
+  it("throws when a redo merge is refused, after what passed is written", async () => {
+    const refusal = { keeper_id: 1, reason: "keeper_gone", album_id: 1, album_title: "X" } as const;
+    vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: [], refused: [refusal] });
+    await expect(replayAlbumMerge(albumMerge())).rejects.toBeInstanceOf(AlbumMergeRefusedError);
   });
 
   it("writes membership only for an unassign, and its undo restores the keep-own-cover flag", async () => {

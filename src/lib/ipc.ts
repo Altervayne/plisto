@@ -11,6 +11,11 @@ import { invoke, Channel } from "@tauri-apps/api/core";
 import type {
   AlbumCoverEntry,
   AlbumFields,
+  AlbumMergeExportNote,
+  AlbumMergeOutcome,
+  AlbumMergePreview,
+  AlbumMergeReceipt,
+  AlbumMergeRequest,
   AlbumPair,
   AlbumRow,
   AnalyzeProgress,
@@ -49,6 +54,7 @@ import type {
   LyricsSaveResult,
   LyricsSourceInfo,
   LyricsView,
+  MergeExportTarget,
   MergeReceipt,
   OrganizationSnapshot,
   OutputDeviceInfo,
@@ -1360,10 +1366,37 @@ export function undoMergeDuplicates(receipt: MergeReceipt): Promise<void> {
   return invoke<void>("undo_merge_duplicates", { receipt });
 }
 
-// The backend's MergeError::Stale message: a receipt's rows moved since the merge, nothing written.
+/** What merging each request would do, one preview per request with a plan per candidate keeper. */
+export function previewAlbumMerges(requests: AlbumMergeRequest[]): Promise<AlbumMergePreview[]> {
+  return invoke<AlbumMergePreview[]>("preview_album_merges", { requests });
+}
+
+/**
+ * Folds each request's twins into its keeper in one write. A refused group is reported and skipped; the
+ * rest land. Rejects, changing nothing, while a scan runs.
+ */
+export function mergeAlbums(requests: AlbumMergeRequest[]): Promise<AlbumMergeOutcome> {
+  return invoke<AlbumMergeOutcome>("merge_albums", { requests });
+}
+
+/** Undoes album merges from their receipts. Rejects, changing nothing, when their rows moved since. */
+export function undoMergeAlbums(receipts: AlbumMergeReceipt[]): Promise<void> {
+  return invoke<void>("undo_merge_albums", { receipts });
+}
+
+/** What the merges would change in each remembered export destination. Writes nothing. */
+export function albumMergeExportNotes(
+  requests: AlbumMergeRequest[],
+  targets: MergeExportTarget[],
+): Promise<AlbumMergeExportNote[]> {
+  return invoke<AlbumMergeExportNote[]>("album_merge_export_notes", { requests, targets });
+}
+
+// The backend's Stale message, shared by the duplicate and album merges: a receipt's rows moved since the
+// merge, nothing written.
 const STALE_MERGE = "the library changed since the merge";
 
-/** True when a merge undo was refused because the library moved on since the merge. */
+/** True when a merge undo, duplicate or album, was refused because the library moved on since the merge. */
 export function isStaleMerge(error: unknown): boolean {
   return String(error).includes(STALE_MERGE);
 }

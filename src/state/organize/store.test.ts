@@ -6,8 +6,14 @@ import { orgLoader, useOrganizeStore } from "./store";
 import { playlistsLoader, usePlaylistsStore } from "../playlists/store";
 import { reportLibraryChange } from "../plugins/libraryWatch";
 
+// -- Component Imports --
+import { invalidateAlbumCover } from "../../components/albums/albumCoverBatch";
+
 // -- IPC Imports --
 import * as ipc from "../../lib/ipc";
+
+// -- Type Imports --
+import type { AlbumMergeReceipt } from "../../types";
 
 vi.mock("../../lib/ipc", async (original) => {
   const real = await original<typeof import("../../lib/ipc")>();
@@ -19,7 +25,15 @@ vi.mock("../../lib/ipc", async (original) => {
     takePointBefore: vi.fn(),
     revertAlbumsFromTags: vi.fn(),
     reapplyAlbumsFromTags: vi.fn(),
+    mergeAlbums: vi.fn(),
+    undoMergeAlbums: vi.fn(),
+    getVisualizerDefaults: vi.fn(),
+    listAlbumTwinDismissals: vi.fn(),
   };
+});
+vi.mock("../../components/albums/albumCoverBatch", async (original) => {
+  const real = await original<typeof import("../../components/albums/albumCoverBatch")>();
+  return { ...real, invalidateAlbumCover: vi.fn() };
 });
 vi.mock("../plugins/libraryWatch", async (original) => {
   const real = await original<typeof import("../plugins/libraryWatch")>();
@@ -50,6 +64,8 @@ beforeEach(() => {
   loadPlaylists.mockResolvedValue({ playlists: [], tracks: [], album_entries: [entry] });
   deleteAlbum.mockResolvedValue(undefined);
   vi.mocked(ipc.takePointBefore).mockResolvedValue(true);
+  vi.mocked(ipc.getVisualizerDefaults).mockResolvedValue({ albums: [], tracks: [] });
+  vi.mocked(ipc.listAlbumTwinDismissals).mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -288,5 +304,177 @@ describe("album delete", () => {
     await useOrganizeStore.getState().deleteAlbums([4, 5]);
     expect(deleteAlbum).toHaveBeenCalledTimes(2);
     warn.mockRestore();
+  });
+});
+
+describe("album merge", () => {
+  beforeEach(bothReady);
+
+  const fields = {
+    title: "X",
+    album_artist: null,
+    year: null,
+    genre: null,
+    cover_id: null,
+    visualizer: null,
+    updated_at: 1,
+  };
+  const receipt = (keeperId: number): AlbumMergeReceipt => ({
+    keeper_id: keeperId,
+    keeper_before: fields,
+    keeper_after: fields,
+    removed_albums: [],
+    moved_members: [],
+    moved_entries: [],
+    removed_dismissals: [],
+  });
+  const requests = [
+    { keeper_id: 1, twin_ids: [2, 3] },
+    { keeper_id: 7, twin_ids: [8] },
+  ];
+  const refusal = { keeper_id: 7, reason: "twin_gone", album_id: 8, album_title: "X" } as const;
+  const landed = () => [{ kind: "albumMerge" as const, requests, receipts: [receipt(1), receipt(7)], applied: true }];
+
+  it("pushes one entry for the groups that landed and reloads with the covers dropped", async () => {
+    vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: [receipt(1)], refused: [refusal] });
+    const outcome = await useOrganizeStore.getState().mergeAlbums(requests);
+    expect(outcome.refused).toEqual([refusal]);
+    const { past } = useOrganizeStore.getState();
+    expect(past).toHaveLength(1);
+    expect(past[0]).toMatchObject({ kind: "albumMerge", requests: [requests[0]], applied: true });
+    expect(vi.mocked(invalidateAlbumCover).mock.calls.map(([id]) => id).sort()).toEqual([1, 2, 3]);
+  });
+
+  it("pushes nothing and reloads nothing when every group was refused", async () => {
+    vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: [], refused: [refusal] });
+    await useOrganizeStore.getState().mergeAlbums(requests);
+    expect(useOrganizeStore.getState().past).toEqual([]);
+    expect(loadPlaylists).not.toHaveBeenCalled();
+    expect(loadOrganization).not.toHaveBeenCalled();
+    expect(invalidateAlbumCover).not.toHaveBeenCalled();
+  });
+
+  it("reloads the playlists before the organization, defaults and dismissals", async () => {
+    vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: [receipt(1)], refused: [] });
+    await useOrganizeStore.getState().mergeAlbums(requests);
+    const playlists = loadPlaylists.mock.invocationCallOrder[0];
+    expect(playlists).toBeLessThan(loadOrganization.mock.invocationCallOrder[0]);
+    expect(playlists).toBeLessThan(vi.mocked(ipc.getVisualizerDefaults).mock.invocationCallOrder[0]);
+    expect(playlists).toBeLessThan(vi.mocked(ipc.listAlbumTwinDismissals).mock.invocationCallOrder[0]);
+  });
+
+  it("undo replays the receipts, reloads playlists first, drops the covers and moves the entry to redo", async () => {
+    vi.mocked(ipc.undoMergeAlbums).mockResolvedValue(undefined);
+    const [entry] = landed();
+    useOrganizeStore.setState({ past: [entry], future: [] });
+    useOrganizeStore.getState().undo();
+    await vi.runAllTimersAsync();
+    expect(ipc.undoMergeAlbums).toHaveBeenCalledWith(entry.receipts);
+    expect(loadPlaylists.mock.invocationCallOrder[0]).toBeLessThan(loadOrganization.mock.invocationCallOrder[0]);
+    expect(vi.mocked(invalidateAlbumCover).mock.calls.map(([id]) => id).sort()).toEqual([1, 2, 3, 7, 8]);
+    expect(useOrganizeStore.getState().past).toEqual([]);
+    expect(useOrganizeStore.getState().future).toEqual([entry]);
+  });
+
+  it("resets the history after a stale undo, with the reload done", async () => {
+    vi.mocked(ipc.undoMergeAlbums).mockRejectedValue("the library changed since the merge");
+    useOrganizeStore.setState({
+      past: [{ kind: "setAlbumFields", albumId: 4, next: {} as never, prev: {} as never }, landed()[0]],
+      future: [],
+    });
+    useOrganizeStore.getState().undo();
+    await vi.runAllTimersAsync();
+    expect(useOrganizeStore.getState().past).toEqual([]);
+    expect(useOrganizeStore.getState().future).toEqual([]);
+    expect(loadOrganization).toHaveBeenCalled();
+  });
+
+  it("puts the entry back after any other undo failure", async () => {
+    vi.mocked(ipc.undoMergeAlbums).mockRejectedValue(new Error("db busy"));
+    const [entry] = landed();
+    useOrganizeStore.setState({ past: [entry], future: [] });
+    useOrganizeStore.getState().undo();
+    await vi.runAllTimersAsync();
+    expect(useOrganizeStore.getState().past).toEqual([entry]);
+    expect(useOrganizeStore.getState().future).toEqual([]);
+  });
+
+  it("redo swaps the new receipts into the entry", async () => {
+    const fresh = [receipt(1), receipt(7)];
+    vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: fresh, refused: [] });
+    const [entry] = landed();
+    useOrganizeStore.setState({ past: [], future: [entry] });
+    useOrganizeStore.getState().redo();
+    await vi.runAllTimersAsync();
+    const { past } = useOrganizeStore.getState();
+    expect(past).toHaveLength(1);
+    expect(past[0]).toMatchObject({ kind: "albumMerge", applied: true, receipts: fresh });
+  });
+
+  it("resets the history after a redo with a refused group", async () => {
+    vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: [receipt(1)], refused: [refusal] });
+    const [entry] = landed();
+    useOrganizeStore.setState({ past: [], future: [entry] });
+    useOrganizeStore.getState().redo();
+    await vi.runAllTimersAsync();
+    expect(useOrganizeStore.getState().past).toEqual([]);
+    expect(useOrganizeStore.getState().future).toEqual([]);
+    expect(loadOrganization).toHaveBeenCalled();
+  });
+});
+
+describe("album merge reload sequencing", () => {
+  beforeEach(bothReady);
+
+  const receipt = {
+    keeper_id: 1,
+    keeper_before: {},
+    keeper_after: {},
+    removed_albums: [],
+    moved_members: [],
+    moved_entries: [],
+    removed_dismissals: [],
+  } as never;
+  const request = { keeper_id: 1, twin_ids: [2] };
+
+  function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
+    let resolve: (v: T) => void = () => {};
+    const promise = new Promise<T>((r) => (resolve = r));
+    return { promise, resolve };
+  }
+
+  it("holds the other loaders until the playlists have loaded", async () => {
+    vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: [receipt], refused: [] });
+    const playlists = deferred<{ playlists: []; tracks: []; album_entries: [] }>();
+    loadPlaylists.mockReturnValue(playlists.promise);
+    const merging = useOrganizeStore.getState().mergeAlbums([request]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(loadPlaylists).toHaveBeenCalledTimes(1);
+    expect(loadOrganization).not.toHaveBeenCalled();
+    expect(ipc.getVisualizerDefaults).not.toHaveBeenCalled();
+    expect(ipc.listAlbumTwinDismissals).not.toHaveBeenCalled();
+    playlists.resolve({ playlists: [], tracks: [], album_entries: [] });
+    await merging;
+    expect(loadOrganization).toHaveBeenCalledTimes(1);
+    expect(ipc.getVisualizerDefaults).toHaveBeenCalledTimes(1);
+    expect(ipc.listAlbumTwinDismissals).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the covers only after every load has resolved", async () => {
+    vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: [receipt], refused: [] });
+    const org = deferred<typeof snapshot>();
+    const dismissals = deferred<never[]>();
+    loadOrganization.mockReturnValue(org.promise);
+    vi.mocked(ipc.listAlbumTwinDismissals).mockReturnValue(dismissals.promise);
+    const merging = useOrganizeStore.getState().mergeAlbums([request]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(loadOrganization).toHaveBeenCalledTimes(1);
+    expect(invalidateAlbumCover).not.toHaveBeenCalled();
+    org.resolve(snapshot);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(invalidateAlbumCover).not.toHaveBeenCalled();
+    dismissals.resolve([]);
+    await merging;
+    expect(vi.mocked(invalidateAlbumCover).mock.calls.map(([id]) => id).sort()).toEqual([1, 2]);
   });
 });

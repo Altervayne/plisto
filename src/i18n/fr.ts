@@ -2435,6 +2435,7 @@ export const fr: Dict = {
     kindAction: "Avant l'action : {action}",
     kindActionOther: "Avant un changement",
     actionMerge: "Fusionner les doublons",
+    actionMergeAlbums: "Fusionner des albums",
     actionDeleteAlbums: "Supprimer des albums",
     actionStamp: "Écrire les tags dans les fichiers",
     actionStampUndo: "Annuler une écriture de tags",

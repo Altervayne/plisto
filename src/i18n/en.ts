@@ -2388,6 +2388,7 @@ export const en = {
     kindAction: "Before action: {action}",
     kindActionOther: "Before a change",
     actionMerge: "Merge duplicates",
+    actionMergeAlbums: "Merge albums",
     actionDeleteAlbums: "Delete albums",
     actionStamp: "Write tags to files",
     actionStampUndo: "Undo a tag write",
