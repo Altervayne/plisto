@@ -502,28 +502,27 @@ fn track_present(conn: &Connection, track_id: i64) -> rusqlite::Result<Option<bo
 
 /// The track's whole membership row, or None when it is loose.
 pub(super) fn membership_row(conn: &Connection, track_id: i64) -> rusqlite::Result<Option<MergeMembership>> {
-    conn.query_row(
+    conn.prepare_cached(
         "SELECT album_id, track_no, keep_own_cover FROM album_tracks WHERE track_id = ?1",
-        params![track_id],
-        |r| {
-            Ok(MergeMembership {
-                album_id: r.get(0)?,
-                track_id,
-                track_no: r.get(1)?,
-                keep_own_cover: r.get(2)?,
-            })
-        },
-    )
+    )?
+    .query_row(params![track_id], |r| {
+        Ok(MergeMembership {
+            album_id: r.get(0)?,
+            track_id,
+            track_no: r.get(1)?,
+            keep_own_cover: r.get(2)?,
+        })
+    })
     .optional()
 }
 
 /// Writes a membership row with its exact position and keep-own-cover flag.
 pub(super) fn insert_membership(conn: &Connection, m: &MergeMembership) -> rusqlite::Result<()> {
-    conn.execute(
+    conn.prepare_cached(
         "INSERT INTO album_tracks (album_id, track_id, track_no, keep_own_cover)
          VALUES (?1, ?2, ?3, ?4)",
-        params![m.album_id, m.track_id, m.track_no, m.keep_own_cover],
-    )?;
+    )?
+    .execute(params![m.album_id, m.track_id, m.track_no, m.keep_own_cover])?;
     Ok(())
 }
 
@@ -555,16 +554,16 @@ pub(super) fn repoint(
     from: i64,
     to: i64,
 ) -> rusqlite::Result<Vec<MergeMovedRow>> {
-    let mut stmt = conn.prepare(&format!(
+    let mut stmt = conn.prepare_cached(&format!(
         "SELECT id FROM {table} WHERE track_id = ?1 ORDER BY id"
     ))?;
     let ids = stmt
         .query_map(params![from], |r| r.get::<_, i64>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    conn.execute(
-        &format!("UPDATE {table} SET track_id = ?1 WHERE track_id = ?2"),
-        params![to, from],
-    )?;
+    conn.prepare_cached(&format!(
+        "UPDATE {table} SET track_id = ?1 WHERE track_id = ?2"
+    ))?
+    .execute(params![to, from])?;
     Ok(ids
         .into_iter()
         .map(|id| MergeMovedRow { id, track_id: from })

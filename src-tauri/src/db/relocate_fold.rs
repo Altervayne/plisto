@@ -89,7 +89,8 @@ pub(super) fn fold_pairs(
         carry_loudness(conn, o, n)?;
         carry_issue(conn, o, n)?;
         scans.push((o, scan_values(conn, n)?));
-        conn.execute("DELETE FROM tracks WHERE id = ?1", params![n])?;
+        conn.prepare_cached("DELETE FROM tracks WHERE id = ?1")?
+            .execute(params![n])?;
     }
     Ok(scans)
 }
@@ -97,11 +98,10 @@ pub(super) fn fold_pairs(
 /// Hands absorbed track `n`'s tag-failure record to its kept twin `o`. `o` takes `n`'s scan columns, so
 /// its own record describes a read that no longer stands and goes.
 fn carry_issue(conn: &Connection, o: i64, n: i64) -> rusqlite::Result<()> {
-    conn.execute("DELETE FROM scan_issues WHERE track_id = ?1", params![o])?;
-    conn.execute(
-        "UPDATE scan_issues SET track_id = ?1 WHERE track_id = ?2",
-        params![o, n],
-    )?;
+    conn.prepare_cached("DELETE FROM scan_issues WHERE track_id = ?1")?
+        .execute(params![o])?;
+    conn.prepare_cached("UPDATE scan_issues SET track_id = ?1 WHERE track_id = ?2")?
+        .execute(params![o, n])?;
     Ok(())
 }
 
@@ -144,19 +144,19 @@ fn carry_track(conn: &Connection, o: i64, n: i64, now: i64) -> rusqlite::Result<
         "track_ratings",
     ] {
         if !has_row(conn, table, o)? {
-            conn.execute(
-                &format!("UPDATE {table} SET track_id = ?1 WHERE track_id = ?2"),
-                params![o, n],
-            )?;
+            conn.prepare_cached(&format!(
+                "UPDATE {table} SET track_id = ?1 WHERE track_id = ?2"
+            ))?
+            .execute(params![o, n])?;
         }
     }
-    conn.execute(
+    conn.prepare_cached(
         "UPDATE tracks SET added_at = (
             SELECT CASE WHEN COUNT(added_at) < 2 THEN NULL ELSE MIN(added_at) END
             FROM tracks WHERE id IN (?1, ?2))
          WHERE id = ?1",
-        params![o, n],
-    )?;
+    )?
+    .execute(params![o, n])?;
     if let Some(m) = membership_row(conn, n)? {
         let o_loose = membership_album(conn, o)?.is_none();
         remove_membership(conn, n)?;
@@ -176,13 +176,11 @@ fn carry_loudness(conn: &Connection, o: i64, n: i64) -> rusqlite::Result<()> {
         .map(|c| format!("{c} = (SELECT {c} FROM tracks WHERE id = ?2)"))
         .collect::<Vec<_>>()
         .join(", ");
-    conn.execute(
-        &format!(
-            "UPDATE tracks SET {sets} WHERE id = ?1
-               AND (SELECT loudness_size FROM tracks WHERE id = ?2) IS NOT NULL"
-        ),
-        params![o, n],
-    )?;
+    conn.prepare_cached(&format!(
+        "UPDATE tracks SET {sets} WHERE id = ?1
+           AND (SELECT loudness_size FROM tracks WHERE id = ?2) IS NOT NULL"
+    ))?
+    .execute(params![o, n])?;
     Ok(())
 }
 
@@ -191,10 +189,8 @@ fn carry_edits(conn: &Connection, o: i64, n: i64) -> rusqlite::Result<()> {
         return Ok(());
     }
     if !has_row(conn, "track_edits", o)? {
-        conn.execute(
-            "UPDATE track_edits SET track_id = ?1 WHERE track_id = ?2",
-            params![o, n],
-        )?;
+        conn.prepare_cached("UPDATE track_edits SET track_id = ?1 WHERE track_id = ?2")?
+            .execute(params![o, n])?;
         return Ok(());
     }
     let fills = EDIT_COLUMNS
@@ -202,34 +198,30 @@ fn carry_edits(conn: &Connection, o: i64, n: i64) -> rusqlite::Result<()> {
         .map(|c| format!("{c} = COALESCE({c}, (SELECT {c} FROM track_edits WHERE track_id = ?2))"))
         .collect::<Vec<_>>()
         .join(", ");
-    conn.execute(
-        &format!("UPDATE track_edits SET {fills} WHERE track_id = ?1"),
-        params![o, n],
-    )?;
+    conn.prepare_cached(&format!(
+        "UPDATE track_edits SET {fills} WHERE track_id = ?1"
+    ))?
+    .execute(params![o, n])?;
     Ok(())
 }
 
 fn has_row(conn: &Connection, table: &str, track_id: i64) -> rusqlite::Result<bool> {
-    conn.query_row(
-        &format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE track_id = ?1)"),
-        params![track_id],
-        |r| r.get(0),
-    )
+    conn.prepare_cached(&format!(
+        "SELECT EXISTS(SELECT 1 FROM {table} WHERE track_id = ?1)"
+    ))?
+    .query_row(params![track_id], |r| r.get(0))
 }
 
 pub(super) fn scan_values(conn: &Connection, track_id: i64) -> rusqlite::Result<Vec<Value>> {
-    conn.query_row(
-        &format!(
-            "SELECT {} FROM tracks WHERE id = ?1",
-            SCAN_COLUMNS.join(", ")
-        ),
-        params![track_id],
-        |r| {
-            (0..SCAN_COLUMNS.len())
-                .map(|i| r.get::<_, Value>(i))
-                .collect()
-        },
-    )
+    conn.prepare_cached(&format!(
+        "SELECT {} FROM tracks WHERE id = ?1",
+        SCAN_COLUMNS.join(", ")
+    ))?
+    .query_row(params![track_id], |r| {
+        (0..SCAN_COLUMNS.len())
+            .map(|i| r.get::<_, Value>(i))
+            .collect()
+    })
 }
 
 pub(super) fn set_scan_values(
@@ -248,7 +240,7 @@ pub(super) fn set_scan_values(
         SCAN_COLUMNS.len() + 1
     );
     let args = values.iter().cloned().chain([Value::Integer(track_id)]);
-    conn.execute(&sql, params_from_iter(args))?;
+    conn.prepare_cached(&sql)?.execute(params_from_iter(args))?;
     Ok(())
 }
 

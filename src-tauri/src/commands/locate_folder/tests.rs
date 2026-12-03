@@ -8,6 +8,7 @@ use super::*;
 use crate::normalize::normalize_path_key;
 use tauri::async_runtime::block_on;
 
+mod scale;
 mod unfinished;
 
 // A unique throwaway directory under the system temp dir, removed on drop.

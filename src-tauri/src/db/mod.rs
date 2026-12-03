@@ -111,6 +111,9 @@ pub fn open_in_memory() -> rusqlite::Result<Connection> {
 /// WAL so a reader and the scan writer do not block each other; NORMAL sync as the safe pair
 /// for WAL; foreign keys on; a busy timeout so a brief lock retries instead of erroring.
 fn apply_pragmas(conn: &Connection) -> rusqlite::Result<()> {
+    // The pair fold cycles through more cached statements per pair than the default 16, and the cache
+    // is least-recently-used, so at the default every lookup would miss.
+    conn.set_prepared_statement_cache_capacity(64);
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;
          PRAGMA synchronous = NORMAL;
@@ -1956,35 +1959,27 @@ fn album_kind(conn: &Connection, album_id: i64) -> rusqlite::Result<Option<Strin
 /// The album a track currently belongs to, or None when it is loose. UNIQUE(track_id) guarantees
 /// at most one.
 pub fn membership_album(conn: &Connection, track_id: i64) -> rusqlite::Result<Option<i64>> {
-    conn.query_row(
-        "SELECT album_id FROM album_tracks WHERE track_id = ?1",
-        params![track_id],
-        |r| r.get(0),
-    )
-    .map(Some)
-    .or_else(|e| match e {
-        rusqlite::Error::QueryReturnedNoRows => Ok(None),
-        other => Err(other),
-    })
+    conn.prepare_cached("SELECT album_id FROM album_tracks WHERE track_id = ?1")?
+        .query_row(params![track_id], |r| r.get(0))
+        .map(Some)
+        .or_else(|e| match e {
+            rusqlite::Error::QueryReturnedNoRows => Ok(None),
+            other => Err(other),
+        })
 }
 
 /// Unbinds a track from whatever album holds it and returns the keep-own-cover flag it carried, so a
 /// move can carry it over. False when the track was loose.
 fn remove_membership(conn: &Connection, track_id: i64) -> rusqlite::Result<bool> {
     let keep_own_cover = conn
-        .query_row(
-            "SELECT keep_own_cover FROM album_tracks WHERE track_id = ?1",
-            params![track_id],
-            |r| r.get(0),
-        )
+        .prepare_cached("SELECT keep_own_cover FROM album_tracks WHERE track_id = ?1")?
+        .query_row(params![track_id], |r| r.get(0))
         .or_else(|e| match e {
             rusqlite::Error::QueryReturnedNoRows => Ok(false),
             other => Err(other),
         })?;
-    conn.execute(
-        "DELETE FROM album_tracks WHERE track_id = ?1",
-        params![track_id],
-    )?;
+    conn.prepare_cached("DELETE FROM album_tracks WHERE track_id = ?1")?
+        .execute(params![track_id])?;
     Ok(keep_own_cover)
 }
 

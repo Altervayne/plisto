@@ -256,10 +256,8 @@ pub(super) fn set_updated_at(
     album_id: i64,
     updated_at: i64,
 ) -> rusqlite::Result<()> {
-    conn.execute(
-        "UPDATE albums SET updated_at = ?1 WHERE id = ?2",
-        params![updated_at, album_id],
-    )?;
+    conn.prepare_cached("UPDATE albums SET updated_at = ?1 WHERE id = ?2")?
+        .execute(params![updated_at, album_id])?;
     Ok(())
 }
 
