@@ -5,7 +5,7 @@ import { UnmatchedList } from "./UnmatchedList";
 
 // -- Utils Imports --
 import { formatDateTime } from "../../../lib/format";
-import { lostItems, ratingsFact, sheetPromptKey } from "./restorePointModel";
+import { lostItems, pinnedFact, ratingsFact, sheetPromptKey } from "./restorePointModel";
 
 // -- i18n Imports --
 import { useLocale, useT } from "../../../i18n";
@@ -26,10 +26,10 @@ function Stat({ n, label, locale }: { n: number; label: string; locale: string }
 }
 
 /**
- * The sheet before a restore, from the dry run: the counts that come back, what happens to ratings, then
- * only what is lost, the unmatched tracks when some are missing, and the line that a point of right now
- * is saved first. The confirm is plain, since a restore is undoable; when no track is found it warns and
- * still lets it through. Cancel holds focus.
+ * The sheet before a restore, from the dry run: the counts that come back, what happens to ratings and
+ * pinned boxes, then only what is lost, the unmatched tracks when some are missing, and the line that a
+ * point of right now is saved first. The confirm is plain, since a restore is undoable; when no track is
+ * found it warns and still lets it through. Cancel holds focus.
  */
 export function RestoreSheet({
   row,
@@ -71,6 +71,12 @@ export function RestoreSheet({
     ratingsLine = t((d) => d.restorePoints.ratingsBack, { tracks: t((d) => d.restorePoints.tracks, { n: ratings.n }) });
   }
 
+  const pinned = pinnedFact(summary);
+  const pinnedLine =
+    pinned.kind === "back"
+      ? t((d) => d.restorePoints.pinnedBoxes, { n: pinned.n })
+      : t((d) => d.restorePoints[pinned.changed ? "pinnedKeptExcept" : "pinnedKept"]);
+
   return (
     <ConfirmDialog
       open
@@ -105,6 +111,7 @@ export function RestoreSheet({
             <>
               {comeBack ? <li>{comeBack}</li> : null}
               {ratingsLine ? <li>{ratingsLine}</li> : null}
+              <li>{pinnedLine}</li>
             </>
           }
         />

@@ -7,6 +7,7 @@ import {
   groupUnmatched,
   isBusyRefusal,
   lostItems,
+  pinnedFact,
   pointKind,
   ratingsFact,
   sheetPromptKey,
@@ -47,6 +48,9 @@ const summary = (over: Partial<RestoreSummary> = {}): RestoreSummary => ({
   dropped_entries: 0,
   cleared_tracks: 0,
   rated_tracks: 0,
+  pinned_boxes: 0,
+  dissolved_pin_items: 0,
+  dropped_pin_items: 0,
   unmatched: [],
   ...over,
 });
@@ -100,6 +104,16 @@ describe("ratingsFact", () => {
   });
 });
 
+describe("pinnedFact", () => {
+  it("keeps pinned boxes for a point taken before them, and counts those a later point brings back", () => {
+    expect(pinnedFact(summary({ pinned_boxes: null }))).toEqual({ kind: "kept", changed: false });
+    expect(pinnedFact(summary({ pinned_boxes: null, dissolved_pin_items: 1 }))).toEqual({ kind: "kept", changed: true });
+    expect(pinnedFact(summary({ pinned_boxes: null, dropped_pin_items: 2 }))).toEqual({ kind: "kept", changed: true });
+    expect(pinnedFact(summary({ pinned_boxes: 3 }))).toEqual({ kind: "back", n: 3 });
+    expect(pinnedFact(summary({ pinned_boxes: 0 }))).toEqual({ kind: "back", n: 0 });
+  });
+});
+
 describe("sheetPromptKey", () => {
   it("leaves ratings out of the prompt for a point taken before them", () => {
     expect(sheetPromptKey(summary({ rated_tracks: null }))).toBe("sheetPromptBeforeRatings");
@@ -117,12 +131,34 @@ describe("clearedKey", () => {
 
 describe("lostItems", () => {
   it("reports nothing lost for a clean restore", () => {
-    expect(lostItems(summary())).toEqual({ notFound: 0, notRecreated: 0, cleared: 0, allUnmatched: false });
+    expect(lostItems(summary())).toEqual({
+      notFound: 0,
+      notRecreated: 0,
+      cleared: 0,
+      pinDissolved: 0,
+      pinDropped: 0,
+      allUnmatched: false,
+    });
   });
 
   it("carries each loss on its own", () => {
-    const lost = lostItems(summary({ unmatched_tracks: 12, albums_not_recreated: 3, cleared_tracks: 9 }));
-    expect(lost).toEqual({ notFound: 12, notRecreated: 3, cleared: 9, allUnmatched: false });
+    const lost = lostItems(
+      summary({
+        unmatched_tracks: 12,
+        albums_not_recreated: 3,
+        cleared_tracks: 9,
+        dissolved_pin_items: 2,
+        dropped_pin_items: 1,
+      }),
+    );
+    expect(lost).toEqual({
+      notFound: 12,
+      notRecreated: 3,
+      cleared: 9,
+      pinDissolved: 2,
+      pinDropped: 1,
+      allUnmatched: false,
+    });
   });
 
   it("flags a point none of whose tracks were found", () => {

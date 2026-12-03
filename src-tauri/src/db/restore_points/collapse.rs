@@ -4,9 +4,9 @@
  * the live ids they matched, and cover ids the live cover with the same content hash, else NULL. When
  * several point tracks matched one live track, that track keeps the membership first by (album id,
  * track number, point id), the edits, cover, visualizer and rating of the lowest point id, the union of
- * their genres, and every playlist slot. An album left with no member is not recreated unless the point
- * held it empty, and a twin dismissal is kept only while both its albums are. Only the tables the point
- * holds are rebuilt. Pure.
+ * their genres, and every playlist slot and pinned item. An album left with no member is not recreated
+ * unless the point held it empty, and a twin dismissal is kept only while both its albums are. Only the
+ * tables the point holds are rebuilt. Pure.
  */
 
 // -- Library Imports --
@@ -57,7 +57,7 @@ pub(super) fn rebuild(
         .map(|rows| recreated_pairs(rows, point.table("albums"), &albums));
     let playlists = remap.with_covers(point.table("playlists"));
     summary.playlists = playlists.len() as i64;
-    let (slots, dropped) = remap.slots(&not_recreated);
+    let (slots, dropped) = remap.slots(point.table("playlist_tracks"), &not_recreated);
     summary.dropped_entries = dropped;
     let covers: Vec<Vec<Value>> = {
         let rows = point.table("track_covers");
@@ -90,6 +90,15 @@ pub(super) fn rebuild(
     }
     if let Some(rows) = dismissals {
         built.insert("album_twin_dismissals", rows);
+    }
+    if let Some(rows) = point.held("home_pins") {
+        summary.pinned_boxes = Some(rows.rows.len() as i64);
+        built.insert("home_pins", rows.rows.clone());
+    }
+    if let Some(rows) = point.held("home_pin_items") {
+        let (items, dropped) = remap.slots(rows, &not_recreated);
+        summary.dropped_pin_items = dropped;
+        built.insert("home_pin_items", items);
     }
     let tables = tables_of(point.meta.format)
         .map(|t| {
@@ -189,10 +198,9 @@ impl Remap<'_> {
             .collect()
     }
 
-    // Playlist slots: a track slot of a matched track, an album entry of a recreated album. Returns the
-    // album entries dropped with their album.
-    fn slots(&self, not_recreated: &BTreeSet<i64>) -> (Vec<Vec<Value>>, i64) {
-        let rows = self.point.table("playlist_tracks");
+    // Playlist slots or pinned items: a track slot of a matched track, an album entry of a recreated
+    // album. Returns the album entries dropped with their album.
+    fn slots(&self, rows: &Rows, not_recreated: &BTreeSet<i64>) -> (Vec<Vec<Value>>, i64) {
         let (track, album) = (rows.col("track_id"), rows.col("album_id"));
         let mut dropped = 0;
         let mut slots = Vec::new();

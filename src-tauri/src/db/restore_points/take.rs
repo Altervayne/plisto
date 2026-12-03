@@ -417,6 +417,7 @@ fn write(conn: &Connection, pending: &Pending) -> rusqlite::Result<String> {
         "SELECT COUNT(DISTINCT track_id) FROM {SCHEMA}.track_genres"
     ))?;
     let rated_tracks = count(format!("SELECT COUNT(*) FROM {SCHEMA}.track_ratings"))?;
+    let pinned_boxes = count(format!("SELECT COUNT(*) FROM {SCHEMA}.home_pins"))?;
     let schema_version: i64 = conn.query_row("PRAGMA main.user_version", [], |r| r.get(0))?;
     let hash = content_hash(conn, SCHEMA, FORMAT_VERSION)?;
 
@@ -424,8 +425,9 @@ fn write(conn: &Connection, pending: &Pending) -> rusqlite::Result<String> {
         &format!(
             "INSERT INTO {SCHEMA}.meta (
                 id, format, app_version, schema_version, created_at, reason, detail, albums, singles,
-                playlists, filed_tracks, edited_tracks, genre_tracks, content_hash, rated_tracks
-             ) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"
+                playlists, filed_tracks, edited_tracks, genre_tracks, content_hash, rated_tracks,
+                pinned_boxes
+             ) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"
         ),
         params![
             FORMAT_VERSION,
@@ -442,6 +444,7 @@ fn write(conn: &Connection, pending: &Pending) -> rusqlite::Result<String> {
             genre_tracks,
             hash,
             rated_tracks,
+            pinned_boxes,
         ],
     )?;
     conn.execute_batch("COMMIT")?;

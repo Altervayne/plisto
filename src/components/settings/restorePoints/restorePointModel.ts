@@ -63,6 +63,10 @@ export interface LostItems {
   notRecreated: number;
   /** Tracks the point holds nothing for, whose edits, genres and ratings are cleared. */
   cleared: number;
+  /** Pinned albums the point does not hold, which become their tracks. */
+  pinDissolved: number;
+  /** Pinned albums that go with their album. */
+  pinDropped: number;
   /** No track of the point is in the library: nothing of it comes back. */
   allUnmatched: boolean;
 }
@@ -72,6 +76,8 @@ export function lostItems(summary: RestoreSummary): LostItems {
     notFound: summary.unmatched_tracks,
     notRecreated: summary.albums_not_recreated,
     cleared: summary.cleared_tracks,
+    pinDissolved: summary.dissolved_pin_items,
+    pinDropped: summary.dropped_pin_items,
     allUnmatched: summary.unmatched_tracks > 0 && summary.filed_tracks === 0,
   };
 }
@@ -85,6 +91,20 @@ export type RatingsFact = { kind: "kept" } | { kind: "back"; n: number } | null;
 export function ratingsFact(summary: RestoreSummary): RatingsFact {
   if (summary.rated_tracks === null) return { kind: "kept" };
   return summary.rated_tracks > 0 ? { kind: "back", n: summary.rated_tracks } : null;
+}
+
+/**
+ * What a restore does to pinned boxes: a point taken before them keeps them, save the pinned albums it
+ * does not hold (`changed`); a later one replaces them with its `n`, zero included, as the playlist
+ * count does.
+ */
+export type PinnedFact = { kind: "kept"; changed: boolean } | { kind: "back"; n: number };
+
+export function pinnedFact(summary: RestoreSummary): PinnedFact {
+  if (summary.pinned_boxes === null) {
+    return { kind: "kept", changed: summary.dissolved_pin_items + summary.dropped_pin_items > 0 };
+  }
+  return { kind: "back", n: summary.pinned_boxes };
 }
 
 /** The sheet's prompt: a point taken before ratings leaves them out of what goes back. */

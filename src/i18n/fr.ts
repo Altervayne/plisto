@@ -2809,6 +2809,16 @@ export const fr: Dict = {
     ratingsKept: "Pris avant les notes. Vos notes restent telles quelles.",
     pinnedBoxes: { one: "{{n}} bloc épinglé", other: "{{n}} blocs épinglés" },
     pinnedKept: "Pris avant les blocs épinglés. Vos blocs épinglés restent tels quels.",
+    pinnedKeptExcept:
+      "Pris avant les blocs épinglés. Vos blocs épinglés restent tels quels, sauf les albums ci-dessous.",
+    pinnedDissolved: {
+      one: "{{n}} album épinglé devient ses pistes : ce point ne le contient pas",
+      other: "{{n}} albums épinglés deviennent leurs pistes : ce point ne les contient pas",
+    },
+    pinnedDropped: {
+      one: "{{n}} album épinglé disparaît : il n'est pas recréé",
+      other: "{{n}} albums épinglés disparaissent : ils ne sont pas recréés",
+    },
     allFound: "Toutes les pistes de ce point ont été trouvées dans votre audiothèque.",
     notFound: {
       one: "{{n}} piste introuvable dans votre audiothèque",

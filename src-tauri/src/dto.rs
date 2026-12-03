@@ -1825,8 +1825,11 @@ pub enum RestorePointStatus {
 /// lost where several of the point's tracks are now one track; `dropped_entries` are playlist entries
 /// of albums not recreated; `cleared_tracks` are tracks the point holds nothing for, such as tracks
 /// added since, whose edits, genres, cover, visualizer or rating go; `rated_tracks` are the tracks whose
-/// rating comes back, None for a point taken before ratings, which leaves them as they are. Mirrors
-/// RestoreSummary in types.ts.
+/// rating comes back, None for a point taken before ratings, which leaves them as they are;
+/// `pinned_boxes` come back, None for a point taken before them, which leaves them as they are;
+/// `dissolved_pin_items` are pinned album items that become their album's tracks, for a point taken
+/// before pinned boxes that does not hold their album; `dropped_pin_items` are pinned album items that
+/// go with an album not recreated. Mirrors RestoreSummary in types.ts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct RestoreSummary {
     pub albums: i64,
@@ -1839,6 +1842,9 @@ pub struct RestoreSummary {
     pub dropped_entries: i64,
     pub cleared_tracks: i64,
     pub rated_tracks: Option<i64>,
+    pub pinned_boxes: Option<i64>,
+    pub dissolved_pin_items: i64,
+    pub dropped_pin_items: i64,
     pub unmatched: Vec<UnmatchedGroup>,
 }
 

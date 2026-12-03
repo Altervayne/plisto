@@ -2757,6 +2757,15 @@ export const en = {
     ratingsKept: "Taken before ratings. Your ratings stay as they are.",
     pinnedBoxes: { one: "{{n}} pinned box", other: "{{n}} pinned boxes" },
     pinnedKept: "Taken before pinned boxes. Your pinned boxes stay as they are.",
+    pinnedKeptExcept: "Taken before pinned boxes. Your pinned boxes stay as they are, save the albums below.",
+    pinnedDissolved: {
+      one: "{{n}} pinned album becomes its tracks: this point does not hold it",
+      other: "{{n}} pinned albums become their tracks: this point does not hold them",
+    },
+    pinnedDropped: {
+      one: "{{n}} pinned album goes: it is not recreated",
+      other: "{{n}} pinned albums go: they are not recreated",
+    },
     allFound: "Every track in this point was found in your library.",
     notFound: {
       one: "{{n}} track not found in your library",

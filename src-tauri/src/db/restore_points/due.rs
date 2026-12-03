@@ -75,6 +75,7 @@ mod tests {
                 genre_tracks: 0,
                 content_hash: hash.to_string(),
                 rated_tracks: None,
+                pinned_boxes: None,
             }),
             None => PointStatus::Unreadable {
                 error: "bad".to_string(),

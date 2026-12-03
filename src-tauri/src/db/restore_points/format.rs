@@ -1,11 +1,12 @@
 /*
- * Restore point file format 3. A point is its own small SQLite file with no foreign keys: the
+ * Restore point file format 4. A point is its own small SQLite file with no foreign keys: the
  * organization tables under their live names and columns, one identity row per track and cover they
  * reference, every root, and a one-row `meta`. The format is versioned apart from the schema, and a
  * reader checks `meta.format` before anything else, so that column stays in every later format. A
  * format only adds tables and meta columns, so an older point is read, hashed and restored over the
  * tables it holds alone, save that a format-1 or format-2 restore clears the live album twin
- * dismissals through the albums cascade.
+ * dismissals through the albums cascade. A point older than format 4 leaves the live pinned boxes as
+ * they are.
  */
 
 // -- Library Imports --
@@ -19,7 +20,7 @@ use crate::normalize::normalize_path_key;
 use crate::paths::relative_under;
 
 /// The format this build writes, and the newest it reads.
-pub const FORMAT_VERSION: i64 = 3;
+pub const FORMAT_VERSION: i64 = 4;
 
 /// The folder beside the database that holds the points.
 pub const DIR_NAME: &str = "restore-points";
@@ -232,6 +233,23 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         cover_column: None,
         since: 3,
     },
+    DataTable {
+        name: "home_pins",
+        columns: &["id", "label", "mode", "created_at", "updated_at"],
+        key: "id",
+        track_column: None,
+        cover_column: None,
+        since: 4,
+    },
+    // After `albums` and `home_pins`, so a restore empties it before them and fills it after.
+    DataTable {
+        name: "home_pin_items",
+        columns: &["id", "pin_id", "track_id", "album_id", "position"],
+        key: "id",
+        track_column: Some("track_id"),
+        cover_column: None,
+        since: 4,
+    },
 ];
 
 /// Live tables a point leaves out, with the reason. `tracks`, `roots` and `covers` appear in a point
@@ -251,8 +269,6 @@ pub(super) const EXCLUDED_TABLES: &[(&str, &str)] = &[
     ("file_write_journal", "crash recovery state for files on disk"),
     ("file_write_undo", "describes writes to files on disk"),
     ("meta", "legacy workspace row"),
-    ("home_pins", "captured from point format 4"),
-    ("home_pin_items", "captured from point format 4"),
 ];
 
 /// Columns of a captured table a point leaves out, as (table, column, reason).
@@ -279,7 +295,8 @@ CREATE TABLE restore_point.meta (
     edited_tracks  INTEGER NOT NULL,
     genre_tracks   INTEGER NOT NULL,
     content_hash   TEXT NOT NULL,
-    rated_tracks   INTEGER
+    rated_tracks   INTEGER,
+    pinned_boxes   INTEGER
 );
 CREATE TABLE restore_point.roots (
     id       INTEGER PRIMARY KEY,
@@ -378,6 +395,20 @@ CREATE TABLE restore_point.album_twin_dismissals (
     dismissed_at INTEGER NOT NULL,
     PRIMARY KEY (album_lo, album_hi)
 ) WITHOUT ROWID;
+CREATE TABLE restore_point.home_pins (
+    id         INTEGER PRIMARY KEY,
+    label      TEXT NOT NULL,
+    mode       TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE restore_point.home_pin_items (
+    id       INTEGER PRIMARY KEY,
+    pin_id   INTEGER NOT NULL,
+    track_id INTEGER,
+    album_id INTEGER,
+    position INTEGER NOT NULL
+);
 ";
 
 /// The one path a track identity row stores: its real-case path below its root, with `path_key` None,

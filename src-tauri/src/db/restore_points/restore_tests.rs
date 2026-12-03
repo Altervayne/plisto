@@ -53,7 +53,8 @@ fn int(v: i64) -> Value {
 // rows as well as bring them back.
 fn wreck(conn: &Connection) {
     conn.execute_batch(
-        "DELETE FROM album_twin_dismissals; DELETE FROM track_ratings; DELETE FROM track_visualizers;
+        "DELETE FROM home_pin_items; DELETE FROM home_pins; DELETE FROM album_twin_dismissals;
+         DELETE FROM track_ratings; DELETE FROM track_visualizers;
          DELETE FROM track_covers; DELETE FROM track_genres; DELETE FROM genres; DELETE FROM track_edits;
          DELETE FROM playlist_tracks; DELETE FROM playlists; DELETE FROM album_tracks; DELETE FROM albums;
          INSERT INTO albums (id, title, created_at, updated_at) VALUES (40, 'Since', 1, 1);
@@ -83,6 +84,7 @@ fn a_round_trip_restores_every_captured_row() {
             playlists: 2,
             filed_tracks: 3,
             rated_tracks: Some(1),
+            pinned_boxes: Some(1),
             ..RestoreSummary::default()
         }
     );
@@ -501,14 +503,14 @@ fn a_newer_format_is_refused_and_nothing_changes() {
     let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
     Connection::open(&point)
         .unwrap()
-        .execute("UPDATE meta SET format = 4", [])
+        .execute("UPDATE meta SET format = 5", [])
         .unwrap();
     wreck(&conn);
     let wrecked = whole_state(&conn);
 
-    assert!(matches!(plan(&conn, &point), Err(RestoreError::Newer { format: 4 })));
+    assert!(matches!(plan(&conn, &point), Err(RestoreError::Newer { format: 5 })));
     let err = refused(&mut conn, &point, &dir.0);
-    assert!(matches!(err, RestoreError::Newer { format: 4 }));
+    assert!(matches!(err, RestoreError::Newer { format: 5 }));
     assert_eq!(err.refusal(), Some("newer"));
     assert_eq!(whole_state(&conn), wrecked);
     assert_eq!(names_in(&dir.0), vec!["rp-1000-daily.sqlite"], "no before-restore point");
@@ -717,7 +719,7 @@ fn a_write_that_fails_partway_leaves_the_library_unchanged() {
             [],
         )
         .unwrap();
-        let hash = super::format::content_hash(&edit, "main", 3).unwrap();
+        let hash = super::format::content_hash(&edit, "main", 4).unwrap();
         edit.execute("UPDATE meta SET content_hash = ?1", params![hash]).unwrap();
     }
     let loaded = load_point(&point).unwrap();
@@ -885,4 +887,102 @@ fn a_rated_track_the_point_holds_nothing_for_is_cleared() {
     let applied = apply(&mut conn, &point, &dir.0, 2000);
     assert_eq!(applied.summary.cleared_tracks, 1);
     assert_eq!(whole_state(&conn), before);
+}
+
+// ---- Pinned boxes ----
+
+fn pins(conn: &Connection) -> (Vec<Vec<Value>>, Vec<Vec<Value>>) {
+    (
+        rows(conn, "SELECT * FROM home_pins ORDER BY id"),
+        rows(conn, "SELECT * FROM home_pin_items ORDER BY id"),
+    )
+}
+
+#[test]
+fn a_restore_brings_back_every_pinned_box_and_item_exactly() {
+    let dir = scratch("pins_round_trip");
+    let mut conn = db::open_in_memory().unwrap();
+    seed(&conn);
+    conn.execute_batch(
+        "INSERT INTO home_pins (id, label, mode, created_at, updated_at) VALUES (2, 'Second', 'both', 82, 83);
+         INSERT INTO home_pin_items (id, pin_id, track_id, album_id, position) VALUES
+            (3, 2, 4, NULL, 1), (4, 2, NULL, 2, 2), (5, 2, 1, NULL, 3);",
+    )
+    .unwrap();
+    let kept = pins(&conn);
+    let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
+    conn.execute_batch(
+        "UPDATE home_pins SET label = 'Renamed', updated_at = 99 WHERE id = 1;
+         UPDATE home_pin_items SET position = 3 - position WHERE pin_id = 1;
+         DELETE FROM home_pins WHERE id = 2;
+         INSERT INTO home_pins (id, label, mode, created_at, updated_at) VALUES (3, 'Later', 'player', 90, 90);
+         INSERT INTO home_pin_items (id, pin_id, track_id, album_id, position) VALUES (6, 3, 2, NULL, 1);",
+    )
+    .unwrap();
+
+    let planned = plan(&conn, &point).unwrap();
+    let applied = apply(&mut conn, &point, &dir.0, 2000);
+    assert_eq!(applied.summary, planned);
+    assert_eq!((applied.summary.pinned_boxes, applied.summary.dropped_pin_items), (Some(2), 0));
+    assert_eq!(pins(&conn), kept);
+
+    // A box made after the restore never takes the id of one the restore removed.
+    conn.execute(
+        "INSERT INTO home_pins (label, mode, created_at, updated_at) VALUES ('New', 'player', 1, 1)",
+        [],
+    )
+    .unwrap();
+    assert!(conn.last_insert_rowid() > 3);
+}
+
+#[test]
+fn pinned_track_items_follow_a_folder_added_again_onto_its_new_ids() {
+    let dir = scratch("pins_readd");
+    let mut conn = db::open_in_memory().unwrap();
+    seed(&conn);
+    conn.execute(
+        "INSERT INTO home_pin_items (id, pin_id, track_id, album_id, position) VALUES (3, 1, 2, NULL, 3)",
+        [],
+    )
+    .unwrap();
+    let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
+    db::remove_root(&mut conn, 1).unwrap();
+    let root = db::insert_root(&conn, &normalize_path_key(MAIN), MAIN, 5).unwrap();
+    add_track(&conn, 11, root, &walk(MAIN, &["Band", "A.flac"]), true);
+    add_track(&conn, 12, root, &walk(MAIN, &["Band", "B.flac"]), true);
+    add_track(&conn, 13, root, &walk(MAIN, &["C.flac"]), false);
+
+    let applied = apply(&mut conn, &point, &dir.0, 2000);
+    assert_eq!(applied.summary.dropped_pin_items, 0);
+    assert_eq!(
+        pins(&conn).1,
+        vec![
+            vec![int(1), int(1), int(5), Value::Null, int(1)],
+            vec![int(2), int(1), Value::Null, int(1), int(2)],
+            vec![int(3), int(1), int(12), Value::Null, int(3)],
+        ]
+    );
+}
+
+#[test]
+fn pinned_items_of_unmatched_tracks_and_albums_not_recreated_are_dropped() {
+    let dir = scratch("pins_dropped");
+    let mut conn = db::open_in_memory().unwrap();
+    seed(&conn);
+    conn.execute(
+        "INSERT INTO home_pin_items (id, pin_id, track_id, album_id, position) VALUES (3, 1, 2, NULL, 3)",
+        [],
+    )
+    .unwrap();
+    let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
+    db::remove_root(&mut conn, 1).unwrap();
+
+    let planned = plan(&conn, &point).unwrap();
+    assert_eq!((planned.pinned_boxes, planned.dropped_pin_items), (Some(1), 1));
+    apply(&mut conn, &point, &dir.0, 2000);
+    assert_eq!(
+        pins(&conn).1,
+        vec![vec![int(1), int(1), int(5), Value::Null, int(1)]],
+        "only the item of a found track stays"
+    );
 }

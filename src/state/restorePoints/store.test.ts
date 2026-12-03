@@ -42,6 +42,9 @@ const summary: RestoreSummary = {
   dropped_entries: 0,
   cleared_tracks: 0,
   rated_tracks: 0,
+  pinned_boxes: 0,
+  dissolved_pin_items: 0,
+  dropped_pin_items: 0,
   unmatched: [],
 };
 

@@ -382,7 +382,7 @@ fn a_format_1_point_lists_loads_and_verifies() {
 }
 
 #[test]
-fn a_format_1_restore_leaves_ratings_untouched() {
+fn a_format_1_restore_leaves_ratings_and_pins_untouched() {
     let dir = temp_dir("format_1_restore");
     let mut conn = db::open_in_memory().unwrap();
     seed(&conn);
@@ -394,10 +394,13 @@ fn a_format_1_restore_leaves_ratings_untouched() {
         "UPDATE track_ratings SET stars = 1, updated_at = 80 WHERE track_id = 2;
          INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at) VALUES
             (1, 5, 0, NULL, 81), (6, NULL, 1, 82, 82), (7, 3, 0, NULL, 83);
-         DELETE FROM album_tracks; DELETE FROM albums WHERE kind = 'single';",
+         DELETE FROM album_tracks; DELETE FROM albums WHERE kind = 'single';
+         UPDATE home_pins SET label = 'Later' WHERE id = 1;
+         INSERT INTO home_pin_items (id, pin_id, track_id, album_id, position) VALUES (3, 1, 6, NULL, 3);",
     )
     .unwrap();
     let rated = ratings(&conn);
+    let live = whole_state(&conn);
 
     let loaded = load_point(&point).unwrap();
     let planned = plan_restore(&conn, &loaded).unwrap();
@@ -406,9 +409,11 @@ fn a_format_1_restore_leaves_ratings_untouched() {
     assert_eq!(applied.summary.rated_tracks, None);
     assert_eq!(ratings(&conn), rated);
     let restored = whole_state(&conn);
-    for ((table, now), then) in DATA_TABLES.iter().zip(&restored).zip(&original) {
+    let tables = DATA_TABLES.iter().zip(&restored).zip(&original).zip(&live);
+    for (((table, now), then), before) in tables {
         match table.name {
             "track_ratings" => {}
+            "home_pins" | "home_pin_items" => assert_eq!(now, before, "{} stay as they are", table.name),
             "album_twin_dismissals" => assert!(now.is_empty(), "the dismissals cascade with the albums"),
             _ => assert_eq!(now, then, "{}", table.name),
         }

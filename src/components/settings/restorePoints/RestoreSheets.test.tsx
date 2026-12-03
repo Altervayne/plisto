@@ -53,6 +53,9 @@ const summary = (over: Partial<RestoreSummary> = {}): RestoreSummary => ({
   dropped_entries: 0,
   cleared_tracks: 0,
   rated_tracks: 0,
+  pinned_boxes: 0,
+  dissolved_pin_items: 0,
+  dropped_pin_items: 0,
   unmatched: [],
   ...over,
 });
@@ -93,6 +96,26 @@ describe("RestoreSheet", () => {
     const kept = sheet(summary({ rated_tracks: null }));
     expect(kept).toContain(en.restorePoints.ratingsKept);
     expect(kept).not.toContain("Ratings on");
+  });
+
+  it("counts the pinned boxes that come back, and says a point taken before them keeps them", () => {
+    expect(sheet(summary({ pinned_boxes: 2 }))).toContain(">2 pinned boxes<");
+    expect(sheet(summary({ pinned_boxes: 1 }))).toContain(">1 pinned box<");
+    expect(sheet(summary({ pinned_boxes: 0 }))).toContain(">0 pinned boxes<");
+    const kept = sheet(summary({ pinned_boxes: null }));
+    expect(kept).toContain(en.restorePoints.pinnedKept);
+    expect(kept).not.toContain("pinned album");
+  });
+
+  it("names the pinned albums a restore turns into tracks or drops", () => {
+    const older = sheet(summary({ pinned_boxes: null, dissolved_pin_items: 2, dropped_pin_items: 1 }));
+    expect(older).toContain(en.restorePoints.pinnedKeptExcept);
+    expect(older).not.toContain(en.restorePoints.pinnedKept + "<");
+    expect(older).toContain("2 pinned albums become their tracks: this point does not hold them");
+    expect(older).toContain("1 pinned album goes: it is not recreated");
+    const later = sheet(summary({ pinned_boxes: 1, dropped_pin_items: 3 }));
+    expect(later).toContain("3 pinned albums go: they are not recreated");
+    expect(later).not.toContain("become their tracks");
   });
 
   it("lists only what is lost, and the grouped unmatched list, when tracks are missing", () => {

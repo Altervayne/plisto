@@ -1953,6 +1953,12 @@ export interface RestoreSummary {
   cleared_tracks: number;
   /** Tracks whose rating comes back; null for a point taken before ratings, which leaves them as they are. */
   rated_tracks: number | null;
+  /** Pinned boxes that come back; null for a point taken before them, which leaves them as they are. */
+  pinned_boxes: number | null;
+  /** Pinned album items that become their album's tracks: a point taken before pinned boxes lacks the album. */
+  dissolved_pin_items: number;
+  /** Pinned album items that go with an album not recreated. */
+  dropped_pin_items: number;
   unmatched: UnmatchedGroup[];
 }
 

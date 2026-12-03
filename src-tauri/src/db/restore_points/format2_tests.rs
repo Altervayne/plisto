@@ -21,7 +21,7 @@ CREATE TABLE restore_point.track_ratings (
     updated_at   INTEGER NOT NULL
 );";
 
-fn format_2() -> Frozen {
+pub(super) fn format_2() -> Frozen {
     let mut frozen = format_1();
     frozen.format = 2;
     frozen.app_version = "2.9.0";
@@ -89,9 +89,10 @@ fn a_format_2_point_lists_loads_and_verifies() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// A format-2 point holds no dismissals, and emptying `albums` cascades the live ones away.
+// A format-2 point holds no dismissals, and emptying `albums` cascades the live ones away. The pinned
+// boxes stay as they are.
 #[test]
-fn a_format_2_restore_brings_back_the_rest_and_clears_the_dismissals() {
+fn a_format_2_restore_brings_back_the_rest_clears_the_dismissals_and_keeps_the_pins() {
     let dir = temp_dir("format_2_restore");
     let mut conn = db::open_in_memory().unwrap();
     seed(&conn);
@@ -101,23 +102,29 @@ fn a_format_2_restore_brings_back_the_rest_and_clears_the_dismissals() {
 
     conn.execute_batch(
         "UPDATE track_ratings SET stars = 1, updated_at = 80 WHERE track_id = 2;
-         UPDATE albums SET title = 'Changed' WHERE id = 1;",
+         UPDATE albums SET title = 'Changed' WHERE id = 1;
+         UPDATE home_pins SET label = 'Later' WHERE id = 1;
+         INSERT INTO home_pin_items (id, pin_id, track_id, album_id, position) VALUES (3, 1, 6, NULL, 3);",
     )
     .unwrap();
     assert!(dismissals(&conn) > 0);
+    let live = whole_state(&conn);
 
     let loaded = load_point(&point).unwrap();
     let planned = plan_restore(&conn, &loaded).unwrap();
     let applied = apply_restore(&mut conn, &loaded, &dir, 2000, |_| {}).unwrap();
     assert_eq!(applied.summary, planned);
     assert_eq!(applied.summary.rated_tracks, Some(1));
+    assert_eq!(applied.summary.pinned_boxes, None);
     assert_eq!(ratings(&conn), rated);
     let restored = whole_state(&conn);
-    for ((table, now), then) in DATA_TABLES.iter().zip(&restored).zip(&original) {
+    let tables = DATA_TABLES.iter().zip(&restored).zip(&original).zip(&live);
+    for (((table, now), then), before) in tables {
         match table.name {
             "album_twin_dismissals" => {
                 assert!(now.is_empty(), "the dismissals cascade with the albums")
             }
+            "home_pins" | "home_pin_items" => assert_eq!(now, before, "{} stay as they are", table.name),
             _ => assert_eq!(now, then, "{}", table.name),
         }
     }

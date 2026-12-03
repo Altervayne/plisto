@@ -228,6 +228,7 @@ fn check_counts(data: &PointData) -> Result<(), RestoreError> {
         Some(data.table("track_edits").rows.len() as i64),
         Some(genre_tracks),
         data.held("track_ratings").map(|r| r.rows.len() as i64),
+        data.held("home_pins").map(|r| r.rows.len() as i64),
     ];
     let m = &data.meta;
     let recorded = [
@@ -238,6 +239,7 @@ fn check_counts(data: &PointData) -> Result<(), RestoreError> {
         Some(m.edited_tracks),
         Some(m.genre_tracks),
         m.rated_tracks,
+        m.pinned_boxes,
     ];
     if found != recorded {
         return Err(RestoreError::Integrity(format!(

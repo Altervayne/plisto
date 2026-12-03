@@ -50,6 +50,8 @@ pub struct PointMeta {
     pub content_hash: String,
     /// Tracks with a rating row; None for a format-1 point, taken before ratings.
     pub rated_tracks: Option<i64>,
+    /// Pinned boxes; None for a point older than format 4, taken before them.
+    pub pinned_boxes: Option<i64>,
 }
 
 /// Every finished point in `dir`, newest first. A missing folder lists nothing.
@@ -148,13 +150,20 @@ pub(super) fn meta_row(conn: &Connection) -> rusqlite::Result<PointMeta> {
                 genre_tracks: r.get(11)?,
                 content_hash: r.get(12)?,
                 rated_tracks: None,
+                pinned_boxes: None,
             })
         },
     )?;
-    // A format-1 meta has no `rated_tracks` column.
+    // A format-1 meta has no `rated_tracks` column, and one older than format 4 no `pinned_boxes`.
     if meta.format >= 2 {
         meta.rated_tracks =
             conn.query_row("SELECT rated_tracks FROM meta WHERE id = 1", [], |r| {
+                r.get(0)
+            })?;
+    }
+    if meta.format >= 4 {
+        meta.pinned_boxes =
+            conn.query_row("SELECT pinned_boxes FROM meta WHERE id = 1", [], |r| {
                 r.get(0)
             })?;
     }

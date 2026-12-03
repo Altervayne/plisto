@@ -1,12 +1,12 @@
 /*
  * Restoring a point: the library's organization is replaced by the point's, never merged, in the tables
  * the point holds; a table its format predates, such as ratings in a format-1 point, is left as it is,
- * save the album twin dismissals, which cascade away with the albums they name. The point is read and
- * checked whole into memory first, with no library lock needed, and every apply rebuilds its plan
- * inside its own write transaction rather than trusting an earlier dry run. Before the write, a point
- * of the library as it is goes into the restore ring; that point is the undo, and when it cannot be
- * saved nothing is written. The point being restored is in memory by then, so the ring's prune may
- * remove it.
+ * save the album twin dismissals, which cascade away with the albums they name. Pinned boxes the point
+ * predates keep their album items across that cascade. The point is read and checked whole into memory
+ * first, with no library lock needed, and every apply rebuilds its plan inside its own write
+ * transaction rather than trusting an earlier dry run. Before the write, a point of the library as it
+ * is goes into the restore ring; that point is the undo, and when it cannot be saved nothing is
+ * written. The point being restored is in memory by then, so the ring's prune may remove it.
  */
 
 // -- Library Imports --
@@ -19,9 +19,11 @@ use rusqlite::{params_from_iter, Connection, Transaction, TransactionBehavior};
 // -- Local Imports --
 use super::collapse::{rebuild, Rebuilt};
 use super::format::{DataTable, Reason};
-use super::load::{load, PointData};
+use super::load::{column_index, int, load, PointData};
 use super::matching::{match_tracks, LiveRoot, LiveTrack};
 use super::take::{take, PointError, Taken};
+use crate::db::home_pins::dissolve_album_items_into;
+use crate::db::playlist_albums::album_members;
 use crate::db::{folder_moves, root_moves};
 use crate::dto::RestoreSummary;
 
@@ -177,12 +179,23 @@ fn plan(conn: &Connection, data: &PointData) -> rusqlite::Result<Rebuilt> {
         .collect::<rusqlite::Result<_>>()?;
     let restored: HashSet<i64> = map.matched.values().copied().collect();
     rebuilt.summary.cleared_tracks = carrying.difference(&restored).count() as i64;
+    if data.held("home_pin_items").is_none() {
+        let (dissolved, dropped) = pinned_album_fates(conn, &rebuilt.tables)?;
+        rebuilt.summary.dissolved_pin_items = dissolved;
+        rebuilt.summary.dropped_pin_items = dropped;
+    }
     Ok(rebuilt)
 }
 
 // Empties the captured tables, dependents first, then inserts the rebuilt rows parents first. A point
-// that predates the album twin dismissals leaves them out, so the albums delete cascades them away.
+// that predates the album twin dismissals leaves them out, so the albums delete cascades them away. One
+// that predates the pinned boxes leaves them too, but puts their album items back after the albums.
 fn write(conn: &Connection, tables: &[(&DataTable, Vec<Vec<Value>>)]) -> rusqlite::Result<()> {
+    let pinned = if tables.iter().any(|(t, _)| t.name == "home_pin_items") {
+        Vec::new()
+    } else {
+        hold_pinned_albums(conn, tables)?
+    };
     for (table, _) in tables.iter().rev() {
         conn.execute(&format!("DELETE FROM {}", table.name), [])?;
     }
@@ -198,7 +211,84 @@ fn write(conn: &Connection, tables: &[(&DataTable, Vec<Vec<Value>>)]) -> rusqlit
             insert.execute(params_from_iter(row))?;
         }
     }
+    let mut insert = conn.prepare(
+        "INSERT INTO home_pin_items (id, pin_id, album_id, position) VALUES (?1, ?2, ?3, ?4)",
+    )?;
+    for item in pinned {
+        insert.execute(item)?;
+    }
     Ok(())
+}
+
+// The live pinned album items as [id, pin id, album id, position], read before the albums delete
+// cascades them away so the write can put them back. An item whose album the restore does not bring
+// back first becomes that album's tracks at its place, as an album delete does; an album with no
+// member leaves nothing.
+fn hold_pinned_albums(
+    conn: &Connection,
+    tables: &[(&DataTable, Vec<Vec<Value>>)],
+) -> rusqlite::Result<Vec<[i64; 4]>> {
+    for (album, members) in unheld_pinned_albums(conn, tables)? {
+        dissolve_album_items_into(conn, album, &members)?;
+    }
+    conn.prepare(
+        "SELECT id, pin_id, album_id, position FROM home_pin_items WHERE album_id IS NOT NULL
+         ORDER BY id",
+    )?
+    .query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?]))?
+    .collect()
+}
+
+// The live pinned albums the restore does not bring back, with their members now. Album ids are
+// reused, so a live album counts as brought back only when the point holds its id with the same
+// creation time.
+fn unheld_pinned_albums(
+    conn: &Connection,
+    tables: &[(&DataTable, Vec<Vec<Value>>)],
+) -> rusqlite::Result<Vec<(i64, Vec<i64>)>> {
+    let (albums, rows) = tables
+        .iter()
+        .find(|(t, _)| t.name == "albums")
+        .expect("every point holds albums");
+    let (id, created) = (column_index(albums, "id"), column_index(albums, "created_at"));
+    let restored: HashMap<i64, &Value> = rows
+        .iter()
+        .filter_map(|r| int(&r[id]).map(|a| (a, &r[created])))
+        .collect();
+    let pinned: Vec<(i64, Value)> = conn
+        .prepare(
+            "SELECT DISTINCT a.id, a.created_at FROM home_pin_items i JOIN albums a ON a.id = i.album_id
+             ORDER BY 1",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    pinned
+        .into_iter()
+        .filter(|(album, created_at)| restored.get(album) != Some(&created_at))
+        .map(|(album, _)| Ok((album, album_members(conn, album)?)))
+        .collect()
+}
+
+// What an older point's restore does to the live pinned album items: how many become their album's
+// tracks, and how many go with an album that has no member.
+fn pinned_album_fates(
+    conn: &Connection,
+    tables: &[(&DataTable, Vec<Vec<Value>>)],
+) -> rusqlite::Result<(i64, i64)> {
+    let (mut dissolved, mut dropped) = (0, 0);
+    for (album, members) in unheld_pinned_albums(conn, tables)? {
+        let items: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM home_pin_items WHERE album_id = ?1",
+            [album],
+            |r| r.get(0),
+        )?;
+        if members.is_empty() {
+            dropped += items;
+        } else {
+            dissolved += items;
+        }
+    }
+    Ok((dissolved, dropped))
 }
 
 fn check_foreign_keys(
