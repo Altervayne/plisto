@@ -25,9 +25,13 @@ export function minimizeWindow(): void {
   void appWindow()?.minimize();
 }
 
-/** Toggles between maximized and the prior size. */
-export function toggleMaximizeWindow(): void {
-  void appWindow()?.toggleMaximize();
+/** Toggles between maximized and the prior size. A refused call resolves quietly. */
+export async function toggleMaximizeWindow(): Promise<void> {
+  try {
+    await appWindow()?.toggleMaximize();
+  } catch {
+    // Outside the shell there is nothing to toggle.
+  }
 }
 
 /** Enters or leaves OS full-screen. A no-op without a window; a refused call resolves quietly. */

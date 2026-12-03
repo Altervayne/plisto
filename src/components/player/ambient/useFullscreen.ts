@@ -15,8 +15,11 @@ function serial<T>(op: () => Promise<T>): Promise<T> {
 
 /**
  * Holds the window in OS full-screen while mounted, then restores the state it had before: leaving
- * full-screen brings back the prior bounds, and a window that was maximized and came back restored is
- * maximized again.
+ * full-screen brings back the prior bounds, and a window that was maximized is maximized afresh.
+ * Leaving full-screen alone can hand a maximized frameless window back still covering the whole
+ * monitor, with its maximized frame never recomputed: a stray edge shows and the taskbar takes it for
+ * full-screen. A window that comes back maximized is therefore restored and maximized again, which
+ * makes Windows redo the maximized bounds.
  */
 export function useFullscreen(): void {
   useEffect(() => {
@@ -29,7 +32,9 @@ export function useFullscreen(): void {
       void serial(async () => {
         const wasMaximized = await entered;
         await setWindowFullscreen(false);
-        if (wasMaximized && !(await isWindowMaximized())) toggleMaximizeWindow();
+        if (!wasMaximized) return;
+        if (await isWindowMaximized()) await toggleMaximizeWindow();
+        await toggleMaximizeWindow();
       });
     };
   }, []);
