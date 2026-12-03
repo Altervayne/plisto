@@ -149,6 +149,7 @@ fn rig() -> Rig {
         cur_channels: 0,
         cur_duration: 0.0,
         cur_track_id: None,
+        cur_album_ctx: false,
         cur_block: None,
         cur_ended: None,
         cut: None,
@@ -225,6 +226,8 @@ impl Rig {
             id,
             path,
             gain_db: 0.0,
+            album_gain_db: None,
+            album: None,
             block: None,
             detached: false,
         }
@@ -514,7 +517,7 @@ fn starved_silence_is_not_counted_tapped_or_analyzed() {
     let slot = Arc::new(TapSlot::new(HeapRegion::new()));
     slot.set_active(true);
     let packets = StreamPackets::new(reader, Arc::new(EdgeCell::default()), None);
-    let stage = DspStage::new(Arc::new(DspShared::default()), 0.0);
+    let stage = DspStage::new(Arc::new(DspShared::default()), crate::audio::Level::default());
     let mut src =
         DecoderSource::new(packets, 0.0, stage, Some(slot.cold())).expect("primes the chunk");
     let (frames, spectrum) = (Arc::clone(&src.frames), Arc::clone(&src.spectrum));
@@ -2479,3 +2482,6 @@ fn the_mirror_matches_the_queue_after_every_command() {
 
 // Opened files decoded in helpers, on the same rig.
 mod opened_files;
+
+// Album levelling context through opens, seeks and queue edits.
+mod levelling;

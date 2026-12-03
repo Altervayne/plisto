@@ -73,6 +73,9 @@ pub const BANDS: [Band; BAND_COUNT] = [
 pub enum Levelling {
     Off,
     Track,
+    Album,
+    /// Album gain while an album plays in order, track gain otherwise.
+    Smart,
 }
 
 impl Levelling {
@@ -81,6 +84,8 @@ impl Levelling {
         match self {
             Levelling::Off => "off",
             Levelling::Track => "track",
+            Levelling::Album => "album",
+            Levelling::Smart => "smart",
         }
     }
 }
@@ -151,6 +156,8 @@ pub fn parse(raw: &str) -> SoundSettings {
             .map_or(0.0, |db| db.clamp(PREAMP_MIN_DB, PREAMP_MAX_DB)),
         levelling: match root.get("levelling").and_then(Value::as_str) {
             Some("track") => Levelling::Track,
+            Some("album") => Levelling::Album,
+            Some("smart") => Levelling::Smart,
             _ => Levelling::Off,
         },
     }
@@ -277,8 +284,26 @@ mod tests {
                 levelling: Levelling::Off,
             },
             Case {
+                name: "album levelling",
+                raw: r#"{"v":1,"preamp_db":0,"levelling":"album"}"#,
+                on: false,
+                preset: None,
+                gains: FLAT,
+                preamp_db: 0.0,
+                levelling: Levelling::Album,
+            },
+            Case {
+                name: "smart levelling",
+                raw: r#"{"v":1,"preamp_db":0,"levelling":"smart"}"#,
+                on: false,
+                preset: None,
+                gains: FLAT,
+                preamp_db: 0.0,
+                levelling: Levelling::Smart,
+            },
+            Case {
                 name: "unknown levelling",
-                raw: r#"{"v":1,"eq":{"on":true,"gains":[0,0,0,0,0,0,0,0]},"preamp_db":1,"levelling":"album"}"#,
+                raw: r#"{"v":1,"eq":{"on":true,"gains":[0,0,0,0,0,0,0,0]},"preamp_db":1,"levelling":"loud"}"#,
                 on: true,
                 preset: None,
                 gains: FLAT,
@@ -350,7 +375,7 @@ mod tests {
                 gains: [1.5, 0.0, -2.0, 3.0, 0.5, -1.0, 2.0, 4.0],
             },
             preamp_db: -4.5,
-            levelling: Levelling::Track,
+            levelling: Levelling::Smart,
         };
         assert_eq!(parse(&settings.to_json()), settings);
     }

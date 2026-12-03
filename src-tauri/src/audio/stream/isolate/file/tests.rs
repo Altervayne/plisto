@@ -8,6 +8,7 @@ use std::sync::mpsc;
 
 use super::*;
 use crate::audio::dsp::DspShared;
+use crate::audio::levelling::Level;
 use crate::audio::source::tests::{bits, raw_samples, write_wav, TempDir};
 use crate::audio::source::{open_entry, Arrival, Entry};
 use crate::audio::stream::test_containers::{m4a, M4a};
@@ -27,7 +28,7 @@ fn tone(dir: &TempDir, name: &str) -> std::path::PathBuf {
 
 fn open_by_user(path: &Path) -> Entry {
     let dsp = Arc::new(DspShared::default());
-    open_entry(-1, path, None, 0.0, &dsp, None, Arrival::User)
+    open_entry(-1, path, None, Level::default(), &dsp, None, Arrival::User)
 }
 
 #[test]

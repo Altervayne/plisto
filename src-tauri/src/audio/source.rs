@@ -22,6 +22,7 @@ use rodio::{Sink, Source};
 
 // -- Local Imports --
 use super::dsp::{DspShared, DspStage};
+use super::levelling::Level;
 use super::stream::isolate::file::FileDecode;
 use super::tap::TapWriter;
 use super::{decode, AudioSpec, PcmChunk};
@@ -289,18 +290,18 @@ impl<P: Packets> DecoderSource<P> {
 }
 
 /// Opens `path` as a playable source, seeking to `start_secs` when one is given, with a DSP stage
-/// on `dsp` carrying the track's levelling gain and `tap` as its audio tap writer. None when the file
+/// on `dsp` carrying the track's levelling gains and `tap` as its audio tap writer. None when the file
 /// does not open, the seek fails, or the stream yields no first packet. A start of None reads from
 /// the top without seeking, which keeps the decoder's own priming intact.
 pub(super) fn open_source(
     path: &Path,
     start_secs: Option<f64>,
-    gain_db: f32,
+    level: Level,
     dsp: &Arc<DspShared>,
     tap: Option<TapWriter>,
 ) -> Option<DecoderSource> {
     let decoder = open_decoder(path, start_secs)?;
-    let stage = DspStage::new(Arc::clone(dsp), gain_db);
+    let stage = DspStage::new(Arc::clone(dsp), level);
     DecoderSource::new(decoder, start_secs.unwrap_or(0.0), stage, tap)
 }
 
@@ -541,7 +542,7 @@ pub(super) mod tests {
 
     // The source over `path` with an identity stage, built the way the engine builds one.
     fn identity_source(path: &Path, start_secs: Option<f64>) -> Option<DecoderSource> {
-        open_source(path, start_secs, 0.0, &Arc::new(DspShared::default()), None)
+        open_source(path, start_secs, Level::default(), &Arc::new(DspShared::default()), None)
     }
 
     // Every sample the decoder yields for `path`, with no source or stage in between.

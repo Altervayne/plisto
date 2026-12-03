@@ -11,6 +11,7 @@ use std::sync::Arc;
 use super::{Attached, Engine, SourceHandles};
 use crate::audio::dsp::DspStage;
 use crate::audio::feed::FeedCause;
+use crate::audio::levelling::Level;
 use crate::audio::source::{self, unpack_spec, DecoderSource, Edge, EdgeCell, StreamPackets};
 use crate::audio::stream::{PcmReader, StreamControl, REBUFFER_MS, START_MS};
 use crate::audio::{SkipDir, StreamEndReason, StreamPhase, StreamSignal};
@@ -331,7 +332,7 @@ impl Engine {
         let packets = StreamPackets::new(seat.reader.clone(), Arc::clone(&edge), seat.last_seek);
         let carried = seat.carried;
         let control = Arc::clone(&seat.control);
-        let stage = DspStage::new(Arc::clone(&self.dsp), 0.0);
+        let stage = DspStage::new(Arc::clone(&self.dsp), Level::default());
         let tap = Some(self.tap.cold());
         let Some(src) = DecoderSource::new(packets, carried, stage, tap) else {
             control.set_starved(false);

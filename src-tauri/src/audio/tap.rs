@@ -519,6 +519,7 @@ pub(super) mod tests {
     use super::*;
     use crate::audio::decode;
     use crate::audio::dsp::{DspShared, DspStage};
+    use crate::audio::levelling::Level;
     use crate::audio::source::tests::{bits, raw_samples, write_wav, TempDir};
     use crate::audio::source::{open_source, DecoderSource};
     use std::path::Path;
@@ -542,7 +543,7 @@ pub(super) mod tests {
         start_secs: Option<f64>,
         tap: Option<TapWriter>,
     ) -> DecoderSource {
-        open_source(path, start_secs, 0.0, &Arc::new(DspShared::default()), tap)
+        open_source(path, start_secs, Level::default(), &Arc::new(DspShared::default()), tap)
             .expect("primes the first packet")
     }
 

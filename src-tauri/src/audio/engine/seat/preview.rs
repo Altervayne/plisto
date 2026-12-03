@@ -30,6 +30,7 @@ impl Engine {
                     track_id,
                     block: self.cur_block,
                     secs: self.position_secs(),
+                    album_ctx: Some(self.cur_album_ctx),
                 })
             })
             .flatten();

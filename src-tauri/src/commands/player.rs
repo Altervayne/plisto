@@ -26,7 +26,7 @@ use crate::audio::{
 };
 use crate::commands::covers::cache_ad_hoc_cover;
 use crate::covers::InFlightGuard;
-use crate::db;
+use crate::db::{self, QueueRow};
 use crate::lyrics::source::{embedded_order, read_embedded, Found};
 use crate::model::RawTags;
 use crate::state::AppState;
@@ -36,14 +36,15 @@ mod staging;
 
 use staging::read_ad_hoc_tracks;
 
-/// The file path and levelling gain of each id that still resolves (a deleted row does not). Empty
-/// when the lock is poisoned. The only DB work the player does; the engine never sees a connection.
-fn resolve_rows(track_ids: &[i64], state: &AppState) -> HashMap<i64, (String, f32)> {
-    let resolved: Vec<(i64, String, f32)> = match state.db.lock() {
+/// The file path, levelling gains and album place of each id that still resolves (a deleted row
+/// does not). Empty when the lock is poisoned. The only DB work the player does; the engine never
+/// sees a connection.
+fn resolve_rows(track_ids: &[i64], state: &AppState) -> HashMap<i64, QueueRow> {
+    let resolved = match state.db.lock() {
         Ok(conn) => db::load_queue_tracks(&conn, track_ids).unwrap_or_default(),
         Err(_) => return HashMap::new(),
     };
-    resolved.into_iter().map(|(id, p, g)| (id, (p, g))).collect()
+    resolved.into_iter().map(|r| (r.id, r)).collect()
 }
 
 /// Builds the queue along `track_ids` from the rows that resolved, each track carrying its mark
@@ -53,13 +54,13 @@ fn resolve_rows(track_ids: &[i64], state: &AppState) -> HashMap<i64, (String, f3
 fn marked_queue(
     track_ids: &[i64],
     marks: &[Option<u64>],
-    rows: &HashMap<i64, (String, f32)>,
+    rows: &HashMap<i64, QueueRow>,
     start: usize,
 ) -> (Vec<QueueTrack>, usize) {
     let mut queue = Vec::with_capacity(track_ids.len());
     let mut kept_before = 0;
     for (i, id) in track_ids.iter().enumerate() {
-        let Some((path, gain_db)) = rows.get(id) else {
+        let Some(row) = rows.get(id) else {
             continue;
         };
         if i < start {
@@ -67,8 +68,10 @@ fn marked_queue(
         }
         queue.push(QueueTrack {
             id: *id,
-            path: PathBuf::from(path),
-            gain_db: *gain_db,
+            path: PathBuf::from(&row.path),
+            gain_db: row.gain_db,
+            album_gain_db: row.album_gain_db,
+            album: row.album,
             block: marks.get(i).copied().flatten(),
             detached: false,
         });
@@ -240,7 +243,7 @@ async fn stage_ad_hoc(
 
 /// Allocates a fresh negative id for each readable file and pairs the stash entries with the queue
 /// tracks, both keyed by the same ids so every queue entry resolves through the sentinel fan-out to
-/// its own stash entry.
+/// its own stash entry. An opened file has no filed album, so it levels by its track gain.
 fn build_ad_hoc_queue(
     readable: Vec<(String, AdHocTrack, f32)>,
 ) -> (HashMap<i64, AdHocTrack>, Vec<QueueTrack>) {
@@ -253,6 +256,8 @@ fn build_ad_hoc_queue(
             id,
             path: path.into(),
             gain_db,
+            album_gain_db: None,
+            album: None,
             block: None,
             detached: false,
         });
@@ -646,6 +651,7 @@ pub fn get_player_queue_state(state: State<'_, AppState>) -> Result<QueueMirror,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio::AlbumSlot;
 
     // Raw tags carrying only a title and artist, the two fields ad-hoc display reads.
     fn raw(title: Option<&str>, artist: Option<&str>) -> RawTags {
@@ -769,8 +775,19 @@ mod tests {
     // ---- Block spans ----
 
     // Resolved rows for `ids`, as `resolve_rows` returns them.
-    fn rows(ids: &[i64]) -> HashMap<i64, (String, f32)> {
-        ids.iter().map(|&id| (id, (format!("/music/{id}.flac"), 0.0))).collect()
+    fn rows(ids: &[i64]) -> HashMap<i64, QueueRow> {
+        ids.iter()
+            .map(|&id| {
+                let row = QueueRow {
+                    id,
+                    path: format!("/music/{id}.flac"),
+                    gain_db: 0.0,
+                    album_gain_db: None,
+                    album: None,
+                };
+                (id, row)
+            })
+            .collect()
     }
 
     fn copies(queue: &[QueueTrack]) -> Vec<(i64, Option<u64>)> {
@@ -797,6 +814,20 @@ mod tests {
         // A start on a dropped row moves to the next row kept.
         let (_, start) = marked_queue(&ids, &marks, &rows, 2);
         assert_eq!(start, 1);
+    }
+
+    #[test]
+    fn marked_queue_carries_album_fields() {
+        let mut rows = rows(&[1, 2]);
+        let slot = AlbumSlot { id: 7, pos: 3 };
+        rows.get_mut(&1).unwrap().gain_db = -4.0;
+        rows.get_mut(&1).unwrap().album_gain_db = Some(-2.5);
+        rows.get_mut(&1).unwrap().album = Some(slot);
+        let (queue, _) = marked_queue(&[1, 2], &[None, None], &rows, 0);
+        assert_eq!(queue[0].gain_db, -4.0);
+        assert_eq!(queue[0].album_gain_db, Some(-2.5));
+        assert_eq!(queue[0].album, Some(slot));
+        assert_eq!((queue[1].album_gain_db, queue[1].album), (None, None));
     }
 
     #[test]

@@ -16,6 +16,7 @@ use super::{open_decoder, DecoderSource, Packets, Pulled};
 use crate::adhoc::is_ad_hoc;
 use crate::audio::decode;
 use crate::audio::dsp::{DspShared, DspStage};
+use crate::audio::levelling::Level;
 use crate::audio::stream::isolate::file::{
     file_key, open_file, session, FileDecode, Opening, Seeked,
 };
@@ -82,17 +83,17 @@ impl Packets for TrackPackets {
 }
 
 /// Opens queue entry `id` at `path` as `open_source` opens a file: at `start_secs` when one is
-/// given, with a DSP stage on `dsp` carrying `gain_db`, writing `tap`.
+/// given, with a DSP stage on `dsp` carrying `level`, writing `tap`.
 pub(in crate::audio) fn open_entry(
     id: i64,
     path: &Path,
     start_secs: Option<f64>,
-    gain_db: f32,
+    level: Level,
     dsp: &Arc<DspShared>,
     tap: Option<TapWriter>,
     arrival: Arrival,
 ) -> Entry {
-    let stage = DspStage::new(Arc::clone(dsp), gain_db);
+    let stage = DspStage::new(Arc::clone(dsp), level);
     if is_ad_hoc(id) {
         if arrival == Arrival::Queue && session().is_faulted(&file_key(path)) {
             return Entry::Faulted;
@@ -126,12 +127,12 @@ pub(in crate::audio) fn open_track(
     id: i64,
     path: &Path,
     start_secs: Option<f64>,
-    gain_db: f32,
+    level: Level,
     dsp: &Arc<DspShared>,
     tap: Option<TapWriter>,
     arrival: Arrival,
 ) -> Option<TrackSource> {
-    open_entry(id, path, start_secs, gain_db, dsp, tap, arrival).ready()
+    open_entry(id, path, start_secs, level, dsp, tap, arrival).ready()
 }
 
 /// A source over the helper already decoding an opened file, from the answer to its seek
@@ -140,7 +141,7 @@ pub(in crate::audio) fn opened_at(
     decode: Arc<FileDecode>,
     generation: u64,
     secs: f64,
-    gain_db: f32,
+    level: Level,
     dsp: &Arc<DspShared>,
     tap: Option<TapWriter>,
 ) -> Entry {
@@ -149,7 +150,7 @@ pub(in crate::audio) fn opened_at(
         Seeked::Ended => return Entry::Ended,
         Seeked::Failed => return Entry::Failed,
     }
-    let stage = DspStage::new(Arc::clone(dsp), gain_db);
+    let stage = DspStage::new(Arc::clone(dsp), level);
     let packets = TrackPackets::Opened(OpenedPackets::new(decode, Some(generation)));
     ready(DecoderSource::new(packets, secs.max(0.0), stage, tap))
 }

@@ -16,6 +16,7 @@ use std::sync::atomic::{fence, AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
 // -- Local Imports --
+use super::levelling::Level;
 use super::AudioSpec;
 use crate::sound_settings::{Levelling, SoundSettings, BAND_COUNT};
 use biquad::{Bank, MAX_CHANNELS};
@@ -79,11 +80,15 @@ impl DspParams {
 
     /// The linear gain ahead of the filters. Auto headroom takes the largest boost off the preamp, so
     /// a raised curve lowers the signal rather than leaning on the limiter.
-    fn gain_target(&self, track_gain_db: f32) -> f32 {
+    fn gain_target(&self, level: &Level) -> f32 {
         let boost = self.band_targets().into_iter().fold(0.0f32, f32::max);
+        let album = level.album_db.unwrap_or(level.track_db);
         let levelling = match self.levelling {
             Levelling::Off => 0.0,
-            Levelling::Track => track_gain_db,
+            Levelling::Track => level.track_db,
+            Levelling::Album => album,
+            Levelling::Smart if level.album_ctx => album,
+            Levelling::Smart => level.track_db,
         };
         db_to_gain(self.preamp_db - boost + levelling)
     }
@@ -104,7 +109,7 @@ pub struct DspShared {
     eq_on: AtomicBool,
     gains_db: [AtomicU32; BAND_COUNT],
     preamp_db: AtomicU32,
-    // 0 is off, 1 is track.
+    // 0 is off, 1 is track, 2 is album, 3 is smart.
     levelling: AtomicU32,
 }
 
@@ -124,6 +129,8 @@ impl DspShared {
         let mode = match p.levelling {
             Levelling::Off => 0,
             Levelling::Track => 1,
+            Levelling::Album => 2,
+            Levelling::Smart => 3,
         };
         self.levelling.store(mode, Ordering::Relaxed);
         self.seq.store(s.wrapping_add(2), Ordering::Release);
@@ -145,6 +152,8 @@ impl DspShared {
                     preamp_db: f32::from_bits(self.preamp_db.load(Ordering::Relaxed)),
                     levelling: match self.levelling.load(Ordering::Relaxed) {
                         1 => Levelling::Track,
+                        2 => Levelling::Album,
+                        3 => Levelling::Smart,
                         _ => Levelling::Off,
                     },
                 };
@@ -167,8 +176,8 @@ pub struct DspStage {
     params: DspParams,
     // The stream layout the filters are tuned for. A zero rate means no packet has been read yet.
     spec: AudioSpec,
-    // The track's levelling gain in dB, applied only while levelling is on.
-    track_gain_db: f32,
+    // The source's levelling gains; the live mode picks one while levelling is on.
+    level: Level,
     bypass: bool,
     // Whether the band filters run: some band is or is heading off flat, on a layout the bank holds.
     eq_live: bool,
@@ -190,7 +199,7 @@ pub struct DspStage {
 impl DspStage {
     /// A stage reading `shared`. It takes its parameters on the first `refresh`, which tunes it to the
     /// stream's layout.
-    pub fn new(shared: Arc<DspShared>, track_gain_db: f32) -> Self {
+    pub fn new(shared: Arc<DspShared>, level: Level) -> Self {
         Self {
             shared,
             params: DspParams::default(),
@@ -198,7 +207,7 @@ impl DspStage {
                 sample_rate: 0,
                 channels: 0,
             },
-            track_gain_db,
+            level,
             bypass: true,
             eq_live: false,
             gliding: false,
@@ -231,7 +240,7 @@ impl DspStage {
         }
         self.params = params;
         self.gains_to = params.band_targets();
-        self.gain_to = params.gain_target(self.track_gain_db) as f64;
+        self.gain_to = params.gain_target(&self.level) as f64;
         if first {
             self.settle();
         } else if self.gains_to != self.gains_db || self.gain_to != self.gain {
@@ -314,7 +323,7 @@ impl DspStage {
             preamp_db,
             ..DspParams::default()
         });
-        Self::new(shared, 0.0)
+        Self::new(shared, Level::default())
     }
 }
 
@@ -338,7 +347,7 @@ mod tests {
 
     // A primed stage on `shared`, as a source builds one.
     fn primed(shared: &Arc<DspShared>, spec: AudioSpec) -> DspStage {
-        let mut stage = DspStage::new(Arc::clone(shared), 0.0);
+        let mut stage = DspStage::new(Arc::clone(shared), Level::default());
         stage.refresh(spec);
         stage
     }
@@ -361,15 +370,17 @@ mod tests {
     #[test]
     fn a_stored_set_reads_back_whole() {
         let shared = DspShared::default();
-        let p = DspParams {
-            eq_on: true,
-            gains_db: [1.0, -2.0, 3.0, -4.0, 5.0, -6.0, 7.0, -8.0],
-            preamp_db: -3.5,
-            levelling: Levelling::Track,
-        };
-        shared.store(&p);
-        assert_eq!(shared.load(), p);
-        assert!(!shared.load().is_identity());
+        for levelling in [Levelling::Track, Levelling::Album, Levelling::Smart] {
+            let p = DspParams {
+                eq_on: true,
+                gains_db: [1.0, -2.0, 3.0, -4.0, 5.0, -6.0, 7.0, -8.0],
+                preamp_db: -3.5,
+                levelling,
+            };
+            shared.store(&p);
+            assert_eq!(shared.load(), p);
+            assert!(!shared.load().is_identity());
+        }
     }
 
     #[test]
@@ -453,20 +464,68 @@ mod tests {
             preamp_db: 2.0,
             ..eq(gains)
         };
-        assert_eq!(p.gain_target(0.0), db_to_gain(2.0 - 9.0));
+        assert_eq!(p.gain_target(&Level::default()), db_to_gain(2.0 - 9.0));
         // A cut-only curve takes nothing.
         let cut = DspParams {
             preamp_db: 2.0,
             ..eq([-3.0; BAND_COUNT])
         };
-        assert_eq!(cut.gain_target(0.0), db_to_gain(2.0));
+        assert_eq!(cut.gain_target(&Level::default()), db_to_gain(2.0));
         // Levelling adds the track gain only while it is on.
         let levelled = DspParams {
             levelling: Levelling::Track,
             ..p
         };
-        assert_eq!(levelled.gain_target(-5.0), db_to_gain(2.0 - 9.0 - 5.0));
-        assert_eq!(p.gain_target(-5.0), db_to_gain(2.0 - 9.0));
+        let track = Level {
+            track_db: -5.0,
+            ..Level::default()
+        };
+        assert_eq!(levelled.gain_target(&track), db_to_gain(2.0 - 9.0 - 5.0));
+        assert_eq!(p.gain_target(&track), db_to_gain(2.0 - 9.0));
+    }
+
+    fn levelled(levelling: Levelling) -> DspParams {
+        DspParams {
+            levelling,
+            ..DspParams::default()
+        }
+    }
+
+    #[test]
+    fn album_mode_uses_album_gain_or_falls_back_to_track() {
+        let album = levelled(Levelling::Album);
+        let with = Level {
+            track_db: -5.0,
+            album_db: Some(-2.0),
+            album_ctx: false,
+        };
+        assert_eq!(album.gain_target(&with), db_to_gain(-2.0));
+        let without = Level {
+            album_db: None,
+            ..with
+        };
+        assert_eq!(album.gain_target(&without), db_to_gain(-5.0));
+    }
+
+    #[test]
+    fn smart_uses_album_gain_only_with_context() {
+        let smart = levelled(Levelling::Smart);
+        let loose = Level {
+            track_db: -5.0,
+            album_db: Some(-2.0),
+            album_ctx: false,
+        };
+        assert_eq!(smart.gain_target(&loose), db_to_gain(-5.0));
+        let in_order = Level {
+            album_ctx: true,
+            ..loose
+        };
+        assert_eq!(smart.gain_target(&in_order), db_to_gain(-2.0));
+        let no_album = Level {
+            album_db: None,
+            ..in_order
+        };
+        assert_eq!(smart.gain_target(&no_album), db_to_gain(-5.0));
     }
 
     #[test]

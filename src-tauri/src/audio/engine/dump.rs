@@ -21,6 +21,7 @@ use serde_json::{json, Value};
 // -- Local Imports --
 use super::{analyze, AUDIBLE_TICK};
 use crate::audio::dsp::DspShared;
+use crate::audio::levelling::Level;
 use crate::audio::source::{self, BAND_COUNT, FINE_BAND_COUNT};
 
 const EXTENSIONS: [&str; 7] = ["mp3", "m4a", "opus", "ogg", "flac", "wav", "aac"];
@@ -68,7 +69,7 @@ fn dump_name(track: &Path) -> String {
 
 // Plays `track` through the engine's source and analyzes it every tick. None when it does not open.
 fn dump(track: &Path) -> Option<Value> {
-    let mut src = source::open_source(track, None, 0.0, &Arc::new(DspShared::default()), None)?;
+    let mut src = source::open_source(track, None, Level::default(), &Arc::new(DspShared::default()), None)?;
     let rate = src.spec.sample_rate;
     let tick_secs = AUDIBLE_TICK.as_secs_f64();
 

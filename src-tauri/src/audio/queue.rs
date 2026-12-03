@@ -594,6 +594,8 @@ mod tests {
             id,
             path: PathBuf::new(),
             gain_db: 0.0,
+            album_gain_db: None,
+            album: None,
             block: None,
             detached: false,
         }

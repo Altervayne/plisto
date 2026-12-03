@@ -25,6 +25,7 @@ mod dsp;
 pub mod engine;
 pub mod feed;
 pub mod flac_frames;
+pub mod levelling;
 pub mod peaks;
 mod queue;
 pub mod silence;
@@ -36,7 +37,8 @@ mod tap_map;
 
 // -- Re-exports --
 pub use decode::{DecodeError, Decoder};
-pub use dsp::gain::{track_gain_db, GainInputs};
+pub use dsp::gain::{album_gain_db, track_gain_db, AlbumMember, GainInputs};
+pub use levelling::{AlbumSlot, Level};
 pub use feed::{FeedCause, FeedConsumer, FeedEvent, FeedHub, FeedSource, FeedState, Transport};
 pub use peaks::{compute_peaks, Peak, PeakAccumulator};
 pub(crate) use queue::{index_of_id, preload_target};
@@ -91,15 +93,18 @@ pub enum RepeatMode {
     One,
 }
 
-/// One entry in the play queue: the track id the frontend keys on, its resolved file path and its
-/// levelling gain in dB (applied only while levelling is on). The command layer resolves these so the
-/// engine stays DB-free and never touches a connection.
+/// One entry in the play queue: the track id the frontend keys on, its resolved file path, its
+/// levelling gains in dB (applied only while levelling is on) and its place in its filed album. The
+/// command layer resolves these so the engine stays DB-free and never touches a connection.
 /// Cloned only when the queue is (re)built - on a Play or a shuffle toggle - never per tick.
 #[derive(Clone)]
 pub struct QueueTrack {
     pub id: i64,
     pub path: PathBuf,
     pub gain_db: f32,
+    // None when the row has no album gain: not in a filed album, or the album is not fully measured.
+    pub album_gain_db: Option<f32>,
+    pub album: Option<AlbumSlot>,
     // Tracks sharing a token play together and in order, through shuffle and queue edits. A command
     // carries batch-local marks; the engine swaps them for tokens unique in its queue on intake. The
     // token never changes after that: with the id it names this copy of the track.

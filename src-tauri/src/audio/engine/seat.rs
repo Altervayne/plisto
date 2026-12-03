@@ -141,6 +141,8 @@ struct Parked {
     track_id: i64,
     block: Option<u64>,
     secs: f64,
+    // The album context the track played with; None for a track parked before it ever played.
+    album_ctx: Option<bool>,
 }
 
 /// What the next `RestoreLibrary` does after an item ended. Its values were read while the item
@@ -360,6 +362,7 @@ impl Engine {
                         track_id: id,
                         block: self.cur_block,
                         secs: self.position_secs(),
+                        album_ctx: Some(self.cur_album_ctx),
                     })
                 } else {
                     // A preview displaced the library: park it where it stood then, while the

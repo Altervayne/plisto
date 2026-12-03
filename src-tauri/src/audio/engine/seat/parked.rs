@@ -27,11 +27,11 @@ impl Engine {
         };
         let start = (parked.secs > 0.0).then_some(parked.secs);
         // A file that ends before its parked spot moves the queue on, as at its end.
-        let Some((i, src)) = self.open_onward(&self.queue, i, start) else {
+        let Some((i, src, ctx)) = self.open_onward(&self.queue, i, start, parked.album_ctx) else {
             return false;
         };
         let cut = self.outgoing();
-        self.begin_listen(i, self.queue[i].id);
+        self.begin_listen(i, self.queue[i].id, ctx);
         self.seat(SourceHandles::of(&src));
         if let Some(sink) = &self.sink {
             sink.clear();
@@ -55,6 +55,7 @@ impl Engine {
             track_id: queue[i].id,
             block: queue[i].block,
             secs: secs.max(0.0),
+            album_ctx: None,
         });
         self.queue = queue;
         self.original_order = self.queue.clone();
@@ -91,6 +92,7 @@ impl Engine {
                 track_id: self.queue[first].id,
                 block: self.queue[first].block,
                 secs: 0.0,
+                album_ctx: None,
             });
             self.seating.parked_cleared = false;
         }
@@ -118,6 +120,7 @@ impl Engine {
                 track_id: t.id,
                 block: t.block,
                 secs: 0.0,
+                album_ctx: None,
             });
         } else {
             self.index = index_after_remove(self.index, index, self.queue.len());

@@ -20,6 +20,7 @@ use tauri::Emitter;
 // -- Local Imports --
 use super::dsp::{DspParams, DspShared};
 use super::feed::{self, DeviceReport, FeedCause, FeedHub, FeedSource, FeedState, Transport};
+use super::levelling::{album_context, Level};
 use super::queue::{
     advance_index, block_spans, clamp_index, enqueue_tracks, index_after_move, index_after_remove,
     insert_after_current, mint_blocks, move_queue_item, on_track_end, pending_slot, preload_target,
@@ -87,6 +88,7 @@ impl SourceHandles {
 struct Pending {
     slot: usize,
     id: i64,
+    album_ctx: bool,
     handles: SourceHandles,
     cancel: Arc<AtomicBool>,
 }
@@ -138,6 +140,9 @@ struct Engine {
     cur_channels: u16,
     cur_duration: f64,
     cur_track_id: Option<i64>,
+    // Whether the playing row opened in album order. A seek or a reopen keeps it, so the level of
+    // the playing track never changes under a queue edit.
+    cur_album_ctx: bool,
     // The block token of the queue row playing, which tells apart two copies of the same track.
     cur_block: Option<u64>,
     // The current source's drained flag. Once set with a preload queued, the sink is already playing
@@ -361,10 +366,10 @@ impl Engine {
         &self,
         path: &Path,
         start_secs: Option<f64>,
-        gain_db: f32,
+        level: Level,
         tap: Option<TapWriter>,
     ) -> Option<DecoderSource> {
-        source::open_source(path, start_secs, gain_db, &self.dsp, tap)
+        source::open_source(path, start_secs, level, &self.dsp, tap)
     }
 
     /// Loads and starts the track at `start`, skipping forward over any that fail to open until one
@@ -395,9 +400,10 @@ impl Engine {
             let opened_file = is_ad_hoc(self.queue[i].id);
             let tap = Some(self.tap.cold());
             let arrival = if i == start { arrival } else { Arrival::Queue };
-            match self.open_entry(&self.queue[i], None, tap, arrival) {
+            let ctx = album_context(&self.queue, i);
+            match self.open_entry(&self.queue[i], ctx, None, tap, arrival) {
                 Entry::Ready(src) => {
-                    self.start_source(i, *src);
+                    self.start_source(i, *src, ctx);
                     self.feed(FeedCause::Start);
                     self.emit(true);
                     // A dead opened file was skipped before this one played: report it once so the
@@ -420,10 +426,10 @@ impl Engine {
     /// Reseats engine state onto `src` and hands it to the sink. Reads the source's handles before it
     /// is moved into the sink; with no device the state still updates so the snapshot is coherent,
     /// only the append is skipped.
-    fn start_source(&mut self, i: usize, src: TrackSource) {
+    fn start_source(&mut self, i: usize, src: TrackSource, album_ctx: bool) {
         let cut = self.outgoing();
         self.clear_pending();
-        self.begin_listen(i, self.queue[i].id);
+        self.begin_listen(i, self.queue[i].id, album_ctx);
         self.seat(SourceHandles::of(&src));
         if let Some(sink) = &self.sink {
             sink.clear();
@@ -435,12 +441,14 @@ impl Engine {
         self.playing = true;
     }
 
-    /// Starts a new listen on queue slot `i` holding track `id`: neither the half mark nor the record
-    /// has fired for it yet, and a real track supersedes any preview boundary.
-    fn begin_listen(&mut self, i: usize, id: i64) {
+    /// Starts a new listen on queue slot `i` holding track `id`, opened with `album_ctx`: neither
+    /// the half mark nor the record has fired for it yet, and a real track supersedes any preview
+    /// boundary.
+    fn begin_listen(&mut self, i: usize, id: i64, album_ctx: bool) {
         self.seating.forget_library();
         self.index = i;
         self.cur_track_id = Some(id);
+        self.cur_album_ctx = album_ctx;
         self.cur_block = self.queue.get(i).and_then(|t| t.block);
         self.stop_at_frame = None;
         self.played_half = false;
@@ -535,7 +543,8 @@ impl Engine {
         }
         self.preload_tried = Some((slot, id));
         let tap = Some(self.tap.warm());
-        let src = match self.open_track(&self.queue[slot], None, tap) {
+        let album_ctx = album_context(&self.queue, slot);
+        let src = match self.open_track(&self.queue[slot], album_ctx, None, tap) {
             Some(s) => s,
             None => return,
         };
@@ -557,6 +566,7 @@ impl Engine {
         self.pending = Some(Pending {
             slot,
             id,
+            album_ctx,
             handles,
             cancel,
         });
@@ -581,7 +591,7 @@ impl Engine {
         self.notice_failed_file();
         self.record_play(true);
         self.preload_tried = None;
-        self.begin_listen(p.slot, p.id);
+        self.begin_listen(p.slot, p.id, p.album_ctx);
         self.seat(p.handles);
         self.feed(FeedCause::Gapless);
         self.emit(true);
@@ -651,7 +661,7 @@ impl Engine {
     fn preview(&mut self, path: PathBuf, start_secs: f64, end_secs: f64) {
         // The factory seeds the counter at the in-point on the primed rate, the same rate the
         // out-point below uses, so the play head and the boundary agree.
-        let src = match self.open_source(&path, Some(start_secs.max(0.0)), 0.0, None) {
+        let src = match self.open_source(&path, Some(start_secs.max(0.0)), Level::default(), None) {
             Some(s) => s,
             None => return,
         };
@@ -691,13 +701,14 @@ impl Engine {
             None => return,
         };
         let tap = Some(self.tap.cold());
-        let src = match self.open_track(&track, Some(secs.max(0.0)), tap) {
+        let ctx = self.cur_album_ctx;
+        let src = match self.open_track(&track, ctx, Some(secs.max(0.0)), tap) {
             Some(s) => s,
             None => return,
         };
         // start_source reseats the counter, rate, duration and track id, clears any preview boundary,
         // and appends to the sink playing.
-        self.start_source(self.index, src);
+        self.start_source(self.index, src, ctx);
         if !playing {
             if let Some(sink) = &self.sink {
                 sink.pause();
@@ -719,7 +730,7 @@ impl Engine {
         }
         let i = clamp_index(index, queue.len());
         let start = if secs > 0.0 { Some(secs) } else { None };
-        let (i, src) = match self.open_onward(&queue, i, start) {
+        let (i, src, ctx) = match self.open_onward(&queue, i, start, None) {
             Some(opened) => opened,
             None => {
                 let _ = self.app.emit("player:error", PlayerNotice::File);
@@ -733,7 +744,7 @@ impl Engine {
         self.emit_queue();
         let cut = self.outgoing();
         self.clear_pending();
-        self.begin_listen(i, self.queue[i].id);
+        self.begin_listen(i, self.queue[i].id, ctx);
         self.seat(SourceHandles::of(&src));
         if let Some(sink) = &self.sink {
             sink.clear();
@@ -1315,6 +1326,7 @@ fn run(
         cur_channels: 0,
         cur_duration: 0.0,
         cur_track_id: None,
+        cur_album_ctx: false,
         cur_block: None,
         cur_ended: None,
         cut: None,

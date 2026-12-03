@@ -12,6 +12,7 @@ use std::sync::Arc;
 // -- Local Imports --
 use super::Engine;
 use crate::adhoc::is_ad_hoc;
+use crate::audio::levelling::{album_context, Level};
 use crate::audio::queue::advance_index;
 use crate::audio::source::{self, Arrival, DecoderSource, Entry, Packets, TrackSource};
 use crate::audio::stream::isolate::file::FileDecode;
@@ -35,11 +36,12 @@ impl OpenedSource {
 }
 
 impl Engine {
-    /// Opens queue entry `track` on the engine's DSP parameters, writing `tap`. See
-    /// `source::open_entry`.
+    /// Opens queue entry `track` on the engine's DSP parameters, writing `tap`. `album_ctx` is
+    /// whether the row plays in album order where it sits. See `source::open_entry`.
     pub(super) fn open_entry(
         &self,
         track: &QueueTrack,
+        album_ctx: bool,
         start_secs: Option<f64>,
         tap: Option<TapWriter>,
         arrival: Arrival,
@@ -48,7 +50,7 @@ impl Engine {
             track.id,
             &track.path,
             start_secs,
-            track.gain_db,
+            Level::of(track, album_ctx),
             &self.dsp,
             tap,
             arrival,
@@ -59,27 +61,32 @@ impl Engine {
     pub(super) fn open_track(
         &self,
         track: &QueueTrack,
+        album_ctx: bool,
         start_secs: Option<f64>,
         tap: Option<TapWriter>,
     ) -> Option<TrackSource> {
-        self.open_entry(track, start_secs, tap, Arrival::Queue)
+        self.open_entry(track, album_ctx, start_secs, tap, Arrival::Queue)
             .ready()
     }
 
     /// Opens entry `i` of `queue` at `start_secs`, as the queue reaches it by itself. When the file
     /// ends before that start, the queue moves on as at a track end and the next entries open from
-    /// their top. Returns the slot that opened.
+    /// their top. `kept_ctx` is the album context entry `i` already played with, kept so a resumed
+    /// track is never re-gained; every other entry takes its context from `queue`. Returns the
+    /// slot that opened and its album context.
     pub(super) fn open_onward(
         &self,
         queue: &[QueueTrack],
         i: usize,
         start_secs: Option<f64>,
-    ) -> Option<(usize, TrackSource)> {
-        let (mut slot, mut start) = (i, start_secs);
+        kept_ctx: Option<bool>,
+    ) -> Option<(usize, TrackSource, bool)> {
+        let (mut slot, mut start, mut kept) = (i, start_secs, kept_ctx);
         for _ in 0..queue.len() {
             let tap = Some(self.tap.cold());
-            match self.open_entry(&queue[slot], start, tap, Arrival::Queue) {
-                Entry::Ready(src) => return Some((slot, *src)),
+            let ctx = kept.take().unwrap_or_else(|| album_context(queue, slot));
+            match self.open_entry(&queue[slot], ctx, start, tap, Arrival::Queue) {
+                Entry::Ready(src) => return Some((slot, *src, ctx)),
                 Entry::Ended => {}
                 Entry::Faulted | Entry::Failed => return None,
             }
@@ -89,10 +96,11 @@ impl Engine {
         None
     }
 
-    /// The current track `track` from `secs`, for a seek or a device rebind. An opened file's
-    /// helper that still takes seeks serves it; otherwise the file is opened again. A target at or
-    /// past the file's end cuts the current source, so the queue moves on at the next tick. An
-    /// opened file that fails the seek is reported.
+    /// The current track `track` from `secs`, for a seek or a device rebind, on the album context
+    /// it opened with so its level never jumps. An opened file's helper that still takes seeks
+    /// serves it; otherwise the file is opened again. A target at or past the file's end cuts the
+    /// current source, so the queue moves on at the next tick. An opened file that fails the seek is
+    /// reported.
     pub(super) fn reopen_current(
         &mut self,
         track: &QueueTrack,
@@ -103,6 +111,7 @@ impl Engine {
             .opened
             .as_ref()
             .map(|o| (Arc::clone(&o.decode), Arc::clone(&o.cancel)));
+        let ctx = self.cur_album_ctx;
         let entry = match &seated {
             Some((decode, cancel)) => match decode.request_seek(secs) {
                 Some(generation) => {
@@ -111,11 +120,12 @@ impl Engine {
                     self.clear_pending();
                     cancel.store(true, Ordering::Relaxed);
                     let decode = Arc::clone(decode);
-                    source::opened_at(decode, generation, secs, track.gain_db, &self.dsp, tap)
+                    let level = Level::of(track, ctx);
+                    source::opened_at(decode, generation, secs, level, &self.dsp, tap)
                 }
-                None => self.open_entry(track, Some(secs), tap, Arrival::User),
+                None => self.open_entry(track, ctx, Some(secs), tap, Arrival::User),
             },
-            None => self.open_entry(track, Some(secs), tap, Arrival::User),
+            None => self.open_entry(track, ctx, Some(secs), tap, Arrival::User),
         };
         match entry {
             Entry::Ready(src) => Some(*src),
