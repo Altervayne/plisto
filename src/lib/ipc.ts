@@ -1319,6 +1319,18 @@ export function getMostPlayedRows(limit?: number, since?: number): Promise<Histo
 }
 
 /**
+ * Tracks played at least `minPlays` times whose latest play is before `before` (unix seconds), most
+ * plays first, ties by latest play. `limit` caps the list.
+ */
+export function getRediscoverRows(
+  minPlays: number,
+  before: number,
+  limit: number,
+): Promise<HistoryRow[]> {
+  return invoke<HistoryRow[]>("get_rediscover_rows", { minPlays, before, limit });
+}
+
+/**
  * The raw play-log timeline for the History surface, every play newest first, not deduped - a track
  * repeats once per listen. `limit` caps the list; undefined returns the whole log.
  */

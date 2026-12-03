@@ -85,6 +85,22 @@ pub fn get_most_played_rows(
     db::get_most_played_rows(&conn, limit, since).map_err(|e| e.to_string())
 }
 
+/// The tracks played at least `min_plays` times with no play at or after `before` (unix seconds),
+/// most plays first, ties by latest play. `limit` caps the list.
+#[tauri::command]
+pub fn get_rediscover_rows(
+    min_plays: i64,
+    before: i64,
+    limit: i64,
+    state: State<'_, AppState>,
+) -> Result<Vec<HistoryRow>, String> {
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| "index is unavailable".to_string())?;
+    db::get_rediscover_rows(&conn, min_plays, before, limit).map_err(|e| e.to_string())
+}
+
 /// The raw play-log timeline for the History surface, every play newest first, not deduped. `limit`
 /// caps the list, or None for the whole log.
 #[tauri::command]

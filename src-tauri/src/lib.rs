@@ -674,6 +674,7 @@ pub fn run() {
             commands::plays::get_most_played,
             commands::plays::get_recently_played_rows,
             commands::plays::get_most_played_rows,
+            commands::plays::get_rediscover_rows,
             commands::plays::get_play_timeline,
             commands::splice::splice_run,
             commands::splice::splice_cancel,

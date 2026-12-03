@@ -2587,6 +2587,34 @@ pub fn get_most_played_rows(
     Ok(rows)
 }
 
+/// Tracks played at least `min_plays` times whose latest play is strictly before `before` (unix
+/// seconds), most plays first, a count tie broken by the latest play. `limit` caps the list.
+pub fn get_rediscover_rows(
+    conn: &Connection,
+    min_plays: i64,
+    before: i64,
+    limit: i64,
+) -> rusqlite::Result<Vec<HistoryRow>> {
+    let mut stmt = conn.prepare(
+        "SELECT track_id, COUNT(*) AS play_count, MAX(played_at) AS last_played_at, \
+         SUM(completed) AS completed_count \
+         FROM plays GROUP BY track_id \
+         HAVING COUNT(*) >= ?1 AND MAX(played_at) < ?2 \
+         ORDER BY play_count DESC, last_played_at DESC LIMIT ?3",
+    )?;
+    let rows = stmt
+        .query_map(params![min_plays, before, limit], |r| {
+            Ok(HistoryRow {
+                track_id: r.get(0)?,
+                play_count: r.get(1)?,
+                last_played_at: r.get(2)?,
+                completed_count: r.get(3)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
 /// The raw play-log timeline for the History surface: every play newest first, one row per listen, not
 /// deduped - a track repeats once per play. `limit` caps the list when `Some`; `None` returns the whole
 /// log. The `plays.id` rides along as `play_id`, so each repeat keys distinctly on the frontend. The id
@@ -4734,6 +4762,123 @@ mod tests {
         assert_eq!(windowed.len(), 1, "a since floor drops a track with no play in the window");
         assert_eq!(windowed[0].track_id, 2);
         assert_eq!(windowed[0].play_count, 2, "only plays at or after the floor count");
+    }
+
+    #[test]
+    fn get_rediscover_rows_applies_both_thresholds_exclusively() {
+        let conn = open_in_memory().unwrap();
+        for id in 1..=4 {
+            add_track(&conn, id);
+        }
+        // Track 1: 2 old plays, below the minimum. Track 2: 3 plays, latest exactly at `before`, so
+        // not before it. Track 3: 3 plays, latest one second earlier, qualifies. Track 4: 3 old plays
+        // plus one recent play, so its latest play disqualifies it.
+        for t in [10, 20] {
+            add_play(&conn, 1, t, true);
+        }
+        for t in [10, 20, 1000] {
+            add_play(&conn, 2, t, false);
+        }
+        for t in [10, 20, 999] {
+            add_play(&conn, 3, t, true);
+        }
+        for t in [10, 20, 30, 2000] {
+            add_play(&conn, 4, t, true);
+        }
+
+        let rows = get_rediscover_rows(&conn, 3, 1000, 10).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].track_id, 3);
+        assert_eq!(rows[0].play_count, 3);
+        assert_eq!(rows[0].last_played_at, 999);
+        assert_eq!(rows[0].completed_count, 3);
+    }
+
+    #[test]
+    fn get_rediscover_rows_orders_by_count_then_latest_play_and_limits() {
+        let conn = open_in_memory().unwrap();
+        for id in 1..=4 {
+            add_track(&conn, id);
+        }
+        // Track 1: 5 plays. Tracks 2 and 3: 3 plays, track 3 played later. Track 4: 4 plays.
+        for t in 1..=5 {
+            add_play(&conn, 1, t, true);
+        }
+        for t in [10, 11, 12] {
+            add_play(&conn, 2, t, true);
+        }
+        for t in [10, 11, 50] {
+            add_play(&conn, 3, t, true);
+        }
+        for t in 20..24 {
+            add_play(&conn, 4, t, true);
+        }
+
+        let ids: Vec<i64> = get_rediscover_rows(&conn, 3, 1000, 10)
+            .unwrap()
+            .iter()
+            .map(|r| r.track_id)
+            .collect();
+        assert_eq!(ids, vec![1, 4, 3, 2], "count first, a tie by the later play");
+
+        let capped = get_rediscover_rows(&conn, 3, 1000, 2).unwrap();
+        assert_eq!(capped.len(), 2);
+        assert_eq!(capped[1].track_id, 4);
+    }
+
+    // Plan rows for the rediscover read, joined into one string for assertions and printing.
+    fn rediscover_plan(conn: &Connection) -> String {
+        let mut stmt = conn
+            .prepare(
+                "EXPLAIN QUERY PLAN SELECT track_id, COUNT(*), MAX(played_at), SUM(completed) \
+                 FROM plays GROUP BY track_id \
+                 HAVING COUNT(*) >= ?1 AND MAX(played_at) < ?2 \
+                 ORDER BY COUNT(*) DESC, MAX(played_at) DESC LIMIT ?3",
+            )
+            .unwrap();
+        stmt.query_map(params![3, 1000, 10], |r| r.get::<_, String>(3))
+            .unwrap()
+            .map(|d| d.unwrap())
+            .collect::<Vec<_>>()
+            .join(" | ")
+    }
+
+    #[test]
+    fn get_rediscover_rows_reads_plays_through_the_track_index() {
+        let conn = open_in_memory().unwrap();
+        let plan = rediscover_plan(&conn);
+        assert!(plan.contains("idx_plays_track_at"), "plan: {plan}");
+        assert!(!plan.contains("SCAN plays |") && !plan.ends_with("SCAN plays"), "plan: {plan}");
+    }
+
+    #[test]
+    #[ignore = "timing run on a 50k-track, 250k-play fixture"]
+    fn get_rediscover_rows_timing_on_the_large_fixture() {
+        let mut conn = open_in_memory().unwrap();
+        let tx = conn.transaction().unwrap();
+        for id in 1..=50_000i64 {
+            tx.execute(
+                "INSERT INTO tracks (id, source_path, filename, ext, size_bytes, mtime, scanned_at)
+                 VALUES (?1, ?2, 'f.mp3', 'mp3', 1, 2, 3)",
+                params![id, format!("/music/{id}.mp3")],
+            )
+            .unwrap();
+        }
+        for n in 0..250_000i64 {
+            let track = 1 + (n * 7919) % 50_000;
+            tx.execute(
+                "INSERT INTO plays (track_id, played_at, completed) VALUES (?1, ?2, ?3)",
+                params![track, 1_000_000 + n * 13, n % 3 == 0],
+            )
+            .unwrap();
+        }
+        tx.commit().unwrap();
+
+        println!("plan: {}", rediscover_plan(&conn));
+        let started = std::time::Instant::now();
+        let rows = get_rediscover_rows(&conn, 3, 1_000_000 + 250_000 * 13, 50).unwrap();
+        println!("rediscover: {} rows in {:?}", rows.len(), started.elapsed());
+        assert_eq!(rows.len(), 50);
     }
 
     #[test]
