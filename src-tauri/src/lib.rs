@@ -494,6 +494,7 @@ pub fn run() {
             commands::covers::read_cover,
             commands::covers::read_cover_palette,
             commands::album_covers::album_covers,
+            commands::track_covers::track_covers,
             commands::covers::album_cover_palette,
             commands::covers::playlist_cover,
             commands::covers::list_cover_candidates,

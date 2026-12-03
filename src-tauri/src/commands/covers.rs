@@ -578,7 +578,7 @@ pub(crate) fn prepare_playlist_cover(
 /// Resolves a track's cover, running any decode on a blocking thread. Shared by read_cover and
 /// the fallback path of remove_folder_cover. A track whose embedded art key is not stored yet gets it
 /// written back from this read, so its next cold read skips the file.
-async fn resolve_at(
+pub(super) async fn resolve_at(
     state: &AppState,
     track_id: i64,
     max_edge: u32,
@@ -771,7 +771,7 @@ pub(crate) fn cache_cover_bytes(
 /// decode. None when the entry has no cover or no entry is stashed. The map read stands in for the DB
 /// read the library path takes; both sizes were cached when the file was staged.
 /// The source reads Embedded - the file's own art, embedded taking precedence over an adjacent image.
-fn resolve_ad_hoc_cover(state: &AppState, track_id: i64, max_edge: u32) -> Option<CoverRef> {
+pub(super) fn resolve_ad_hoc_cover(state: &AppState, track_id: i64, max_edge: u32) -> Option<CoverRef> {
     let stash = state.ad_hoc.lock().ok()?;
     let cover = stash.get(&track_id)?.cover.as_ref()?;
     Some(CoverRef {

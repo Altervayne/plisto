@@ -10,6 +10,7 @@ import { invoke, Channel } from "@tauri-apps/api/core";
 // -- Type Imports --
 import type {
   AlbumCoverEntry,
+  TrackCoverEntry,
   AlbumFields,
   AlbumMergeExportNote,
   AlbumMergeOutcome,
@@ -496,6 +497,14 @@ export function getCoverPalette(trackId: number): Promise<[number, number, numbe
  */
 export function albumCovers(albumIds: number[], size: CoverSize): Promise<AlbumCoverEntry[]> {
   return invoke<AlbumCoverEntry[]>("album_covers", { albumIds, size });
+}
+
+/**
+ * Resolves many tracks' covers in one call at the default source order. An id with no track has no entry,
+ * so a caller reads a missing id as no cover.
+ */
+export function trackCovers(trackIds: number[], size: CoverSize): Promise<TrackCoverEntry[]> {
+  return invoke<TrackCoverEntry[]>("track_covers", { trackIds, size });
 }
 
 /**
