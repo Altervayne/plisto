@@ -123,13 +123,6 @@ pub fn dissolve_entry(conn: &Connection, slot_id: i64) -> rusqlite::Result<()> {
     replace_entry(conn, playlist_id, slot_id, &members)
 }
 
-/// Dissolves every entry of `album_id` across all playlists, before the album itself goes. Returns how
-/// many entries were dissolved.
-pub fn dissolve_album_entries(conn: &Connection, album_id: i64) -> rusqlite::Result<usize> {
-    let members = album_members(conn, album_id)?;
-    dissolve_entries_into(conn, album_id, &members)
-}
-
 /// Dissolves every entry of `album_id` into `track_ids`, in that order: the tracks its members live on
 /// as once they have left it. Returns how many entries were dissolved.
 pub fn dissolve_entries_into(
@@ -151,22 +144,6 @@ pub fn dissolve_entries_into(
         dissolved += 1;
     }
     Ok(dissolved)
-}
-
-/// Every album an entry references, with its members in album order as they stand now.
-pub(super) fn referenced_album_members(
-    conn: &Connection,
-) -> rusqlite::Result<Vec<(i64, Vec<i64>)>> {
-    let mut stmt = conn.prepare(
-        "SELECT DISTINCT album_id FROM playlist_tracks WHERE album_id IS NOT NULL ORDER BY album_id",
-    )?;
-    let album_ids = stmt
-        .query_map([], |r| r.get::<_, i64>(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    album_ids
-        .into_iter()
-        .map(|id| Ok((id, album_members(conn, id)?)))
-        .collect()
 }
 
 /// Every track one playlist plays, in play order: slots by position then slot id, and an entry's

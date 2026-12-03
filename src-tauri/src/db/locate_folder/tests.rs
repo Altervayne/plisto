@@ -372,6 +372,58 @@ fn a_fold_keeps_the_gone_track_id_edits_membership_slots_and_plays() {
     assert_eq!(edit, ("Kept".to_string(), "Filled".to_string()));
 }
 
+// A box's items as (track, album, position), in order.
+fn pin_items(conn: &Connection, pin_id: i64) -> Vec<(Option<i64>, Option<i64>, i64)> {
+    db::list_pins(conn)
+        .unwrap()
+        .1
+        .into_iter()
+        .filter(|i| i.pin_id == pin_id)
+        .map(|i| (i.track_id, i.album_id, i.position))
+        .collect()
+}
+
+#[test]
+fn a_fold_moves_pinned_items_and_turns_an_emptied_pinned_album_into_the_gone_track() {
+    let mut conn = db::open_in_memory().unwrap();
+    let fx = fixture(&conn, &new());
+    let t = fx.t[1];
+    // The gone track keeps its album, so the scan's row leaves the album made since empty.
+    let mut album_of = |title: &str, members: &[i64]| {
+        db::create_album(
+            &mut conn,
+            Some(title.into()),
+            None,
+            None,
+            None,
+            None,
+            members,
+            db::ALBUM_KIND,
+            5,
+        )
+        .unwrap()
+        .id
+    };
+    album_of("Record", &[t]);
+    let since = album_of("Since", &[fx.n]);
+    let car = db::create_pin(&conn, "Car", "player", 1).unwrap().id;
+    let gym = db::create_pin(&conn, "Gym", "player", 1).unwrap().id;
+    db::add_pin_albums(&mut conn, car, &[since], 1).unwrap();
+    db::add_pin_tracks(&mut conn, car, &[fx.present], 1).unwrap();
+    db::add_pin_tracks(&mut conn, gym, &[fx.n], 1).unwrap();
+
+    let plan = plan_at(&conn, &fx, &new());
+    locate_folder(&mut conn, &plan, 50).unwrap();
+
+    assert!(db::get_album(&conn, since).unwrap().is_none());
+    assert_eq!(
+        pin_items(&conn, car),
+        vec![(Some(t), None, 1), (Some(fx.present), None, 2)],
+        "no item is lost to the album cascade"
+    );
+    assert_eq!(pin_items(&conn, gym), vec![(Some(t), None, 1)]);
+}
+
 #[test]
 fn a_found_track_reads_present_even_when_the_row_at_its_new_path_was_flagged_gone() {
     let mut conn = db::open_in_memory().unwrap();

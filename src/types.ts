@@ -347,6 +347,12 @@ export interface AlbumCoverEntry {
   cover: CoverRef | null;
 }
 
+/** One track's entry in a batched cover read. Mirrors TrackCoverEntry in track_covers.rs. */
+export interface TrackCoverEntry {
+  track_id: number;
+  cover: CoverRef | null;
+}
+
 /** One selectable art source for the cover picker. Mirrors CoverCandidate in dto.rs. */
 export interface CoverCandidate {
   source: CoverSource;
@@ -534,6 +540,13 @@ export interface AlbumMergeMovedEntry {
   from_album_id: number;
 }
 
+/** A pinned album item a merge re-pointed from a twin to the keeper. Mirrors AlbumMergeMovedPinItem. */
+export interface AlbumMergeMovedPinItem {
+  item_id: number;
+  pin_id: number;
+  from_album_id: number;
+}
+
 /** A not-twins pair a merge removed with its twin, restored by the undo. */
 export interface AlbumMergeDismissal {
   album_lo: number;
@@ -553,6 +566,7 @@ export interface AlbumMergeReceipt {
   moved_members: AlbumMergeMovedMember[];
   moved_entries: AlbumMergeMovedEntry[];
   removed_dismissals: AlbumMergeDismissal[];
+  moved_pin_items: AlbumMergeMovedPinItem[];
 }
 
 /** Why a requested merge was not written. Mirrors the snake_case reasons of AlbumMergeRefusal. */
@@ -673,9 +687,16 @@ export interface AlbumMergeExportNote {
   lines: AlbumMergeExportLine[];
 }
 
-/** A playlist slot or play row a merge re-pointed, with the track it held before. Mirrors MergeMovedRow. */
+/** A play row or pinned item a merge re-pointed, with the track it held before. Mirrors MergeMovedRow. */
 export interface MergeMovedRow {
   id: number;
+  track_id: number;
+}
+
+/** A playlist slot a merge re-pointed, with its playlist and the track it held before. Mirrors MergeMovedSlot. */
+export interface MergeMovedSlot {
+  id: number;
+  playlist_id: number | null;
   track_id: number;
 }
 
@@ -700,7 +721,7 @@ export interface MergeAlbumStamp {
  */
 export interface MergeReceipt {
   keeper_id: number;
-  moved_slots: MergeMovedRow[];
+  moved_slots: MergeMovedSlot[];
   moved_plays: MergeMovedRow[];
   removed_memberships: MergeMembership[];
   added_membership: MergeMembership | null;
@@ -708,6 +729,7 @@ export interface MergeReceipt {
   dismissed: DismissedPair[];
   inherited_visualizer: string | null;
   ratings: MergeRatings | null;
+  moved_pin_items: MergeMovedRow[];
 }
 
 /**

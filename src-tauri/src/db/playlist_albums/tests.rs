@@ -341,7 +341,7 @@ fn the_same_album_twice_in_one_playlist_dissolves_both() {
     slot(&conn, list, Some(a), None, 2);
     slot(&conn, list, None, Some(id), 3);
 
-    let n = dissolve_album_entries(&conn, id).unwrap();
+    let n = dissolve_entries_into(&conn, id, &album_members(&conn, id).unwrap()).unwrap();
 
     assert_eq!(n, 2);
     assert_eq!(

@@ -262,6 +262,54 @@ pub fn reorder_pin(
     tx.commit()
 }
 
+/// Replaces every item of `album_id` by track items of `track_ids`, in that order and at the item's
+/// place, skipping a track its box already holds, and renumbers the box. Returns how many items were
+/// dissolved. Never bumps `updated_at`: a dissolve follows a library change, not an edit of the box.
+pub(super) fn dissolve_album_items_into(
+    conn: &Connection,
+    album_id: i64,
+    track_ids: &[i64],
+) -> rusqlite::Result<usize> {
+    let mut dissolved = 0;
+    // One item at a time: a merge can leave the same album twice in one box.
+    while let Some((item_id, pin_id)) = conn
+        .query_row(
+            "SELECT id, pin_id FROM home_pin_items WHERE album_id = ?1 ORDER BY id LIMIT 1",
+            params![album_id],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
+        )
+        .optional()?
+    {
+        let mut held = held_items(conn, pin_id)?;
+        let order = ordered_ids(conn, pin_id)?;
+        let mut inserted = Vec::with_capacity(track_ids.len());
+        for &track_id in track_ids {
+            if !held.insert(Item::Track(track_id)) {
+                continue;
+            }
+            conn.execute(
+                "INSERT INTO home_pin_items (pin_id, track_id, position) VALUES (?1, ?2, 0)",
+                params![pin_id, track_id],
+            )?;
+            inserted.push(conn.last_insert_rowid());
+        }
+        conn.execute("DELETE FROM home_pin_items WHERE id = ?1", params![item_id])?;
+        let placed: Vec<i64> = order
+            .iter()
+            .flat_map(|&id| {
+                if id == item_id {
+                    inserted.clone()
+                } else {
+                    vec![id]
+                }
+            })
+            .collect();
+        write_order(conn, &placed)?;
+        dissolved += 1;
+    }
+    Ok(dissolved)
+}
+
 /// A label trimmed and cut to `LABEL_MAX_CHARS` characters, or None when nothing is left.
 fn pin_label(raw: &str) -> Option<String> {
     let cut: String = raw.trim().chars().take(LABEL_MAX_CHARS).collect();

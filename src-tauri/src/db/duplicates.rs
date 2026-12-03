@@ -1,10 +1,10 @@
 /*
  * The possible-duplicates writer: the dismissed-pair set, and the merge of duplicate tracks into one
- * keeper with its exact undo. A merge moves only what hangs off a track id - playlist slots, plays and
- * album membership - and records the group's dismissals; covers, genres, edits and the track rows
- * themselves stay put. A keeper with no visualizer default inherits one from the discards, and the
- * discards' ratings fold into the keeper's. Every check runs before the first write, so a refused merge
- * or undo leaves the database untouched. Albums are never created or deleted here.
+ * keeper with its exact undo. A merge moves only what hangs off a track id - playlist slots, plays,
+ * pinned Home items and album membership - and records the group's dismissals; covers, genres, edits
+ * and the track rows themselves stay put. A keeper with no visualizer default inherits one from the
+ * discards, and the discards' ratings fold into the keeper's. Every check runs before the first write,
+ * so a refused merge or undo leaves the database untouched. Albums are never created or deleted here.
  */
 
 // -- Library Imports --
@@ -17,13 +17,14 @@ use super::ratings::{empty_row, rating_of, store};
 use super::tag_albums::{album_updated_at, set_updated_at};
 use super::{album_kind, membership_album, remove_membership};
 use crate::dto::{
-    DismissedPair, MergeAlbumStamp, MergeMembership, MergeMovedRow, MergeRatings, MergeReceipt,
-    RatingRow,
+    DismissedPair, MergeAlbumStamp, MergeMembership, MergeMovedRow, MergeMovedSlot, MergeRatings,
+    MergeReceipt, RatingRow,
 };
 
-// The two track-id tables a merge re-points, each keyed on its own row id.
+// The track-id tables a merge re-points, each keyed on its own row id.
 pub(super) const SLOTS: &str = "playlist_tracks";
 pub(super) const PLAYS: &str = "plays";
+pub(super) const PIN_ITEMS: &str = "home_pin_items";
 
 /// Why a merge or its undo was refused. Nothing is written in any case.
 #[derive(Debug)]
@@ -121,10 +122,10 @@ pub fn list_duplicate_dismissals(conn: &Connection) -> rusqlite::Result<Vec<Dism
     Ok(rows)
 }
 
-/// Folds the duplicates into the keeper in one transaction: re-points their playlist slots and plays
-/// at it, resolves album membership under single membership, and dismisses every pair of the group.
-/// A playlist may end up holding the keeper twice. Refused, nothing changed, on a gone keeper, a bad
-/// discard list, or a membership the keeper cannot settle (see MergeError).
+/// Folds the duplicates into the keeper in one transaction: re-points their playlist slots, plays and
+/// pinned items at it, resolves album membership under single membership, and dismisses every pair of
+/// the group. A playlist or a pinned box may end up holding the keeper twice. Refused, nothing changed,
+/// on a gone keeper, a bad discard list, or a membership the keeper cannot settle (see MergeError).
 pub fn merge_duplicates(
     conn: &mut Connection,
     keeper_id: i64,
@@ -187,9 +188,17 @@ pub fn merge_duplicates(
 
     let mut moved_slots = Vec::new();
     let mut moved_plays = Vec::new();
+    let mut moved_pin_items = Vec::new();
     for &id in discard_ids {
-        moved_slots.extend(repoint(&tx, SLOTS, id, keeper_id)?);
+        for row in repoint(&tx, SLOTS, id, keeper_id)? {
+            moved_slots.push(MergeMovedSlot {
+                id: row.id,
+                playlist_id: slot_row(&tx, row.id)?.map(|(playlist_id, _)| playlist_id),
+                track_id: row.track_id,
+            });
+        }
         moved_plays.extend(repoint(&tx, PLAYS, id, keeper_id)?);
+        moved_pin_items.extend(repoint(&tx, PIN_ITEMS, id, keeper_id)?);
     }
 
     let mut touched: Vec<i64> = filed.iter().map(|m| m.album_id).collect();
@@ -229,20 +238,36 @@ pub fn merge_duplicates(
         dismissed,
         inherited_visualizer,
         ratings,
+        moved_pin_items,
     })
 }
 
-/// Undoes a merge from its receipt: points the slots and plays back at their former tracks, takes
-/// the keeper's added membership away, restores the removed memberships and album stamps, puts the
-/// rating rows back as they were, and clears only the pairs the merge dismissed. Refused with Stale,
-/// nothing changed, when any of those rows moved since.
+/// Undoes a merge from its receipt: points the slots, plays and pinned items back at their former
+/// tracks, takes the keeper's added membership away, restores the removed memberships and album
+/// stamps, puts the rating rows back as they were, and clears only the pairs the merge dismissed.
+/// Refused with Stale, nothing changed, when any of those rows moved since.
 pub fn undo_merge_duplicates(
     conn: &mut Connection,
     receipt: &MergeReceipt,
 ) -> Result<(), MergeError> {
     let tx = conn.transaction()?;
 
-    for (table, rows) in [(SLOTS, &receipt.moved_slots), (PLAYS, &receipt.moved_plays)] {
+    // Slot ids are reused, so a slot is the same one only in its own playlist.
+    for slot in &receipt.moved_slots {
+        let Some((playlist_id, track_id)) = slot_row(&tx, slot.id)? else {
+            return Err(MergeError::Stale);
+        };
+        if track_id != receipt.keeper_id
+            || slot.playlist_id.is_some_and(|p| p != playlist_id)
+            || track_present(&tx, slot.track_id)?.is_none()
+        {
+            return Err(MergeError::Stale);
+        }
+    }
+    for (table, rows) in [
+        (PLAYS, &receipt.moved_plays),
+        (PIN_ITEMS, &receipt.moved_pin_items),
+    ] {
         for row in rows {
             if row_track(&tx, table, row.id)? != Some(receipt.keeper_id)
                 || track_present(&tx, row.track_id)?.is_none()
@@ -275,13 +300,21 @@ pub fn undo_merge_duplicates(
         }
     }
 
-    for (table, rows) in [(SLOTS, &receipt.moved_slots), (PLAYS, &receipt.moved_plays)] {
-        for row in rows {
-            tx.execute(
-                &format!("UPDATE {table} SET track_id = ?1 WHERE id = ?2"),
-                params![row.track_id, row.id],
-            )?;
-        }
+    let slots = receipt
+        .moved_slots
+        .iter()
+        .map(|s| (SLOTS, s.id, s.track_id));
+    let rows = [
+        (PLAYS, &receipt.moved_plays),
+        (PIN_ITEMS, &receipt.moved_pin_items),
+    ]
+    .into_iter()
+    .flat_map(|(table, rows)| rows.iter().map(move |r| (table, r.id, r.track_id)));
+    for (table, id, track_id) in slots.chain(rows) {
+        tx.execute(
+            &format!("UPDATE {table} SET track_id = ?1 WHERE id = ?2"),
+            params![track_id, id],
+        )?;
     }
     if let Some(m) = &receipt.added_membership {
         remove_membership(&tx, m.track_id)?;
@@ -549,6 +582,16 @@ fn row_track(conn: &Connection, table: &str, id: i64) -> rusqlite::Result<Option
     .optional()
 }
 
+/// The (playlist, track) of a track slot, or None when the slot is gone or is an album entry.
+fn slot_row(conn: &Connection, id: i64) -> rusqlite::Result<Option<(i64, i64)>> {
+    conn.query_row(
+        "SELECT playlist_id, track_id FROM playlist_tracks WHERE id = ?1 AND track_id IS NOT NULL",
+        params![id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .optional()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -638,6 +681,7 @@ mod tests {
             dump(conn, "plays", "id"),
             dump(conn, "duplicate_dismissals", "track_lo, track_hi"),
             dump(conn, "track_ratings", "track_id"),
+            dump(conn, "home_pin_items", "id"),
         ]
     }
 
@@ -1420,6 +1464,127 @@ mod tests {
         assert_eq!(legacy.ratings, None);
 
         undo_merge_duplicates(&mut conn, &legacy).unwrap();
+        assert_eq!(index_state(&conn), before);
+    }
+
+    // A box holding `tracks` in order.
+    fn insert_pin(conn: &mut Connection, tracks: &[i64]) -> i64 {
+        let pin = db::create_pin(conn, "Car", "player", 1).unwrap().id;
+        db::add_pin_tracks(conn, pin, tracks, 1).unwrap();
+        pin
+    }
+
+    fn pin_tracks(conn: &Connection, pin_id: i64) -> Vec<Option<i64>> {
+        db::list_pins(conn)
+            .unwrap()
+            .1
+            .into_iter()
+            .filter(|i| i.pin_id == pin_id)
+            .map(|i| i.track_id)
+            .collect()
+    }
+
+    #[test]
+    fn a_merge_repoints_pinned_items_and_its_undo_restores_them_exactly() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let d1 = insert_track(&conn, "/m/1.mp3", false);
+        let d2 = insert_track(&conn, "/m/2.mp3", false);
+        let other = insert_track(&conn, "/m/o.mp3", false);
+        let car = insert_pin(&mut conn, &[d1, other, keeper]);
+        let gym = insert_pin(&mut conn, &[d2]);
+        let before = index_state(&conn);
+
+        let receipt = merge_duplicates(&mut conn, keeper, &[d1, d2], 50).unwrap();
+
+        assert_eq!(receipt.moved_pin_items.len(), 2);
+        assert_eq!(
+            pin_tracks(&conn, car),
+            vec![Some(keeper), Some(other), Some(keeper)],
+            "a box may hold the keeper twice"
+        );
+        assert_eq!(pin_tracks(&conn, gym), vec![Some(keeper)]);
+
+        let wire = serde_json::to_string(&receipt).unwrap();
+        let back: MergeReceipt = serde_json::from_str(&wire).unwrap();
+        assert_eq!(back, receipt);
+        undo_merge_duplicates(&mut conn, &back).unwrap();
+        assert_eq!(index_state(&conn), before);
+    }
+
+    #[test]
+    fn undo_is_stale_when_a_pinned_item_moved_since() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        let other = insert_track(&conn, "/m/o.mp3", false);
+        insert_pin(&mut conn, &[dup]);
+        let receipt = merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+
+        conn.execute(
+            "UPDATE home_pin_items SET track_id = ?1 WHERE id = ?2",
+            params![other, receipt.moved_pin_items[0].id],
+        )
+        .unwrap();
+        let before = index_state(&conn);
+
+        assert!(matches!(
+            undo_merge_duplicates(&mut conn, &receipt),
+            Err(MergeError::Stale)
+        ));
+        assert_eq!(index_state(&conn), before);
+    }
+
+    #[test]
+    fn a_receipt_without_pin_items_or_slot_playlists_reads_and_undoes() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        insert_playlist(&conn, &[dup, keeper]);
+        let before = index_state(&conn);
+        let receipt = merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+
+        let mut old = serde_json::to_value(&receipt).unwrap();
+        let fields = old.as_object_mut().unwrap();
+        fields.remove("moved_pin_items");
+        for slot in fields["moved_slots"].as_array_mut().unwrap() {
+            slot.as_object_mut().unwrap().remove("playlist_id");
+        }
+        let legacy: MergeReceipt = serde_json::from_value(old).unwrap();
+        assert_eq!(legacy.moved_pin_items, vec![]);
+        assert_eq!(legacy.moved_slots[0].playlist_id, None);
+
+        undo_merge_duplicates(&mut conn, &legacy).unwrap();
+        assert_eq!(index_state(&conn), before);
+    }
+
+    #[test]
+    fn undo_reads_a_slot_id_reused_in_another_playlist_as_stale() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/d.mp3", false);
+        insert_playlist(&conn, &[dup]);
+        let receipt = merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+        let slot = receipt.moved_slots[0].id;
+
+        // The re-pointed slot goes, and the keeper added to another playlist takes its id.
+        conn.execute("DELETE FROM playlist_tracks WHERE id = ?1", params![slot])
+            .unwrap();
+        let reused = insert_playlist(&conn, &[keeper]);
+        let taken: i64 = conn
+            .query_row(
+                "SELECT id FROM playlist_tracks WHERE playlist_id = ?1",
+                params![reused],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(taken, slot, "the top slot id is reused");
+        let before = index_state(&conn);
+
+        assert!(matches!(
+            undo_merge_duplicates(&mut conn, &receipt),
+            Err(MergeError::Stale)
+        ));
         assert_eq!(index_state(&conn), before);
     }
 }

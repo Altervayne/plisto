@@ -1,12 +1,13 @@
 /*
  * The album merge: folds same-named albums into one keeper, with its exact undo. A merge moves the
- * twins' members and their playlist album entries onto the keeper, fills the keeper's blank fields
- * from the twins, and deletes the twins. `album_tracks`, `playlist_tracks` and `album_twin_dismissals`
- * all cascade on an album delete, so every member and entry moves first and a twin row goes only once
- * nothing names it; the dismissals it takes with it are recorded for the undo. A moved member keeps
- * its number when that slot is free on its disc in the keeper, else it goes after the disc's top, and
- * the keeper's own members are never renumbered. One planner feeds the preview and the writer, and
- * every check runs before the first write, so a refused merge or undo leaves the database untouched.
+ * twins' members, their playlist album entries and their pinned album items onto the keeper, fills the
+ * keeper's blank fields from the twins, and deletes the twins. `album_tracks`, `playlist_tracks`,
+ * `home_pin_items` and `album_twin_dismissals` all cascade on an album delete, so every member, entry
+ * and item moves first and a twin row goes only once nothing names it; the dismissals it takes with
+ * it are recorded for the undo. A moved member keeps its number when that slot is free on its disc
+ * in the keeper, else it goes after the disc's top, and the keeper's own members are never
+ * renumbered. One planner feeds the preview and the writer, and every check runs before the first
+ * write, so a refused merge or undo leaves the database untouched.
  */
 
 // -- Library Imports --
@@ -24,9 +25,9 @@ use super::{album_kind, membership_album, ALBUM_KIND};
 use crate::dto::{
     AlbumMergeCover, AlbumMergeCoverKind, AlbumMergeDiscNumber, AlbumMergeEntryMove,
     AlbumMergeFieldOutcome, AlbumMergeFields, AlbumMergeKeeperPreview, AlbumMergeMovedEntry,
-    AlbumMergeMovedMember, AlbumMergePlanView, AlbumMergePreview, AlbumMergeReceipt,
-    AlbumMergeRefusal, AlbumMergeRefusalReason, AlbumMergeRemovedAlbum, AlbumMergeRenumber,
-    AlbumMergeRequest,
+    AlbumMergeMovedMember, AlbumMergeMovedPinItem, AlbumMergePlanView, AlbumMergePreview,
+    AlbumMergeReceipt, AlbumMergeRefusal, AlbumMergeRefusalReason, AlbumMergeRemovedAlbum,
+    AlbumMergeRenumber, AlbumMergeRequest,
 };
 use crate::normalize::normalize_genre_key;
 
@@ -441,11 +442,11 @@ pub fn merge_albums(
 }
 
 /// Undoes merges from their receipts in one transaction, the last receipt first: re-creates each
-/// twin under its id, moves its members back with their old numbers, points its entries back, and
-/// puts back the dismissals whose albums both exist. A keeper field or stamp is restored only while
-/// it still holds what the merge wrote. Refused with Stale, nothing changed, when the keeper is gone,
-/// a twin id is taken, a moved member left the keeper, or a moved entry is no longer the keeper entry
-/// it became in its playlist.
+/// twin under its id, moves its members back with their old numbers, points its entries and pinned
+/// items back, and puts back the dismissals whose albums both exist. A keeper field or stamp is
+/// restored only while it still holds what the merge wrote. Refused with Stale, nothing changed, when
+/// the keeper is gone, a twin id is taken, a moved member left the keeper, or a moved entry or pinned
+/// item is no longer the keeper entry or item it became in its playlist or box.
 pub fn undo_merge_albums(
     conn: &mut Connection,
     receipts: &[AlbumMergeReceipt],
@@ -474,6 +475,7 @@ fn apply_plan(
     }
 
     let mut moved_entries = Vec::new();
+    let mut moved_pin_items = Vec::new();
     for &twin in &plan.twin_ids {
         moved_entries.extend(
             entries_of(conn, twin)?
@@ -486,6 +488,11 @@ fn apply_plan(
         );
         conn.execute(
             "UPDATE playlist_tracks SET album_id = ?1 WHERE album_id = ?2",
+            params![keeper_id, twin],
+        )?;
+        moved_pin_items.extend(pin_items_of(conn, twin)?);
+        conn.execute(
+            "UPDATE home_pin_items SET album_id = ?1 WHERE album_id = ?2",
             params![keeper_id, twin],
         )?;
     }
@@ -535,6 +542,7 @@ fn apply_plan(
     for &twin in &plan.twin_ids {
         let naming: i64 = conn.query_row(
             "SELECT (SELECT COUNT(*) FROM playlist_tracks WHERE album_id = ?1)
+                  + (SELECT COUNT(*) FROM home_pin_items WHERE album_id = ?1)
                   + (SELECT COUNT(*) FROM album_tracks WHERE album_id = ?1)",
             params![twin],
             |r| r.get(0),
@@ -555,6 +563,7 @@ fn apply_plan(
         moved_members,
         moved_entries,
         removed_dismissals,
+        moved_pin_items,
     })
 }
 
@@ -582,6 +591,18 @@ fn check_undo(conn: &Connection, receipt: &AlbumMergeReceipt) -> Result<(), Albu
             )
             .optional()?;
         if names != Some((e.playlist_id, receipt.keeper_id)) {
+            return Err(AlbumMergeError::Stale);
+        }
+    }
+    for item in &receipt.moved_pin_items {
+        let names: Option<(i64, i64)> = conn
+            .query_row(
+                "SELECT pin_id, album_id FROM home_pin_items WHERE id = ?1 AND album_id IS NOT NULL",
+                params![item.item_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        if names != Some((item.pin_id, receipt.keeper_id)) {
             return Err(AlbumMergeError::Stale);
         }
     }
@@ -625,6 +646,12 @@ fn undo_one(conn: &Connection, receipt: &AlbumMergeReceipt) -> rusqlite::Result<
         conn.execute(
             "UPDATE playlist_tracks SET album_id = ?1 WHERE id = ?2",
             params![e.from_album_id, e.slot_id],
+        )?;
+    }
+    for item in &receipt.moved_pin_items {
+        conn.execute(
+            "UPDATE home_pin_items SET album_id = ?1 WHERE id = ?2",
+            params![item.from_album_id, item.item_id],
         )?;
     }
 
@@ -738,6 +765,21 @@ fn entries_of(conn: &Connection, album_id: i64) -> rusqlite::Result<Vec<PlannedE
             Ok(PlannedEntry {
                 slot_id: r.get(0)?,
                 playlist_id: r.get(1)?,
+                from_album_id: album_id,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+fn pin_items_of(conn: &Connection, album_id: i64) -> rusqlite::Result<Vec<AlbumMergeMovedPinItem>> {
+    let mut stmt = conn
+        .prepare_cached("SELECT id, pin_id FROM home_pin_items WHERE album_id = ?1 ORDER BY id")?;
+    let rows = stmt
+        .query_map(params![album_id], |r| {
+            Ok(AlbumMergeMovedPinItem {
+                item_id: r.get(0)?,
+                pin_id: r.get(1)?,
                 from_album_id: album_id,
             })
         })?

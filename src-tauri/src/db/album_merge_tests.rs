@@ -97,6 +97,19 @@ fn slot(conn: &Connection, playlist_id: i64, track_id: i64, position: i64) -> i6
     conn.last_insert_rowid()
 }
 
+fn pin(conn: &Connection) -> i64 {
+    db::create_pin(conn, "Car", "player", 1).unwrap().id
+}
+
+fn pin_album(conn: &Connection, pin_id: i64, album_id: i64, position: i64) -> i64 {
+    conn.execute(
+        "INSERT INTO home_pin_items (pin_id, album_id, position) VALUES (?1, ?2, ?3)",
+        params![pin_id, album_id, position],
+    )
+    .unwrap();
+    conn.last_insert_rowid()
+}
+
 fn cover(conn: &Connection, n: i64) -> i64 {
     conn.execute(
         "INSERT INTO covers (content_hash, source_kind, width, height, byte_len, created_at)
@@ -155,6 +168,7 @@ fn index_state(conn: &Connection) -> Vec<Vec<Vec<Value>>> {
         dump(conn, "playlist_tracks", "id"),
         dump(conn, "playlists", "id"),
         dump(conn, "album_twin_dismissals", "album_lo, album_hi"),
+        dump(conn, "home_pin_items", "id"),
     ]
 }
 
@@ -645,8 +659,8 @@ fn a_bad_group_in_a_batch_is_reported_and_the_good_one_merges() {
 
 // ---- Undo ----
 
-// A keeper with a blank title and a twin with one member each, the twin entered once in a playlist,
-// and a spare album with the top id.
+// A keeper with a blank title and a twin with one member each, the twin entered once in a playlist
+// and pinned once in a box, and a spare album with the top id.
 struct Merged {
     conn: Connection,
     keeper: i64,
@@ -663,6 +677,8 @@ fn merged() -> Merged {
     let (twin, tracks) = album_with(&conn, "U", &run(1));
     let list = playlist(&conn);
     entry(&conn, list, twin, 1);
+    let box_id = pin(&conn);
+    pin_album(&conn, box_id, twin, 1);
     let spare = album(&conn, "Spare", ALBUM_KIND);
     let receipt = merge(&mut conn, keeper, &[twin], 50);
     Merged {
@@ -772,6 +788,103 @@ fn undo_is_stale_when_the_entry_slot_id_is_reused_by_a_keeper_entry_elsewhere() 
         let reused = entry(&m.conn, other, m.keeper, 1);
         assert_eq!(reused, slot_id, "the top slot id is reused");
     });
+}
+
+#[test]
+fn undo_is_stale_when_a_pinned_item_is_gone_re_pointed_or_its_id_is_in_another_box() {
+    assert_stale_after(|m| {
+        m.conn
+            .execute(
+                "DELETE FROM home_pin_items WHERE id = ?1",
+                params![m.receipt.moved_pin_items[0].item_id],
+            )
+            .unwrap();
+    });
+    assert_stale_after(|m| {
+        m.conn
+            .execute(
+                "UPDATE home_pin_items SET album_id = ?1 WHERE id = ?2",
+                params![m.spare, m.receipt.moved_pin_items[0].item_id],
+            )
+            .unwrap();
+    });
+    assert_stale_after(|m| {
+        let item_id = m.receipt.moved_pin_items[0].item_id;
+        m.conn
+            .execute("DELETE FROM home_pin_items WHERE id = ?1", params![item_id])
+            .unwrap();
+        let other = pin(&m.conn);
+        m.conn
+            .execute(
+                "INSERT INTO home_pin_items (id, pin_id, album_id, position) VALUES (?1, ?2, ?3, 1)",
+                params![item_id, other, m.keeper],
+            )
+            .unwrap();
+    });
+}
+
+// ---- Pinned items ----
+
+#[test]
+fn a_merge_repoints_pinned_twins_and_its_undo_restores_the_dump_exactly() {
+    let mut conn = db::open_in_memory().unwrap();
+    let (keeper, _) = album_with(&conn, "Rumours", &run(2));
+    let (twin, _) = album_with(&conn, "Rumours", &[(1, Some(3))]);
+    let outside = album(&conn, "Tusk", ALBUM_KIND);
+    let car = pin(&conn);
+    let gym = pin(&conn);
+    let twin_in_car = pin_album(&conn, car, twin, 1);
+    pin_album(&conn, car, outside, 2);
+    pin_album(&conn, gym, keeper, 1);
+    let twin_in_gym = pin_album(&conn, gym, twin, 2);
+    let items = |conn: &Connection| -> i64 {
+        conn.query_row("SELECT COUNT(*) FROM home_pin_items", [], |r| r.get(0))
+            .unwrap()
+    };
+    let before = index_state(&conn);
+
+    let receipt = merge(&mut conn, keeper, &[twin], 50);
+
+    assert_eq!(
+        receipt
+            .moved_pin_items
+            .iter()
+            .map(|i| (i.item_id, i.pin_id, i.from_album_id))
+            .collect::<Vec<_>>(),
+        vec![(twin_in_car, car, twin), (twin_in_gym, gym, twin)]
+    );
+    assert_eq!(items(&conn), 4, "no pinned item is lost to the twin's cascade");
+    let on_keeper: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM home_pin_items WHERE album_id = ?1",
+            params![keeper],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(on_keeper, 3);
+
+    let wire = serde_json::to_string(&receipt).unwrap();
+    let back: AlbumMergeReceipt = serde_json::from_str(&wire).unwrap();
+    assert_eq!(back, receipt);
+    undo_merge_albums(&mut conn, &[back]).unwrap();
+    assert_eq!(index_state(&conn), before);
+}
+
+#[test]
+fn a_receipt_without_pinned_items_reads_and_undoes() {
+    let mut conn = db::open_in_memory().unwrap();
+    let (keeper, _) = album_with(&conn, "Rumours", &run(1));
+    let (twin, _) = album_with(&conn, "Rumours", &[(1, Some(2))]);
+    let before = index_state(&conn);
+    let receipt = merge(&mut conn, keeper, &[twin], 50);
+
+    let mut old = serde_json::to_value(&receipt).unwrap();
+    old.as_object_mut().unwrap().remove("moved_pin_items");
+    let legacy: AlbumMergeReceipt = serde_json::from_value(old).unwrap();
+    assert_eq!(legacy, receipt);
+
+    undo_merge_albums(&mut conn, &[legacy]).unwrap();
+    assert_eq!(index_state(&conn), before);
 }
 
 // ---- Write time ----

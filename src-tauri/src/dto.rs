@@ -860,9 +860,18 @@ pub struct AlbumMergeMovedEntry {
     pub from_album_id: i64,
 }
 
+/// A pinned album item a merge re-pointed at the keeper, with its box and the album it named before.
+/// Mirrors AlbumMergeMovedPinItem in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumMergeMovedPinItem {
+    pub item_id: i64,
+    pub pin_id: i64,
+    pub from_album_id: i64,
+}
+
 /// Everything one album merge wrote. It travels to the frontend and back, so the undo replays exactly
-/// these rows. `removed_dismissals` are the dismissed pairs the twins took with them. Mirrors
-/// AlbumMergeReceipt in types.ts.
+/// these rows. `removed_dismissals` are the dismissed pairs the twins took with them; a receipt without
+/// `moved_pin_items` reads as none moved. Mirrors AlbumMergeReceipt in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AlbumMergeReceipt {
     pub keeper_id: i64,
@@ -872,6 +881,8 @@ pub struct AlbumMergeReceipt {
     pub moved_members: Vec<AlbumMergeMovedMember>,
     pub moved_entries: Vec<AlbumMergeMovedEntry>,
     pub removed_dismissals: Vec<AlbumTwinDismissal>,
+    #[serde(default)]
+    pub moved_pin_items: Vec<AlbumMergeMovedPinItem>,
 }
 
 /// Why one requested merge was refused, serialized snake_case. Mirrors AlbumMergeRefusal in types.ts.
@@ -1043,10 +1054,20 @@ pub struct AlbumMergeExportNote {
     pub keeper_id: i64,
     pub lines: Vec<AlbumMergeExportLine>,
 }
-/// A playlist slot or play row a merge re-pointed at the keeper, with the track it held before.
+/// A play row or pinned item a merge re-pointed at the keeper, with the track it held before.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeMovedRow {
     pub id: i64,
+    pub track_id: i64,
+}
+
+/// A playlist slot a merge re-pointed at the keeper, with its playlist and the track it held before. A
+/// receipt that predates `playlist_id` reads it as None. Mirrors MergeMovedSlot in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MergeMovedSlot {
+    pub id: i64,
+    #[serde(default)]
+    pub playlist_id: Option<i64>,
     pub track_id: i64,
 }
 
@@ -1069,11 +1090,12 @@ pub struct MergeAlbumStamp {
 /// Everything one duplicate merge wrote. It travels to the frontend and back, so the undo replays
 /// exactly these rows. `dismissed` holds only the pairs the merge inserted, not those already there.
 /// `inherited_visualizer` is the track default the keeper took from a discard, if any, and `ratings`
-/// the rating rows it changed; a receipt without either reads as none. Mirrors MergeReceipt in types.ts.
+/// the rating rows it changed; a receipt without either, or without `moved_pin_items`, reads as none.
+/// Mirrors MergeReceipt in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeReceipt {
     pub keeper_id: i64,
-    pub moved_slots: Vec<MergeMovedRow>,
+    pub moved_slots: Vec<MergeMovedSlot>,
     pub moved_plays: Vec<MergeMovedRow>,
     pub removed_memberships: Vec<MergeMembership>,
     pub added_membership: Option<MergeMembership>,
@@ -1083,6 +1105,8 @@ pub struct MergeReceipt {
     pub inherited_visualizer: Option<String>,
     #[serde(default)]
     pub ratings: Option<MergeRatings>,
+    #[serde(default)]
+    pub moved_pin_items: Vec<MergeMovedRow>,
 }
 
 /// The rating rows a merge changed: the keeper's row before (None when it had none) and after, and every

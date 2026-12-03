@@ -7,6 +7,7 @@
 
 // -- Module Declarations --
 pub(crate) mod album_merge;
+mod album_refs;
 #[cfg(test)]
 mod album_merge_tests;
 mod album_numbering;
@@ -1601,12 +1602,13 @@ fn filename_stem(filename: &str) -> String {
         .unwrap_or_else(|| filename.to_string())
 }
 
-/// Deletes an album in one transaction. Each playlist entry of it first becomes its tracks at the
-/// entry's place; then the membership foreign keys CASCADE, so the assignment rows go with it while
-/// the track rows themselves stay.
+/// Deletes an album in one transaction. Each playlist entry and pinned item of it first becomes its
+/// tracks at its place; then the membership foreign keys CASCADE, so the assignment rows go with it
+/// while the track rows themselves stay.
 pub fn delete_album(conn: &mut Connection, album_id: i64) -> rusqlite::Result<()> {
     let tx = conn.transaction()?;
-    playlist_albums::dissolve_album_entries(&tx, album_id)?;
+    let members = playlist_albums::album_members(&tx, album_id)?;
+    album_refs::dissolve_album_refs(&tx, album_id, &members)?;
     tx.execute("DELETE FROM albums WHERE id = ?1", params![album_id])?;
     tx.commit()
 }

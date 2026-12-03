@@ -15,9 +15,9 @@ use std::path::{Path, PathBuf};
 use rusqlite::{params, Connection, OptionalExtension};
 
 // -- Local Imports --
+use super::album_refs::{dissolve_album_refs, referenced_albums};
 use super::duplicates::member_count;
 use super::folder_moves::{record_folder_move, FolderMove};
-use super::playlist_albums::{dissolve_entries_into, referenced_album_members};
 use super::relocate::{path_key, predict_emptied, rebase, rewrite_track, RelRow};
 use super::relocate_fold::{fold_pairs, set_scan_values};
 use super::{all_folder_cover_paths, get_folder_cover, membership_album, root_targets};
@@ -184,8 +184,8 @@ pub fn plan_locate_folder(
 /// Applies `plan` in one transaction, planned again against the library as it is now from the files
 /// the plan found. Each pair folds onto the gone track, which takes the row's scan columns; each
 /// relinked track is re-pointed. Every found track moves to the target root and reads present. An
-/// album the fold empties is deleted, and a playlist entry of it becomes the tracks its members folded
-/// onto. Folder covers follow, and the move is recorded.
+/// album the fold empties is deleted, and a playlist entry or pinned item of it becomes the tracks its
+/// members folded onto. Folder covers follow, and the move is recorded.
 pub fn locate_folder(
     conn: &mut Connection,
     plan: &LocateFolderPlan,
@@ -195,7 +195,7 @@ pub fn locate_folder(
     let batch = read_batch(&tx, plan.root_id, &plan.folder, &plan.new_path)?;
     let sorted = sort_batch(&tx, &batch, &plan.found)?;
     // Read before the fold empties any album, while every member is still in its place.
-    let referenced = referenced_album_members(&tx)?;
+    let referenced = referenced_albums(&tx)?;
     let mut left = BTreeSet::new();
     for &(_, n) in &sorted.merged {
         if let Some(album_id) = membership_album(&tx, n)? {
@@ -226,7 +226,8 @@ pub fn locate_folder(
         rewrite_track(&tx, &g.row, new_root)?;
     }
 
-    // An album the fold emptied lives on as the gone tracks, so its playlist entries become them.
+    // An album the fold emptied lives on as the gone tracks, so its playlist entries and
+    // pinned items become them.
     let twin: HashMap<i64, i64> = sorted.merged.iter().map(|&(t, n)| (n, t)).collect();
     for (album_id, members) in &referenced {
         if left.contains(album_id) && member_count(&tx, *album_id)? == 0 {
@@ -234,7 +235,7 @@ pub fn locate_folder(
                 .iter()
                 .map(|id| twin.get(id).copied().unwrap_or(*id))
                 .collect();
-            dissolve_entries_into(&tx, *album_id, &kept)?;
+            dissolve_album_refs(&tx, *album_id, &kept)?;
         }
     }
     let mut albums_replaced = 0;

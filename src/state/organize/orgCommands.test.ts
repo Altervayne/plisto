@@ -51,6 +51,7 @@ function receipt(keeperId: number): AlbumMergeReceipt {
     moved_members: [],
     moved_entries: [],
     removed_dismissals: [],
+    moved_pin_items: [],
   };
 }
 

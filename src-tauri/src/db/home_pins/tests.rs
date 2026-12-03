@@ -324,7 +324,7 @@ fn deleting_a_box_cascades_its_items() {
 }
 
 #[test]
-fn a_purged_track_and_a_deleted_album_cascade_their_items() {
+fn a_purged_track_cascades_its_item_and_a_deleted_album_becomes_its_tracks() {
     let mut conn = db::open_in_memory().unwrap();
     let (a, b, c) = (track(&conn, "a"), track(&conn, "b"), track(&conn, "c"));
     let record = album(&conn, "album", &[c]);
@@ -338,9 +338,95 @@ fn a_purged_track_and_a_deleted_album_cascade_their_items() {
     )
     .unwrap();
     db::remove_missing_tracks(&mut conn, &[a]).unwrap();
+    assert_eq!(
+        items(&conn, pin),
+        vec![(Some(b), None, 2), (None, Some(record), 3)]
+    );
     db::delete_album(&mut conn, record).unwrap();
 
-    assert_eq!(items(&conn, pin), vec![(Some(b), None, 2)]);
+    assert_eq!(
+        items(&conn, pin),
+        vec![(Some(b), None, 1), (Some(c), None, 2)]
+    );
+}
+
+#[test]
+fn a_deleted_album_dissolves_in_place_skipping_members_the_box_holds() {
+    let mut conn = db::open_in_memory().unwrap();
+    let (a, m1, m2, m3, z) = (
+        track(&conn, "a"),
+        track(&conn, "m1"),
+        track(&conn, "m2"),
+        track(&conn, "m3"),
+        track(&conn, "z"),
+    );
+    let record = album(&conn, "album", &[m1, m2, m3]);
+    let car = create_pin(&conn, "Car", "player", 1).unwrap().id;
+    let gym = create_pin(&conn, "Gym", "player", 1).unwrap().id;
+    // Car holds a gap left by a cascade, and already holds m2.
+    let car_items = add_pin_tracks(&mut conn, car, &[a, z], 1).unwrap();
+    add_pin_albums(&mut conn, car, &[record], 1).unwrap();
+    add_pin_tracks(&mut conn, car, &[m2], 1).unwrap();
+    conn.execute(
+        "UPDATE home_pin_items SET position = position * 3 WHERE pin_id = ?1",
+        params![car],
+    )
+    .unwrap();
+    conn.execute(
+        "DELETE FROM home_pin_items WHERE id = ?1",
+        params![car_items[1]],
+    )
+    .unwrap();
+    add_pin_albums(&mut conn, gym, &[record], 1).unwrap();
+    let stamps = (updated_at(&conn, car), updated_at(&conn, gym));
+
+    db::delete_album(&mut conn, record).unwrap();
+
+    assert_eq!(
+        items(&conn, car),
+        vec![
+            (Some(a), None, 1),
+            (Some(m1), None, 2),
+            (Some(m3), None, 3),
+            (Some(m2), None, 4)
+        ]
+    );
+    assert_eq!(
+        items(&conn, gym),
+        vec![
+            (Some(m1), None, 1),
+            (Some(m2), None, 2),
+            (Some(m3), None, 3)
+        ]
+    );
+    assert_eq!(
+        (updated_at(&conn, car), updated_at(&conn, gym)),
+        stamps,
+        "a library change leaves the boxes' stamps"
+    );
+}
+
+#[test]
+fn the_same_album_twice_in_one_box_dissolves_once() {
+    let mut conn = db::open_in_memory().unwrap();
+    let (m1, m2) = (track(&conn, "m1"), track(&conn, "m2"));
+    let record = album(&conn, "album", &[m1, m2]);
+    let pin = create_pin(&conn, "Car", "player", 1).unwrap().id;
+    // A merge can point two items at one album.
+    for position in [1, 2] {
+        conn.execute(
+            "INSERT INTO home_pin_items (pin_id, album_id, position) VALUES (?1, ?2, ?3)",
+            params![pin, record, position],
+        )
+        .unwrap();
+    }
+
+    db::delete_album(&mut conn, record).unwrap();
+
+    assert_eq!(
+        items(&conn, pin),
+        vec![(Some(m1), None, 1), (Some(m2), None, 2)]
+    );
 }
 
 #[test]

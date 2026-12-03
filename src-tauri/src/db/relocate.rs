@@ -14,10 +14,10 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 // -- Local Imports --
+use super::album_refs::{dissolve_album_refs, referenced_albums};
 use super::duplicates::member_count;
 use super::file_writes::{has_journal_under, repoint_undo_rows};
 use super::folder_moves::reid_folder_moves;
-use super::playlist_albums::{dissolve_entries_into, referenced_album_members};
 use super::relocate_fold::{fold_pairs, set_scan_values};
 use super::{
     all_folder_cover_paths, delete_emptied_albums, get_setting, membership_album, set_setting,
@@ -179,12 +179,12 @@ pub fn plan_merge(
 
 /// Folds `absorb_root` into `keep_root` in one transaction, after which the kept root lives at the
 /// absorbed root's path. Each pair folds onto the kept track: its user data wins and the absorbed
-/// track fills the gaps, plays and playlist slots union onto it, and it takes the absorbed track's
-/// scan columns. Absorbed-only tracks move to the kept root with their ids. Kept-only tracks are
-/// rewritten to the new path. Albums left with no member are deleted and counted; a playlist entry of
-/// one becomes the kept tracks its members folded onto, in the album's order. The absorbed root's
-/// recorded folder moves pass to the kept root, and so do both roots' undo rows from music file
-/// writes. Refused while either root has a write in flight.
+/// track fills the gaps, plays, playlist slots and pinned items union onto it, and it takes the
+/// absorbed track's scan columns. Absorbed-only tracks move to the kept root with their ids. Kept-only
+/// tracks are rewritten to the new path. Albums left with no member are deleted and counted; a playlist
+/// entry or pinned item of one becomes the kept tracks its members folded onto, in the album's order.
+/// The absorbed root's recorded folder moves pass to the kept root, and so do both roots' undo rows
+/// from music file writes. Refused while either root has a write in flight.
 pub fn merge_root(
     conn: &mut Connection,
     keep_root: i64,
@@ -203,7 +203,7 @@ pub fn merge_root(
     let (absorb, absorb_rows) = read_side(&tx, absorb_root)?;
     let plan = plan_rows(&tx, &keep_rows, &absorb_rows)?;
     // Read before the carry empties any album, while every member is still in its place.
-    let referenced = referenced_album_members(&tx)?;
+    let referenced = referenced_albums(&tx)?;
 
     let scans = fold_pairs(&tx, &plan.pairs, now)?;
 
@@ -246,7 +246,8 @@ pub fn merge_root(
     rebase_folder_covers(&tx, &keep.key, new_root)?;
     record_move(&tx, keep.id, &keep.path, &absorb.path, Some(absorb.id))?;
     reid_folder_moves(&tx, absorb.id, keep.id)?;
-    // An album the carry emptied lives on as the kept tracks, so its playlist entries become them.
+    // An album the carry emptied lives on as the kept tracks, so its playlist entries and
+    // pinned items become them.
     let twin: HashMap<i64, i64> = plan.pairs.iter().map(|&(o, n)| (n, o)).collect();
     for (album_id, members) in &referenced {
         if member_count(&tx, *album_id)? == 0 {
@@ -254,7 +255,7 @@ pub fn merge_root(
                 .iter()
                 .map(|id| twin.get(id).copied().unwrap_or(*id))
                 .collect();
-            dissolve_entries_into(&tx, *album_id, &kept)?;
+            dissolve_album_refs(&tx, *album_id, &kept)?;
         }
     }
     let albums_emptied = delete_emptied_albums(&tx)? as i64;
@@ -1184,6 +1185,42 @@ mod tests {
                 (fx.o[0], 4),
                 (fx.absorb_only, 5),
             ]
+        );
+    }
+
+    // A box's items as (track, album, position), in order.
+    fn pin_items(conn: &Connection, pin_id: i64) -> Vec<(Option<i64>, Option<i64>, i64)> {
+        db::list_pins(conn)
+            .unwrap()
+            .1
+            .into_iter()
+            .filter(|i| i.pin_id == pin_id)
+            .map(|i| (i.track_id, i.album_id, i.position))
+            .collect()
+    }
+
+    #[test]
+    fn merge_moves_pinned_items_and_turns_an_emptied_pinned_album_into_the_kept_tracks() {
+        let mut conn = db::open_in_memory().unwrap();
+        let fx = merge_fixture(&mut conn);
+        let pin = db::create_pin(&conn, "Car", "player", 1).unwrap().id;
+        db::add_pin_tracks(&mut conn, pin, &[fx.n[0]], 1).unwrap();
+        db::add_pin_albums(&mut conn, pin, &[fx.since_album, fx.old_album], 1).unwrap();
+        db::add_pin_tracks(&mut conn, pin, &[fx.absorb_only], 1).unwrap();
+
+        merge_root(&mut conn, fx.keep, fx.absorb, 50).unwrap();
+
+        assert!(db::get_album(&conn, fx.since_album).unwrap().is_none());
+        assert_eq!(
+            pin_items(&conn, pin),
+            vec![
+                (Some(fx.o[0]), None, 1),
+                (Some(fx.o[1]), None, 2),
+                (Some(fx.o[2]), None, 3),
+                (None, Some(fx.old_album), 4),
+                (Some(fx.absorb_only), None, 5),
+            ],
+            "no item is lost to the album cascade"
         );
     }
 
