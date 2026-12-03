@@ -63,6 +63,7 @@ export default tseslint.config(
       "src/state/trackEditor/**/*.ts",
       "src/components/albumTwins/**/*.{ts,tsx}",
       "src/components/home/items/**/*.{ts,tsx}",
+      "src/components/home/pinned/**/*.{ts,tsx}",
     ],
     rules: {
       "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],

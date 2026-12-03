@@ -17,6 +17,7 @@ import { useShallow } from "zustand/react/shallow";
 
 // -- State Imports --
 import { useAppStore } from "../store";
+import { usePinsStore } from "../pins/store";
 import { createProjectionLoader } from "../projectionLoad";
 import { refreshAfterMerge } from "../duplicates/store";
 import { usePlaylistsStore } from "../playlists/store";
@@ -184,6 +185,7 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
   // their own: reload them and tell plugins their playlist tracks moved.
   const reloadPlaylistsAfterDissolve = async (): Promise<void> => {
     await usePlaylistsStore.getState().load();
+    await usePinsStore.getState().load();
     reportLibraryChange({ track_ids: [], albums: false, playlists: true });
   };
 
@@ -246,6 +248,7 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
   // dismissed pairs follow together. Covers drop last, for the keeper and every twin id.
   const reloadAfterAlbumMerge = async (requests: AlbumMergeRequest[]): Promise<void> => {
     await usePlaylistsStore.getState().load();
+    await usePinsStore.getState().load();
     await Promise.all([
       get().loadOrganization(),
       useVisualizerDefaults.getState().load(),

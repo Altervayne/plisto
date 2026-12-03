@@ -23,14 +23,17 @@ import home from "../HomeBox.module.css";
 import styles from "./ItemsBox.module.css";
 
 /**
- * A list box: the micro-label head with an optional See all, an optional lead line, then the items drawn
- * in the box's layout. It measures its body and fits whole items to it, so the size is the count and a
+ * A list box: the micro-label head with an optional See all (or a head of the caller's own), an optional
+ * lead line, then the items drawn in the box's layout. It measures its body and fits whole items to it, so the
+ * size is the count and a
  * hovered cover's lift is never clipped; a box that scrolls shows them all instead. With no items it
- * shows its one-line invite. A click plays or opens per the player (`useItemActions`).
+ * shows its one-line invite, or the caller's own empty body. A click plays or opens per the player (`useItemActions`).
  */
 export function ItemsBox({
   label,
   icon,
+  head,
+  empty,
   items,
   layout,
   size,
@@ -46,6 +49,10 @@ export function ItemsBox({
 }: {
   label: string;
   icon?: ReactNode;
+  /** Replaces the label and See all row. */
+  head?: ReactNode;
+  /** Replaces the invite when there are no items. */
+  empty?: ReactNode;
   items: HomeItem[];
   layout: LayoutKind;
   size: BoxSize;
@@ -91,25 +98,27 @@ export function ItemsBox({
   };
 
   let drawn: ReactNode;
-  if (items.length === 0) drawn = <span className={home.invite}>{invite}</span>;
+  if (items.length === 0) drawn = empty ?? <span className={home.invite}>{invite}</span>;
   else if (fit.shape === "list") drawn = <ListLayout {...shared} />;
   else if (fit.shape === "cards") drawn = <CardsLayout {...shared} />;
   else drawn = <FeatureLayout {...shared} />;
 
   return (
     <div className={home.preview} data-layout={layout}>
-      <div className={home.head}>
-        <span className={home.label}>
-          {icon}
-          {label}
-        </span>
-        {onSeeAll && seeAllLabel && items.length > 0 ? (
-          // Arrange hides it: the box is a drag object there and a See all would sit under remove.
-          <button type="button" className={home.seeAll} data-arrange-hidden="" onClick={onSeeAll}>
-            {seeAllLabel}
-          </button>
-        ) : null}
-      </div>
+      {head ?? (
+        <div className={home.head}>
+          <span className={home.label}>
+            {icon}
+            {label}
+          </span>
+          {onSeeAll && seeAllLabel && items.length > 0 ? (
+            // Arrange hides it: the box is a drag object there and a See all would sit under remove.
+            <button type="button" className={home.seeAll} data-arrange-hidden="" onClick={onSeeAll}>
+              {seeAllLabel}
+            </button>
+          ) : null}
+        </div>
+      )}
       {lead}
       <div className={styles.measure} ref={bodyRef}>
         {drawn}

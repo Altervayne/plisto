@@ -3,7 +3,7 @@
  */
 
 // -- Icon Imports --
-import { Heart, History, Images, Inbox, Info, Library, ListStart, Mic, Repeat } from "lucide-react";
+import { Heart, History, Images, Inbox, Info, Library, ListStart, Mic, Pin, Repeat } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 // -- Type Imports --
@@ -21,4 +21,5 @@ export const BOX_ICON: Record<BoxType, LucideIcon> = {
   unsortedStat: Inbox,
   unsortedPreview: Inbox,
   missingMetadata: Info,
+  pinned: Pin,
 };

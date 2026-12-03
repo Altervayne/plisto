@@ -10,7 +10,7 @@ use tauri::State;
 // -- Local Imports --
 use crate::bootlog::BootLog;
 
-const READS: [&str; 4] = ["roots", "tracks", "organization", "playlists"];
+const READS: [&str; 5] = ["roots", "tracks", "organization", "playlists", "pins"];
 const OUTCOMES: [&str; 4] = ["failed", "timeout", "late", "recovered"];
 
 /// Refuses a `read` or `outcome` outside the known sets.

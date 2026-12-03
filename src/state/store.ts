@@ -47,6 +47,7 @@ import type { GridFacet, GroupDimension } from "../components/tracks/trackFacets
 // store mirrors a peek edit into the album membership projection; the purge reloads the playlists so a
 // gone track's cascaded slots leave the playlist view too.
 import { orgLoader, useOrganizeStore } from "./organize/store";
+import { usePinsStore, pinsLoader } from "./pins/store";
 import { playlistsLoader, usePlaylistsStore } from "./playlists/store";
 // Reaches back here through the player store; boot is its only use, so the cycle stays runtime-only.
 import { useVisualizerDefaults } from "./player/visualizerDefaults";
@@ -266,7 +267,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     onFlags: ({ stalled }) => set({ bootStalled: stalled }),
   });
   // A function: the organize store and this one import each other, so its loader may not exist yet here.
-  const loaders = () => [rootsLoader, tracksLoader, orgLoader, playlistsLoader];
+  const loaders = () => [rootsLoader, tracksLoader, orgLoader, playlistsLoader, pinsLoader];
 
   // Reloads the roots, tracks and organization. Each read keeps its current rows on failure; the
   // result says whether all three landed.
@@ -285,7 +286,11 @@ export const useAppStore = create<AppStore>((set, get) => {
   // visualizer defaults keyed on track ids.
   const refreshAfterRelocate = async (): Promise<void> => {
     await refreshLibrary();
-    await Promise.all([usePlaylistsStore.getState().load(), useVisualizerDefaults.getState().load()]);
+    await Promise.all([
+      usePlaylistsStore.getState().load(),
+      usePinsStore.getState().load(),
+      useVisualizerDefaults.getState().load(),
+    ]);
   };
 
   // Scans `path` in as a new root behind the blocking overlay and reloads the roots and rows on success.
@@ -363,6 +368,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       // Not awaited: a hung read must not blank the window. Readers wait on the projection status.
       void orgLoader.start();
       void playlistsLoader.start();
+      void pinsLoader.start();
       set({ booted: true });
     },
 
@@ -449,7 +455,11 @@ export const useAppStore = create<AppStore>((set, get) => {
         await get().loadRoots();
         await get().loadTracks();
         await useOrganizeStore.getState().loadOrganization();
-        await Promise.all([usePlaylistsStore.getState().load(), useVisualizerDefaults.getState().load()]);
+        await Promise.all([
+          usePlaylistsStore.getState().load(),
+          usePinsStore.getState().load(),
+          useVisualizerDefaults.getState().load(),
+        ]);
         return outcome;
       } finally {
         get().releaseSync("locate");
@@ -473,6 +483,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       // The removal sweeps emptied albums, the entries that referenced them, and the removed tracks' slots.
       await useOrganizeStore.getState().refreshOrganization();
       await usePlaylistsStore.getState().load();
+      await usePinsStore.getState().load();
     },
 
     // The gate's retry after a failed blocking scan, so it stays blocking. Every other rescan is quiet.
@@ -606,6 +617,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         await get().loadTracks();
         await useOrganizeStore.getState().loadOrganization();
         await usePlaylistsStore.getState().load();
+        await usePinsStore.getState().load();
         return summary;
       } finally {
         get().releaseSync("purge");

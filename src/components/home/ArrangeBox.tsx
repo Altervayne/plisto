@@ -6,10 +6,11 @@ import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 
 // -- Icon Imports --
-import { X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
 
 // -- Component Imports --
 import { LayoutSwitch } from "./LayoutSwitch";
+import { PinRename } from "./pinned/PinRename";
 
 // -- Registry Imports --
 import { BOX_COMPONENTS } from "./boxRegistry";
@@ -20,7 +21,10 @@ import { BOX_LABEL } from "./boxLabels";
 import { nearestAllowedSize } from "./homeLayout";
 import { drawnLayout } from "./items/itemFit";
 import { pointerListeners, reorderStep } from "./arrangeKeys";
+import { pinIdOf } from "./pinned/reconcile";
 
+// -- State Imports --
+import { usePin, usePinsStore } from "../../state/pins/store";
 
 // -- Type Imports --
 import type { BoxSeed, BoxSize, LayoutKind } from "./boxCatalog";
@@ -86,6 +90,10 @@ export function ArrangeBox({
   const grippingRef = useRef(false);
   const [ghost, setGhost] = useState<BoxSize | null>(null);
   const layouts = BOX_CATALOG[seed.type].layouts;
+  // A pinned box is named by its row: its own name labels it, and a rename disc sits beside remove.
+  const pinId = pinIdOf(seed.id);
+  const pin = usePin(pinId);
+  const [renaming, setRenaming] = useState(false);
 
   // No transform off useSortable: the boxes are variable-span, so a scale/translate would size a card to
   // whatever slot it slides through. The grid itself reflows in real order, and the DragOverlay carries
@@ -163,7 +171,7 @@ export function ArrangeBox({
       data-active={resizing ? "" : undefined}
       tabIndex={0}
       role="group"
-      aria-label={t(BOX_LABEL[seed.type])}
+      aria-label={pin?.label ?? t(BOX_LABEL[seed.type])}
       onKeyDown={onKeyDown}
     >
       <div className={styles.content} aria-hidden="true">
@@ -180,7 +188,31 @@ export function ArrangeBox({
         />
       ) : null}
 
+      {renaming && pin ? (
+        // The content above is inert, so the name field sits over its head. A press in it never arms the drag.
+        <div className={styles.renameBar} onPointerDown={(event) => event.stopPropagation()}>
+          <PinRename
+            label={pin.label}
+            onCommit={(name) => {
+              setRenaming(false);
+              void usePinsStore.getState().rename(pin.id, name).catch(() => usePinsStore.getState().load());
+            }}
+            onCancel={() => setRenaming(false)}
+          />
+        </div>
+      ) : null}
+
       <div className={styles.controls}>
+        {pin ? (
+          <button
+            type="button"
+            className={`${styles.remove} ${styles.rename}`}
+            aria-label={t((d) => d.home.pinned.rename)}
+            onClick={() => setRenaming(true)}
+          >
+            <Pencil size={12} strokeWidth={2.2} />
+          </button>
+        ) : null}
         <button
           type="button"
           className={styles.remove}

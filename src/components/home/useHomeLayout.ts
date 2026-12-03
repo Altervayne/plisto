@@ -4,7 +4,7 @@
  * next layout back through the store. The in-memory pref cache updates synchronously, so the grid
  * re-renders at once; the disk write is best-effort like every other pref. Switching mode swaps to that
  * mode's saved layout and never re-seeds a customized one. Reading never writes: a layout stored in an
- * older shape stays as it is until the user's next edit.
+ * older shape, or one the pinned boxes table has since changed, stays as it is until the user's next edit.
  */
 
 // -- Framework Imports --
@@ -12,6 +12,7 @@ import { useMemo } from "react";
 
 // -- Unit Imports --
 import { seedLayout } from "./boxCatalog";
+import { reconcilePins } from "./pinned/reconcile";
 import {
   addBox,
   configureBox,
@@ -25,6 +26,7 @@ import {
 } from "./homeLayout";
 
 // -- State Imports --
+import { usePins, usePinsReady } from "../../state/pins/store";
 import { PREF_KEYS, usePreference, useSetPreference } from "../../state/preferences/store";
 
 // -- Type Imports --
@@ -58,7 +60,14 @@ export function useHomeLayout(mode: AppMode): HomeLayout {
   const raw = usePreference(key);
   const setPreference = useSetPreference();
 
-  const layout = useMemo(() => parseLayout(raw, mode), [raw, mode]);
+  const pins = usePins();
+  const pinsReady = usePinsReady();
+
+  // The pinned boxes table decides which pinned instances stand; the pref only says where they sit.
+  const layout = useMemo(
+    () => reconcilePins(parseLayout(raw, mode), pins, pinsReady, mode),
+    [raw, mode, pins, pinsReady],
+  );
 
   return useMemo(() => {
     const persist = (next: BoxSeed[]) => setPreference(key, serializeLayout(next));

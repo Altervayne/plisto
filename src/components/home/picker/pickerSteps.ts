@@ -3,6 +3,9 @@
  * swaps to. A type with no step is added the moment it is picked.
  */
 
+// -- Component Imports --
+import { PinnedStep } from "./steps/PinnedStep";
+
 // -- Type Imports --
 import type { ComponentType } from "react";
 import type { BoxType } from "../boxCatalog";
@@ -15,4 +18,6 @@ export interface PickerStepProps {
 }
 
 /** Each type's second step, when it has one. */
-export const PICKER_STEPS: Partial<Record<BoxType, ComponentType<PickerStepProps>>> = {};
+export const PICKER_STEPS: Partial<Record<BoxType, ComponentType<PickerStepProps>>> = {
+  pinned: PinnedStep,
+};

@@ -120,6 +120,24 @@
   color: var(--danger-text);
 }
 
+/* The rename disc is neutral: renaming costs nothing, so it carries none of remove's danger tint. */
+.rename:hover {
+  background: var(--surface);
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+
+/* The name field laid over a pinned box's head while it is renamed from Arrange. */
+.renameBar {
+  position: absolute;
+  top: 14px;
+  right: 74px;
+  left: 16px;
+  z-index: 6;
+  display: flex;
+  background: var(--surface-pearl);
+}
+
 .sizing {
   position: absolute;
   bottom: 8px;

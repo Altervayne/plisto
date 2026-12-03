@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAlbumTwins, useLoadAlbumTwinDismissals } from "../../state/albumTwins/store";
 import { useMergeAlbums, useOrganizeStore, useUndo } from "../../state/organize/store";
 import { usePlaylistsStore } from "../../state/playlists/store";
+import { usePinsStore } from "../../state/pins/store";
 import { undoThen } from "../../state/organize/undoThen";
 import { useProjectionStatus } from "../../state/projectionStatus";
 
@@ -140,6 +141,7 @@ export function useAlbumTwinsReview(view: NonNullable<AlbumTwinsView>): AlbumTwi
 
   const reloadList = useCallback(async () => {
     await usePlaylistsStore.getState().load();
+    await usePinsStore.getState().load();
     await Promise.all([useOrganizeStore.getState().loadOrganization(), loadDismissals()]);
   }, [loadDismissals]);
 

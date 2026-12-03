@@ -16,6 +16,7 @@ import { StatBox } from "./StatBox";
 import { ItemsBox } from "./items/ItemsBox";
 import { SuggestionBox } from "./SuggestionBox";
 import { FavouritesBox as FavouritesBoxView } from "./FavouritesBox";
+import { PinnedBox } from "./pinned/PinnedBox";
 import { TagAlbumsLead } from "../organize/albumsFromTags/TagAlbumsLead";
 import { useLibraryTagReview } from "../organize/albumsFromTags/useLibraryTagReview";
 
@@ -373,4 +374,5 @@ export const BOX_COMPONENTS: Record<BoxType, (props: HomeBoxProps) => ReactNode>
   playNext: PlayNextBox,
   moreFromArtist: MoreFromArtistBox,
   favourites: FavouritesBox,
+  pinned: PinnedBox,
 };

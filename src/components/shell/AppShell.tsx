@@ -21,6 +21,7 @@ import { PlayerView } from "../player/PlayerView";
 import { StandaloneErrorCard } from "../player/StandaloneErrorCard";
 import { QueueToast } from "../player/QueueToast";
 import { RateToast } from "../rating/RateToast";
+import { PinToast } from "../home/pinned/PinToast";
 import { PlayerErrorToast } from "../player/PlayerErrorToast";
 import { CoversView } from "../covers/CoversView";
 import { ExportView } from "../export/ExportView";
@@ -463,6 +464,7 @@ export function AppShell({
         {/* The added-to-queue nudge, over everything: a menu append from any surface lands here. */}
         <QueueToast />
         <RateToast />
+        <PinToast />
 
         {/* The plugin toast joins the same foot stack, above Plisto's own pills. */}
         <PluginToast />

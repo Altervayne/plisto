@@ -1,0 +1,169 @@
+/*
+ * A pinned box's own chrome: the head with its count, Add, options and edit line, and the empty state.
+ * The items draw in the shared list layouts. Quiet text controls that gain the veil on hover; the only
+ * accent is the focus ring.
+ */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The name truncates before the count and Add, which keep their size. */
+.name {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.nameText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The controls hang half a pad past the head so their veil lines up with the card's content edge. */
+.acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin: -4px -6px -4px auto;
+}
+
+.count {
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.link:hover,
+.link[aria-expanded="true"] {
+  background: var(--veil);
+  color: var(--ink);
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.icon {
+  padding: 4px 5px;
+}
+
+.done {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Edit items: the line says what the hint says, then where a lifted cover is. */
+.editLine {
+  margin-right: 6px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* -- Empty -- */
+
+.empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+  min-height: 0;
+}
+
+.slots {
+  display: flex;
+  gap: 14px;
+}
+
+.slots span {
+  width: 88px;
+  height: 88px;
+  border-radius: var(--r-md);
+  background: var(--sunken);
+}
+
+.emptyRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.invite {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.emptyAdd {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--veil);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.emptyAdd:hover {
+  background: var(--veil-2);
+  color: var(--ink);
+}
+
+.emptyAdd:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link {
+    transition: none;
+  }
+}
+
+/* Edit items: the strip sits at the foot of the card, as the resting strip does. */
+.editBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  min-width: 0;
+}

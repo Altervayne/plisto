@@ -20,7 +20,8 @@ export type BoxType =
   | "lyricsMissing"
   | "playNext"
   | "moreFromArtist"
-  | "favourites";
+  | "favourites"
+  | "pinned";
 
 /** A box footprint on the grid, as cols x rows. 1x2 and 1x3 are deliberately unauthorized. */
 export type BoxSize = "1x1" | "2x1" | "3x1" | "2x2" | "3x2" | "2x3" | "3x3";
@@ -96,6 +97,7 @@ export const PICKER_ORDER: readonly BoxType[] = [
   "unsortedStat",
   "unsortedPreview",
   "missingMetadata",
+  "pinned",
 ];
 
 /** The footprints every list box may take. */
@@ -142,6 +144,16 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
     modes: ["player"],
     pickerModes: ["player", "organizer"],
     section: "library",
+    layouts: LAYOUT_KINDS,
+  },
+  // The user's own box: any number, each named by its table row, never seeded onto a landing.
+  pinned: {
+    size: "2x1",
+    allowedSizes: LIST_SIZES,
+    modes: ["player", "organizer"],
+    section: "yours",
+    multi: true,
+    seeds: false,
     layouts: LAYOUT_KINDS,
   },
 };

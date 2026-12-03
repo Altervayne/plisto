@@ -1,0 +1,53 @@
+/*
+ * The panel a pinned box hangs from its Add button or its footer: a raised token surface over the app,
+ * fixed and portalled, hidden until placed, then it fades in. The rows inside are the add popover's and
+ * the playlist list's own.
+ */
+.panel {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 16px);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  text-align: left;
+  visibility: hidden;
+}
+
+.panel[data-ready] {
+  visibility: visible;
+}
+
+.panel[data-ready][data-state="enter"] {
+  animation: pop-in var(--dur-fast) var(--ease-cover) both;
+}
+
+.panel[data-ready][data-state="exit"] {
+  animation: pop-out var(--dur-fast) var(--ease-exit) both;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(2px) scale(0.98);
+  }
+}

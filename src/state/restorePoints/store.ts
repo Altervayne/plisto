@@ -12,6 +12,7 @@ import { create } from "zustand";
 // -- State Imports --
 import { useAppStore, useScanStatus } from "../store";
 import { orgLoader, useOrganizeStore } from "../organize/store";
+import { pinsLoader, usePinsStore } from "../pins/store";
 import { playlistsLoader } from "../playlists/store";
 import { useCollectionStore } from "../collection/store";
 import { useVisualizerDefaults } from "../player/visualizerDefaults";
@@ -94,6 +95,9 @@ const failed = (e: unknown): RestoreFailure => ({ key: "failed", detail: String(
 const startProjections = (): Promise<unknown> => {
   orgLoader.release();
   playlistsLoader.release();
+  pinsLoader.release();
+  // Pinned boxes are not waited on: a slow read of them must not hold the restore's result.
+  void pinsLoader.start();
   return Promise.all([orgLoader.start(), playlistsLoader.start()]);
 };
 
@@ -163,11 +167,12 @@ export const useRestorePointsStore = create<RestorePointsStore>((set, get) => ({
       return finish(set, { kind: "refused", file, failure: { key: "busy", detail: null } });
     }
     set({ running: true, result: null });
-    // Sync deltas gather unapplied, and the loaders are held not ready: every albums and playlists
+    // Sync deltas gather unapplied, and the loaders are held not ready: every albums, playlists and pinned boxes
     // write and read is refused until the restore ends.
     useAppStore.getState().holdSync("restore");
     orgLoader.hold();
     playlistsLoader.hold();
+    pinsLoader.hold();
     try {
       let outcome;
       try {
@@ -187,9 +192,10 @@ export const useRestorePointsStore = create<RestorePointsStore>((set, get) => ({
         console.warn("Dropping held references after a restore failed:", e);
       }
       await startProjections();
-      // The organization read carries the genre vocabulary; the rest reload beside it.
+      // The organization read carries the genre vocabulary; the rest, pinned boxes included, reload beside it.
       await Promise.all([
         useAppStore.getState().loadTracks(),
+        usePinsStore.getState().load(),
         useVisualizerDefaults.getState().load(),
         get().load(),
       ]);

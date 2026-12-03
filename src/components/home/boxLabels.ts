@@ -20,6 +20,7 @@ export const BOX_LABEL: Record<BoxType, (d: Dict) => string> = {
   playNext: (d) => d.home.playNextLabel,
   moreFromArtist: (d) => d.home.moreFromArtistLabel,
   favourites: (d) => d.home.favouritesLabel,
+  pinned: (d) => d.home.pinnedLabel,
 };
 
 /** Each type's one-line description. */
@@ -34,4 +35,5 @@ export const BOX_DESC: Record<BoxType, (d: Dict) => string> = {
   playNext: (d) => d.home.boxDesc.playNext,
   moreFromArtist: (d) => d.home.boxDesc.moreFromArtist,
   favourites: (d) => d.home.boxDesc.favourites,
+  pinned: (d) => d.home.boxDesc.pinned,
 };

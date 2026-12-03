@@ -1,0 +1,16 @@
+/* The label as a field: text with an accent underline, the micro-label's own type. */
+.field {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-bottom: 1.5px solid var(--accent);
+  background: transparent;
+  padding: 0 0 2px;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink);
+  outline: none;
+}

@@ -22,6 +22,7 @@ vi.mock("../../lib/ipc", async (original) => {
     loadOrganization: vi.fn(),
     deleteAlbum: vi.fn(),
     loadPlaylists: vi.fn(),
+    listPins: vi.fn().mockResolvedValue([[], []]),
     takePointBefore: vi.fn(),
     revertAlbumsFromTags: vi.fn(),
     reapplyAlbumsFromTags: vi.fn(),

@@ -730,7 +730,7 @@ export function loadOrganization(): Promise<OrganizationSnapshot> {
 
 /** Appends one startup-read line (failed, timeout, late, recovered) to the boot log. */
 export function logBootRead(
-  read: "roots" | "tracks" | "organization" | "playlists",
+  read: "roots" | "tracks" | "organization" | "playlists" | "pins",
   outcome: "failed" | "timeout" | "late" | "recovered",
   attempt: number,
   elapsedMs: number,

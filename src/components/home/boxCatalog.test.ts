@@ -147,6 +147,7 @@ describe("sections", () => {
       unsortedStat: "organizer",
       unsortedPreview: "organizer",
       missingMetadata: "organizer",
+      pinned: "yours",
     };
     for (const type of BOX_ORDER) expect(BOX_CATALOG[type].section).toBe(expected[type]);
   });
@@ -226,6 +227,6 @@ describe("picker visibility", () => {
   });
 
   it("orders every box once for the picker", () => {
-    expect([...PICKER_ORDER].sort()).toEqual([...BOX_ORDER].sort());
+    expect([...PICKER_ORDER].sort()).toEqual(Object.keys(BOX_CATALOG).sort());
   });
 });

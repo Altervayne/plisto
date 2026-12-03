@@ -1,0 +1,185 @@
+/* Pinned's name step in the picker sheet: a text field, two start choices and the playlist list. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 16px;
+}
+
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -2px;
+  padding: 2px 6px 2px 2px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.back:hover {
+  background: var(--veil);
+  color: var(--ink-2);
+}
+
+.back:focus-visible,
+.choice:focus-visible,
+.prow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.field input {
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1.5px solid var(--hairline);
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  outline: none;
+}
+
+.field input:focus {
+  border-bottom-color: var(--accent);
+}
+
+.field input::placeholder {
+  color: var(--ink-3);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.choice,
+.prow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice:hover,
+.prow:not([data-empty]):hover {
+  background: var(--veil);
+}
+
+.on,
+.on:hover {
+  background: var(--veil-2);
+}
+
+.choiceText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.choiceText b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.choiceText span {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+.radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 50%;
+}
+
+.radioOn {
+  border: 5px solid var(--accent);
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.playlists {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.prow {
+  align-items: center;
+  padding: 6px 8px;
+}
+
+.prow[data-empty] {
+  cursor: default;
+}
+
+.prow[data-empty] > :not(:last-child) {
+  opacity: 0.55;
+}
+
+.ptext {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}

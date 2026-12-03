@@ -1,0 +1,236 @@
+/*
+ * The rows the pinned box's two popovers share: the search pill, the scope toggle, the group labels and
+ * one row per thing with its Add toggle, plus the foot line. Tokens only.
+ */
+
+.add {
+  display: flex;
+  flex-direction: column;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 12px 0;
+  padding: 7px 12px;
+  border-radius: var(--pill);
+  background: var(--veil);
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.search:focus-within {
+  background: var(--veil-2);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+  outline: none;
+}
+
+.search input::placeholder {
+  color: var(--ink-3);
+}
+
+.scope {
+  display: flex;
+  padding: 10px 12px 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 330px;
+  padding: 12px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.body::-webkit-scrollbar {
+  display: none;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.glabel {
+  padding: 4px 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+}
+
+.row:hover {
+  background: var(--veil);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  font-size: 13px;
+  font-weight: 560;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* The row toggle: Add, then Added, which reads Remove only under the pointer or keyboard focus. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--veil);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--veil-2);
+  color: var(--ink);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.toggle[data-done] {
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.toggle .was,
+.toggle .rmv {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.toggle .rmv {
+  display: none;
+}
+
+.toggle[data-done]:hover .was,
+.toggle[data-done]:focus-visible .was {
+  display: none;
+}
+
+.toggle[data-done]:hover .rmv,
+.toggle[data-done]:focus-visible .rmv {
+  display: inline-flex;
+}
+
+.toggle[data-done]:hover,
+.toggle[data-done]:focus-visible {
+  background: var(--veil);
+  color: var(--danger-text);
+}
+
+.none {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 10px;
+  text-align: center;
+}
+
+.none b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.none span {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--hairline);
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.foot > :last-child {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle {
+    transition: none;
+  }
+}
+
+/* A playlist's cover leading its row, at the row's small size. */
+.thumb {
+  display: block;
+  width: 40px;
+  --cover-radius: 7px;
+  --cover-shadow: none;
+}
+
+/* A playlist with nothing in it: its row stays listed, dimmed, and is never picked. */
+.row[data-empty] .thumb,
+.row[data-empty] .text {
+  opacity: 0.55;
+}
+
+.row[data-empty]:hover {
+  background: transparent;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

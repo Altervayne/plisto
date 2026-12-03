@@ -25,6 +25,7 @@ vi.mock("../lib/ipc", () => ({
   listTracks: vi.fn(),
   loadOrganization: vi.fn(async () => ({ albums: [], membership: [], genres: [] })),
   loadPlaylists: vi.fn(),
+  listPins: vi.fn(),
   locateFolder: vi.fn(),
   relinkCandidates: vi.fn(),
   relocateRoot: vi.fn(),
@@ -76,6 +77,7 @@ beforeEach(() => {
   mocked.listTracks.mockResolvedValue({ rows: [track(1)] } as never);
   mocked.loadOrganization.mockResolvedValue({ albums: [], membership: [], genres: [] });
   mocked.loadPlaylists.mockResolvedValue({ playlists: [], tracks: [], album_entries: [] });
+  mocked.listPins.mockResolvedValue([[], []]);
 });
 
 afterEach(() => {

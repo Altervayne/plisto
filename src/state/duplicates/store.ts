@@ -13,6 +13,7 @@ import { create } from "zustand";
 // -- State Imports --
 import { useAppStore } from "../store";
 import { usePlaylistsStore } from "../playlists/store";
+import { usePinsStore } from "../pins/store";
 import { usePlayerStore } from "../player/store";
 import { useVisualizerDefaults } from "../player/visualizerDefaults";
 
@@ -70,6 +71,7 @@ export async function refreshAfterMerge(): Promise<void> {
   await Promise.all([
     useAppStore.getState().loadTracks(),
     usePlaylistsStore.getState().load(),
+    usePinsStore.getState().load(),
     useVisualizerDefaults.getState().load(),
     useDuplicatesStore.getState().loadDismissals(),
   ]);

@@ -7,9 +7,13 @@ import { ScrollArea } from "../common/ScrollArea/ScrollArea";
 import { QuietButton } from "../common/QuietButton";
 import { PrimaryButton } from "../common/PrimaryButton";
 import { ConfirmDialog } from "../common/ConfirmDialog/ConfirmDialog";
+import { PinRemovalContext, usePinRemoval } from "./pinned/pinRemoval";
 
 // -- Hook Imports --
 import { useHomeLayout } from "./useHomeLayout";
+
+// -- Unit Imports --
+import { pinIdOf } from "./pinned/reconcile";
 
 // -- State Imports --
 import { useAppMode } from "../../state/player/store";
@@ -35,51 +39,61 @@ export function HomeView({ onNavigate }: { onNavigate: (target: NavTarget) => vo
   const { layout, reorder, resize, cycle, remove, switchLayout, add, configure, reset } = useHomeLayout(appMode);
   const [arranging, setArranging] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
+  // Removing a pinned box deletes its rows, so it asks first when the box holds items.
+  const pinRemoval = usePinRemoval(remove);
+  const removeBox = (id: string) => {
+    const pinId = pinIdOf(id);
+    if (pinId != null) pinRemoval.request(pinId);
+    else remove(id);
+  };
 
   return (
-    <div className={styles.view}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>{t((d) => d.home.title)}</h1>
-        <div className={styles.actions}>
-          {arranging ? (
-            <>
-              <QuietButton onClick={() => setResetOpen(true)}>
-                {t((d) => d.home.reset)}
+    <PinRemovalContext.Provider value={pinRemoval.request}>
+      <div className={styles.view}>
+        <div className={styles.header}>
+          <h1 className={styles.title}>{t((d) => d.home.title)}</h1>
+          <div className={styles.actions}>
+            {arranging ? (
+              <>
+                <QuietButton onClick={() => setResetOpen(true)}>
+                  {t((d) => d.home.reset)}
+                </QuietButton>
+                <PrimaryButton onClick={() => setArranging(false)}>
+                  {t((d) => d.home.done)}
+                </PrimaryButton>
+              </>
+            ) : (
+              <QuietButton onClick={() => setArranging(true)}>
+                {t((d) => d.home.arrange)}
               </QuietButton>
-              <PrimaryButton onClick={() => setArranging(false)}>
-                {t((d) => d.home.done)}
-              </PrimaryButton>
-            </>
-          ) : (
-            <QuietButton onClick={() => setArranging(true)}>
-              {t((d) => d.home.arrange)}
-            </QuietButton>
-          )}
+            )}
+          </div>
         </div>
-      </div>
-      <ScrollArea className={styles.scroll} contentClassName={styles.body}>
-        <Bento
-          layout={layout}
-          arranging={arranging}
-          onNavigate={onNavigate}
-          reorder={reorder}
-          resize={resize}
-          cycle={cycle}
-          remove={remove}
-          switchLayout={switchLayout}
-          add={add}
-          configure={configure}
-        />
-      </ScrollArea>
+        <ScrollArea className={styles.scroll} contentClassName={styles.body}>
+          <Bento
+            layout={layout}
+            arranging={arranging}
+            onNavigate={onNavigate}
+            reorder={reorder}
+            resize={resize}
+            cycle={cycle}
+            remove={removeBox}
+            switchLayout={switchLayout}
+            add={add}
+            configure={configure}
+          />
+        </ScrollArea>
 
-      <ConfirmDialog
-        open={resetOpen}
-        prompt={t((d) => d.home.resetPrompt)}
-        confirmLabel={t((d) => d.home.reset)}
-        cancelLabel={t((d) => d.common.cancel)}
-        onConfirm={reset}
-        onClose={() => setResetOpen(false)}
-      />
-    </div>
+        <ConfirmDialog
+          open={resetOpen}
+          prompt={t((d) => d.home.resetPrompt)}
+          confirmLabel={t((d) => d.home.reset)}
+          cancelLabel={t((d) => d.common.cancel)}
+          onConfirm={reset}
+          onClose={() => setResetOpen(false)}
+        />
+        {pinRemoval.dialog}
+      </div>
+    </PinRemovalContext.Provider>
   );
 }

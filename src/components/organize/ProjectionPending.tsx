@@ -5,6 +5,7 @@ import { QuietButton } from "../common/QuietButton";
 
 // -- State Imports --
 import { orgLoader } from "../../state/organize/store";
+import { pinsLoader } from "../../state/pins/store";
 import { playlistsLoader } from "../../state/playlists/store";
 
 // -- Type Imports --
@@ -16,10 +17,11 @@ import { useT } from "../../i18n";
 // -- Style Imports --
 import styles from "./ProjectionPending.module.css";
 
-/** Asks both loaders for an immediate attempt. A loader that is already ready ignores it. */
+/** Asks the loaders for an immediate attempt. A loader that is already ready ignores it. */
 function tryAgain(): void {
   orgLoader.wake();
   playlistsLoader.wake();
+  pinsLoader.wake();
 }
 
 /**

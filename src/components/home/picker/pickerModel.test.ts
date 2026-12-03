@@ -17,13 +17,20 @@ const typesOf = (mode: "player" | "organizer" | "both", layout: BoxSeed[] = [], 
 describe("pickerGroups", () => {
   it("lists Player's sections in the picker order, with Favourites under Library", () => {
     const groups = pickerGroups("player", [], name, "");
-    expect(groups.map((group) => group.section)).toEqual(["listening", "library"]);
-    expect(typesOf("player")).toEqual(["playNext", "recentlyPlayed", "mostPlayed", "moreFromArtist", "favourites"]);
+    expect(groups.map((group) => group.section)).toEqual(["listening", "library", "yours"]);
+    expect(typesOf("player")).toEqual([
+      "playNext",
+      "recentlyPlayed",
+      "mostPlayed",
+      "moreFromArtist",
+      "favourites",
+      "pinned",
+    ]);
   });
 
   it("leads Organizer with its own section, Lyrics missing first, and offers Favourites without Listening", () => {
     const groups = pickerGroups("organizer", [], name, "");
-    expect(groups.map((group) => group.section)).toEqual(["organizer", "library"]);
+    expect(groups.map((group) => group.section)).toEqual(["organizer", "library", "yours"]);
     expect(typesOf("organizer")).toEqual([
       "lyricsMissing",
       "missingCovers",
@@ -31,13 +38,14 @@ describe("pickerGroups", () => {
       "unsortedPreview",
       "missingMetadata",
       "favourites",
+      "pinned",
     ]);
   });
 
   it("shows every section with a box in Both, Organizer last", () => {
     const groups = pickerGroups("both", [], name, "");
-    expect(groups.map((group) => group.section)).toEqual(["listening", "library", "organizer"]);
-    expect(typesOf("both")).toHaveLength(10);
+    expect(groups.map((group) => group.section)).toEqual(["listening", "library", "yours", "organizer"]);
+    expect(typesOf("both")).toHaveLength(11);
   });
 
   it("filters on the name, ignoring case and accents, and drops emptied sections", () => {
@@ -71,7 +79,9 @@ describe("firstFree", () => {
 
   it("falls back to the first row when every box is placed, and to none when nothing is listed", () => {
     const all = placed("playNext", "recentlyPlayed", "mostPlayed", "moreFromArtist", "favourites");
-    expect(firstFree(pickerRows(pickerGroups("player", all, name, "")))).toBe("playNext");
+    // Pinned is never On Home, so it stays the one box that can still be added.
+    expect(firstFree(pickerRows(pickerGroups("player", all, name, "")))).toBe("pinned");
+    expect(firstFree(pickerRows(pickerGroups("player", all, name, "favour")))).toBe("favourites");
     expect(firstFree([])).toBeNull();
   });
 });
@@ -85,8 +95,8 @@ describe("stepRow", () => {
   });
 
   it("wraps at both ends, across sections", () => {
-    expect(stepRow(rows, "favourites", 1)).toBe("playNext");
-    expect(stepRow(rows, "playNext", -1)).toBe("favourites");
+    expect(stepRow(rows, "pinned", 1)).toBe("playNext");
+    expect(stepRow(rows, "playNext", -1)).toBe("pinned");
     expect(stepRow(rows, "moreFromArtist", 1)).toBe("favourites");
   });
 
