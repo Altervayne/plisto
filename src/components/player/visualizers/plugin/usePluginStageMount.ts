@@ -17,6 +17,7 @@ import {
   type StageSurface,
 } from "../../../../state/player/pluginVis/frameCache";
 import { meterWanted } from "../../../../state/player/pluginVis/netPolicy";
+import { mountSlowMark, noteSlowStart } from "../../../../state/player/pluginVis/slowStart";
 import { kindValues } from "../../../../state/player/pluginVis/kindSettings";
 import { usePlayerVisualizerSettings } from "../../../../state/preferences/store";
 import type { PluginVisualizerDescriptor } from "../../../../state/player/pluginVisualizers";
@@ -38,6 +39,8 @@ export interface PluginStageProps extends StageInputs {
   surface: StageSurface;
   // Whether this kind is the stage's shown kind; a frame that is not stays hidden.
   shown: boolean;
+  // Whether another kind draws on the stage, which a mount with a known slow start holds past the slow mark.
+  holdsOutgoing?: boolean;
   // The frame reported an error or lost its context.
   onFail: () => void;
 }
@@ -56,6 +59,7 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
  * Mounts one plugin frame on a stage under `mountKey`: asks for its URL once the plugin runtime runs,
  * registers it with the host as a visualizer before its first load, sends init with the port on that
  * load, and ticks it from the page's frame loop from then on, including while it compiles under the dip.
+ * Its time to `ready` is recorded, so a later mount of the kind holds the outgoing kind while it compiles.
  * A second load, a closed runtime or a refused URL gives the mount up. Nothing here touches frame health,
  * so a hung or crashed visualizer never raises a page's overlay or crash card.
  */
@@ -80,12 +84,15 @@ export function usePluginStageMount(props: PluginStageProps, mountKey: string): 
       const settings = kindValues(descriptor, rawRef.current);
       return readStageContext(slotRef.current, live.current, descriptor, settings, reducedMotion());
     };
+    const startedAt = performance.now();
     const mount = createStageMount({
       descriptor,
+      slowMs: mountSlowMark(pluginId, kind, live.current.holdsOutgoing ?? false),
       context,
       reactivity: () => live.current.reactivity,
       pointer: () => pointerAt.current,
       onPhase: (next) => {
+        if (next === "ready") noteSlowStart(pluginId, kind, performance.now() - startedAt);
         reportPhase(surface, kind, next);
         setPhase(next);
       },

@@ -45,7 +45,7 @@ const CONTEXT: VisContext = {
   settings: { shape: "a", glow: true },
 };
 
-function setup(needs: PluginVisualizerNeeds = NO_NEEDS, meter?: () => boolean) {
+function setup(needs: PluginVisualizerNeeds = NO_NEEDS, meter?: () => boolean, slowMs?: number) {
   const posted: HostMessage[] = [];
   const port: HostPort = { postMessage: (m) => posted.push(m), close: vi.fn(), onmessage: null };
   const phases: StagePhase[] = [];
@@ -72,6 +72,7 @@ function setup(needs: PluginVisualizerNeeds = NO_NEEDS, meter?: () => boolean) {
     sources,
     channel: () => ({ host: port, frame: {} as Transferable }),
     meter,
+    slowMs,
   });
   let init: VisInit | null = null;
   const start = () => mount.start((message) => (init = message));
@@ -125,6 +126,21 @@ describe("stage mount lifecycle", () => {
     vi.advanceTimersByTime(GIVE_UP_MS);
     expect(s.phases).toEqual(["slow", "ready"]);
     expect(s.onFail).not.toHaveBeenCalled();
+  });
+
+  it("turns slow at a later mark when given one, and a dispose mid-hold reports nothing", () => {
+    const held = setup(NO_NEEDS, undefined, 5500);
+    held.start();
+    vi.advanceTimersByTime(5499);
+    expect(held.mount.phase()).toBe("mounting");
+    vi.advanceTimersByTime(1);
+    expect(held.phases).toEqual(["slow"]);
+    const left = setup(NO_NEEDS, undefined, 5500);
+    left.start();
+    vi.advanceTimersByTime(4000);
+    left.mount.dispose();
+    vi.advanceTimersByTime(GIVE_UP_MS);
+    expect(left.phases).toEqual([]);
   });
 
   it("gives up at the limit with no fault, disposing the frame's port", () => {

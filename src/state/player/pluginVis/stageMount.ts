@@ -57,6 +57,8 @@ export interface StageMountOptions {
   meter?: () => boolean;
   // Whether the plugin has a page or background frame for the channel; read once, at start.
   pageChannel?: () => boolean;
+  // When the slow mark falls; SLOW_MS when absent.
+  slowMs?: number;
   // The frame answered a still request; the bitmap is null when it refused.
   onStill?: (id: number, bitmap: ImageBitmap | null, error: string | undefined) => void;
 }
@@ -180,7 +182,7 @@ export function createStageMount(options: StageMountOptions): StageMount {
     onPhase(next);
   };
 
-  const slowTimer = setTimeout(() => enter("slow"), SLOW_MS);
+  const slowTimer = setTimeout(() => enter("slow"), options.slowMs ?? SLOW_MS);
   const giveUpTimer = setTimeout(() => enter("dropped"), GIVE_UP_MS);
 
   const mount: StageMount = {

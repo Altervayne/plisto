@@ -90,6 +90,7 @@ export function Visualizer({
             descriptor={descriptor}
             surface={surface}
             shown={shown === kind}
+            holdsOutgoing={shown !== kind && shown !== "off"}
             ambient={ambient}
             coverRef={coverRef}
             maskRef={maskRef}
