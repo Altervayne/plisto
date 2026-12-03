@@ -98,6 +98,7 @@ fn streaming(mode: &str, pull: bool) -> (Supervised, Arc<FakeLink>) {
     k.install(&manifest);
     let exe = plugin_dir(&k.data, ID).join("bin").join("tool.exe");
     fs::copy(std::env::current_exe().unwrap(), exe).unwrap();
+    k.restamp();
     let data = data_dir(&k.data, ID);
     fs::create_dir_all(&data).unwrap();
     fs::write(data.join(MODE_FILE), mode).unwrap();

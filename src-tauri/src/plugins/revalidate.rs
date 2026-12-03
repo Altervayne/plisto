@@ -14,6 +14,7 @@ use std::io::Read;
 use std::path::Path;
 
 // -- Local Imports --
+use super::code_digest::{consent_hash, open_held, CodeHold};
 use super::frame_host::is_reparse_point;
 use super::icon::{check_icon, IconError};
 use super::manifest::{self, Compat, Manifest, ManifestError, Tier, MAX_MANIFEST_BYTES};
@@ -40,6 +41,8 @@ pub enum CheckError {
     /// A file the manifest names is missing or not a plain file. Holds the manifest field.
     MissingFile(&'static str),
     VisualizerFile(MissingFile),
+    /// A native plugin's code files cannot be read and held, or a link sits among them.
+    Code(String),
 }
 
 impl fmt::Display for CheckError {
@@ -57,6 +60,7 @@ impl fmt::Display for CheckError {
                 write!(f, "the file named by '{field}' is missing")
             }
             CheckError::VisualizerFile(e) => write!(f, "{e}"),
+            CheckError::Code(e) => write!(f, "the plugin's code cannot be checked: {e}"),
         }
     }
 }
@@ -66,7 +70,7 @@ pub fn needs_newer(min: &str) -> String {
     format!("needs Plisto {min} or newer")
 }
 
-/// The hash a registry entry records for a manifest.
+/// The hash a registry entry records for a UI plugin: the manifest bytes alone.
 pub fn manifest_hash(bytes: &[u8]) -> String {
     blake3::hash(bytes).to_hex().to_string()
 }
@@ -92,8 +96,18 @@ pub(super) fn plain_file(dir: &Path, rel: &str) -> bool {
 /// Reads, parses and checks the manifest in `dir`: the folder and manifest are plain (never a
 /// link), the manifest validates against the running Plisto, its id is `id` when one is given, its
 /// icon passes the disk checks and its entry, page and visualizer files exist. Returns the manifest
-/// and the hash of its bytes.
+/// and its consent hash: `manifest_hash` for a UI plugin, `consent_hash` over the manifest and the
+/// code files for a native one.
 pub fn check_folder(dir: &Path, id: Option<&str>) -> Result<(Manifest, String), CheckError> {
+    check_folder_held(dir, id).map(|(manifest, hash, _)| (manifest, hash))
+}
+
+/// `check_folder`, also returning the hold on what the hash covers: every hashed file of a native
+/// plugin, kept open so none can change while it is held. Empty for a UI plugin.
+pub fn check_folder_held(
+    dir: &Path,
+    id: Option<&str>,
+) -> Result<(Manifest, String, CodeHold), CheckError> {
     let meta = fs::symlink_metadata(dir).map_err(|_| CheckError::FolderMissing)?;
     if !meta.is_dir() || is_reparse_point(&meta) {
         return Err(CheckError::FolderNotPlain);
@@ -104,10 +118,11 @@ pub fn check_folder(dir: &Path, id: Option<&str>) -> Result<(Manifest, String), 
         return Err(CheckError::ManifestNotPlain);
     }
     let mut bytes = Vec::new();
-    fs::File::open(&path)
+    let file = open_held(&path)
         .and_then(|f| {
-            f.take(MAX_MANIFEST_BYTES as u64 + 1)
-                .read_to_end(&mut bytes)
+            (&f).take(MAX_MANIFEST_BYTES as u64 + 1)
+                .read_to_end(&mut bytes)?;
+            Ok(f)
         })
         .map_err(|e| CheckError::ManifestUnreadable(e.to_string()))?;
     let parsed = manifest::parse(&bytes).map_err(CheckError::Manifest)?;
@@ -124,7 +139,12 @@ pub fn check_folder(dir: &Path, id: Option<&str>) -> Result<(Manifest, String), 
         return Err(CheckError::MissingFile("page"));
     }
     visualizer_decl::check_files(dir, &parsed.visualizers).map_err(CheckError::VisualizerFile)?;
-    Ok((parsed, manifest_hash(&bytes)))
+    if parsed.tier == Tier::Native {
+        let (hash, hold) =
+            consent_hash(dir, file, &bytes).map_err(|e| CheckError::Code(e.to_string()))?;
+        return Ok((parsed, hash, hold));
+    }
+    Ok((parsed, manifest_hash(&bytes), CodeHold::default()))
 }
 
 /// `check_folder` on an installed plugin, with the error as its one line.
@@ -135,7 +155,8 @@ fn check(app_data: &Path, id: &str) -> Result<(Manifest, String), String> {
 /// Checks every entry against its folder and updates its state:
 ///
 /// - folder or manifest unusable: `Broken`, disabled
-/// - manifest edited since consent (hash differs): `NeedsConsent`, disabled, grants cleared
+/// - manifest, or a native plugin's code, changed since consent (hash differs): `NeedsConsent`,
+///   disabled, grants cleared
 /// - no hash recorded: the current one is recorded, and a `Ready` entry goes to `NeedsConsent`,
 ///   disabled, grants cleared
 /// - needs a newer Plisto: `Incompatible`, disabled
@@ -330,6 +351,60 @@ mod tests {
         manifest_hash(json.as_bytes())
     }
 
+    /// The consent hash of a native plugin folder, read without the manifest checks.
+    fn native_hash(dir: &Path) -> String {
+        let file = crate::plugins::code_digest::open_held(&dir.join("plugin.json")).unwrap();
+        let bytes = fs::read(dir.join("plugin.json")).unwrap();
+        crate::plugins::code_digest::consent_hash(dir, file, &bytes).unwrap().0
+    }
+
+    fn native_json() -> String {
+        manifest_json(ID, "")
+            .replace(r#""tier":"ui""#, r#""tier":"native","native_reason":"r""#)
+            .replace("index.html", "tool.exe")
+    }
+
+    #[test]
+    fn a_ui_plugin_is_hashed_by_its_manifest_alone() {
+        let d = AppData::new();
+        let json = manifest_json(ID, "");
+        d.install(ID, &json);
+        let dir = plugin_dir(&d.0, ID);
+        fs::write(dir.join("lib.dll"), b"MZ").unwrap();
+        let (_, hash, hold) = check_folder_held(&dir, Some(ID)).unwrap();
+        assert_eq!(hash, hash_of(&json));
+        assert!(hold.is_empty());
+    }
+
+    #[test]
+    fn a_native_plugin_whose_code_changed_needs_consent_at_boot() {
+        let d = AppData::new();
+        let json = native_json();
+        d.install(ID, &json);
+        let dir = plugin_dir(&d.0, ID);
+        fs::rename(dir.join("index.html"), dir.join("tool.exe")).unwrap();
+        let consented = native_hash(&dir);
+        assert_ne!(consented, hash_of(&json));
+        for (rel, bytes) in [("tool.exe", &b"MZ swapped"[..]), ("side.dll", b"MZ")] {
+            let mut reg = registry(vec![ready(ID, &consented)]);
+            revalidate(&d.0, &mut reg);
+            assert_eq!(reg.entries[0].state, EntryState::Ready, "{rel}");
+
+            let before = fs::read(dir.join(rel)).ok();
+            fs::write(dir.join(rel), bytes).unwrap();
+            let problems = revalidate(&d.0, &mut reg);
+            assert!(problems.is_empty());
+            let e = &reg.entries[0];
+            assert_eq!(e.state, EntryState::NeedsConsent, "{rel}");
+            assert!(!e.enabled && e.granted.is_empty());
+            assert_eq!(e.manifest_hash, native_hash(&dir));
+            match before {
+                Some(before) => fs::write(dir.join(rel), before).unwrap(),
+                None => fs::remove_file(dir.join(rel)).unwrap(),
+            }
+        }
+    }
+
     #[test]
     fn an_unchanged_plugin_stays_ready_and_enabled() {
         let d = AppData::new();
@@ -408,16 +483,11 @@ mod tests {
     #[test]
     fn a_missing_page_file_breaks_the_entry_and_a_present_one_passes() {
         let d = AppData::new();
-        let json = manifest_json(
-            ID,
-            r#","page":"ui/panel.html""#,
-        )
-        .replace(r#""tier":"ui""#, r#""tier":"native","native_reason":"r""#)
-        .replace("index.html", "tool.exe");
+        let json = native_json().replace(r#""author":"A""#, r#""author":"A","page":"ui/panel.html""#);
         d.install(ID, &json);
         let dir = plugin_dir(&d.0, ID);
         fs::rename(dir.join("index.html"), dir.join("tool.exe")).unwrap();
-        let mut reg = registry(vec![ready(ID, &hash_of(&json))]);
+        let mut reg = registry(vec![ready(ID, &native_hash(&dir))]);
         let problems = revalidate(&d.0, &mut reg);
         assert_eq!(reg.entries[0].state, EntryState::Broken);
         assert!(!reg.entries[0].enabled);

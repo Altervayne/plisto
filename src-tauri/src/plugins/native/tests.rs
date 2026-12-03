@@ -30,9 +30,11 @@ use super::test_child::{LAUNCHES_FILE, MODE_FILE, RESUME_FILE};
 use super::{Clock, FakeClock, NativeHost, StartError, STOP_GRACE};
 use crate::audio::{FeedCause, FeedSource, FeedState, Transport};
 use crate::plugins::paths::{data_dir, plugin_dir};
+use crate::plugins::lifecycle::save_failed;
+use crate::plugins::registry::EntryState;
 use crate::plugins::session::{self, BootState};
-use crate::plugins::state::{BootView, PluginsState, Runtime};
-use crate::plugins::test_kit::{native, ui, Kit, ID};
+use crate::plugins::state::{BootView, PluginsState, Runtime, Withdraw};
+use crate::plugins::test_kit::{consent_hash, native, ui, Kit, ID};
 
 // Upper bound for anything that only waits on a process starting or answering.
 pub(super) const SLOW: Duration = Duration::from_secs(60);
@@ -441,6 +443,7 @@ pub(super) fn native_kit_asking(mode: &str, caps: &[&str]) -> Kit {
     k.install(&native("1.0.0", caps));
     let exe = plugin_dir(&k.data, ID).join("bin").join("tool.exe");
     fs::copy(std::env::current_exe().unwrap(), exe).unwrap();
+    k.restamp();
     let data = data_dir(&k.data, ID);
     fs::create_dir_all(&data).unwrap();
     fs::write(data.join(MODE_FILE), mode).unwrap();
@@ -482,7 +485,8 @@ fn enable_starts_the_plugin_and_disable_stops_it() {
 #[test]
 fn start_refuses_a_ui_plugin_and_a_changed_manifest() {
     let k = native_kit("echo");
-    let host = NativeHost::new(k.data.clone(), Arc::new(RecordingLink::default()));
+    let link = Arc::new(RecordingLink::default());
+    let host = NativeHost::new(k.data.clone(), link.clone());
     k.enable(&[]);
     let manifest = plugin_dir(&k.data, ID).join("plugin.json");
     let mut edited = native("1.0.0", &[]);
@@ -499,6 +503,13 @@ fn start_refuses_a_ui_plugin_and_a_changed_manifest() {
             reason: super::status::FailReason::Changed
         }
     );
+    // The changed plugin needs consent again at once, saved, and the main window is told.
+    let saved = k.saved_entry();
+    assert_eq!(saved.state, EntryState::NeedsConsent);
+    assert!(!saved.enabled && saved.granted.is_empty());
+    assert_eq!(saved.manifest_hash, consent_hash(&plugin_dir(&k.data, ID)));
+    assert!(!k.plugins.is_enabled(ID));
+    assert_eq!(link.changes(), 1);
 
     let k = Kit::new();
     k.install(&ui("1.0.0", &[]));
@@ -1487,6 +1498,19 @@ fn a_launch_that_cannot_run_the_entry_detaches_once() {
     // Not a valid executable: Windows refuses to create the process.
     let exe = plugin_dir(&s.k.data, ID).join("bin").join("tool.exe");
     fs::write(&exe, b"MZ").unwrap();
+    // Recorded as the consented exe, so the start gets as far as the launch.
+    let hash = consent_hash(&plugin_dir(&s.k.data, ID));
+    s.plugins
+        .mutate(
+            &s.k.data,
+            Withdraw::No,
+            |registry, _| {
+                registry.entries[0].manifest_hash = hash;
+                Ok(())
+            },
+            save_failed,
+        )
+        .unwrap();
     assert!(matches!(
         s.host.start(&s.plugins, ID),
         Err(StartError::Launch(_))

@@ -67,8 +67,9 @@ pub struct Entry {
     /// Unix seconds.
     #[serde(default)]
     pub installed_at: i64,
-    /// blake3 of the `plugin.json` bytes consent was given on. Empty means none was recorded: the
-    /// entry holds no consent, and the next boot records the current one.
+    /// The consent hash of the files consent was given on: blake3 of the `plugin.json` bytes for a
+    /// UI plugin, of `plugin.json` and every code file for a native one. Empty means none was
+    /// recorded: the entry holds no consent, and the next boot records the current one.
     #[serde(default)]
     pub manifest_hash: String,
     #[serde(default = "needs_consent")]

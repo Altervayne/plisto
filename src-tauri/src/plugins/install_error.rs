@@ -86,7 +86,7 @@ impl From<CheckError> for InstallError {
             CheckError::ManifestMissing
             | CheckError::MissingFile(_)
             | CheckError::VisualizerFile(_) => ErrorCode::MissingFile,
-            CheckError::ManifestUnreadable(_) => ErrorCode::Io,
+            CheckError::ManifestUnreadable(_) | CheckError::Code(_) => ErrorCode::Io,
             CheckError::Manifest(_) | CheckError::WrongId => ErrorCode::InvalidManifest,
             CheckError::Icon(_) => ErrorCode::BadIcon,
         };

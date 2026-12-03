@@ -7,7 +7,7 @@ use serde_json::json;
 use super::*;
 use crate::plugins::paths::{registry_file, staging_dir};
 use crate::plugins::revalidate::manifest_hash;
-use crate::plugins::test_kit::{grants, native, ui, Kit, ID};
+use crate::plugins::test_kit::{consent_hash, grants, native, ui, Kit, ID};
 
 /// `enable` with the hash recorded for the demo plugin, as the review sheet would send it.
 fn consent(
@@ -150,6 +150,29 @@ fn a_native_plugin_needs_the_acknowledgement() {
     let row = consent(&k.plugins, &k.data, Some(&["audio.tap"]), true).unwrap();
     assert_eq!(row.entry.state, EntryState::Ready);
     assert!(k.plugins.is_enabled(ID));
+}
+
+#[test]
+fn a_swapped_exe_asks_for_consent_again_at_enable_and_at_boot() {
+    for at_boot in [false, true] {
+        let k = Kit::new();
+        k.install(&native("1.0.0", &["audio.tap"]));
+        k.enable(&["audio.tap"]);
+        disable(&k.data, &k.plugins, ID).unwrap();
+        let dir = plugin_dir(&k.data, ID);
+        fs::write(dir.join("bin/tool.exe"), b"MZ swapped").unwrap();
+        let saved = if at_boot {
+            k.relaunch().snapshot().entry(ID).unwrap().clone()
+        } else {
+            let err = enable(&k.data, &k.plugins, ID, None, false, None).unwrap_err();
+            assert_eq!(err.code, ErrorCode::ManifestChanged);
+            assert!(!k.plugins.is_enabled(ID));
+            k.saved_entry()
+        };
+        assert_eq!(saved.state, EntryState::NeedsConsent, "at boot: {at_boot}");
+        assert!(!saved.enabled && saved.granted.is_empty());
+        assert_eq!(saved.manifest_hash, consent_hash(&dir));
+    }
 }
 
 #[test]

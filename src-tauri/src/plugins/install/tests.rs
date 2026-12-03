@@ -14,7 +14,7 @@ use crate::plugins::registry::{self, FileRead};
 use crate::plugins::revalidate::{adopt_folders, manifest_hash};
 use crate::plugins::stage::{Temp, MAX_FULL_PATH};
 use crate::plugins::state::MAX_STAGED;
-use crate::plugins::test_kit::{ui, Kit};
+use crate::plugins::test_kit::{native, ui, Kit};
 
 const ID: &str = "com.example.demo";
 const VERSION: &str = "2.7.0";
@@ -223,6 +223,19 @@ fn a_tampered_staged_manifest_is_refused() {
     );
     assert!(!plugin_dir(&data, ID).exists());
     assert!(plugins.rows().is_empty());
+}
+
+#[test]
+fn an_exe_changed_in_staging_after_inspect_is_refused() {
+    let k = Kit::new();
+    let token = k.inspect(&native("1.0.0", &[]));
+    let staged = k.plugins.staged(&token).unwrap();
+    fs::write(staged.dir.join("bin/tool.exe"), b"MZ swapped").unwrap();
+    let err = install(&k.data, &k.plugins, &token, 1).unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidManifest);
+    assert!(!plugin_dir(&k.data, ID).exists());
+    assert!(k.plugins.rows().is_empty());
+    assert!(k.plugins.staged(&token).is_some());
 }
 
 #[test]

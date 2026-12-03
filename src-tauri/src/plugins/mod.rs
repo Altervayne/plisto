@@ -12,6 +12,7 @@
 #![allow(dead_code)]
 
 pub(crate) mod api;
+pub(crate) mod code_digest;
 pub(crate) mod copy_in;
 pub(crate) mod data_size;
 #[cfg(test)]

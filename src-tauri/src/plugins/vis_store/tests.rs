@@ -48,6 +48,26 @@ fn the_build_key_follows_the_bytes_and_nothing_else() {
 }
 
 #[test]
+fn the_build_key_is_the_api_version_then_each_file_in_path_order() {
+    let t = crate::plugins::stage::Temp::new("vis-key");
+    let files: [(&str, &[u8]); 3] = [("a.js", b"0"), ("a/z.js", b"12"), ("b.js", b"345")];
+    for (rel, bytes) in files {
+        let path = t.0.join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, bytes).unwrap();
+    }
+    let mut expected = blake3::Hasher::new();
+    expected.update(&RUNTIME_API.to_le_bytes());
+    for (rel, bytes) in files {
+        expected.update(&(rel.len() as u64).to_le_bytes());
+        expected.update(rel.as_bytes());
+        expected.update(&(bytes.len() as u64).to_le_bytes());
+        expected.update(bytes);
+    }
+    assert_eq!(build_key(&t.0).unwrap(), expected.finalize().to_hex().to_string());
+}
+
+#[test]
 fn install_records_the_key() {
     let (k, _) = installed(b"one");
     let stored = read_store(&vis_store_dir(&k.data, ID));

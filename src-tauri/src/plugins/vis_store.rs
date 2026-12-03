@@ -18,6 +18,7 @@ use std::sync::{Mutex, MutexGuard};
 use serde::{Deserialize, Serialize};
 
 // -- Local Imports --
+use super::code_digest::walk;
 use super::install::remove_tree;
 use super::paths::{plugin_dir, validate_id, vis_store_dir, vis_store_root};
 use super::visualizer_decl::valid_kind_id;
@@ -141,9 +142,7 @@ impl Store {
 /// The build key of an installed folder: blake3 over the runtime api version, then each file's
 /// relative path, size and bytes in sorted path order.
 pub fn build_key(dir: &Path) -> io::Result<String> {
-    let mut files = Vec::new();
-    collect(dir, "", &mut files)?;
-    files.sort();
+    let files = walk(dir, &mut |_, _| Ok(()))?;
     let mut hasher = blake3::Hasher::new();
     hasher.update(&RUNTIME_API.to_le_bytes());
     for (rel, path) in files {
@@ -154,21 +153,6 @@ pub fn build_key(dir: &Path) -> io::Result<String> {
         hasher.update_reader(fs::File::open(&path)?)?;
     }
     Ok(hasher.finalize().to_hex().to_string())
-}
-
-fn collect(dir: &Path, prefix: &str, out: &mut Vec<(String, PathBuf)>) -> io::Result<()> {
-    for item in fs::read_dir(dir)? {
-        let item = item?;
-        let name = item.file_name().to_string_lossy().into_owned();
-        let rel = format!("{prefix}{name}");
-        let kind = item.file_type()?;
-        if kind.is_dir() {
-            collect(&item.path(), &format!("{rel}/"), out)?;
-        } else if kind.is_file() {
-            out.push((rel, item.path()));
-        }
-    }
-    Ok(())
 }
 
 fn check_id(id: &str) -> Result<(), String> {

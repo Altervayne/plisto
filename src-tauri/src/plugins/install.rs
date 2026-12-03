@@ -332,7 +332,7 @@ fn commit_claimed(
     if hash != staged.manifest_hash {
         return Err(InstallError::new(
             ErrorCode::InvalidManifest,
-            "plugin.json changed since it was inspected",
+            "the plugin's files changed since they were inspected",
         ));
     }
     let target = plugin_dir(app_data, &staged.id);

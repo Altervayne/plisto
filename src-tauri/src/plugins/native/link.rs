@@ -68,6 +68,8 @@ pub trait HostLink: Send + Sync {
     fn emit_status(&self, status: &PluginStatus);
     fn emit_notice(&self, notice: &Notice);
     fn emit_runtime(&self, view: BootView);
+    /// Tells the main window the registry changed outside a command it made.
+    fn emit_changed(&self);
     /// Disables the plugin as the user would: saved, and the main window told.
     fn disable(&self, id: &str) -> Disabled;
     /// Queues a command for the player without waiting.
@@ -102,6 +104,10 @@ impl HostLink for TauriLink {
 
     fn emit_runtime(&self, view: BootView) {
         let _ = self.app.emit_to(MAIN_LABEL, EVENT_RUNTIME, view);
+    }
+
+    fn emit_changed(&self) {
+        let _ = self.app.emit_to(MAIN_LABEL, EVENT_CHANGED, ());
     }
 
     fn disable(&self, id: &str) -> Disabled {
@@ -154,6 +160,7 @@ pub(crate) struct RecordingLink {
     statuses: std::sync::Mutex<Vec<PluginStatus>>,
     notices: std::sync::Mutex<Vec<Notice>>,
     runtimes: std::sync::Mutex<Vec<BootView>>,
+    changes: std::sync::Mutex<usize>,
     disabled: std::sync::Mutex<Vec<String>>,
     disable_attempts: std::sync::Mutex<usize>,
     plugins: std::sync::Mutex<Option<(std::sync::Weak<PluginsState>, std::path::PathBuf)>>,
@@ -186,6 +193,11 @@ impl RecordingLink {
 
     pub fn runtimes(&self) -> Vec<BootView> {
         self.runtimes.lock().unwrap().clone()
+    }
+
+    /// How many registry changes the main window was told of.
+    pub fn changes(&self) -> usize {
+        *self.changes.lock().unwrap()
     }
 
     pub fn disabled(&self) -> Vec<String> {
@@ -248,6 +260,10 @@ impl HostLink for RecordingLink {
 
     fn emit_runtime(&self, view: BootView) {
         self.runtimes.lock().unwrap().push(view);
+    }
+
+    fn emit_changed(&self) {
+        *self.changes.lock().unwrap() += 1;
     }
 
     /// Records each attempt, and each disable that landed.

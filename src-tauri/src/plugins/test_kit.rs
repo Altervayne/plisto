@@ -15,8 +15,9 @@ use serde_json::{json, Value};
 // -- Local Imports --
 use super::install::{inspect, install, Inspection};
 use super::lifecycle::{enable, save_failed};
-use super::paths::state_dir;
+use super::paths::{plugin_dir, state_dir};
 use super::registry::{self, Entry, FileRead};
+use super::revalidate::check_folder;
 use super::session;
 use super::stage::{Limits, Temp};
 use super::state::{PluginRow, PluginsState, Starter, Withdraw};
@@ -37,6 +38,11 @@ pub fn native(version: &str, caps: &[&str]) -> Value {
     v["entry"] = json!("bin/tool.exe");
     v["native_reason"] = json!("Reads the audio stream in real time.");
     v
+}
+
+/// The consent hash of the plugin folder `dir` as it is now.
+pub fn consent_hash(dir: &Path) -> String {
+    check_folder(dir, None).unwrap().1
 }
 
 pub fn grants(caps: &[&str]) -> Vec<String> {
@@ -171,6 +177,12 @@ impl Kit {
             Some(&hash),
         )
         .unwrap();
+    }
+
+    /// Records the demo plugin's files as they are now as the installed ones, as installing them would.
+    pub fn restamp(&self) {
+        let hash = consent_hash(&plugin_dir(&self.data, ID));
+        self.set_entry(|e| e.manifest_hash = hash);
     }
 
     /// Edits the demo plugin's entry and saves it.

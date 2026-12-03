@@ -5,10 +5,12 @@
 
 // -- Local Imports --
 use super::*;
+use crate::plugins::lifecycle::revoke_changed;
+use crate::plugins::manifest::Manifest;
 use crate::plugins::summary::read_manifest;
 
 impl NativeHost {
-    /// Starts the plugin when it is a serving native plugin whose manifest is the consented one. A
+    /// Starts the plugin when it is a serving native plugin whose files are the consented ones. A
     /// plugin already running, or being started, is left as it is. Refused as `Busy` while another
     /// operation holds the plugin's lifecycle turn.
     pub fn start(&self, plugins: &PluginsState, id: &str) -> Result<(), StartError> {
@@ -83,8 +85,8 @@ impl NativeHost {
             }
             return Ok(());
         };
-        let mut spec = match self.prepare(plugins, id) {
-            Ok(spec) => spec,
+        let (mut spec, hold) = match self.prepare(plugins, id) {
+            Ok(prepared) => prepared,
             Err(e) => {
                 let reason = match e {
                     StartError::Invalid(_) => Some(FailReason::Invalid),
@@ -95,7 +97,11 @@ impl NativeHost {
                 return Err(e);
             }
         };
-        if !self.set_host_if_ours(id, &run, HostState::Starting) {
+        // Held from the launch to the end of the run, so the files that load are the ones hashed.
+        if !self.hold_code(id, &run, hold)
+            || !self.set_host_if_ours(id, &run, HostState::Starting)
+        {
+            run.release_code();
             return Ok(());
         }
         // Every way out of this function that does not leave the child running detaches it again.
@@ -105,6 +111,8 @@ impl NativeHost {
         let child = match Child::spawn(id, &spec) {
             Ok(child) => Arc::new(child),
             Err(e) => {
+                // Nothing was left running, so the files can go.
+                run.release_code();
                 // The crash policy can turn the plugin off, which takes the turn.
                 drop(turn);
                 run.feed.detach(self.link.as_ref());
@@ -123,6 +131,7 @@ impl NativeHost {
         if !self.adopt(id, &run, child.clone()) {
             run.feed.detach(self.link.as_ref());
             child.kill();
+            run.release_code();
             return Ok(());
         }
         if !plugins.is_enabled(id) {
@@ -153,29 +162,58 @@ impl NativeHost {
         Ok(())
     }
 
-    /// Checks the folder against the consented manifest and builds the launch.
-    pub(super) fn prepare(&self, plugins: &PluginsState, id: &str) -> Result<LaunchSpec, StartError> {
+    /// Checks the folder against the consented files and builds the launch, with the hold on the files
+    /// that were hashed. Files that changed send the plugin back to needs-consent at once.
+    pub(super) fn prepare(
+        &self,
+        plugins: &PluginsState,
+        id: &str,
+    ) -> Result<(LaunchSpec, CodeHold), StartError> {
         let entry = plugins
             .snapshot()
             .entry(id)
             .cloned()
             .ok_or(StartError::NotServing)?;
         let dir = plugin_dir(&self.app_data, id);
-        let (manifest, hash) =
-            check_folder(&dir, Some(id)).map_err(|e| StartError::Invalid(e.to_string()))?;
+        let (manifest, hash, hold) =
+            check_folder_held(&dir, Some(id)).map_err(|e| StartError::Invalid(e.to_string()))?;
         if hash != entry.manifest_hash {
+            drop(hold);
+            self.revoke(plugins, id, &entry.manifest_hash, &manifest, &hash);
             return Err(StartError::Changed);
         }
         let exe = manifest
             .entry
             .as_deref()
             .ok_or_else(|| StartError::Invalid("the manifest names no entry".to_string()))?;
-        Ok(LaunchSpec {
-            exe: entry_path(&dir, exe),
-            plugin_dir: dir,
+        // The resolved folder the hold sits on, so the launch cannot follow a repointed link.
+        let root = hold
+            .root()
+            .ok_or_else(|| StartError::Invalid("the plugin's code is not held".to_string()))?
+            .to_path_buf();
+        let spec = LaunchSpec {
+            exe: entry_path(&root, exe),
+            plugin_dir: root,
             data_dir: data_dir(&self.app_data, id),
             tap: None,
-        })
+        };
+        Ok((spec, hold))
+    }
+
+    /// Records files found changed at a start: the plugin needs consent again, and the main window is
+    /// told.
+    fn revoke(
+        &self,
+        plugins: &PluginsState,
+        id: &str,
+        seen: &str,
+        manifest: &Manifest,
+        hash: &str,
+    ) {
+        if let Err(e) = revoke_changed(&self.app_data, plugins, id, seen, manifest, hash) {
+            eprintln!("plugins: {id}: cannot record its changed files: {e}");
+        }
+        self.link.emit_changed();
     }
 
     /// Starts every serving native plugin, and marks every serving background frame as starting.

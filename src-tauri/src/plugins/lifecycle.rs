@@ -81,6 +81,44 @@ pub(super) fn reset_consent(entry: &mut Entry) {
     entry.consented_network.clear();
 }
 
+/// Back to needs-consent for files that changed since consent, recording them as they are now.
+fn record_changed(entry: &mut Entry, manifest: &Manifest, hash: String) {
+    reset_consent(entry);
+    entry.manifest_hash = hash;
+    entry.version = manifest.version.clone();
+    entry.tier = manifest.tier;
+}
+
+/// Sends a plugin whose start found its files changed back to needs-consent, as an enable would:
+/// saved, and out of the serving set even when the save fails. Runs in the caller's turn. An entry no
+/// longer recorded at `seen` is left alone, since whatever changed it decides.
+pub(super) fn revoke_changed(
+    app_data: &Path,
+    plugins: &PluginsState,
+    id: &str,
+    seen: &str,
+    manifest: &Manifest,
+    hash: &str,
+) -> Result<(), InstallError> {
+    let revoked = plugins.mutate(
+        app_data,
+        Withdraw::Demoting(id),
+        |registry, _| {
+            let entry = entry_mut(registry, id)?;
+            if entry.manifest_hash != seen {
+                return Err(busy(id));
+            }
+            record_changed(entry, manifest, hash.to_string());
+            Ok(())
+        },
+        save_failed,
+    );
+    if !plugins.is_enabled(id) {
+        plugins.api().forget_because(id, Gone::Consent);
+    }
+    revoked
+}
+
 /// Whether `grants` names exactly the declared capabilities: the same set, no repeats, no unknown name.
 fn grants_match(grants: &[String], declared: &[Capability]) -> bool {
     let mut seen = HashSet::new();
@@ -93,8 +131,8 @@ fn grants_match(grants: &[String], declared: &[Capability]) -> bool {
 /// Enables a plugin, granting consent first when it needs it. Consent needs `grants`, exactly the
 /// declared capabilities, and `reviewed`, the manifest hash the review sheet showed; for a ready
 /// plugin both are optional but must match when given. The folder is checked first: a folder that
-/// no longer validates marks the entry broken, and a manifest that changed since it was recorded
-/// sends the entry back to needs-consent. Both are saved, then refused.
+/// no longer validates marks the entry broken, and files that changed since they were recorded send
+/// the entry back to needs-consent. Both are saved, then refused.
 pub fn enable(
     app_data: &Path,
     plugins: &PluginsState,
@@ -219,13 +257,10 @@ fn apply_enable(
         return refused(ErrorCode::Incompatible, needs_newer(min));
     }
     if entry.manifest_hash != hash {
-        reset_consent(entry);
-        entry.manifest_hash = hash;
-        entry.version = manifest.version;
-        entry.tier = manifest.tier;
+        record_changed(entry, &manifest, hash);
         return refused(
             ErrorCode::ManifestChanged,
-            "plugin.json changed since it was recorded",
+            "the plugin's files changed since they were recorded",
         );
     }
     let reviewed_ok = match reviewed {

@@ -34,10 +34,22 @@ impl NativeHost {
             return false;
         }
         children.remove(id);
+        run.release_code();
         if let Some(host) = host {
             self.board.set_host(id, host, self.clock.now());
         }
         true
+    }
+
+    /// Parks the hold on the plugin's files on its run. False when a stop took the run first; the
+    /// hold is then let go of here.
+    pub(super) fn hold_code(&self, id: &str, run: &Arc<Run>, hold: CodeHold) -> bool {
+        let children = lock(&self.children);
+        let ours = Self::is_current(&children, id, run);
+        if ours {
+            *lock(&run.code) = Some(hold);
+        }
+        ours
     }
 
     /// Records a launched child on its run. False when a stop took the run first.
@@ -169,6 +181,7 @@ impl NativeHost {
             // A backstop: no grant reaches an ending run, and none may outlive it.
             self.give_back(id, TakeoverReason::Stopped, None);
         }
+        run.release_code();
         self.with_plugins(|plugins| plugins.api().forget_run(id));
         eprintln!("plugins: {id}: stopped unexpectedly ({reason:?}, exit code {exit_code:?})");
         self.run_policy(id, self.crash_info(reason, exit_code));

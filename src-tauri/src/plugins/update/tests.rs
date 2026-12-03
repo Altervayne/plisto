@@ -10,7 +10,7 @@ use crate::plugins::lifecycle::{disable, enable, uninstall};
 use crate::plugins::paths::{data_dir, registry_file, staging_dir, state_dir};
 use crate::plugins::revalidate::{adopt_folders, manifest_hash};
 use crate::plugins::stage::Limits;
-use crate::plugins::test_kit::{native, ui, Kit, ID};
+use crate::plugins::test_kit::{consent_hash, native, ui, Kit, ID};
 
 fn staging_count(k: &Kit) -> usize {
     fs::read_dir(staging_dir(&k.data)).map_or(0, |r| r.count())
@@ -141,7 +141,8 @@ fn running_native() -> Kit {
     k
 }
 
-/// Stages the installed native manifest, byte for byte, with a different exe beside it.
+/// Stages the installed native manifest, byte for byte, with a different exe beside it. The exe is
+/// part of what consent covers, so the staged hash differs.
 fn same_manifest_new_exe(k: &Kit) -> String {
     let src = k.source(
         &native("1.0.0", &["audio.tap"]),
@@ -149,7 +150,7 @@ fn same_manifest_new_exe(k: &Kit) -> String {
     );
     let found = k.inspect_path(&src);
     let installed = k.plugins.snapshot().entries[0].manifest_hash.clone();
-    assert_eq!(
+    assert_ne!(
         k.plugins.staged(&found.token).unwrap().manifest_hash,
         installed
     );
@@ -454,6 +455,19 @@ fn a_native_update_with_an_unchanged_surface_asks_again() {
     assert!(!k.plugins.is_enabled(ID));
     assert_eq!(k.saved_entry(), *e);
     assert_eq!(done.previous_author, "A");
+}
+
+#[test]
+fn a_native_update_records_the_consent_hash_of_its_new_files() {
+    let k = running_native();
+    let token = same_manifest_new_exe(&k);
+    let staged_hash = k.plugins.staged(&token).unwrap().manifest_hash;
+    let done = update(&k.data, &k.plugins, &token).unwrap();
+    let e = &done.row.entry;
+    assert_eq!(e.state, EntryState::NeedsConsent);
+    assert_eq!(e.manifest_hash, staged_hash);
+    assert_eq!(e.manifest_hash, consent_hash(&plugin_dir(&k.data, ID)));
+    assert_eq!(k.saved_entry(), *e);
 }
 
 #[test]

@@ -11,6 +11,11 @@
  * is `children`, then `supervision` or a run's heartbeat, then the status board.
  * A run's feed consumer is detached on every way the run ends, before its process is killed, and its
  * open relays are failed as soon as the run is taken out of `children`.
+ * A run holds the files its consent hash covers from before its launch until it is taken out of
+ * `children` and its process is gone, and lets go of them on every way it ends, so the bytes that run
+ * are the ones consented to, and an update or uninstall that follows a stop can move the folder. A
+ * stop that meets a run not launched yet leaves the hold to the start, which lets go only once a child
+ * it launched anyway is killed.
  * Plisto's own output comes back first on every way a run ends or stops answering: a crash, a stop, a
  * silence and exit each restore it before anything else, in the same `children` critical section that
  * takes the run out, so no grant can land between the two.
@@ -41,6 +46,8 @@ mod tests;
 #[cfg(test)]
 mod tests_bridge;
 #[cfg(test)]
+mod tests_consent;
+#[cfg(test)]
 mod tests_events;
 #[cfg(test)]
 mod tests_sample;
@@ -61,9 +68,10 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 // -- Local Imports --
+use super::code_digest::CodeHold;
 use super::manifest::{Capability, Tier};
 use super::paths::{data_dir, plugin_dir};
-use super::revalidate::check_folder;
+use super::revalidate::check_folder_held;
 use super::state::{BootView, PluginsState, Starter, Stopper, Turn};
 use child::{Child, Stopped};
 use feed::{FeedGrant, FeedSlot};
@@ -103,7 +111,7 @@ pub enum StartError {
     NotNative,
     /// The folder no longer validates.
     Invalid(String),
-    /// `plugin.json` is not the one consent was given on.
+    /// The plugin's files are not the ones consent was given on.
     Changed,
     Launch(io::Error),
     /// Plisto is quitting.
@@ -120,7 +128,7 @@ impl std::fmt::Display for StartError {
             StartError::NotServing => f.write_str("not enabled"),
             StartError::NotNative => f.write_str("not a native plugin"),
             StartError::Invalid(why) => write!(f, "folder does not validate: {why}"),
-            StartError::Changed => f.write_str("plugin.json changed since consent"),
+            StartError::Changed => f.write_str("the plugin's files changed since consent"),
             StartError::Launch(e) => write!(f, "cannot launch: {e}"),
             StartError::Exiting => f.write_str("Plisto is quitting"),
             StartError::Held => f.write_str("plugins are stopped for an update"),
@@ -160,6 +168,8 @@ struct Run {
     takeover_owed: Mutex<Option<(bool, TakeoverReason)>>,
     /// Set when the run starts to end without a stop; from then on it is granted nothing.
     ending: AtomicBool,
+    /// The open handles on the files the plugin's consent hash covers, set before the launch.
+    code: Mutex<Option<CodeHold>>,
 }
 
 impl Run {
@@ -177,7 +187,13 @@ impl Run {
             stats: ChildStats::default(),
             takeover_owed: Mutex::new(None),
             ending: AtomicBool::new(false),
+            code: Mutex::new(None),
         }
+    }
+
+    /// Lets go of the plugin's files, so they can be replaced or moved.
+    fn release_code(&self) {
+        lock(&self.code).take();
     }
 }
 
@@ -339,10 +355,12 @@ impl NativeHost {
         run.relays.fail_all();
         self.board.set_host(id, HostState::Stopping, self.clock.now());
         run.feed.detach(self.link.as_ref());
+        // A run stopped before its launch keeps its hold: the start lets go once its launch is undone.
         if let Some(child) = run.child.get() {
             if child.stop(STOP_GRACE) == Stopped::Killed {
                 eprintln!("plugins: {id}: killed after the shutdown grace");
             }
+            run.release_code();
         }
         self.board.set_host(id, HostState::Off, self.clock.now());
     }
@@ -370,7 +388,10 @@ impl NativeHost {
                 }
             }
         });
-        for (id, _) in &all {
+        for (id, run) in &all {
+            if run.child.get().is_some() {
+                run.release_code();
+            }
             self.board.set_host(id, HostState::Off, self.clock.now());
         }
     }
