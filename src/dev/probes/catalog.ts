@@ -40,6 +40,14 @@ export const CATALOG: CatalogEntry[] = [
     pass: "Under 300 ms warm, under 1 s cold (reported as a lower bound).",
   },
   {
+    id: "P4b",
+    title: "Shader cache across processes and origins",
+    kind: "B",
+    what:
+      "The train and circuit-board programs plus the shared stage programs, salted per run. Buttons: (a) each program timed alone in the page, (b) a cold frame, (c) a frame, its process gone, then a new frame with the same salt, (d) the same salt in the page then in a frame, (e) store a salt, restart the app, compile it again. Press Run first to get the buttons; (e) needs the same after the restart.",
+    pass: "Known: a same-salt compile under 300 ms in a new process, a new origin or after a restart means the compiled shader is reused.",
+  },
+  {
     id: "P5",
     title: "rAF in a frame at opacity 0 and in the dip",
     kind: "A",

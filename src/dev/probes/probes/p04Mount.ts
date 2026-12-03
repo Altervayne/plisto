@@ -80,7 +80,7 @@ const SIZE = { w: 640, h: 360 };
 const REMOUNT_GAP_MS = 300;
 const MB = 1024 * 1024;
 
-interface Run {
+export interface Run {
   ms: number;
   failed: string[];
 }
@@ -91,7 +91,7 @@ function allPrograms(salt: string | null): ProgramSource[] {
 }
 
 /** Inserts a frame, posts it the programs and times insertion to its first-frame message. */
-async function frameRun(
+export async function frameRun(
   parent: HTMLElement,
   programs: ProgramSource[],
   signal: AbortSignal,
@@ -108,7 +108,7 @@ async function frameRun(
 }
 
 /** The same compile and one draw in a fresh context of the main document. */
-async function mainRun(programs: ProgramSource[], signal: AbortSignal): Promise<Run> {
+export async function mainRun(programs: ProgramSource[], signal: AbortSignal): Promise<Run> {
   const started = performance.now();
   const canvas = document.createElement("canvas");
   canvas.width = SIZE.w;

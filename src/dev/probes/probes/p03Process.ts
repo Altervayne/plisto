@@ -397,7 +397,7 @@ function spinLine(label: string, s: Spin): string {
   return `${label}: pongs ${s.pong.length}/${s.sent}, round trip median ${fixed(median(s.pong))} max ${fixed(maxOf(s.pong))} ms; page frame gap max ${fixed(s.gapMs)} ms; cpu ${s.cpu}`;
 }
 
-async function exitWait(pids: number[], signal: AbortSignal): Promise<{ left: number[]; exitedMs: number | null }> {
+export async function exitWait(pids: number[], signal: AbortSignal): Promise<{ left: number[]; exitedMs: number | null }> {
   const t0 = performance.now();
   let left = pids;
   while (performance.now() - t0 < EXIT_WAIT_MS) {
