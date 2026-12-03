@@ -2,7 +2,7 @@
 import { FeatureRow } from "./FeatureRow";
 
 // -- Type Imports --
-import type { TrackRow } from "../../types";
+import type { HomeItem } from "./items/homeItem";
 
 // -- Style Imports --
 import home from "./HomeBox.module.css";
@@ -15,23 +15,23 @@ import styles from "./SuggestionBox.module.css";
  */
 export function SuggestionBox({
   label,
-  track,
+  item,
   context,
   invite,
-  onPlay,
+  onActivate,
 }: {
   label: string;
-  track: TrackRow | null;
+  item: HomeItem | null;
   context?: string;
   invite: string;
-  onPlay?: (track: TrackRow) => void;
+  onActivate?: (item: HomeItem) => void;
 }) {
   return (
     <div className={styles.suggestion}>
       <span className={home.label}>{label}</span>
-      {track ? (
+      {item ? (
         <div className={styles.fill}>
-          <FeatureRow track={track} context={context} onPlay={onPlay} />
+          <FeatureRow item={item} context={context} disc onActivate={onActivate} />
         </div>
       ) : (
         <span className={`${home.invite} ${styles.invite}`}>{invite}</span>

@@ -27,17 +27,19 @@ import { Plus } from "lucide-react";
 
 // -- Component Imports --
 import { ArrangeBox } from "./ArrangeBox";
-import { BoxPicker } from "./BoxPicker";
+import { BoxPickerSheet } from "./picker/BoxPickerSheet";
 
 // -- Registry Imports --
 import { BOX_COMPONENTS } from "./boxRegistry";
 import { SIZE_SPAN } from "./boxCatalog";
 
-// -- Utils Imports --
-import { columnCount } from "../tracks/trackCardLayout";
+// -- Unit Imports --
+import { BASE_COL, GAP, ROW_H, gridColumns } from "./bentoGrid";
+import { returnFocus } from "./picker/pickerModel";
 
 // -- Type Imports --
-import type { BoxConfig, BoxSeed, BoxSize, BoxType } from "./boxCatalog";
+import type { BoxConfig, BoxSeed, BoxSize, BoxType, LayoutKind } from "./boxCatalog";
+import type { BoxInit } from "./homeLayout";
 import type { NavTarget } from "../shell/navVisibility";
 
 // -- i18n Imports --
@@ -45,13 +47,6 @@ import { useT } from "../../i18n";
 
 // -- Style Imports --
 import styles from "./Bento.module.css";
-
-// The base column width the fit math reads: the column count is how many of these span the content
-// width, and the flexible tracks then share it. The gap parts the boxes and folds into the fit like a
-// gutter does on the walls. The row height mirrors grid-auto-rows, read by the drag-resize snap.
-const BASE_COL = 230;
-const GAP = 22;
-const ROW_H = 190;
 
 interface BentoProps {
   layout: BoxSeed[];
@@ -61,7 +56,8 @@ interface BentoProps {
   resize: (id: string, size: BoxSize) => void;
   cycle: (id: string) => void;
   remove: (id: string) => void;
-  add: (type: BoxType) => void;
+  switchLayout: (id: string, kind: LayoutKind) => void;
+  add: (type: BoxType, init?: BoxInit) => string | null;
   configure: (id: string, config: BoxConfig) => void;
 }
 
@@ -79,6 +75,7 @@ export function Bento({
   resize,
   cycle,
   remove,
+  switchLayout,
   add,
   configure,
 }: BentoProps) {
@@ -89,18 +86,17 @@ export function Bento({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  // The box the picker just added, ringed until the next arrange gesture.
+  const [freshId, setFreshId] = useState<string | null>(null);
+  const ghostRef = useRef<HTMLButtonElement | null>(null);
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
     const measure = () => {
-      const width = grid.clientWidth;
-      // Cap the columns at six so a wide monitor keeps the arrangement stable instead of thinning the
-      // boxes across ever more tracks.
-      const count = Math.min(6, columnCount(width, BASE_COL, GAP));
-      setCols(count);
-      // The flexible track width the boxes actually occupy, the gaps taken out of the content width.
-      setCellWidth((width - (count - 1) * GAP) / count);
+      const fit = gridColumns(grid.clientWidth);
+      setCols(fit.cols);
+      setCellWidth(fit.cellWidth);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -115,7 +111,10 @@ export function Bento({
   );
 
   // The overlay renders the lifted box, so track it from the start.
-  const onDragStart = ({ active }: DragStartEvent) => setActiveId(String(active.id));
+  const onDragStart = ({ active }: DragStartEvent) => {
+    setActiveId(String(active.id));
+    setFreshId(null);
+  };
   const clearDrag = () => {
     setActiveId(null);
     setOverId(null);
@@ -141,6 +140,7 @@ export function Bento({
       setPickerOpen(false);
       setActiveId(null);
       setOverId(null);
+      setFreshId(null);
     }
   }, [arranging]);
 
@@ -178,7 +178,9 @@ export function Bento({
                     resize={resize}
                     cycle={cycle}
                     remove={remove}
-                    isDropTarget={overId === seed.id}
+                    switchLayout={switchLayout}
+                    // The just-added box wears the same ring as a drop target.
+                    isDropTarget={overId === seed.id || freshId === seed.id}
                   />
                 ))}
               </SortableContext>
@@ -226,18 +228,26 @@ export function Bento({
       {arranging ? (
         <div className={styles.ghostCell}>
           <button
+            ref={ghostRef}
             type="button"
             className={styles.ghost}
-            onClick={() => setPickerOpen((open) => !open)}
+            onClick={() => {
+              setFreshId(null);
+              setPickerOpen(true);
+            }}
           >
             <Plus size={15} strokeWidth={2.2} />
             {t((d) => d.home.addBox)}
           </button>
           {pickerOpen ? (
-            <BoxPicker
+            <BoxPickerSheet
               layout={layout}
-              onPick={add}
-              onClose={() => setPickerOpen(false)}
+              cellWidth={cellWidth}
+              onAdd={(type, init) => setFreshId(add(type, init))}
+              onClose={() => {
+                setPickerOpen(false);
+                returnFocus(ghostRef.current);
+              }}
             />
           ) : null}
         </div>

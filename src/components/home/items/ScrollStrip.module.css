@@ -1,0 +1,92 @@
+/*
+ * A sideways-scrolling row. It bleeds over the card's 16px padding, then pads itself back in, so the
+ * first and last covers line up with the head while their lift and shadow stay unclipped. The edge fades
+ * are mask lengths the component sets from the scroll position, zero at an end.
+ */
+
+.wrap {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  margin: -6px -16px 0;
+}
+
+.row {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    black var(--fade-left, 0px),
+    black calc(100% - var(--fade-right, 0px)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    black var(--fade-left, 0px),
+    black calc(100% - var(--fade-right, 0px)),
+    transparent 100%
+  );
+}
+
+.track {
+  display: flex;
+  gap: 14px;
+  width: max-content;
+  padding: 6px 16px 0;
+}
+
+/* The page arrows: soft discs over the row's ends, shown while the row can move that way and the box is
+ * hovered or the arrow focused. */
+.arrow {
+  position: absolute;
+  top: 40px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.left {
+  left: 6px;
+}
+
+.right {
+  right: 6px;
+}
+
+.arrow:hover {
+  color: var(--ink);
+}
+
+.wrap:hover .arrow[data-can],
+.arrow[data-can]:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.arrow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow {
+    transition: none;
+  }
+}

@@ -32,7 +32,7 @@ import styles from "./HomeView.module.css";
 export function HomeView({ onNavigate }: { onNavigate: (target: NavTarget) => void }) {
   const t = useT();
   const appMode = useAppMode();
-  const { layout, reorder, resize, cycle, remove, add, configure, reset } = useHomeLayout(appMode);
+  const { layout, reorder, resize, cycle, remove, switchLayout, add, configure, reset } = useHomeLayout(appMode);
   const [arranging, setArranging] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
 
@@ -66,6 +66,7 @@ export function HomeView({ onNavigate }: { onNavigate: (target: NavTarget) => vo
           resize={resize}
           cycle={cycle}
           remove={remove}
+          switchLayout={switchLayout}
           add={add}
           configure={configure}
         />

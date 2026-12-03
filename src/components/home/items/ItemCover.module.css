@@ -1,0 +1,169 @@
+/*
+ * An item's cover object. The frame rides the enclosing button's hover and focus: a tile, card or feature
+ * lifts to the pop shadow, a list row only reveals its disc. The glass disc and badge are the over-art
+ * overlays glass is reserved for; their scrim is fixed because the art behind them is unpredictable.
+ */
+
+.frame {
+  position: relative;
+  display: block;
+  flex: none;
+  transition: transform var(--dur-soft) var(--ease-cover);
+  /* The vinyl behind an album sleeve: a near-black that the secondary ink lightens enough to read on a
+   * dark card as well as a light one. */
+  --record: color-mix(in srgb, var(--ink-2) 22%, #18181c);
+  --record-rim: color-mix(in srgb, var(--ink-2) 12%, #101013);
+}
+
+.tile {
+  width: 88px;
+  height: 88px;
+}
+
+.feature {
+  height: 100%;
+  aspect-ratio: 1;
+}
+
+.row {
+  width: 40px;
+  height: 40px;
+  --cover-radius: 7px;
+  --cover-shadow: none;
+}
+
+:where(button):not([aria-disabled]):hover > .frame:not(.row),
+:where(button):focus-visible > .frame:not(.row) {
+  transform: translateY(-4px);
+  --cover-shadow: var(--shadow-pop);
+}
+
+:where(button):not([aria-disabled]):active > .frame:not(.row) {
+  transform: translateY(-1px) scale(0.99);
+}
+
+/* An album reads as a sleeve with its record set behind it, a darker edge peeking past the cover. */
+.frame[data-record]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: -5px;
+  bottom: 3px;
+  width: 20px;
+  border-radius: 0 50% 50% 0 / 0 50% 50% 0;
+  background: radial-gradient(circle at 0 50%, var(--record) 0 60%, var(--record-rim) 61%);
+  box-shadow: var(--shadow-soft);
+}
+
+.frame[data-record] > :first-child {
+  position: relative;
+}
+
+/* A row's cover is too small for the peeking record; a sliver at its edge says the same. */
+.row[data-record]::before {
+  display: none;
+}
+
+.row[data-record] {
+  --cover-shadow: 3px 0 0 -1px var(--record);
+}
+
+.frame[data-gone] {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+
+/* The play disc, hidden and inert until the enclosing button is hovered or focused. */
+.disc {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(6px);
+  color: rgba(255, 255, 255, 0.95);
+  box-shadow: var(--shadow-soft);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.9);
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-standard);
+}
+
+/* Optically center the triangle: its mass sits a third in from the base. */
+.disc svg {
+  transform: translateX(1px);
+}
+
+.card .disc {
+  width: 52px;
+  height: 52px;
+}
+
+.feature .disc {
+  width: 46px;
+  height: 46px;
+}
+
+.row .disc {
+  width: 26px;
+  height: 26px;
+}
+
+.row .disc svg {
+  transform: translateX(0.5px);
+}
+
+:where(button):hover .disc,
+:where(button):focus-visible .disc {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+/* A count over the art, on the same glass as the disc. */
+.badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: var(--pill);
+  background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(6px);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.card .badge {
+  left: 10px;
+  bottom: 10px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+}
+
+.gone {
+  margin-right: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--warn-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame,
+  .disc {
+    transition: none;
+  }
+}

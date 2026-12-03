@@ -1,23 +1,24 @@
 // -- Framework Imports --
 import { useEffect, useMemo } from "react";
 
-// -- Icon Imports --
-import { Play } from "lucide-react";
-
 // -- Component Imports --
-import { Cover } from "../common/Cover/Cover";
-
-// -- Hook Imports --
-import { useTrackDetail } from "../covers/useTrackThumb";
+import { ItemCover } from "./items/ItemCover";
 
 // -- State Imports --
 import { useGenres, useLoadGenres } from "../../state/organize/store";
 
+// -- Unit Imports --
+import { featureLine, itemLabel } from "./items/homeItem";
+
 // -- Utils Imports --
-import { formatDuration } from "../../lib/format";
+import { formatDuration, formatTotalLength } from "../../lib/format";
 
 // -- Type Imports --
-import type { GenreRow, TrackRow } from "../../types";
+import type { GenreRow } from "../../types";
+import type { HomeItem } from "./items/homeItem";
+
+// -- i18n Imports --
+import { useT } from "../../i18n";
 
 // -- Style Imports --
 import styles from "./FeatureRow.module.css";
@@ -27,67 +28,69 @@ const MAX_GENRES = 3;
 
 /**
  * A wide feature row: the cover leads at the left bound to the row height, a rich caption fills the slack
- * - title and artist over a context line and length, with the track's genres anchored to the caption's
- * foot so the space beside a tall cover reads full. The cover is the one shadowed object, lifting under
- * the pointer with a glass play disc revealed over it, the compact grid's affordance at this scale. A gone
- * source shows no live disc.
+ * - title and artist over a context line and length, with the item's genres anchored to the caption's
+ * foot so the space beside a tall cover reads full. The context defaults to the item's own reading: a
+ * track's album, a container's kind, count and year. Without `onActivate`, or for a gone item, the cover
+ * rests static.
  */
 export function FeatureRow({
-  track,
+  item,
   context,
-  onPlay,
+  disc,
+  onActivate,
 }: {
-  track: TrackRow;
+  item: HomeItem;
   context?: string;
-  onPlay?: (track: TrackRow) => void;
+  disc: boolean;
+  onActivate?: (item: HomeItem) => void;
 }) {
-  const coverSrc = useTrackDetail(track.id);
+  const t = useT();
   const genres = useGenres();
   const loadGenres = useLoadGenres();
-  const title = track.title_edit ?? track.raw_title ?? track.filename;
-  const artist = track.artist_edit ?? track.raw_artist ?? "";
-  // A gone source cannot play, matching the wall: no disc, no click.
-  const playable = onPlay != null && track.missing_at == null;
+  const live = onActivate != null && !item.gone;
 
-  // Pull the genre vocabulary once in case Organize never opened, then resolve the track's ids to names.
+  // Pull the genre vocabulary once in case Organize never opened, then resolve the item's ids to names.
   useEffect(() => {
     void loadGenres();
   }, [loadGenres]);
   const genreNames = useMemo(() => {
     const byId = new Map(genres.map((g) => [g.id, g] as const));
-    return track.genre_ids
+    return item.genreIds
       .map((id) => byId.get(id))
       .filter((g): g is GenreRow => g !== undefined)
       .slice(0, MAX_GENRES)
       .map((g) => g.name);
-  }, [genres, track.genre_ids]);
+  }, [genres, item.genreIds]);
 
-  const cover = (
-    <div className={styles.frame}>
-      <Cover src={coverSrc} interactive alt="" />
-      {playable ? (
-        <span className={styles.coverPlay} aria-hidden="true">
-          <Play size={18} strokeWidth={2} fill="currentColor" />
-        </span>
-      ) : null}
-    </div>
-  );
+  const line = context ?? featureLine(item, t);
+  const length =
+    item.durationSecs == null
+      ? ""
+      : item.kind === "album"
+        ? formatTotalLength(item.durationSecs, t)
+        : formatDuration(item.durationSecs);
+  const cover = <ItemCover item={item} variant="feature" disc={disc && live} />;
 
   return (
     <div className={styles.feature}>
-      {playable ? (
-        <button type="button" className={styles.coverButton} aria-label={title} onClick={() => onPlay?.(track)}>
+      {live ? (
+        <button
+          type="button"
+          className={styles.coverButton}
+          aria-label={itemLabel(item, t)}
+          onClick={() => onActivate(item)}
+        >
           {cover}
         </button>
       ) : (
-        cover
+        <div className={styles.coverRest}>{cover}</div>
       )}
       <div className={styles.caption}>
-        <span className={styles.title}>{title}</span>
-        {artist ? <span className={styles.artist}>{artist}</span> : null}
+        <span className={styles.title}>{item.title}</span>
+        {item.artist ? <span className={styles.artist}>{item.artist}</span> : null}
         <div className={styles.meta}>
-          {context ? <span className={styles.why}>{context}</span> : null}
-          <span className={styles.duration}>{formatDuration(track.duration_secs)}</span>
+          {line ? <span className={styles.why}>{line}</span> : null}
+          <span className={styles.duration}>{length}</span>
         </div>
         {genreNames.length > 0 ? (
           <div className={styles.genres}>

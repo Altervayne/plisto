@@ -62,9 +62,8 @@
   display: none;
 }
 
-/* The add-box tile trails the arrange grid in one cell, the picker anchored under it. */
+/* The add-box tile trails the arrange grid in one cell. */
 .ghostCell {
-  position: relative;
   min-width: 0;
   min-height: 0;
 }

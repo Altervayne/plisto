@@ -8,6 +8,9 @@ import { useSortable } from "@dnd-kit/sortable";
 // -- Icon Imports --
 import { X } from "lucide-react";
 
+// -- Component Imports --
+import { LayoutSwitch } from "./LayoutSwitch";
+
 // -- Registry Imports --
 import { BOX_COMPONENTS } from "./boxRegistry";
 import { BOX_CATALOG, SIZE_SPAN } from "./boxCatalog";
@@ -15,9 +18,12 @@ import { BOX_LABEL } from "./boxLabels";
 
 // -- Unit Imports --
 import { nearestAllowedSize } from "./homeLayout";
+import { drawnLayout } from "./items/itemFit";
+import { pointerListeners, reorderStep } from "./arrangeKeys";
+
 
 // -- Type Imports --
-import type { BoxSeed, BoxSize } from "./boxCatalog";
+import type { BoxSeed, BoxSize, LayoutKind } from "./boxCatalog";
 import type { NavTarget } from "../shell/navVisibility";
 
 // -- i18n Imports --
@@ -43,6 +49,7 @@ interface ArrangeBoxProps {
   resize: (id: string, size: BoxSize) => void;
   cycle: (id: string) => void;
   remove: (id: string) => void;
+  switchLayout: (id: string, kind: LayoutKind) => void;
   isDropTarget: boolean;
 }
 
@@ -54,7 +61,8 @@ function footprint(count: number, cell: number, gap: number): number {
 /**
  * A box lifted into an object for arrange: it carries the surface and shadow, a whole-box drag surface
  * for reorder, a corner grip and a size chip for resize, and a remove control. The box's own content
- * stays inert under a pointer-events veil, so StatBox and PreviewBox never learn about arrange. Drag
+ * stays inert under a pointer-events veil, so no box learns about arrange. A box with layouts carries the
+ * layout switch at its foot. Drag
  * reorder rides @dnd-kit's pointer sensor, the same one the queue uses; the grip rides pointer capture
  * so it tracks past the box edge, and its pointerdown stops the sort from arming.
  */
@@ -67,6 +75,7 @@ export function ArrangeBox({
   resize,
   cycle,
   remove,
+  switchLayout,
   isDropTarget,
 }: ArrangeBoxProps) {
   const t = useT();
@@ -76,11 +85,12 @@ export function ArrangeBox({
   const originRef = useRef({ left: 0, top: 0 });
   const grippingRef = useRef(false);
   const [ghost, setGhost] = useState<BoxSize | null>(null);
+  const layouts = BOX_CATALOG[seed.type].layouts;
 
   // No transform off useSortable: the boxes are variable-span, so a scale/translate would size a card to
   // whatever slot it slides through. The grid itself reflows in real order, and the DragOverlay carries
   // the moving copy; this hook only feeds the node, collisions, and the lifted/hidden source state.
-  const { attributes, listeners, setNodeRef, isDragging } = useSortable({ id: seed.id });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useSortable({ id: seed.id });
 
   const span = SIZE_SPAN[seed.size];
   // Clamp the footprint to the live grid, matching the rest render: a box loses one row per column it
@@ -97,13 +107,11 @@ export function ArrangeBox({
 
   // -- Keyboard reorder: Ctrl+Arrow slides the focused box one slot along the array --
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!event.ctrlKey) return;
-    const back = event.key === "ArrowLeft" || event.key === "ArrowUp";
-    const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
-    if (!back && !forward) return;
+    const step = reorderStep(event.key, event.ctrlKey);
+    if (!step) return;
     event.preventDefault();
     const index = layout.findIndex((box) => box.id === seed.id);
-    const target = layout[index + (back ? -1 : 1)];
+    const target = layout[index + step];
     if (target) reorder(seed.id, target.id);
   };
 
@@ -144,11 +152,12 @@ export function ArrangeBox({
       ref={(node) => {
         outerRef.current = node;
         setNodeRef(node);
+        setActivatorNodeRef(node);
       }}
       className={styles.box}
       style={cell}
       {...attributes}
-      {...listeners}
+      {...pointerListeners(listeners)}
       data-dragging={isDragging ? "" : undefined}
       data-drop={isDropTarget && !isDragging ? "" : undefined}
       data-active={resizing ? "" : undefined}
@@ -181,6 +190,15 @@ export function ArrangeBox({
           <X size={13} strokeWidth={2.4} />
         </button>
       </div>
+
+      {layouts ? (
+        <LayoutSwitch
+          offered={layouts}
+          on={drawnLayout(seed.type, seed.layout)}
+          oneRow={SIZE_SPAN[seed.size].rows === 1}
+          onSwitch={(kind) => switchLayout(seed.id, kind)}
+        />
+      ) : null}
 
       {allowedCount > 1 ? (
         <div className={styles.sizing}>

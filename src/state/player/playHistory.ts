@@ -75,6 +75,30 @@ export function useMostPlayed(limit: number): TrackRow[] {
 }
 
 /**
+ * Every played track's raw play count and last play (unix seconds), keyed by track id, for the Home boxes'
+ * play lines. Refetches on mount and on each recorded play; a failed read keeps the last map.
+ */
+export function usePlayStats(): Map<number, HistoryStat> {
+  const playsVersion = usePlaysVersion();
+  const [stats, setStats] = useState<Map<number, HistoryStat>>(() => new Map());
+
+  useEffect(() => {
+    let alive = true;
+    void getMostPlayedRows()
+      .then((rows) => {
+        if (!alive) return;
+        setStats(new Map(rows.map((r) => [r.track_id, { lastPlayedAt: r.last_played_at, playCount: r.play_count }])));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [playsVersion]);
+
+  return stats;
+}
+
+/**
  * The full History listing for a lens: every play-log row (unbounded), resolved to library rows in
  * the read's order, plus a stat map the trailing column reads. Refetches on mount and on each recorded
  * play. An id whose track is gone drops from both the rows and the stats, so the two never disagree.

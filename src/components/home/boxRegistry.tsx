@@ -8,9 +8,12 @@
 // -- Framework Imports --
 import { useMemo } from "react";
 
+// -- Icon Imports --
+import { Heart } from "lucide-react";
+
 // -- Component Imports --
 import { StatBox } from "./StatBox";
-import { PreviewBox } from "./PreviewBox";
+import { ItemsBox } from "./items/ItemsBox";
 import { SuggestionBox } from "./SuggestionBox";
 import { FavouritesBox as FavouritesBoxView } from "./FavouritesBox";
 import { TagAlbumsLead } from "../organize/albumsFromTags/TagAlbumsLead";
@@ -25,23 +28,27 @@ import {
 } from "./homeSuggestions";
 import { resolveFacet } from "../tracks/trackFacets";
 import { noLyricsCount } from "../../state/lyrics/listModel";
+import { trackItem } from "./items/homeItem";
+import { drawnLayout } from "./items/itemFit";
+import { playedAgoLine, playsLine } from "./items/playLines";
 
 // -- Hook Imports --
 import { useDelayedFlag } from "../../hooks/useDelayedFlag";
+import { useItemActions } from "./items/useItemActions";
 
 // -- State Imports --
 import { useNeedsCoverCount } from "../../state/covers/store";
 import { useAlbumIndex, useAlbumTracks, useMembership, useUnsortedTracks } from "../../state/organize/store";
 import { useTagEntry } from "../../state/organize/tagProposals";
-import { useMostPlayed, useRecentlyPlayed } from "../../state/player/playHistory";
+import { useMostPlayed, usePlayStats, useRecentlyPlayed } from "../../state/player/playHistory";
 import { useOrgStatus } from "../../state/projectionStatus";
-import { usePlayerActions, usePlayerEnabled } from "../../state/player/store";
 import { openLyrics, useSetFavouritesOpen, useSetHistoryLens } from "../../state/shell/store";
 import { useFavourites } from "../../state/ratings/favourites";
 import { useSetLibraryFacets, useSetLibraryMissingMetadata, useTracks } from "../../state/store";
 
 // -- Type Imports --
 import type { BoxConfig, BoxSeed, BoxType } from "./boxCatalog";
+import type { HomeItem } from "./items/homeItem";
 import type { NavTarget } from "../shell/navVisibility";
 import type { TrackRow } from "../../types";
 import type { ReactNode } from "react";
@@ -49,8 +56,12 @@ import type { ReactNode } from "react";
 // -- i18n Imports --
 import { useT } from "../../i18n";
 
-/** How many rows a preview asks for; the box shows only as many as its measured width fits. */
-const PREVIEW_LIMIT = 12;
+/** How many rows a list box asks for: what the largest footprint fits on a wide window. The box shows
+ *  only as many as its measured body fits. */
+const PREVIEW_LIMIT = 32;
+
+/** How many recent plays Play next skips when it picks a continuation. */
+const PLAY_NEXT_WINDOW = 12;
 
 /** How deep into the recent plays the more-from-artist signal reads, so an album's worth of one artist
  *  wins it over a scattering of others. */
@@ -68,18 +79,15 @@ export interface HomeBoxProps {
   configure: (config: BoxConfig) => void;
 }
 
-/**
- * The play handler for a preview, or undefined when the player is off. Plays the one clicked track on
- * its own, the source carrying its title for the "playing from" line.
- */
-function usePreviewPlay(): ((track: TrackRow) => void) | undefined {
-  const enabled = usePlayerEnabled();
-  const { play } = usePlayerActions();
-  if (!enabled) return undefined;
-  return (track) => {
-    const label = track.title_edit ?? track.raw_title ?? track.filename;
-    play([track.id], 0, { kind: "single", id: track.id, label });
-  };
+/** Library tracks as Home items, their albums resolved the way the walls read them. */
+function useTrackItems(rows: TrackRow[]): HomeItem[] {
+  const albumIndex = useAlbumIndex();
+  return useMemo(() => rows.map((row) => trackItem(row, albumIndex)), [rows, albumIndex]);
+}
+
+/** The layout a list box draws: its saved one, else Feature. */
+function listLayout(box: BoxSeed) {
+  return drawnLayout(box.type, box.layout) ?? "feature";
 }
 
 function MissingCoversBox({ onNavigate }: HomeBoxProps) {
@@ -111,28 +119,30 @@ function UnsortedStatBox({ onNavigate }: HomeBoxProps) {
   );
 }
 
-function UnsortedPreviewBox({ onNavigate }: HomeBoxProps) {
+function UnsortedPreviewBox({ onNavigate, box }: HomeBoxProps) {
   const t = useT();
   const ready = useOrgStatus() === "ready";
   const unsorted = useUnsortedTracks();
   // Not ready, every track reads as loose: show no false pile and no all-clear. A wait long enough to
   // notice says the albums are still loading.
-  const rows = ready ? unsorted.slice(0, PREVIEW_LIMIT) : [];
+  const rows = useMemo(() => (ready ? unsorted.slice(0, PREVIEW_LIMIT) : []), [ready, unsorted]);
+  const items = useTrackItems(rows);
   const waiting = useDelayedFlag(!ready, NOTE_DELAY_MS);
   const pendingNote = waiting ? t((d) => d.projections.finderNote) : "";
-  const onPlay = usePreviewPlay();
   const entry = useTagEntry();
   // The box owns the review sheet, so its receipt outlasts the lead line once the proposals are filed.
   const review = useLibraryTagReview(() => onNavigate({ segment: "albums" }));
   return (
     <>
-      <PreviewBox
+      <ItemsBox
         label={t((d) => d.home.unsortedLabel)}
-        rows={rows}
+        items={items}
+        layout={listLayout(box)}
+        size={box.size}
         invite={ready ? t((d) => d.home.unsortedInvite) : pendingNote}
         seeAllLabel={t((d) => d.home.seeAll)}
         onSeeAll={() => onNavigate("unsorted")}
-        onPlay={onPlay}
+        onNavigate={onNavigate}
         lead={
           entry ? (
             <TagAlbumsLead albumCount={entry.summary.albumCount} onReview={review.open} />
@@ -144,15 +154,25 @@ function UnsortedPreviewBox({ onNavigate }: HomeBoxProps) {
   );
 }
 
-function RecentlyPlayedBox({ onNavigate }: HomeBoxProps) {
+function RecentlyPlayedBox({ onNavigate, box }: HomeBoxProps) {
   const t = useT();
-  const rows = useRecentlyPlayed(PREVIEW_LIMIT);
-  const onPlay = usePreviewPlay();
+  const items = useTrackItems(useRecentlyPlayed(PREVIEW_LIMIT));
+  const stats = usePlayStats();
   const setHistoryLens = useSetHistoryLens();
+  const now = Date.now();
+  const ago = (item: HomeItem) => {
+    const stat = stats.get(item.id);
+    return stat ? playedAgoLine(stat, t, now) : null;
+  };
   return (
-    <PreviewBox
+    <ItemsBox
       label={t((d) => d.home.recentlyPlayedLabel)}
-      rows={rows}
+      items={items}
+      layout={listLayout(box)}
+      size={box.size}
+      onNavigate={onNavigate}
+      context={(item) => ago(item) ?? undefined}
+      extra={ago}
       invite={t((d) => d.home.playInvite)}
       seeAllLabel={t((d) => d.home.seeAll)}
       // See-all lands on History under the matching lens; set it before the nav so the destination
@@ -161,27 +181,34 @@ function RecentlyPlayedBox({ onNavigate }: HomeBoxProps) {
         setHistoryLens("recent");
         onNavigate("history");
       }}
-      onPlay={onPlay}
     />
   );
 }
 
-function MostPlayedBox({ onNavigate }: HomeBoxProps) {
+function MostPlayedBox({ onNavigate, box }: HomeBoxProps) {
   const t = useT();
-  const rows = useMostPlayed(PREVIEW_LIMIT);
-  const onPlay = usePreviewPlay();
+  const items = useTrackItems(useMostPlayed(PREVIEW_LIMIT));
+  const stats = usePlayStats();
   const setHistoryLens = useSetHistoryLens();
+  const plays = (item: HomeItem) => {
+    const stat = stats.get(item.id);
+    return stat ? playsLine(stat, t) : null;
+  };
   return (
-    <PreviewBox
+    <ItemsBox
       label={t((d) => d.home.mostPlayedLabel)}
-      rows={rows}
+      items={items}
+      layout={listLayout(box)}
+      size={box.size}
+      onNavigate={onNavigate}
+      context={(item) => plays(item) ?? undefined}
+      extra={plays}
       invite={t((d) => d.home.playInvite)}
       seeAllLabel={t((d) => d.home.seeAll)}
       onSeeAll={() => {
         setHistoryLens("most");
         onNavigate("history");
       }}
-      onPlay={onPlay}
     />
   );
 }
@@ -224,10 +251,10 @@ function LyricsMissingBox(_: HomeBoxProps) {
   );
 }
 
-function PlayNextBox(_: HomeBoxProps) {
+function PlayNextBox({ onNavigate }: HomeBoxProps) {
   const t = useT();
   const tracks = useTracks();
-  const recent = useRecentlyPlayed(PREVIEW_LIMIT);
+  const recent = useRecentlyPlayed(PLAY_NEXT_WINDOW);
   const seed = recent[0] ?? null;
   // Locate the seed's album so the album-next branch can walk it; -1 stands in when the seed is loose,
   // which yields no membership rows.
@@ -235,7 +262,7 @@ function PlayNextBox(_: HomeBoxProps) {
   const albumId = seed ? membership.find((r) => r.track_id === seed.id)?.album_id : undefined;
   const albumTracks = useAlbumTracks(albumId ?? -1);
   const albumIndex = useAlbumIndex();
-  const onPlay = usePreviewPlay();
+  const actions = useItemActions(onNavigate);
 
   const suggestion = useMemo(() => {
     if (!seed) return null;
@@ -261,32 +288,36 @@ function PlayNextBox(_: HomeBoxProps) {
   return (
     <SuggestionBox
       label={t((d) => d.home.playNextLabel)}
-      track={suggestion?.track ?? null}
+      item={suggestion ? trackItem(suggestion.track, albumIndex) : null}
       context={context}
       invite={t((d) => d.home.playNextInvite)}
-      onPlay={onPlay}
+      // Play next only plays: with the player off its cover rests static.
+      onActivate={actions.plays ? actions.activate : undefined}
     />
   );
 }
 
-function MoreFromArtistBox({ onNavigate }: HomeBoxProps) {
+function MoreFromArtistBox({ onNavigate, box }: HomeBoxProps) {
   const t = useT();
   const tracks = useTracks();
   // The artist the user has been playing, not the one holding the single most-played track - so a full
   // album of a new artist actually moves this box off an old favorite.
   const artist = dominantArtist(useRecentlyPlayed(RECENT_ARTIST_WINDOW));
   const setFacets = useSetLibraryFacets();
-  const onPlay = usePreviewPlay();
 
   const rows = useMemo(
     () => (artist ? tracksByArtist(tracks, artist, PREVIEW_LIMIT) : []),
     [tracks, artist],
   );
+  const items = useTrackItems(rows);
 
   return (
-    <PreviewBox
+    <ItemsBox
       label={artist ? t((d) => d.home.moreFromArtistNamed, { artist }) : t((d) => d.home.moreFromArtistLabel)}
-      rows={rows}
+      items={items}
+      layout={listLayout(box)}
+      size={box.size}
+      onNavigate={onNavigate}
       invite={t((d) => d.home.moreFromArtistInvite)}
       seeAllLabel={artist ? t((d) => d.home.seeAll) : undefined}
       onSeeAll={
@@ -297,22 +328,35 @@ function MoreFromArtistBox({ onNavigate }: HomeBoxProps) {
             }
           : undefined
       }
-      onPlay={onPlay}
     />
   );
 }
 
-function FavouritesBox({ onNavigate }: HomeBoxProps) {
+function FavouritesBox({ onNavigate, box }: HomeBoxProps) {
+  const t = useT();
   const favourites = useFavourites();
   const setFavouritesOpen = useSetFavouritesOpen();
+  const latest = useMemo(() => favourites.slice(0, PREVIEW_LIMIT), [favourites]);
+  const items = useTrackItems(latest);
+  const layout = drawnLayout(box.type, box.layout);
   // See all lands on Playlists with the Favourites list open; set it before the nav so the list shows.
+  const onSeeAll = () => {
+    setFavouritesOpen(true);
+    onNavigate("playlists");
+  };
+  // Until a layout is picked the box keeps its own mosaic look.
+  if (!layout) return <FavouritesBoxView favourites={favourites} onSeeAll={onSeeAll} />;
   return (
-    <FavouritesBoxView
-      favourites={favourites}
-      onSeeAll={() => {
-        setFavouritesOpen(true);
-        onNavigate("playlists");
-      }}
+    <ItemsBox
+      label={t((d) => d.home.favouritesLabel)}
+      icon={<Heart size={12} strokeWidth={2} aria-hidden="true" />}
+      items={items}
+      layout={layout}
+      size={box.size}
+      onNavigate={onNavigate}
+      invite={t((d) => d.home.favouritesInvite)}
+      seeAllLabel={t((d) => d.home.seeAll)}
+      onSeeAll={onSeeAll}
     />
   );
 }

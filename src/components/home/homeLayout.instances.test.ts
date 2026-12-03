@@ -34,7 +34,6 @@ vi.mock("./boxCatalog", async (importOriginal) => {
     pinned: {
       size: "2x1",
       allowedSizes: actual.LIST_SIZES,
-      shape: "list",
       modes: ["player", "organizer"],
       section: "yours",
       multi: true,
@@ -44,7 +43,6 @@ vi.mock("./boxCatalog", async (importOriginal) => {
     spotlight: {
       size: "2x2",
       allowedSizes: ["2x1", "2x2", "3x2"],
-      shape: "list",
       modes: ["player", "organizer"],
       section: "yours",
       multi: true,
@@ -54,7 +52,6 @@ vi.mock("./boxCatalog", async (importOriginal) => {
     spin: {
       size: "2x2",
       allowedSizes: ["2x2"],
-      shape: "list",
       modes: ["player"],
       section: "listening",
       parseConfig: kinds,

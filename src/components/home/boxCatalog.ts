@@ -33,9 +33,6 @@ export const SIZE_SPAN: Record<BoxSize, { cols: number; rows: number }> = Object
   AUTHORIZED.map((s) => [s, { cols: +s[0], rows: +s[2] }]),
 ) as Record<BoxSize, { cols: number; rows: number }>;
 
-/** A box's shape family, splitting the picker: a hero count, a cover strip, or a single continuation. */
-export type BoxShape = "stat" | "list" | "suggestion";
-
 /** The three ways a list box draws its items. */
 export type LayoutKind = "feature" | "cards" | "list";
 
@@ -55,12 +52,13 @@ export type BoxConfig = Readonly<Record<string, unknown>>;
 /** The base landing modes a box seeds. The `both` landing is never stored: it is the union of these two. */
 type BaseMode = Exclude<AppMode, "both">;
 
-/** A box's fixed default: its footprint, the sizes a resize may snap to, its shape, and the seeding modes. */
+/** A box's fixed default: its footprint, the sizes a resize may snap to, and the modes it seeds. */
 export interface BoxSpec {
   size: BoxSize;
   allowedSizes: readonly BoxSize[];
-  shape: BoxShape;
   modes: readonly BaseMode[];
+  /** The modes whose picker offers it. Absent reads as `modes`; a box may be offered where it never seeds. */
+  pickerModes?: readonly BaseMode[];
   section: BoxSection;
   /** Placed any number of times, each instance under its own `<type>:<suffix>` id. */
   multi?: boolean;
@@ -86,17 +84,30 @@ export const BOX_ORDER: readonly BoxType[] = [
   "favourites",
 ];
 
+/** The picker's row order within each section, apart from the seed order. */
+export const PICKER_ORDER: readonly BoxType[] = [
+  "playNext",
+  "recentlyPlayed",
+  "mostPlayed",
+  "moreFromArtist",
+  "favourites",
+  "lyricsMissing",
+  "missingCovers",
+  "unsortedStat",
+  "unsortedPreview",
+  "missingMetadata",
+];
+
 /** The footprints every list box may take. */
 export const LIST_SIZES: readonly BoxSize[] = ["2x1", "3x1", "2x2", "3x2", "2x3", "3x3"];
 
-/** Each box's size, resize range, shape, section, and mode membership. The single point to extend to add a box. */
+/** Each box's size, resize range, section, layouts, and mode membership. The single point to extend to add a box. */
 export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
-  missingCovers: { size: "1x1", allowedSizes: ["1x1"], shape: "stat", modes: ["organizer"], section: "organizer" },
-  unsortedStat: { size: "1x1", allowedSizes: ["1x1"], shape: "stat", modes: ["organizer"], section: "organizer" },
+  missingCovers: { size: "1x1", allowedSizes: ["1x1"], modes: ["organizer"], section: "organizer" },
+  unsortedStat: { size: "1x1", allowedSizes: ["1x1"], modes: ["organizer"], section: "organizer" },
   unsortedPreview: {
     size: "2x1",
     allowedSizes: LIST_SIZES,
-    shape: "list",
     modes: ["organizer"],
     section: "organizer",
     layouts: LAYOUT_KINDS,
@@ -104,7 +115,6 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
   recentlyPlayed: {
     size: "2x1",
     allowedSizes: LIST_SIZES,
-    shape: "list",
     modes: ["player"],
     section: "listening",
     layouts: LAYOUT_KINDS,
@@ -112,18 +122,16 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
   mostPlayed: {
     size: "2x1",
     allowedSizes: LIST_SIZES,
-    shape: "list",
     modes: ["player"],
     section: "listening",
     layouts: LAYOUT_KINDS,
   },
-  missingMetadata: { size: "1x1", allowedSizes: ["1x1"], shape: "stat", modes: ["organizer"], section: "organizer" },
-  lyricsMissing: { size: "1x1", allowedSizes: ["1x1"], shape: "stat", modes: ["organizer"], section: "organizer" },
-  playNext: { size: "2x1", allowedSizes: ["2x1"], shape: "suggestion", modes: ["player"], section: "listening" },
+  missingMetadata: { size: "1x1", allowedSizes: ["1x1"], modes: ["organizer"], section: "organizer" },
+  lyricsMissing: { size: "1x1", allowedSizes: ["1x1"], modes: ["organizer"], section: "organizer" },
+  playNext: { size: "2x1", allowedSizes: ["2x1"], modes: ["player"], section: "listening" },
   moreFromArtist: {
     size: "2x1",
     allowedSizes: LIST_SIZES,
-    shape: "list",
     modes: ["player"],
     section: "listening",
     layouts: LAYOUT_KINDS,
@@ -131,17 +139,12 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
   favourites: {
     size: "2x1",
     allowedSizes: LIST_SIZES,
-    shape: "list",
     modes: ["player"],
+    pickerModes: ["player", "organizer"],
     section: "library",
     layouts: LAYOUT_KINDS,
   },
 };
-
-/** A box's shape family, split for the picker. */
-export function boxShape(type: BoxType): BoxShape {
-  return BOX_CATALOG[type].shape;
-}
 
 /**
  * A placed box: its instance id, type, footprint, and the optional layout and config it was given. A
@@ -160,6 +163,13 @@ export interface BoxSeed {
  *  when it seeds either organizer or player. */
 export function boxInMode(type: BoxType, mode: AppMode): boolean {
   const { modes } = BOX_CATALOG[type];
+  return mode === "both" ? modes.length > 0 : modes.includes(mode);
+}
+
+/** Whether a mode's picker offers a box. Both offers the union, like the seed. */
+export function boxOffered(type: BoxType, mode: AppMode): boolean {
+  const spec = BOX_CATALOG[type];
+  const modes = spec.pickerModes ?? spec.modes;
   return mode === "both" ? modes.length > 0 : modes.includes(mode);
 }
 

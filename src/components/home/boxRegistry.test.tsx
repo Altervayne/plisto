@@ -5,14 +5,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 // -- Unit Imports --
 import { BOX_COMPONENTS } from "./boxRegistry";
-import { BOX_CATALOG } from "./boxCatalog";
+import { BOX_CATALOG, LAYOUT_KINDS } from "./boxCatalog";
 import { chipCounts } from "../../state/lyrics/listModel";
 
 // -- Type Imports --
 import type { LyricsEntry } from "../../state/lyrics/listModel";
-
-// -- Type Imports --
 import type { ProjectionState } from "../../state/projectionStatus";
+import type { BoxType, LayoutKind } from "./boxCatalog";
 
 const h = vi.hoisted(() => ({
   status: "loading" as ProjectionState,
@@ -22,6 +21,8 @@ const h = vi.hoisted(() => ({
   tracks: [{ id: 1, raw_title: null, raw_artist: null, raw_album: null }] as unknown[],
   opened: [] as unknown[][],
   onClick: null as null | (() => void),
+  played: [] as unknown[],
+  stats: new Map<number, { playCount: number; lastPlayedAt: number }>(),
 }));
 
 vi.mock("../../hooks/useDelayedFlag", () => ({ useDelayedFlag: (on: boolean) => on && h.held }));
@@ -31,13 +32,27 @@ vi.mock("./StatBox", () => ({
     return <i data-stat={count == null ? "none" : count} data-calm={calm ? "" : undefined} />;
   },
 }));
-vi.mock("./PreviewBox", () => ({
-  PreviewBox: ({ rows, invite, lead }: { rows: unknown[]; invite: string; lead?: never }) => (
-    <i data-rows={rows.length} data-invite={invite}>
+vi.mock("./items/ItemsBox", () => ({
+  ItemsBox: ({ items, invite, lead, layout, context, extra }: {
+    items: unknown[];
+    invite: string;
+    lead?: never;
+    layout: string;
+    context?: (item: unknown) => string | undefined;
+    extra?: (item: unknown) => string | null;
+  }) => (
+    <i
+      data-rows={items.length}
+      data-invite={invite}
+      data-layout={layout}
+      data-context={items[0] && context ? context(items[0]) : undefined}
+      data-extra={items[0] && extra ? (extra(items[0]) ?? undefined) : undefined}
+    >
       {lead}
     </i>
   ),
 }));
+vi.mock("./items/useItemActions", () => ({ useItemActions: () => ({ plays: false, activate: () => {} }) }));
 vi.mock("../../state/organize/tagProposals", () => ({ useTagEntry: () => h.entry }));
 vi.mock("../organize/albumsFromTags/useLibraryTagReview", () => ({
   useLibraryTagReview: () => ({ open: () => {}, sheet: null }),
@@ -52,8 +67,9 @@ vi.mock("../../state/organize/store", () => ({
   useMembership: () => [],
 }));
 vi.mock("../../state/player/playHistory", () => ({
-  useMostPlayed: () => [],
-  useRecentlyPlayed: () => [],
+  useMostPlayed: () => h.played,
+  useRecentlyPlayed: () => h.played,
+  usePlayStats: () => h.stats,
 }));
 vi.mock("../../state/player/store", () => ({
   usePlayerActions: () => ({ play: () => {} }),
@@ -72,11 +88,11 @@ vi.mock("../../state/store", () => ({
   useTracks: () => h.tracks,
 }));
 
-const render = (type: "unsortedStat" | "unsortedPreview" | "missingMetadata" | "favourites" | "lyricsMissing") =>
+const render = (type: BoxType, layout?: LayoutKind) =>
   renderToStaticMarkup(
     createElement(BOX_COMPONENTS[type], {
       onNavigate: () => {},
-      box: { id: type, type, size: BOX_CATALOG[type].size },
+      box: { id: type, type, size: BOX_CATALOG[type].size, ...(layout ? { layout } : {}) },
       configure: () => {},
     }),
   );
@@ -186,5 +202,55 @@ describe("the lyrics missing box", () => {
     render("lyricsMissing");
     h.onClick?.();
     expect(h.opened).toEqual([[null, "none"]]);
+  });
+});
+
+describe("the list boxes' layouts", () => {
+  const LIST_BOXES: BoxType[] = ["unsortedPreview", "recentlyPlayed", "mostPlayed", "moreFromArtist", "favourites"];
+
+  it.each(LIST_BOXES)("%s draws each of its layouts", (type) => {
+    h.status = "ready";
+    h.favourites = [{ id: 1, title_edit: null, raw_title: "One", raw_artist: "Artist", filename: "f.mp3", genre_ids: [] }];
+    for (const kind of LAYOUT_KINDS) expect(render(type, kind)).toContain(`data-layout="${kind}"`);
+  });
+
+  it("draws Feature for a list box with no saved layout", () => {
+    h.status = "ready";
+    expect(render("recentlyPlayed")).toContain('data-layout="feature"');
+    expect(render("unsortedPreview")).toContain('data-layout="feature"');
+  });
+
+  it("keeps the Favourites mosaic until a layout is picked", () => {
+    h.favourites = [];
+    const html = render("favourites");
+    expect(html).not.toContain("data-layout");
+    expect(html).toContain("No favourites yet");
+  });
+});
+
+describe("the listening boxes' play lines", () => {
+  const played = { id: 5, raw_title: "Cold Open", raw_artist: "Marlow", filename: "f.mp3", genre_ids: [] };
+
+  it("gives Most played its play count, in the feature line and the List column", () => {
+    h.played = [played];
+    h.stats = new Map([[5, { playCount: 41, lastPlayedAt: 0 }]]);
+    const html = render("mostPlayed", "list");
+    expect(html).toContain('data-extra="41 plays"');
+    expect(html).toContain('data-context="41 plays"');
+  });
+
+  it("gives Recently played how long ago it played", () => {
+    h.played = [played];
+    h.stats = new Map([[5, { playCount: 3, lastPlayedAt: Math.floor(Date.now() / 1000) - 12 * 60 }]]);
+    const html = render("recentlyPlayed", "list");
+    expect(html).toContain('data-extra="12 min ago"');
+    expect(html).toContain('data-context="12 min ago"');
+  });
+
+  it("leaves the other boxes their own reading", () => {
+    h.status = "ready";
+    expect(render("unsortedPreview", "list")).not.toContain("data-extra");
+    h.played = [];
+    h.stats = new Map();
   });
 });

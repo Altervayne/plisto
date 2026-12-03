@@ -1,0 +1,180 @@
+/*
+ * The list box's three layouts. The measured area fills the card under the head; each layout fills it.
+ * Items are counted to fit rather than clipped by overflow, so a lifted cover is never shorn.
+ */
+
+.measure {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* -- Feature -- */
+
+/* With a lead, the lead tops and the strip bottoms, the slack landing around the divider. */
+.featured {
+  justify-content: space-between;
+}
+
+/* The lead's band, a fixed height set inline so the hero cover reads the same in every tall box. */
+.band {
+  flex: none;
+}
+
+.divider {
+  flex: none;
+  height: 1px;
+  background: var(--hairline);
+}
+
+/* The tiles, spaced evenly across each whole row the fit counted. */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  align-content: flex-start;
+  align-items: flex-start;
+  justify-content: space-evenly;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.body:not(.featured) > .strip {
+  flex: 1;
+}
+
+/* -- Cards -- */
+
+.cards {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 18px;
+}
+
+/* -- List -- */
+
+/* The rows bleed 8px past the body so the hover fill reaches past the text while the covers align with
+ * the head. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0 -8px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) minmax(0, 200px) minmax(44px, max-content);
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+
+.wide .row {
+  grid-template-columns: 40px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 230px) minmax(44px, max-content);
+}
+
+.row:not([aria-disabled]):hover {
+  background: var(--veil);
+}
+
+.row[aria-disabled] {
+  cursor: default;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.rowTitle {
+  font-size: 13.5px;
+  font-weight: 580;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.row[data-gone] .rowTitle {
+  color: var(--ink-3);
+}
+
+.rowSub,
+.rowAlbum {
+  font-size: 12px;
+  color: var(--ink-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rowAlbum {
+  font-size: 12.5px;
+}
+
+.rowExtra,
+.rowLength {
+  font-size: 12px;
+  color: var(--ink-3);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rowExtra {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rowLength {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A scrolling list fills the body; the bleed keeps the rows' hover fill inside its viewport. */
+.listScroll {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -8px;
+}
+
+.listScroll .list {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    transition: none;
+  }
+}

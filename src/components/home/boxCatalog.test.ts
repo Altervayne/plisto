@@ -6,9 +6,11 @@ import {
   BOX_CATALOG,
   BOX_ORDER,
   LAYOUT_FIT,
+  PICKER_ORDER,
   LAYOUT_KINDS,
   SIZE_SPAN,
   boxInMode,
+  boxOffered,
   sectionOrder,
   seedLayout,
 } from "./boxCatalog";
@@ -105,19 +107,17 @@ describe("BOX_CATALOG", () => {
     expect(BOX_CATALOG.playNext.allowedSizes).toEqual<BoxSize[]>(["2x1"]);
   });
 
-  it("seeds the favourites box in the player mode only, as a list that resizes like the other lists", () => {
+  it("seeds the favourites box in the player mode only, at the list size, resizing like the other lists", () => {
     expect(boxInMode("favourites", "player")).toBe(true);
     expect(boxInMode("favourites", "organizer")).toBe(false);
-    expect(BOX_CATALOG.favourites.shape).toBe("list");
     expect(BOX_CATALOG.favourites.size).toBe("2x1");
     expect(BOX_CATALOG.favourites.allowedSizes).toEqual(BOX_CATALOG.mostPlayed.allowedSizes);
   });
 
-  it("seeds lyrics missing in the organizer and both landings only, as one stat cell", () => {
+  it("seeds lyrics missing in the organizer and both landings only, as one cell", () => {
     expect(boxInMode("lyricsMissing", "organizer")).toBe(true);
     expect(boxInMode("lyricsMissing", "both")).toBe(true);
     expect(boxInMode("lyricsMissing", "player")).toBe(false);
-    expect(BOX_CATALOG.lyricsMissing.shape).toBe("stat");
     expect(BOX_CATALOG.lyricsMissing.size).toBe("1x1");
     expect(seedLayout("player").map((seed) => seed.type)).not.toContain("lyricsMissing");
   });
@@ -205,5 +205,27 @@ describe("seeds", () => {
 
   it("marks no existing box multi-instance", () => {
     for (const type of BOX_ORDER) expect(BOX_CATALOG[type].multi).toBeFalsy();
+  });
+});
+
+describe("picker visibility", () => {
+  it("offers Favourites in Organizer without seeding it into an Organizer or Player-only layout", () => {
+    expect(boxOffered("favourites", "organizer")).toBe(true);
+    expect(boxOffered("favourites", "player")).toBe(true);
+    expect(seedLayout("organizer").map((seed) => seed.type)).not.toContain("favourites");
+    expect(boxInMode("favourites", "organizer")).toBe(false);
+  });
+
+  it("offers every other box exactly where it seeds", () => {
+    for (const type of BOX_ORDER) {
+      if (type === "favourites") continue;
+      for (const mode of ["player", "organizer", "both"] as const) {
+        expect(boxOffered(type, mode)).toBe(boxInMode(type, mode));
+      }
+    }
+  });
+
+  it("orders every box once for the picker", () => {
+    expect([...PICKER_ORDER].sort()).toEqual([...BOX_ORDER].sort());
   });
 });
