@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
 import {
+  allTracksColumns,
   collectionColumns,
   gridTemplate,
   historyMostColumns,
@@ -193,5 +194,50 @@ describe("trackGlobalFilter", () => {
   it("keeps every row for a blank query", () => {
     const tracks = [row({ id: 1 }), row({ id: 2 })];
     expect(gridMatches(tracks, "   ")).toEqual([1, 2]);
+  });
+});
+
+describe("the Added column", () => {
+  const dated = (id: number, added_at: number | null) => row({ id, added_at });
+
+  /** The ids in the order the All Tracks table sorts them for a sort term. */
+  function sorted(tracks: TrackRow[], desc: boolean): number[] {
+    const sort = [{ id: "added_at", desc }];
+    const table = createTable<TrackRow>({
+      data: tracks,
+      columns: toColumnDefs(allTracksColumns, undefined, undefined, sort),
+      state: {},
+      onStateChange: () => {},
+      renderFallbackValue: null,
+      getCoreRowModel: getCoreRowModel(),
+      getSortedRowModel: getSortedRowModel(),
+    });
+    table.setOptions((prev) => ({ ...prev, state: { ...table.initialState, sorting: sort } }));
+    return table.getSortedRowModel().rows.map((r) => r.original.id);
+  }
+
+  const tracks = [dated(1, 100), dated(2, null), dated(3, 300), dated(4, 200)];
+
+  it("is on All Tracks alone, before the length", () => {
+    const ids = allTracksColumns.map((c) => c.id);
+    expect(ids).toContain("added_at");
+    expect(ids.indexOf("added_at")).toBe(ids.indexOf("duration_secs") - 1);
+    for (const cols of [trackColumns, collectionColumns, historyRecentColumns, historyMostColumns]) {
+      expect(cols.map((c) => c.id)).not.toContain("added_at");
+    }
+  });
+
+  it("sorts newest first and leaves undated tracks last", () => {
+    expect(sorted(tracks, true)).toEqual([3, 4, 1, 2]);
+  });
+
+  it("sorts oldest first and still leaves undated tracks last", () => {
+    expect(sorted(tracks, false)).toEqual([1, 4, 3, 2]);
+  });
+
+  it("shows a dash for an undated track and a short date otherwise", () => {
+    const col = allTracksColumns.find((c) => c.id === "added_at");
+    expect(col?.format?.(null, "en")).toBe("-");
+    expect(col?.format?.(1_700_000_000, "en")).toMatch(/2023/);
   });
 });

@@ -6,14 +6,23 @@
  */
 
 // -- Type Imports --
-import type { TrackColumnId } from "./trackColumns";
+import type { TrackColumn, TrackColumnId } from "./trackColumns";
 import type { GridSort } from "../../state/store";
 
 /** The sortable fields offered in card mode, in menu order. */
-export type SortField = "title" | "artist" | "album" | "year" | "duration" | "rating";
+export type SortField = "title" | "artist" | "album" | "year" | "duration" | "rating" | "added";
 
 /** The fields in menu order. */
-export const SORT_FIELDS: SortField[] = ["title", "artist", "album", "year", "duration", "rating"];
+export const SORT_FIELDS: SortField[] = ["title", "artist", "album", "year", "duration", "rating", "added"];
+
+/** Fields only some grids carry a column for; the rest are offered everywhere. */
+const COLUMN_BOUND: SortField[] = ["added"];
+
+/** The fields a grid offers: every field, less the column-bound ones its columns lack. */
+export function sortFieldsFor(columns: readonly TrackColumn[]): SortField[] {
+  const ids = new Set<string>(columns.map((col) => col.id));
+  return SORT_FIELDS.filter((field) => !COLUMN_BOUND.includes(field) || ids.has(SORT_COLUMN[field]));
+}
 
 /** Each field's list column id, so a card sort and a header sort share one GridSort. */
 export const SORT_COLUMN: Record<SortField, TrackColumnId> = {
@@ -23,6 +32,7 @@ export const SORT_COLUMN: Record<SortField, TrackColumnId> = {
   year: "raw_year",
   duration: "duration_secs",
   rating: "rating",
+  added: "added_at",
 };
 
 const FIELD_BY_COLUMN = new Map<string, SortField>(
@@ -45,11 +55,11 @@ export function applySort(field: SortField, desc: boolean): GridSort {
 
 /**
  * The GridSort for picking a field in the card menu, or null when it is already the active field. A
- * pick keeps the current direction; with nothing sorted it lands ascending, except Rating, which starts
- * best first like its column header.
+ * pick keeps the current direction; with nothing sorted it lands ascending, except Rating and Added, which start
+ * best and newest first like their column headers.
  */
 export function pickSort(sort: GridSort, field: SortField): GridSort | null {
   const current = activeSort(sort);
   if (current?.field === field) return null;
-  return applySort(field, field === "rating" ? true : (current?.desc ?? false));
+  return applySort(field, field === "rating" || field === "added" ? true : (current?.desc ?? false));
 }

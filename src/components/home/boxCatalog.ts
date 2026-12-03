@@ -20,6 +20,8 @@ export type BoxType =
   | "unsortedPreview"
   | "recentlyPlayed"
   | "mostPlayed"
+  | "rediscover"
+  | "recentlyAdded"
   | "missingMetadata"
   | "lyricsMissing"
   | "playNext"
@@ -88,6 +90,7 @@ export const BOX_ORDER: readonly BoxType[] = [
   "mostPlayed",
   "missingMetadata",
   "playNext",
+  "rediscover",
   "moreFromArtist",
   "favourites",
 ];
@@ -97,8 +100,10 @@ export const PICKER_ORDER: readonly BoxType[] = [
   "playNext",
   "recentlyPlayed",
   "mostPlayed",
+  "rediscover",
   "spin",
   "moreFromArtist",
+  "recentlyAdded",
   "favourites",
   "lyricsMissing",
   "missingCovers",
@@ -145,6 +150,23 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
     allowedSizes: LIST_SIZES,
     modes: ["player"],
     section: "listening",
+    layouts: LAYOUT_KINDS,
+  },
+  // Loved tracks gone quiet; it seeds Player and needs play history, so Organizer never offers it.
+  rediscover: {
+    size: "2x1",
+    allowedSizes: LIST_SIZES,
+    modes: ["player"],
+    section: "listening",
+    layouts: LAYOUT_KINDS,
+  },
+  // Read off the library alone, so both modes offer it; it joins a landing only through the picker.
+  recentlyAdded: {
+    size: "2x1",
+    allowedSizes: LIST_SIZES,
+    modes: ["player", "organizer"],
+    section: "library",
+    seeds: false,
     layouts: LAYOUT_KINDS,
   },
   favourites: {

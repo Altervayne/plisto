@@ -6,6 +6,7 @@ import {
   countMissingMetadata,
   dominantArtist,
   pickPlayNext,
+  recentlyAddedTracks,
   tracksByArtist,
 } from "./homeSuggestions";
 
@@ -181,5 +182,45 @@ describe("tracksByArtist", () => {
   it("resolves the artist edit over the raw", () => {
     const edited = [track({ id: 6, raw_artist: "Raw", artist_edit: "Band" })];
     expect(tracksByArtist(edited, "Band", 10).map((t) => t.id)).toEqual([6]);
+  });
+});
+
+describe("recentlyAddedTracks", () => {
+  const ids = (rows: TrackRow[]) => rows.map((r) => r.id);
+
+  it("lists newest first, ties by id descending", () => {
+    const tracks = [
+      track({ id: 1, added_at: 100 }),
+      track({ id: 2, added_at: 300 }),
+      track({ id: 3, added_at: 300 }),
+      track({ id: 4, added_at: 200 }),
+    ];
+    expect(ids(recentlyAddedTracks(tracks, 10))).toEqual([3, 2, 4, 1]);
+  });
+
+  it("leaves out undated and gone tracks", () => {
+    const tracks = [
+      track({ id: 1, added_at: null }),
+      track({ id: 2 }),
+      track({ id: 3, added_at: 50, missing_at: 9 }),
+      track({ id: 4, added_at: 10 }),
+    ];
+    expect(ids(recentlyAddedTracks(tracks, 10))).toEqual([4]);
+  });
+
+  it("keeps only the newest limit", () => {
+    const tracks = Array.from({ length: 200 }, (_, i) => track({ id: i + 1, added_at: (i * 37) % 101 }));
+    const all = [...tracks].sort((a, b) => (b.added_at as number) - (a.added_at as number) || b.id - a.id);
+    expect(ids(recentlyAddedTracks(tracks, 5))).toEqual(ids(all.slice(0, 5)));
+  });
+
+  it("answers the same array again without a new pass", () => {
+    const tracks = [track({ id: 1, added_at: 1 })];
+    expect(recentlyAddedTracks(tracks, 3)).toBe(recentlyAddedTracks(tracks, 3));
+    expect(recentlyAddedTracks([...tracks], 3)).not.toBe(recentlyAddedTracks(tracks, 3));
+  });
+
+  it("is empty when no track is dated", () => {
+    expect(recentlyAddedTracks([track({ id: 1 }), track({ id: 2 })], 10)).toEqual([]);
   });
 });

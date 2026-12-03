@@ -22,8 +22,10 @@ describe("pickerGroups", () => {
       "playNext",
       "recentlyPlayed",
       "mostPlayed",
+      "rediscover",
       "spin",
       "moreFromArtist",
+      "recentlyAdded",
       "favourites",
       "pinned",
       "spotlight",
@@ -39,6 +41,7 @@ describe("pickerGroups", () => {
       "unsortedStat",
       "unsortedPreview",
       "missingMetadata",
+      "recentlyAdded",
       "favourites",
       "pinned",
       "spotlight",
@@ -48,7 +51,7 @@ describe("pickerGroups", () => {
   it("shows every section with a box in Both, Organizer last", () => {
     const groups = pickerGroups("both", [], name, "");
     expect(groups.map((group) => group.section)).toEqual(["listening", "library", "yours", "organizer"]);
-    expect(typesOf("both")).toHaveLength(13);
+    expect(typesOf("both")).toHaveLength(15);
   });
 
   it("filters on the name, ignoring case and accents, and drops emptied sections", () => {
@@ -81,7 +84,16 @@ describe("firstFree", () => {
   });
 
   it("falls back to the first row when every box is placed, and to none when nothing is listed", () => {
-    const all = placed("playNext", "recentlyPlayed", "mostPlayed", "spin", "moreFromArtist", "favourites");
+    const all = placed(
+      "playNext",
+      "recentlyPlayed",
+      "mostPlayed",
+      "rediscover",
+      "spin",
+      "moreFromArtist",
+      "recentlyAdded",
+      "favourites",
+    );
     // Pinned is never On Home, so it stays the one box that can still be added.
     expect(firstFree(pickerRows(pickerGroups("player", all, name, "")))).toBe("pinned");
     expect(firstFree(pickerRows(pickerGroups("player", all, name, "favour")))).toBe("favourites");
@@ -100,7 +112,7 @@ describe("stepRow", () => {
   it("wraps at both ends, across sections", () => {
     expect(stepRow(rows, "spotlight", 1)).toBe("playNext");
     expect(stepRow(rows, "playNext", -1)).toBe("spotlight");
-    expect(stepRow(rows, "moreFromArtist", 1)).toBe("favourites");
+    expect(stepRow(rows, "moreFromArtist", 1)).toBe("recentlyAdded");
   });
 
   it("enters the list at the top from the filter, and goes nowhere in an empty list", () => {

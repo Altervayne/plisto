@@ -6,7 +6,7 @@ import type { KeyboardEvent } from "react";
 import { ArrowDown, ArrowDownUp, ArrowUp, Check } from "lucide-react";
 
 // -- Utils Imports --
-import { SORT_FIELDS, activeSort, applySort, pickSort } from "./trackSort";
+import { activeSort, applySort, pickSort } from "./trackSort";
 
 // -- Type Imports --
 import type { SortField } from "./trackSort";
@@ -27,6 +27,7 @@ const SORT_LABEL: Record<SortField, (d: Dict) => string> = {
   year: (d) => d.tracks.fields.year,
   duration: (d) => d.tracks.fields.length,
   rating: (d) => d.ratings.field,
+  added: (d) => d.tracks.columns.added_at,
 };
 
 /**
@@ -40,16 +41,20 @@ const SORT_LABEL: Record<SortField, (d: Dict) => string> = {
  */
 export function SortControl({
   sort,
+  fields,
   onChange,
 }: {
   sort: GridSort;
+  /** The fields this grid offers; a sort on any other column reads as unsorted. */
+  fields: SortField[];
   onChange: (sort: GridSort) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
-  const current = activeSort(sort);
+  const active = activeSort(sort);
+  const current = active && fields.includes(active.field) ? active : null;
 
   // While open, an outside press dismisses the menu.
   useEffect(() => {
@@ -73,7 +78,7 @@ export function SortControl({
     if (next) onChange(next);
   };
   // The direction toggle acts on the active field, falling to the first field when nothing is sorted yet.
-  const setDesc = (desc: boolean) => onChange(applySort(current?.field ?? SORT_FIELDS[0], desc));
+  const setDesc = (desc: boolean) => onChange(applySort(current?.field ?? fields[0], desc));
 
   const triggerLabel = current
     ? `${t((d) => d.tracks.sort)}: ${t(SORT_LABEL[current.field])}`
@@ -95,7 +100,7 @@ export function SortControl({
       {open ? (
         <div className={styles.menu} role="menu">
           <ul className={styles.list}>
-            {SORT_FIELDS.map((field) => {
+            {fields.map((field) => {
               const on = current?.field === field;
               return (
                 <li key={field}>

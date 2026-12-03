@@ -23,11 +23,12 @@ import {
   getPlayTimeline,
   getRecentlyPlayed,
   getRecentlyPlayedRows,
+  getRediscoverRows,
 } from "../../lib/ipc";
 
 // -- Type Imports --
 import type { HistoryLens } from "../shell/store";
-import type { HistoryStat, PlayEvent, TrackRow } from "../../types";
+import type { HistoryRow, HistoryStat, PlayEvent, TrackRow } from "../../types";
 
 /**
  * Resolves play-history ids to their library rows in id order, dropping any id the index no longer
@@ -168,6 +169,76 @@ export function useHistory(
     }
     return { rows, stats };
   }, [historyRows, tracks]);
+}
+
+/** Rediscover wants tracks quiet for this long, in seconds. */
+const REDISCOVER_QUIET_SECS = 60 * 24 * 60 * 60;
+
+/** Rediscover wants tracks played at least this many times. */
+const REDISCOVER_MIN_PLAYS = 3;
+
+/** Rows asked beyond the limit, so tracks dropped as missing leave the box full. */
+const REDISCOVER_MARGIN = 2;
+
+/** A Rediscover read: the present tracks in the read's order with their play stats. */
+export interface RediscoverRead {
+  rows: TrackRow[];
+  stats: Map<number, HistoryStat>;
+  /** False until a read answers; a read that fails every retry leaves it as it was. */
+  resolved: boolean;
+}
+
+/**
+ * Resolves Rediscover rows against the library, keeping present tracks only: the read has no tracks
+ * join, so an unknown id or a track gone from disk drops here, from the rows and the stats alike. The
+ * result is cut to `limit` after the drop.
+ */
+export function resolveRediscover(
+  history: HistoryRow[],
+  tracks: TrackRow[],
+  limit = Infinity,
+): { rows: TrackRow[]; stats: Map<number, HistoryStat> } {
+  const byId = new Map(tracks.map((t) => [t.id, t]));
+  const rows: TrackRow[] = [];
+  const stats = new Map<number, HistoryStat>();
+  for (const h of history) {
+    if (rows.length >= limit) break;
+    const row = byId.get(h.track_id);
+    if (!row || row.missing_at != null) continue;
+    rows.push(row);
+    stats.set(h.track_id, { lastPlayedAt: h.last_played_at, playCount: h.play_count });
+  }
+  return { rows, stats };
+}
+
+/**
+ * Tracks played at least three times and not in the last 60 days, most played first. Fetches on mount and
+ * on each recorded play through the shared retry; a read that fails every retry leaves `resolved` false,
+ * never an empty answer.
+ */
+export function useRediscover(limit: number): RediscoverRead {
+  const tracks = useTracks();
+  const playsVersion = usePlaysVersion();
+  const [history, setHistory] = useState<HistoryRow[]>([]);
+  const [resolved, setResolved] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const before = Math.floor(Date.now() / 1000) - REDISCOVER_QUIET_SECS;
+    void withRetry(() => getRediscoverRows(REDISCOVER_MIN_PLAYS, before, limit * REDISCOVER_MARGIN))
+      .then((result) => {
+        if (!alive) return;
+        setHistory(result);
+        setResolved(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [limit, playsVersion]);
+
+  const present = useMemo(() => resolveRediscover(history, tracks, limit), [history, tracks, limit]);
+  return useMemo(() => ({ ...present, resolved }), [present, resolved]);
 }
 
 /**

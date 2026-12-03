@@ -23,6 +23,8 @@ const h = vi.hoisted(() => ({
   onClick: null as null | (() => void),
   played: [] as unknown[],
   stats: new Map<number, { playCount: number; lastPlayedAt: number }>(),
+  rediscover: { rows: [] as unknown[], stats: new Map<number, { playCount: number; lastPlayedAt: number }>(), resolved: true },
+  sorted: [] as unknown[],
 }));
 
 vi.mock("../../hooks/useDelayedFlag", () => ({ useDelayedFlag: (on: boolean) => on && h.held }));
@@ -33,20 +35,25 @@ vi.mock("./StatBox", () => ({
   },
 }));
 vi.mock("./items/ItemsBox", () => ({
-  ItemsBox: ({ items, invite, lead, layout, context, extra }: {
+  ItemsBox: ({ items, invite, lead, layout, context, extra, badge, onSeeAll }: {
     items: unknown[];
     invite: string;
     lead?: never;
     layout: string;
     context?: (item: unknown) => string | undefined;
     extra?: (item: unknown) => string | null;
+    badge?: (item: unknown) => string | null;
+    onSeeAll?: () => void;
   }) => (
+
     <i
       data-rows={items.length}
       data-invite={invite}
       data-layout={layout}
       data-context={items[0] && context ? context(items[0]) : undefined}
       data-extra={items[0] && extra ? (extra(items[0]) ?? undefined) : undefined}
+      data-badge={items[0] && badge ? (badge(items[0]) ?? undefined) : undefined}
+      data-see-all={onSeeAll ? onSeeAll() ?? "" : undefined}
     >
       {lead}
     </i>
@@ -70,6 +77,7 @@ vi.mock("../../state/player/playHistory", () => ({
   useMostPlayed: () => h.played,
   useRecentlyPlayed: () => h.played,
   usePlayStats: () => h.stats,
+  useRediscover: () => h.rediscover,
 }));
 vi.mock("../../state/player/store", () => ({
   usePlayerActions: () => ({ play: () => {} }),
@@ -85,6 +93,7 @@ vi.mock("../covers/useTrackThumb", () => ({ useTrackThumb: () => null }));
 vi.mock("../../state/store", () => ({
   useSetLibraryFacets: () => () => {},
   useSetLibraryMissingMetadata: () => () => {},
+  useSetLibrarySort: () => (sort: unknown) => h.sorted.push(sort),
   useTracks: () => h.tracks,
 }));
 
@@ -253,5 +262,53 @@ describe("the listening boxes' play lines", () => {
     expect(render("unsortedPreview", "list")).not.toContain("data-extra");
     h.played = [];
     h.stats = new Map();
+  });
+});
+
+describe("Rediscover", () => {
+  const quiet = { id: 7, raw_title: "Grey Water", raw_artist: "Marlow", filename: "f.mp3", genre_ids: [], missing_at: null };
+  const daysAgo = (n: number) => Math.floor(Date.now() / 1000) - n * 86400;
+
+  it("badges the play count and words the full line with the last month", () => {
+    h.rediscover = { rows: [quiet], stats: new Map([[7, { playCount: 17, lastPlayedAt: daysAgo(90) }]]), resolved: true };
+    const html = render("rediscover", "list");
+    expect(html).toContain('data-badge="17 plays"');
+    expect(html).toMatch(/data-extra="17 plays . last played in [A-Za-z]+/);
+  });
+
+  it("shows the invite for an answered empty history and nothing while the read is pending", () => {
+    h.rediscover = { rows: [], stats: new Map(), resolved: true };
+    expect(render("rediscover")).toContain("Tracks you have played 3 times or more");
+    h.rediscover = { rows: [], stats: new Map(), resolved: false };
+    expect(render("rediscover")).toContain('data-invite=""');
+  });
+});
+
+describe("Recently added", () => {
+  const dated = (id: number, added_at: number | null) => ({
+    id,
+    raw_title: "T" + id,
+    raw_artist: "A",
+    raw_album: null,
+    filename: "f.mp3",
+    genre_ids: [],
+    missing_at: null,
+    added_at,
+  });
+
+  it("lists dated tracks only and invites when none is dated", () => {
+    h.tracks = [dated(1, 1000), dated(2, null), dated(3, 3000)];
+    expect(render("recentlyAdded")).toContain('data-rows="2"');
+    h.tracks = [dated(2, null)];
+    const html = render("recentlyAdded");
+    expect(html).toContain('data-rows="0"');
+    expect(html).toContain("New tracks you add show here.");
+  });
+
+  it("sees all on All Tracks sorted by Added, newest first", () => {
+    h.tracks = [dated(1, 1000)];
+    h.sorted = [];
+    render("recentlyAdded");
+    expect(h.sorted).toEqual([[{ id: "added_at", desc: true }]]);
   });
 });

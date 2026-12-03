@@ -11,6 +11,7 @@ import {
   SIZE_SPAN,
   boxInMode,
   boxOffered,
+  LIST_SIZES,
   sectionOrder,
   seedLayout,
 } from "./boxCatalog";
@@ -35,6 +36,7 @@ describe("seedLayout", () => {
       { id: "recentlyPlayed", type: "recentlyPlayed", size: "2x1" },
       { id: "mostPlayed", type: "mostPlayed", size: "2x1" },
       { id: "playNext", type: "playNext", size: "2x1" },
+      { id: "rediscover", type: "rediscover", size: "2x1" },
       { id: "moreFromArtist", type: "moreFromArtist", size: "2x1" },
       { id: "favourites", type: "favourites", size: "2x1" },
     ]);
@@ -51,6 +53,7 @@ describe("seedLayout", () => {
       { id: "mostPlayed", type: "mostPlayed", size: "2x1" },
       { id: "missingMetadata", type: "missingMetadata", size: "1x1" },
       { id: "playNext", type: "playNext", size: "2x1" },
+      { id: "rediscover", type: "rediscover", size: "2x1" },
       { id: "moreFromArtist", type: "moreFromArtist", size: "2x1" },
       { id: "favourites", type: "favourites", size: "2x1" },
     ]);
@@ -152,6 +155,8 @@ describe("sections", () => {
       playNext: "listening",
       recentlyPlayed: "listening",
       mostPlayed: "listening",
+      rediscover: "listening",
+      recentlyAdded: "library",
       moreFromArtist: "listening",
       favourites: "library",
       lyricsMissing: "organizer",
@@ -196,7 +201,7 @@ describe("sections", () => {
 
 describe("layouts", () => {
   it("offers Feature, Cards and List on every list box, and none elsewhere", () => {
-    const withLayouts: BoxType[] = ["recentlyPlayed", "mostPlayed", "moreFromArtist", "unsortedPreview", "favourites"];
+    const withLayouts: BoxType[] = ["recentlyPlayed", "mostPlayed", "rediscover", "moreFromArtist", "unsortedPreview", "favourites"];
     for (const type of BOX_ORDER) {
       expect(BOX_CATALOG[type].layouts ?? []).toEqual(withLayouts.includes(type) ? LAYOUT_KINDS : []);
     }
@@ -242,5 +247,28 @@ describe("picker visibility", () => {
 
   it("orders every box once for the picker", () => {
     expect([...PICKER_ORDER].sort()).toEqual(Object.keys(BOX_CATALOG).sort());
+  });
+});
+
+describe("Rediscover and Recently added", () => {
+  it("seeds Rediscover for Player only, and Recently added into no landing", () => {
+    expect(seedLayout("player").map((seed) => seed.type)).toContain("rediscover");
+    expect(seedLayout("organizer").map((seed) => seed.type)).not.toContain("rediscover");
+    for (const mode of ["player", "organizer", "both"] as const) {
+      expect(seedLayout(mode).map((seed) => seed.type)).not.toContain("recentlyAdded");
+    }
+  });
+
+  it("offers Recently added in both modes and Rediscover in Player", () => {
+    expect(boxOffered("recentlyAdded", "player")).toBe(true);
+    expect(boxOffered("recentlyAdded", "organizer")).toBe(true);
+    expect(boxOffered("rediscover", "organizer")).toBe(false);
+  });
+
+  it("gives both every layout and every list size", () => {
+    for (const type of ["rediscover", "recentlyAdded"] as const) {
+      expect(BOX_CATALOG[type].layouts).toEqual(LAYOUT_KINDS);
+      expect(BOX_CATALOG[type].allowedSizes).toEqual(LIST_SIZES);
+    }
   });
 });

@@ -22,6 +22,7 @@ export interface LayoutProps {
   onActivate: (item: HomeItem) => void;
   context?: (item: HomeItem) => string | undefined;
   badge?: (item: HomeItem) => string | null;
+  note?: (item: HomeItem) => string | null;
   extra?: (item: HomeItem) => string | null;
 }
 
@@ -30,10 +31,17 @@ export interface LayoutProps {
  * tiles; without the lead it is the strip alone, which is also what Cards draws at one row. The lead tops
  * and the strip bottoms, so the slack the grid rows leave lands around the divider between them.
  */
-export function FeatureLayout({ items, fit, scroll, disc, onActivate, context, badge }: LayoutProps) {
+export function FeatureLayout({ items, fit, scroll, disc, onActivate, context, badge, note }: LayoutProps) {
   const rest = (fit.lead ? items.slice(1) : items).slice(0, fit.count);
   const tiles = rest.map((item) => (
-    <ItemTile key={item.key} item={item} disc={disc} badge={badge?.(item)} onActivate={onActivate} />
+    <ItemTile
+      key={item.key}
+      item={item}
+      disc={disc}
+      badge={badge?.(item)}
+      note={note?.(item)}
+      onActivate={onActivate}
+    />
   ));
 
   return (

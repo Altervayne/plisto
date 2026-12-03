@@ -24,6 +24,7 @@ import { FacetFilter } from "./FacetFilter";
 import { GroupByControl } from "./GroupByControl";
 import { GroupHeader } from "./GroupHeader";
 import { SortControl } from "./SortControl";
+import { sortFieldsFor } from "./trackSort";
 import { TrackGridHeader } from "./TrackGridHeader";
 import { TrackRow } from "./TrackRow";
 import { TrackCardWall } from "./TrackCardWall";
@@ -598,7 +599,7 @@ export function TrackGrid({
             ) : null}
             <GroupByControl groupBy={groupBy} onChange={onGroupByChange} />
             {/* Cards carry no column headers, so their sort lives here; the list keeps its header sort. */}
-            {cards ? <SortControl sort={sort} onChange={onSortChange} /> : null}
+            {cards ? <SortControl sort={sort} fields={sortFieldsFor(columns)} onChange={onSortChange} /> : null}
             {grouping ? (
               <button
                 type="button"

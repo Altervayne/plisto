@@ -118,3 +118,35 @@ export function tracksByArtist(
   }
   return out;
 }
+
+/** Whether `a` was added after `b`: newer first, ties by the higher id. */
+function addedAfter(a: TrackRow, b: TrackRow): boolean {
+  const x = a.added_at as number;
+  const y = b.added_at as number;
+  return x !== y ? x > y : a.id > b.id;
+}
+
+let recentlyAddedCache: { tracks: TrackRow[]; limit: number; result: TrackRow[] } | null = null;
+
+/**
+ * The `limit` most recently added playable tracks, newest first, ties by id descending. A track with no
+ * `added_at` is left out, so a library upgraded today never fills the box with the last folder a scan
+ * walked. One pass keeping a small sorted top-K; the last answer is kept per tracks array, so a rerender
+ * over the same library costs nothing.
+ */
+export function recentlyAddedTracks(tracks: TrackRow[], limit: number): TrackRow[] {
+  if (recentlyAddedCache?.tracks === tracks && recentlyAddedCache.limit === limit) {
+    return recentlyAddedCache.result;
+  }
+  const top: TrackRow[] = [];
+  for (const track of tracks) {
+    if (track.added_at == null || !playable(track)) continue;
+    if (top.length === limit && !addedAfter(track, top[top.length - 1])) continue;
+    let at = top.length;
+    while (at > 0 && addedAfter(track, top[at - 1])) at -= 1;
+    top.splice(at, 0, track);
+    if (top.length > limit) top.pop();
+  }
+  recentlyAddedCache = { tracks, limit, result: top };
+  return top;
+}

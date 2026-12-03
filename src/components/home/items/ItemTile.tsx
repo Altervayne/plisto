@@ -23,12 +23,15 @@ export function ItemTile({
   item,
   disc,
   badge,
+  note,
   edge,
   onActivate,
 }: {
   item: HomeItem;
   disc: boolean;
   badge?: string | null;
+  /** A last line in the hover tooltip, under the artist and album. */
+  note?: string | null;
   edge?: number;
   onActivate: (item: HomeItem) => void;
 }) {
@@ -38,6 +41,7 @@ export function ItemTile({
       <span className={styles.tipTitle}>{item.title}</span>
       {item.artist ? <span className={styles.tipLine}>{item.artist}</span> : null}
       {item.album ? <span className={styles.tipLine}>{item.album}</span> : null}
+      {note ? <span className={styles.tipLine}>{note}</span> : null}
     </span>
   );
 

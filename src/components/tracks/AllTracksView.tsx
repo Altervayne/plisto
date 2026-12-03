@@ -43,7 +43,7 @@ import {
 } from "../../state/store";
 
 // -- Utils Imports --
-import { collectionColumns } from "./trackColumns";
+import { allTracksColumns } from "./trackColumns";
 
 // -- Type Imports --
 import type { TrackRow } from "../../types";
@@ -164,7 +164,7 @@ export function AllTracksView() {
             <TrackGrid
               view={view}
               enableFacets
-              columns={collectionColumns}
+              columns={allTracksColumns}
               albumIndex={albumIndex}
               source={{ kind: "tracks" }}
               sort={sort}

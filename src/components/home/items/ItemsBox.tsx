@@ -46,6 +46,7 @@ export function ItemsBox({
   context,
   extra,
   badge,
+  note,
 }: {
   label: string;
   icon?: ReactNode;
@@ -67,6 +68,8 @@ export function ItemsBox({
   /** A list row's extra column; the item's own reading when absent. */
   extra?: (item: HomeItem) => string | null;
   badge?: (item: HomeItem) => string | null;
+  /** A tile's last tooltip line. */
+  note?: (item: HomeItem) => string | null;
 }) {
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [body, setBody] = useState({ width: 0, height: 0 });
@@ -95,6 +98,7 @@ export function ItemsBox({
     context,
     extra,
     badge,
+    note,
   };
 
   let drawn: ReactNode;

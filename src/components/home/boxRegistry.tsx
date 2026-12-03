@@ -27,13 +27,16 @@ import {
   countMissingMetadata,
   dominantArtist,
   pickPlayNext,
+  recentlyAddedTracks,
   tracksByArtist,
 } from "./homeSuggestions";
 import { resolveFacet } from "../tracks/trackFacets";
 import { noLyricsCount } from "../../state/lyrics/listModel";
-import { trackItem } from "./items/homeItem";
+import { DOT, trackItem } from "./items/homeItem";
 import { drawnLayout } from "./items/itemFit";
-import { playedAgoLine, playsLine } from "./items/playLines";
+import { playedAgoLine, playsLine, rediscoverLine } from "./items/playLines";
+import { addedText } from "../../i18n/playedText";
+import { applySort } from "../tracks/trackSort";
 
 // -- Hook Imports --
 import { useDelayedFlag } from "../../hooks/useDelayedFlag";
@@ -43,11 +46,21 @@ import { useItemActions } from "./items/useItemActions";
 import { useNeedsCoverCount } from "../../state/covers/store";
 import { useAlbumIndex, useAlbumTracks, useMembership, useUnsortedTracks } from "../../state/organize/store";
 import { useTagEntry } from "../../state/organize/tagProposals";
-import { useMostPlayed, usePlayStats, useRecentlyPlayed } from "../../state/player/playHistory";
+import {
+  useMostPlayed,
+  usePlayStats,
+  useRecentlyPlayed,
+  useRediscover,
+} from "../../state/player/playHistory";
 import { useOrgStatus } from "../../state/projectionStatus";
 import { openLyrics, useSetFavouritesOpen, useSetHistoryLens } from "../../state/shell/store";
 import { useFavourites } from "../../state/ratings/favourites";
-import { useSetLibraryFacets, useSetLibraryMissingMetadata, useTracks } from "../../state/store";
+import {
+  useSetLibraryFacets,
+  useSetLibraryMissingMetadata,
+  useSetLibrarySort,
+  useTracks,
+} from "../../state/store";
 
 // -- Type Imports --
 import type { BoxConfig, BoxSeed, BoxType } from "./boxCatalog";
@@ -57,7 +70,7 @@ import type { TrackRow } from "../../types";
 import type { ReactNode } from "react";
 
 // -- i18n Imports --
-import { useT } from "../../i18n";
+import { useLocale, useT } from "../../i18n";
 
 /** How many rows a list box asks for: what the largest footprint fits on a wide window. The box shows
  *  only as many as its measured body fits. */
@@ -220,6 +233,76 @@ function MostPlayedBox({ onNavigate, box }: HomeBoxProps) {
   );
 }
 
+function RediscoverBox({ onNavigate, box }: HomeBoxProps) {
+  const t = useT();
+  const locale = useLocale();
+  const read = useRediscover(PREVIEW_LIMIT);
+  const items = useTrackItems(read.rows);
+  const setHistoryLens = useSetHistoryLens();
+  const now = Date.now();
+  const line = (item: HomeItem) => {
+    const stat = read.stats.get(item.id);
+    return stat ? rediscoverLine(stat, t, locale, now) : null;
+  };
+  return (
+    <ItemsBox
+      label={t((d) => d.home.rediscoverLabel)}
+      items={items}
+      layout={listLayout(box)}
+      size={box.size}
+      onNavigate={onNavigate}
+      context={(item) => line(item) ?? undefined}
+      extra={line}
+      badge={(item) => {
+        const stat = read.stats.get(item.id);
+        return stat ? playsLine(stat, t) : null;
+      }}
+      note={line}
+      // A read still pending says nothing: the invite is for an answered, empty history.
+      invite={read.resolved ? t((d) => d.home.rediscover.invite) : ""}
+      seeAllLabel={t((d) => d.home.seeAll)}
+      onSeeAll={() => {
+        setHistoryLens("most");
+        onNavigate("history");
+      }}
+    />
+  );
+}
+
+function RecentlyAddedBox({ onNavigate, box }: HomeBoxProps) {
+  const t = useT();
+  const locale = useLocale();
+  const tracks = useTracks();
+  const rows = useMemo(() => recentlyAddedTracks(tracks, PREVIEW_LIMIT), [tracks]);
+  const items = useTrackItems(rows);
+  const setSort = useSetLibrarySort();
+  const added = new Map(rows.map((row) => [row.id, row.added_at] as const));
+  const now = Date.now();
+  const line = (item: HomeItem) => {
+    const at = added.get(item.id);
+    return at == null ? null : addedText(t, locale, at, now);
+  };
+  return (
+    <ItemsBox
+      label={t((d) => d.home.recentlyAddedLabel)}
+      items={items}
+      layout={listLayout(box)}
+      size={box.size}
+      onNavigate={onNavigate}
+      context={(item) => [line(item), item.album].filter(Boolean).join(DOT) || undefined}
+      extra={line}
+      note={line}
+      invite={t((d) => d.home.recentlyAdded.invite)}
+      seeAllLabel={t((d) => d.home.seeAll)}
+      // See all lands on All Tracks, newest additions first.
+      onSeeAll={() => {
+        setSort(applySort("added", true));
+        onNavigate({ segment: "tracks" });
+      }}
+    />
+  );
+}
+
 function MissingMetadataBox({ onNavigate }: HomeBoxProps) {
   const t = useT();
   const ready = useOrgStatus() === "ready";
@@ -375,6 +458,8 @@ export const BOX_COMPONENTS: Record<BoxType, (props: HomeBoxProps) => ReactNode>
   unsortedPreview: UnsortedPreviewBox,
   recentlyPlayed: RecentlyPlayedBox,
   mostPlayed: MostPlayedBox,
+  rediscover: RediscoverBox,
+  recentlyAdded: RecentlyAddedBox,
   missingMetadata: MissingMetadataBox,
   lyricsMissing: LyricsMissingBox,
   playNext: PlayNextBox,

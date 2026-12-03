@@ -97,7 +97,7 @@ export function singleItem(single: AlbumRow, member: TrackRow): HomeItem {
   };
 }
 
-const DOT = " \u00b7 ";
+export const DOT = " \u00b7 ";
 
 /** The context line under a feature's title: a track's album, a container's kind with its count and year. */
 export function featureLine(item: HomeItem, t: Translate): string | undefined {

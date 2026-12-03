@@ -15,7 +15,9 @@ import {
   ListStart,
   Mic,
   Pin,
+  Plus,
   Repeat,
+  Undo2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -27,6 +29,8 @@ export const BOX_ICON: Record<BoxType, LucideIcon> = {
   playNext: ListStart,
   recentlyPlayed: History,
   mostPlayed: Repeat,
+  rediscover: Undo2,
+  recentlyAdded: Plus,
   spin: Disc3,
   moreFromArtist: Library,
   favourites: Heart,

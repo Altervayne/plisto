@@ -40,7 +40,8 @@ export type TrackColumnId =
   | "last_played"
   | "plays"
   | "rating"
-  | "favourite_at";
+  | "favourite_at"
+  | "added_at";
 
 /** One visible column: its row key, track width, and how its cell reads. Labels live in the dict. */
 export interface TrackColumn {
@@ -63,6 +64,8 @@ export interface TrackColumn {
   format?: (value: TrackRow[keyof TrackRow], locale: Locale) => string;
   /** A cell drawn by its own component rather than as text. */
   cell?: "rating";
+  /** Rows with no value sort after the rest in both directions. */
+  nullsLast?: boolean;
   /** Whether the global search reaches this column. Only the text tags and filename do. */
   searchable?: boolean;
   /**
@@ -250,6 +253,24 @@ export const favouriteColumns: TrackColumn[] = [
   ...collectionColumns.filter((col) => col.id === "rating" || col.id === "duration_secs"),
 ];
 
+/** The All Tracks row: the collection columns with the date a track joined the library before its length.
+ *  A track with no date shows a dash and sorts last either way. */
+export const allTracksColumns: TrackColumn[] = [
+  ...collectionColumns.filter((col) => col.id !== "duration_secs"),
+  {
+    id: "added_at",
+    width: 120,
+    grow: 0,
+    align: "right",
+    ink: "meta",
+    tabular: true,
+    nullsLast: true,
+    resolve: (t) => t.added_at ?? null,
+    format: (value, locale) => (value == null ? "-" : formatShortDate(value as number, locale)),
+  },
+  ...collectionColumns.filter((col) => col.id === "duration_secs"),
+];
+
 /** The shared `grid-template-columns` value: fixed px for meta, `fr` weights for flexing text. */
 export function gridTemplate(columns: TrackColumn[] = trackColumns): string {
   return columns
@@ -310,6 +331,21 @@ export function unratedLast(desc: boolean): SortingFn<TrackRow> {
 }
 
 /**
+ * Orders by a nullable number with null rows last in both directions. The table flips a comparison for a
+ * descending sort, so the null side is pre-flipped to land last either way.
+ */
+export function nullsLast(desc: boolean): SortingFn<TrackRow> {
+  return (a, b, id) => {
+    const x = a.getValue<number | null>(id);
+    const y = b.getValue<number | null>(id);
+    if (x === y) return 0;
+    if (x == null) return desc ? -1 : 1;
+    if (y == null) return desc ? 1 : -1;
+    return x < y ? -1 : 1;
+  };
+}
+
+/**
  * Derives the TanStack column defs from the visible columns: sorting on all, search on the text tags. The
  * album index and the play-log index are both closed into each resolver's accessor, so sort and search
  * read the joined value the cell shows; empty indexes keep the loose edit-over-raw for a plain browser
@@ -336,7 +372,12 @@ export function toColumnDefs(
       enableSorting: !col.affordance,
       enableGlobalFilter: !col.affordance && (col.searchable ?? false),
     };
-    const sorting = col.cell === "rating" ? ratingSort : {};
+    const term = sort.find((s) => s.id === col.id);
+    const sorting = col.cell === "rating"
+      ? ratingSort
+      : col.nullsLast
+        ? { sortDescFirst: true, sortingFn: nullsLast(term?.desc ?? true) }
+        : {};
     const resolve = col.resolve;
     return resolve
       ? { ...shared, ...sorting, accessorFn: (track: TrackRow) => resolve(track, index, history) }
