@@ -31,6 +31,7 @@ describe("seedLayout", () => {
 
   it("seeds the player landing with the play-history previews and the suggestions", () => {
     expect(seedLayout("player")).toEqual([
+      { id: "spin", type: "spin", size: "2x2" },
       { id: "recentlyPlayed", type: "recentlyPlayed", size: "2x1" },
       { id: "mostPlayed", type: "mostPlayed", size: "2x1" },
       { id: "playNext", type: "playNext", size: "2x1" },
@@ -42,6 +43,7 @@ describe("seedLayout", () => {
   it("seeds the both landing with the stats, the play-history previews, and the suggestions", () => {
     expect(seedLayout("both")).toEqual([
       { id: "lyricsMissing", type: "lyricsMissing", size: "1x1" },
+      { id: "spin", type: "spin", size: "2x2" },
       { id: "missingCovers", type: "missingCovers", size: "1x1" },
       { id: "unsortedStat", type: "unsortedStat", size: "1x1" },
       { id: "unsortedPreview", type: "unsortedPreview", size: "2x1" },
@@ -122,6 +124,16 @@ describe("BOX_CATALOG", () => {
     expect(seedLayout("player").map((seed) => seed.type)).not.toContain("lyricsMissing");
   });
 
+  it("places Spin an album in Player only, at 2x2 only, leading the Player seed", () => {
+    expect(BOX_CATALOG.spin.allowedSizes).toEqual<BoxSize[]>(["2x2"]);
+    expect(BOX_CATALOG.spin.section).toBe("listening");
+    expect(boxInMode("spin", "player")).toBe(true);
+    expect(boxInMode("spin", "organizer")).toBe(false);
+    expect(boxOffered("spin", "organizer")).toBe(false);
+    expect(seedLayout("player")[0]).toEqual({ id: "spin", type: "spin", size: "2x2" });
+    expect(seedLayout("both")[0].type).toBe("lyricsMissing");
+  });
+
   it("pins each stat box to the single cell", () => {
     const stats: BoxType[] = ["missingCovers", "unsortedStat", "missingMetadata", "lyricsMissing"];
     for (const type of stats) {
@@ -148,6 +160,7 @@ describe("sections", () => {
       unsortedPreview: "organizer",
       missingMetadata: "organizer",
       pinned: "yours",
+      spin: "listening",
     };
     for (const type of BOX_ORDER) expect(BOX_CATALOG[type].section).toBe(expected[type]);
   });

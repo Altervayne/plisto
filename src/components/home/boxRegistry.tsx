@@ -17,6 +17,7 @@ import { ItemsBox } from "./items/ItemsBox";
 import { SuggestionBox } from "./SuggestionBox";
 import { FavouritesBox as FavouritesBoxView } from "./FavouritesBox";
 import { PinnedBox } from "./pinned/PinnedBox";
+import { SpinBox } from "./spin/SpinBox";
 import { TagAlbumsLead } from "../organize/albumsFromTags/TagAlbumsLead";
 import { useLibraryTagReview } from "../organize/albumsFromTags/useLibraryTagReview";
 
@@ -78,6 +79,8 @@ export interface HomeBoxProps {
   onNavigate: (target: NavTarget) => void;
   box: BoxSeed;
   configure: (config: BoxConfig) => void;
+  /** The picker's inert copy: it draws as the box would but keeps nothing it draws. */
+  preview?: boolean;
 }
 
 /** Library tracks as Home items, their albums resolved the way the walls read them. */
@@ -375,4 +378,5 @@ export const BOX_COMPONENTS: Record<BoxType, (props: HomeBoxProps) => ReactNode>
   moreFromArtist: MoreFromArtistBox,
   favourites: FavouritesBox,
   pinned: PinnedBox,
+  spin: SpinBox,
 };

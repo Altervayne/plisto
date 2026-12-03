@@ -19,7 +19,12 @@ import type { HomeBoxProps } from "../boxRegistry";
 vi.mock("../boxRegistry", () => ({
   BOX_COMPONENTS: new Proxy(
     {},
-    { get: () => ({ box }: HomeBoxProps) => <div data-box={box.type}>{`${box.id}:${box.size}`}</div> },
+    {
+      get: () =>
+        ({ box, preview }: HomeBoxProps) => (
+          <div data-box={box.type} data-preview={preview ? "" : undefined}>{`${box.id}:${box.size}`}</div>
+        ),
+    },
   ),
 }));
 
@@ -35,6 +40,11 @@ describe("StagedBox", () => {
     expect(html).toContain("playNext:2x1");
     expect(html).toContain(`width:${fit.fitWidth}px;height:${fit.fitHeight}px`);
     expect(html).toContain(`transform:scale(${fit.scale})`);
+  });
+
+  it("marks the box as a preview, so a Spin box shows a pick without holding it for the session", () => {
+    const fit = previewScale("2x2", 250, { width: 400, height: 300 });
+    expect(renderToStaticMarkup(<StagedBox type="spin" size="2x2" fit={fit} />)).toContain("data-preview");
   });
 });
 

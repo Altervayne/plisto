@@ -6,6 +6,9 @@
  * registry - the grid never changes.
  */
 
+// -- Unit Imports --
+import { parseSpinConfig } from "./spin/spinKinds";
+
 // -- Type Imports --
 import type { AppMode } from "../../state/player/store";
 
@@ -21,7 +24,8 @@ export type BoxType =
   | "playNext"
   | "moreFromArtist"
   | "favourites"
-  | "pinned";
+  | "pinned"
+  | "spin";
 
 /** A box footprint on the grid, as cols x rows. 1x2 and 1x3 are deliberately unauthorized. */
 export type BoxSize = "1x1" | "2x1" | "3x1" | "2x2" | "3x2" | "2x3" | "3x3";
@@ -74,6 +78,7 @@ export interface BoxSpec {
 /** The placed box order, walked to build a mode's default seed. */
 export const BOX_ORDER: readonly BoxType[] = [
   "lyricsMissing",
+  "spin",
   "missingCovers",
   "unsortedStat",
   "unsortedPreview",
@@ -90,6 +95,7 @@ export const PICKER_ORDER: readonly BoxType[] = [
   "playNext",
   "recentlyPlayed",
   "mostPlayed",
+  "spin",
   "moreFromArtist",
   "favourites",
   "lyricsMissing",
@@ -155,6 +161,14 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
     multi: true,
     seeds: false,
     layouts: LAYOUT_KINDS,
+  },
+  // One fixed look at one footprint: the shelf needs two rows. Its config is the kinds that take part.
+  spin: {
+    size: "2x2",
+    allowedSizes: ["2x2"],
+    modes: ["player"],
+    section: "listening",
+    parseConfig: parseSpinConfig,
   },
 };
 

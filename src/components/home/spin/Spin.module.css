@@ -1,0 +1,428 @@
+/*
+ * The Spin box: kind toggles in the head, the 3D shelf, and the caption with Play and Spin. The run moves
+ * the sleeves by transform and opacity from script; nothing here animates layout. The record is a physical
+ * object with its own fixed black and light-catch, the one palette here outside the theme tokens.
+ */
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* -- Kind toggles -- */
+
+.kinds {
+  margin: -5px -4px -5px auto;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--pill);
+  background: var(--veil);
+}
+
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: var(--pill);
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 560;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.kind:hover {
+  color: var(--ink);
+}
+
+.kind[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-soft);
+}
+
+/* Dark drops the raised surface for a veil fill, as the segmented control does. */
+:global(:root[data-theme="dark"]) .kind[aria-pressed="true"] {
+  background: var(--veil-2);
+  box-shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .kind[aria-pressed="true"] {
+    background: var(--veil-2);
+    box-shadow: none;
+  }
+}
+
+/* A kind the library has none of keeps its place, inert, and says why in its tooltip. */
+.kind[aria-disabled="true"],
+.kind[aria-disabled="true"]:hover {
+  opacity: 0.45;
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.kind:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The check folds open on a pressed toggle. */
+.check {
+  display: inline-flex;
+  width: 0;
+  overflow: hidden;
+  transition: width var(--dur-fast) ease;
+}
+
+.kind[aria-pressed="true"] .check {
+  width: 12px;
+}
+
+/* -- Shelf -- */
+
+/* Bleeds to the card's edges and fades out at both sides. */
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 -16px;
+  overflow: hidden;
+  perspective: 900px;
+  mask-image: linear-gradient(90deg, transparent 0, #000 12%, #000 88%, transparent 100%);
+  transition: opacity var(--spin-fade, 0.26s) var(--ease-standard);
+}
+
+.stage[data-folded] {
+  visibility: hidden;
+}
+
+.plane {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+.sleeve {
+  position: absolute;
+  left: calc(var(--sleeve) / -2);
+  top: calc(var(--sleeve) / -2);
+  width: var(--sleeve);
+  height: var(--sleeve);
+  will-change: transform, opacity;
+  --cover-radius: var(--r-md);
+}
+
+.sleeve[data-front] {
+  --cover-shadow: var(--shadow-pop);
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.blank {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-md);
+  background: var(--sunken);
+}
+
+/* A playlist's four covers share one rounded sleeve. */
+.mosaic {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  box-shadow: var(--cover-shadow, var(--shadow-soft));
+  --cover-radius: 0;
+}
+
+.mosaic > * {
+  --cover-shadow: none;
+}
+
+/* Depth reads as a veil of the card colour over the far sleeves. */
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* -- Record: the grooves and label turn, the sheen stays with the light -- */
+
+.record {
+  position: absolute;
+  z-index: 1;
+  top: 2%;
+  left: 2%;
+  width: 96%;
+  height: 96%;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.vinyl {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle,
+      transparent 0 31%,
+      rgba(255, 255, 255, 0.05) 31.4% 32%,
+      transparent 32.4% 47%,
+      rgba(255, 255, 255, 0.035) 47.3% 47.8%,
+      transparent 48.2% 63%,
+      rgba(255, 255, 255, 0.035) 63.3% 63.8%,
+      transparent 64.2% 96.5%,
+      rgba(255, 255, 255, 0.09) 97% 100%
+    ),
+    repeating-radial-gradient(circle, #121215 0 1px, #19191d 1px 2.1px);
+  box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.7);
+}
+
+.label {
+  position: absolute;
+  inset: 33%;
+  border-radius: 50%;
+  background: var(--sunken) center / cover no-repeat;
+}
+
+.label::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    linear-gradient(90deg, transparent 46%, rgba(255, 255, 255, 0.22) 46% 54%, transparent 54%) 0 18% / 100% 9%
+      no-repeat,
+    radial-gradient(circle, transparent 0 62%, rgba(0, 0, 0, 0.12) 63% 64%, transparent 65%);
+}
+
+/* The spindle hole. */
+.label::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11%;
+  height: 11%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #0d0d10;
+}
+
+/* A 7-inch single: a smaller label around a wide centre hole. */
+.record[data-single] .label {
+  inset: 27%;
+}
+
+.record[data-single] .label::after {
+  width: 34%;
+  height: 34%;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.06);
+}
+
+.sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 25deg,
+    transparent 0 6%,
+    rgba(255, 255, 255, 0.11) 11%,
+    transparent 18% 50%,
+    rgba(255, 255, 255, 0.08) 61%,
+    transparent 68%
+  );
+  mask-image: radial-gradient(circle, transparent 0 33.5%, #000 34%);
+}
+
+/* On the dark card a black record needs its rim and its light catch lifted to read as an object. */
+:global(:root[data-theme="dark"]) .vinyl {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 14px 28px -14px rgba(0, 0, 0, 0.8);
+}
+
+:global(:root[data-theme="dark"]) .sheen {
+  filter: brightness(1.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .vinyl {
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 14px 28px -14px rgba(0, 0, 0, 0.8);
+  }
+
+  :global(:root:not([data-theme="light"])) .sheen {
+    filter: brightness(1.5);
+  }
+}
+
+/* -- Foot: caption, reason, Play and Spin -- */
+
+.foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  min-width: 0;
+}
+
+.caption {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  transition: opacity 0.22s var(--ease-standard);
+}
+
+.caption[data-hidden] {
+  opacity: 0;
+}
+
+.kicker {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.line {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reason {
+  max-width: 190px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink-3);
+  text-align: right;
+}
+
+.play,
+.spin {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: var(--r-sm);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Play is the quiet one: a resting veil that deepens on hover. */
+.play {
+  padding: 6px 11px;
+  background: var(--veil);
+  color: var(--ink-2);
+  font-weight: 550;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.play:not(:disabled):hover {
+  background: var(--veil-2);
+  color: var(--ink);
+}
+
+.play:disabled {
+  opacity: 0.45;
+  background: transparent;
+  cursor: default;
+}
+
+/* Spin is the box's one solid accent. */
+.spin {
+  padding: 6px 13px;
+  background: var(--accent-solid);
+  color: var(--on-solid);
+  font-weight: 600;
+  box-shadow:
+    0 10px 24px -13px color-mix(in srgb, var(--accent-solid) 82%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: opacity var(--dur-fast) ease;
+}
+
+.spin:not(:disabled):hover {
+  filter: brightness(1.06);
+}
+
+.spin:disabled {
+  opacity: 0.4;
+  box-shadow: none;
+  cursor: default;
+}
+
+.play:focus-visible,
+.spin:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kind,
+  .check,
+  .caption,
+  .play,
+  .spin {
+    transition: none;
+  }
+}

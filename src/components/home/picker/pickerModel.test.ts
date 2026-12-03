@@ -22,6 +22,7 @@ describe("pickerGroups", () => {
       "playNext",
       "recentlyPlayed",
       "mostPlayed",
+      "spin",
       "moreFromArtist",
       "favourites",
       "pinned",
@@ -45,7 +46,7 @@ describe("pickerGroups", () => {
   it("shows every section with a box in Both, Organizer last", () => {
     const groups = pickerGroups("both", [], name, "");
     expect(groups.map((group) => group.section)).toEqual(["listening", "library", "yours", "organizer"]);
-    expect(typesOf("both")).toHaveLength(11);
+    expect(typesOf("both")).toHaveLength(12);
   });
 
   it("filters on the name, ignoring case and accents, and drops emptied sections", () => {
@@ -78,7 +79,7 @@ describe("firstFree", () => {
   });
 
   it("falls back to the first row when every box is placed, and to none when nothing is listed", () => {
-    const all = placed("playNext", "recentlyPlayed", "mostPlayed", "moreFromArtist", "favourites");
+    const all = placed("playNext", "recentlyPlayed", "mostPlayed", "spin", "moreFromArtist", "favourites");
     // Pinned is never On Home, so it stays the one box that can still be added.
     expect(firstFree(pickerRows(pickerGroups("player", all, name, "")))).toBe("pinned");
     expect(firstFree(pickerRows(pickerGroups("player", all, name, "favour")))).toBe("favourites");

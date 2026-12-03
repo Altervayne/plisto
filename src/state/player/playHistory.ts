@@ -13,6 +13,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useTracks } from "../store";
 import { usePlaysVersion } from "./store";
 
+// -- Utils Imports --
+import { withRetry } from "../../lib/withRetry";
+
 // -- IPC Imports --
 import {
   getMostPlayed,
@@ -40,20 +43,30 @@ export function resolveTrackRows(ids: number[], tracks: TrackRow[]): TrackRow[] 
   return rows;
 }
 
+/** A history read's rows, and whether a read has answered yet. */
+export interface HistoryRead {
+  rows: TrackRow[];
+  /** False until a read answers. A read that fails every retry leaves it as it was, never an empty answer. */
+  resolved: boolean;
+}
+
 /**
  * Fetches a history query on mount and on each recorded play, then keeps its ids resolved against the
  * live track index. The plays version rises after the insert lands, so the refetch reads the new row in.
  */
-function usePlayHistory(fetchIds: (limit: number) => Promise<number[]>, limit: number): TrackRow[] {
+function usePlayHistory(fetchIds: (limit: number) => Promise<number[]>, limit: number): HistoryRead {
   const tracks = useTracks();
   const playsVersion = usePlaysVersion();
   const [ids, setIds] = useState<number[]>([]);
+  const [resolved, setResolved] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    void fetchIds(limit)
+    void withRetry(() => fetchIds(limit))
       .then((result) => {
-        if (alive) setIds(result);
+        if (!alive) return;
+        setIds(result);
+        setResolved(true);
       })
       .catch(() => {});
     return () => {
@@ -61,17 +74,24 @@ function usePlayHistory(fetchIds: (limit: number) => Promise<number[]>, limit: n
     };
   }, [fetchIds, limit, playsVersion]);
 
-  return useMemo(() => resolveTrackRows(ids, tracks), [ids, tracks]);
+  const rows = useMemo(() => resolveTrackRows(ids, tracks), [ids, tracks]);
+  return useMemo(() => ({ rows, resolved }), [rows, resolved]);
 }
 
 /** The most recently played tracks, newest first, resolved to rows. */
 export function useRecentlyPlayed(limit: number): TrackRow[] {
+  return usePlayHistory(getRecentlyPlayed, limit).rows;
+}
+
+/** The most recently played tracks with whether the read has answered, for a reader that must not act on
+ *  the empty list a read starts from. */
+export function useRecentlyPlayedRead(limit: number): HistoryRead {
   return usePlayHistory(getRecentlyPlayed, limit);
 }
 
 /** The most played tracks by weighted score, highest first, resolved to rows. */
 export function useMostPlayed(limit: number): TrackRow[] {
-  return usePlayHistory(getMostPlayed, limit);
+  return usePlayHistory(getMostPlayed, limit).rows;
 }
 
 /**
