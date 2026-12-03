@@ -1,0 +1,129 @@
+/* The "Add to pinned box" panel: menu-like rows under a micro-label, then the name step. */
+.panel,
+.prompt {
+  min-width: 220px;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+}
+
+.head {
+  padding: 6px 10px 4px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.gap {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--hairline);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) ease;
+}
+
+.row svg {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.row:hover {
+  background: var(--veil);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  padding-left: 14px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mark {
+  flex: none;
+  display: inline-flex;
+  width: 14px;
+  color: var(--accent);
+}
+
+.mark svg {
+  color: var(--accent);
+}
+
+.field {
+  margin: 2px 8px 6px;
+  padding: 6px 2px;
+  border: 0;
+  border-bottom: 1.5px solid var(--accent);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.field::placeholder {
+  color: var(--ink-3);
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 8px 6px;
+}
+
+/* The floating card the selection bars open, above the bar like the playlist picker. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+}
+
+.popover {
+  position: absolute;
+  left: 50%;
+  bottom: 78px;
+  transform: translateX(-50%);
+  padding: 6px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  z-index: 7;
+}

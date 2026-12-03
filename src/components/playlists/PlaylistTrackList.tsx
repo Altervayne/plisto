@@ -42,6 +42,7 @@ import { reorderSlots } from "./playlistOrder";
 import { entryQueue } from "./albumEntryPlay";
 import { ratingMenuEntries } from "../rating/ratingMenuEntries";
 import { visualizerMenuItem } from "../player/visualizers/contextPicker/visualizerMenuItem";
+import { usePinMenuEntry } from "../home/pinned/pinMenuEntry";
 
 // -- Type Imports --
 import type { MenuEntry } from "../common/ContextMenu";
@@ -81,6 +82,7 @@ export function PlaylistTrackList({
   const unpack = useUnpackAlbumEntry();
   const { play, addToQueue, playNext } = usePlayerActions();
   const playerEnabled = usePlayerEnabled();
+  const pinEntry = usePinMenuEntry();
   const t = useT();
 
   // Every play from this list is tagged with the playlist as its source, for the "playing from" line.
@@ -141,6 +143,8 @@ export function PlaylistTrackList({
         : []),
       ...ratingMenuEntries(t, slot.track_id, playerEnabled),
       ...visualizerGroup,
+      pinEntry([{ kind: "track", id: slot.track_id }], slot.title ?? slot.filename),
+      { separator: true },
       {
         icon: <X size={16} strokeWidth={1.8} />,
         label: t((d) => d.playlists.removeTrack),

@@ -7,10 +7,12 @@
 
 // -- State Imports --
 import { announcePin } from "./pinToast";
+import { planPicks } from "./pinPicks";
 import { usePinsStore } from "./store";
 
 // -- Type Imports --
 import type { PinCopyResult, PinRow } from "../../types";
+import type { PinPick } from "./pinPicks";
 
 /** What an add writes: a track by its id, an album by its id. */
 export interface PinTarget {
@@ -35,6 +37,41 @@ export async function addPinItem(pin: Pick<PinRow, "id">, target: PinTarget): Pr
   } catch {
     resync();
     return null;
+  }
+}
+
+/**
+ * Adds what a menu picked to a box and says so. Only the missing picks are written, in one call per
+ * kind; Undo removes the new ids. Nothing missing writes nothing and says it is already there, with no
+ * Undo. `title` names a lone pick; several picks are counted instead.
+ */
+export async function addPicksToPin(pin: Pick<PinRow, "id" | "label">, picks: PinPick[], title: string): Promise<void> {
+  const store = usePinsStore.getState();
+  const { missing, total } = planPicks(store.items, pin.id, picks);
+  const many = total > 1;
+  if (missing.length === 0) {
+    announcePin({ kind: "already", title, box: pin.label, count: many ? total : undefined });
+    return;
+  }
+  const trackIds = missing.filter((pick) => pick.kind === "track").map((pick) => pick.id);
+  const albumIds = missing.filter((pick) => pick.kind === "album").map((pick) => pick.id);
+  try {
+    const added = [
+      ...(trackIds.length > 0 ? await store.addTracks(pin.id, trackIds) : []),
+      ...(albumIds.length > 0 ? await usePinsStore.getState().addAlbums(pin.id, albumIds) : []),
+    ];
+    if (added.length === 0) {
+      announcePin({ kind: "already", title, box: pin.label, count: many ? total : undefined });
+      return;
+    }
+    announcePin(
+      { kind: "added", title, box: pin.label, count: many ? added.length : undefined, skipped: total - added.length },
+      () => {
+        void usePinsStore.getState().removeItems(added).catch(resync);
+      },
+    );
+  } catch {
+    resync();
   }
 }
 

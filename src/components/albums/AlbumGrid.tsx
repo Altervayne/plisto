@@ -17,6 +17,8 @@ import { AlbumDeleteConfirm } from "./AlbumDeleteConfirm";
 import { AlbumCard } from "./AlbumCard";
 import { AlbumExportDialog } from "./AlbumExportDialog";
 import { PlaylistPicker } from "../playlists/PlaylistPicker";
+import { PinPicker } from "../home/pinned/PinPicker";
+import { usePinGate } from "../home/pinned/pinMenuEntry";
 import { reportPlaylistFailure } from "../playlists/reportPlaylistFailure";
 import { PrimaryButton } from "../common/PrimaryButton";
 import { QuietButton } from "../common/QuietButton";
@@ -109,6 +111,7 @@ export function AlbumGrid({
   const playlists = usePlaylists();
   const addToPlaylist = usePlaylistAdd();
   const createPlaylist = useCreatePlaylist();
+  const [pinOpen, setPinOpen] = useState(false);
   const [playlistTarget, setPlaylistTarget] = useState<PlaylistAdd | null>(null);
 
   // The ids a selection export is opened over: the whole picked set from the bar, or one album from a
@@ -269,6 +272,7 @@ export function AlbumGrid({
   // Albums go into a playlist as entries and their delete dissolves entries; singles do neither.
   const addGate = useWriteGate(single ? "playlists" : "both");
   const deleteGate = useWriteGate(single ? "albums" : "both");
+  const pinGate = usePinGate();
 
   // What the bar's add hands the picker: the picked albums as entries in wall order, or a single wall's
   // member tracks.
@@ -293,6 +297,12 @@ export function AlbumGrid({
 
   // Hold the bar through its exit after the set empties, keeping the last count so the fade shows the
   // tally it had rather than a bare zero.
+  // Names a lone picked album in the toast.
+  const pinTitle =
+    selected.size === 1
+      ? (albums.find((album) => selected.has(album.id))?.title ?? t((d) => d.albums.untitled))
+      : "";
+
   const bar = useMountTransition(selected.size > 0, EXIT_MS);
   const lastCount = useRef(0);
   if (selected.size > 0) lastCount.current = selected.size;
@@ -441,6 +451,11 @@ export function AlbumGrid({
                 {single ? t((d) => d.playlists.addTo) : t((d) => d.playlists.addAlbumTo)}
               </QuietButton>
             </Tooltip>
+            <Tooltip label={pinGate.tip}>
+              <QuietButton disabled={pinGate.blocked} onClick={() => setPinOpen((open) => !open)}>
+                {single ? t((d) => d.home.pinned.menuTrack) : t((d) => d.home.pinned.menuAlbum)}
+              </QuietButton>
+            </Tooltip>
             <MergeAlbumsVerb albumIds={pickedAlbumIds(albums, selected)} single={single} />
             <Tooltip label={deleteGate.tip}>
               <QuietButton onClick={openBulkConfirm} disabled={deleteGate.blocked}>
@@ -452,6 +467,18 @@ export function AlbumGrid({
             </QuietButton>
           </div>
         </div>
+      ) : null}
+
+      {pinOpen ? (
+        <PinPicker
+          picks={
+            single
+              ? gatherSelectedTrackIds().map((id) => ({ kind: "track" as const, id }))
+              : pickedAlbumIds(albums, selected).map((id) => ({ kind: "album" as const, id }))
+          }
+          title={pinTitle}
+          onClose={() => setPinOpen(false)}
+        />
       ) : null}
 
       {playlistTarget ? (

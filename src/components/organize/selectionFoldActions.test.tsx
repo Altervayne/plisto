@@ -20,6 +20,7 @@ const handlers = (): SelectionFoldHandlers => ({
   makeSingles: vi.fn(),
   openAlbumPicker: vi.fn(),
   openPlaylistPicker: vi.fn(),
+  openPinPicker: vi.fn(),
   openExtract: vi.fn(),
   openBulkEdit: vi.fn(),
   openCleanTitles: vi.fn(),
@@ -33,6 +34,7 @@ const state = (over: Partial<SelectionFoldState> = {}): SelectionFoldState => ({
   busy: false,
   albumsGate: open,
   playlistsGate: open,
+  pinGate: open,
   ...over,
 });
 
@@ -46,6 +48,7 @@ describe("selectionFoldActions", () => {
       ["single", 8, 2],
       ["album", 7, 2],
       ["playlist", 9, 3],
+      ["pin", 13, 3],
       ["extract", 10, 4],
       ["tags", 6, 4],
       ["clean", 11, 4],
@@ -64,6 +67,15 @@ describe("selectionFoldActions", () => {
     const actions = selectionFoldActions(t, state({ busy: true }), handlers());
     const disabled = (id: string) => actions.find((a) => a.id === id)?.disabled;
     expect([disabled("create"), disabled("single"), disabled("album")]).toEqual([true, true, false]);
+  });
+
+  it("carries Add to pinned box, disabled with its reason until the boxes load", () => {
+    const blocked = { blocked: true, tip: "Available once pinned boxes have loaded" };
+    const pin = selectionFoldActions(t, state({ pinGate: blocked }), handlers()).find((a) => a.id === "pin");
+    expect(pin?.label).toBe("Add to pinned box...");
+    expect(pin?.disabled).toBe(true);
+    const ready = selectionFoldActions(t, state(), handlers()).find((a) => a.id === "pin");
+    expect(ready?.disabled).toBe(false);
   });
 
   it("routes each action to its handler", () => {

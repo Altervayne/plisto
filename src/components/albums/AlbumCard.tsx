@@ -16,6 +16,7 @@ import { AlbumDeleteConfirm } from "./AlbumDeleteConfirm";
 // -- Hook Imports --
 import { useAlbumCover } from "./useAlbumCover";
 import { useWriteGate } from "../organize/useWriteGate";
+import { usePinMenuEntry } from "../home/pinned/pinMenuEntry";
 
 // -- State Imports --
 import { useAlbumTracks, useDeleteAlbum } from "../../state/organize/store";
@@ -36,6 +37,7 @@ import { visualizerMenuItem } from "../player/visualizers/contextPicker/visualiz
 // -- Type Imports --
 import type { MenuEntry } from "../common/ContextMenu";
 import type { PlaylistAdd } from "../playlists/usePlaylistAdd";
+import type { PinPick } from "../../state/pins/pinPicks";
 import type { AlbumRow } from "../../types";
 
 // -- i18n Imports --
@@ -142,6 +144,7 @@ export const AlbumCard = memo(function AlbumCard({
   const single = album.kind === "single";
   // An album goes into a playlist as an entry and its delete dissolves entries; a single does neither.
   const addGate = useWriteGate(single ? "playlists" : "both");
+  const pinEntry = usePinMenuEntry();
   const deleteGate = useWriteGate(single ? "albums" : "both");
   const lead = single
     ? t((d) => d.singles.marker)
@@ -220,6 +223,14 @@ export const AlbumCard = memo(function AlbumCard({
             ),
         },
       );
+    }
+    // An album is one item; a single is its member track. A single with no member has nothing to pin.
+    const pinPicks: PinPick[] = single
+      ? tracks.slice(0, 1).map((track) => ({ kind: "track", id: track.track_id }))
+      : [{ kind: "album", id: album.id }];
+    if (pinPicks.length > 0) {
+      if (!onAddToPlaylist) items.push({ separator: true });
+      items.push(pinEntry(pinPicks, album.title ?? t((d) => d.albums.untitled)));
     }
     const visualizer = playerEnabled ? visualizerMenuItem({ album: album.id }, t) : null;
     if (visualizer) items.push({ separator: true }, visualizer);

@@ -22,6 +22,7 @@ export interface SelectionFoldState {
   busy: boolean;
   albumsGate: WriteGate;
   playlistsGate: WriteGate;
+  pinGate: WriteGate;
 }
 
 export interface SelectionFoldHandlers {
@@ -31,6 +32,7 @@ export interface SelectionFoldHandlers {
   makeSingles: () => void;
   openAlbumPicker: () => void;
   openPlaylistPicker: () => void;
+  openPinPicker: () => void;
   openExtract: () => void;
   openBulkEdit: () => void;
   openCleanTitles: () => void;
@@ -42,13 +44,14 @@ export function selectionFoldActions(
   state: SelectionFoldState,
   on: SelectionFoldHandlers,
 ): FoldAction[] {
-  const { albumsGate, playlistsGate } = state;
+  const { albumsGate, playlistsGate, pinGate } = state;
   const createLabel = t((d) => d.selection.createAlbum);
   const playNextLabel = t((d) => d.player.playNext);
   const queueLabel = t((d) => d.player.addToQueue);
   const makeLabel = t((d) => d.singles.make, { n: state.count });
   const addToAlbumLabel = t((d) => d.selection.addToAlbum);
   const addToPlaylistLabel = t((d) => d.playlists.addTo);
+  const addToPinLabel = t((d) => d.home.pinned.menuTrack);
   const extractLabel = t((d) => d.extract.action);
   const editTagsLabel = t((d) => d.selection.editTags);
   const cleanLabel = t((d) => d.selection.cleanTitles);
@@ -132,6 +135,21 @@ export function selectionFoldActions(
         <Tooltip label={playlistsGate.tip}>
           <QuietButton onClick={on.openPlaylistPicker} disabled={playlistsGate.blocked}>
             {addToPlaylistLabel}
+          </QuietButton>
+        </Tooltip>
+      ),
+    },
+    {
+      id: "pin",
+      keep: 13,
+      group: 3,
+      label: addToPinLabel,
+      onSelect: on.openPinPicker,
+      disabled: pinGate.blocked,
+      node: (
+        <Tooltip label={pinGate.tip}>
+          <QuietButton onClick={on.openPinPicker} disabled={pinGate.blocked}>
+            {addToPinLabel}
           </QuietButton>
         </Tooltip>
       ),

@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 // -- Hook Imports --
 import { useMountTransition } from "../../hooks/useMountTransition";
@@ -8,12 +8,14 @@ import { useSelectionWrites } from "./useSelectionWrites";
 import { useSelectionPopovers } from "./useSelectionPopovers";
 import { useSelectionPanels } from "./useSelectionPanels";
 import { useSelectionRating } from "../rating/useSelectionRating";
+import { usePinGate } from "../home/pinned/pinMenuEntry";
 
 // -- Component Imports --
 import { FoldedActions } from "../common/ActionFold/FoldedActions";
 import { QuietButton } from "../common/QuietButton";
 import { AlbumPicker } from "./AlbumPicker";
 import { PlaylistPicker } from "../playlists/PlaylistPicker";
+import { PinPicker } from "../home/pinned/PinPicker";
 import { ExtractPanel } from "../extract/ExtractPanel";
 import { BulkEditPanel } from "./BulkEditPanel";
 import { CleanTitlesPanel } from "./CleanTitlesPanel";
@@ -26,6 +28,7 @@ import { useAlbums, useClearSelection, useSelection } from "../../state/organize
 import { usePlaylists } from "../../state/playlists/store";
 import { usePlayerEnabled } from "../../state/player/store";
 import { useStampFiles } from "../../state/preferences/store";
+import { useTracks } from "../../state/store";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -59,6 +62,9 @@ export function SelectionActionBar({
   const playerEnabled = usePlayerEnabled();
   const albumsGate = useWriteGate("albums");
   const playlistsGate = useWriteGate("playlists");
+  const pinGate = usePinGate();
+  const [pinOpen, setPinOpen] = useState(false);
+  const tracks = useTracks();
   const stampFiles = useStampFiles();
   const rating = useSelectionRating(selection);
   const popovers = useSelectionPopovers();
@@ -80,10 +86,14 @@ export function SelectionActionBar({
   // An open panel keeps this mounted, so the bar hides on a cleared selection but the modal stays.
   if (!bar.mounted && !panels.anyOpen) return null;
 
+  // Names a lone selected track in the toast; read only while the picker is up.
+  const picked = pinOpen && selection.size === 1 ? tracks.find((track) => selection.has(track.id)) : undefined;
+  const pinTitle = picked ? (picked.title_edit ?? picked.raw_title ?? picked.filename) : "";
+
   const actions = [
     ...selectionFoldActions(
       t,
-      { count: lastCount.current, playerEnabled, stampFiles, busy: writes.busy, albumsGate, playlistsGate },
+      { count: lastCount.current, playerEnabled, stampFiles, busy: writes.busy, albumsGate, playlistsGate, pinGate },
       {
         playNext: writes.queueNext,
         addToQueue: writes.queue,
@@ -91,6 +101,7 @@ export function SelectionActionBar({
         makeSingles: () => void writes.makeSingles(),
         openAlbumPicker: popovers.toggleAlbum,
         openPlaylistPicker: popovers.togglePlaylist,
+        openPinPicker: () => setPinOpen((open) => !open),
         openExtract: panels.openExtract,
         openBulkEdit: panels.openBulkEdit,
         openCleanTitles: panels.openCleanTitles,
@@ -114,6 +125,14 @@ export function SelectionActionBar({
               onChoose={writes.choosePlaylist}
               onCreate={(name) => void writes.createPlaylist(name)}
               onClose={popovers.closePlaylist}
+            />
+          ) : null}
+
+          {pinOpen ? (
+            <PinPicker
+              picks={[...selection].map((id) => ({ kind: "track", id }))}
+              title={pinTitle}
+              onClose={() => setPinOpen(false)}
             />
           ) : null}
 

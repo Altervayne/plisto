@@ -9,6 +9,7 @@ import { Tooltip } from "../common/Tooltip";
 // -- Hook Imports --
 import type { MountState } from "../../hooks/useMountTransition";
 import { useWriteGate } from "../organize/useWriteGate";
+import { usePinGate } from "../home/pinned/pinMenuEntry";
 
 // -- Type Imports --
 import type { WriteGate } from "../organize/useWriteGate";
@@ -40,6 +41,7 @@ export function AlbumSelectionBar({
   onMoveToDisc,
   onExtract,
   onAddToPlaylist,
+  onAddToPinnedBox,
   onSetCover,
   onKeepOwnCover,
   onUseAlbumCover,
@@ -58,6 +60,7 @@ export function AlbumSelectionBar({
   onMoveToDisc: (disc: number) => void;
   onExtract: () => void;
   onAddToPlaylist: () => void;
+  onAddToPinnedBox: () => void;
   onSetCover: () => void;
   onKeepOwnCover: () => void;
   onUseAlbumCover: () => void;
@@ -79,6 +82,7 @@ export function AlbumSelectionBar({
   const moveLabel = t((d) => d.albums.moveToDisc);
   const extractLabel = t((d) => d.extract.action);
   const playlistLabel = t((d) => d.playlists.addTo);
+  const pinLabel = t((d) => d.home.pinned.menuTrack);
   const setCoverLabel = t((d) => d.albums.setCover);
   const keepOwnLabel = t((d) => d.albums.keepOwnCover);
   const useAlbumLabel = t((d) => d.albums.useAlbumCover);
@@ -97,6 +101,7 @@ export function AlbumSelectionBar({
   // The membership writes wait for the albums, the playlist add for the playlists.
   const albumsGate = useWriteGate("albums");
   const playlistsGate = useWriteGate("playlists");
+  const pinGate = usePinGate();
 
   const plain = (
     id: string,
@@ -170,6 +175,7 @@ export function AlbumSelectionBar({
     },
     plain("extract", 9, 3, extractLabel, onExtract),
     plain("playlist", 6, 4, playlistLabel, onAddToPlaylist, playlistsGate),
+    plain("pin", 13, 4, pinLabel, onAddToPinnedBox, pinGate),
     plain("cover", 8, 5, setCoverLabel, onSetCover),
     plain("own", 10, 5, keepOwnLabel, onKeepOwnCover, albumsGate),
     plain("usealbum", 11, 5, useAlbumLabel, onUseAlbumCover, albumsGate),

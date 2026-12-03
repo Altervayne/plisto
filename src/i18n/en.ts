@@ -210,6 +210,10 @@ export const en = {
       toastRemoved: "Removed {title} from {box}",
       toastAdded: "Added {title} to {box}",
       toastAlready: "{title} is already in {box}",
+      toastAlreadyMany: "All {{n}} are already in {box}",
+      menuNotReady: "Available once pinned boxes have loaded",
+      menuCreate: "Create",
+      toastFailed: "Could not create the pinned box",
       toastCopied: { one: "Copied {{n}} item from {playlist}", other: "Copied {{n}} items from {playlist}" },
       toastAddedFrom: {
         one: "Added {{n}} item from {playlist} to {box}.",

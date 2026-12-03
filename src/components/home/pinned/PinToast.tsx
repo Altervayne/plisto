@@ -20,10 +20,18 @@ import styles from "./PinToast.module.css";
 /** The localized line of a notice. */
 export function pinNoticeText(t: Translate, notice: PinNotice): string {
   switch (notice.kind) {
-    case "added":
-      return t((d) => d.home.pinned.toastAdded, { title: notice.title, box: notice.box });
+    case "added": {
+      const subject = notice.count != null ? t((d) => d.home.pinned.count, { n: notice.count }) : notice.title;
+      const line = t((d) => d.home.pinned.toastAdded, { title: subject, box: notice.box });
+      const skipped = notice.skipped ?? 0;
+      return skipped > 0 ? `${line}. ${t((d) => d.home.pinned.toastSkipped, { n: skipped })}` : line;
+    }
     case "already":
-      return t((d) => d.home.pinned.toastAlready, { title: notice.title, box: notice.box });
+      return notice.count != null
+        ? t((d) => d.home.pinned.toastAlreadyMany, { n: notice.count, box: notice.box })
+        : t((d) => d.home.pinned.toastAlready, { title: notice.title, box: notice.box });
+    case "failed":
+      return t((d) => d.home.pinned.toastFailed);
     case "removed":
       return t((d) => d.home.pinned.toastRemoved, { title: notice.title, box: notice.box });
     case "copied":

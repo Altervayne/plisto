@@ -211,6 +211,10 @@ export const fr: Dict = {
       toastRemoved: "Retiré de {box} : {title}",
       toastAdded: "Ajouté à {box} : {title}",
       toastAlready: "{title} est déjà dans {box}",
+      toastAlreadyMany: "Les {{n}} sont déjà dans {box}",
+      menuNotReady: "Disponible une fois les blocs épinglés chargés",
+      menuCreate: "Créer",
+      toastFailed: "Impossible de créer le bloc épinglé",
       toastCopied: {
         one: "{{n}} élément copié depuis {playlist}",
         other: "{{n}} éléments copiés depuis {playlist}",

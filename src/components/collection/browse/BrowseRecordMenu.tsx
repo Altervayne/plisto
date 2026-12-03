@@ -16,6 +16,7 @@ import { useCreatePlaylist, usePlaylists } from "../../../state/playlists/store"
 // -- Hook Imports --
 import { usePlaylistAdd } from "../../playlists/usePlaylistAdd";
 import { useWriteGate } from "../../organize/useWriteGate";
+import { usePinMenuEntry } from "../../home/pinned/pinMenuEntry";
 
 // -- Utils Imports --
 import { browseMenuSlots } from "./browseMenu";
@@ -24,6 +25,7 @@ import { visualizerMenuItem } from "../../player/visualizers/contextPicker/visua
 // -- Type Imports --
 import type { MenuEntry } from "../../common/ContextMenu";
 import type { PlaylistAdd } from "../../playlists/usePlaylistAdd";
+import type { PinPick } from "../../../state/pins/pinPicks";
 import type { BrowseMenuId } from "./browseMenu";
 import type { RecordActions } from "./useRecordActions";
 import type { AlbumRow } from "../../../types";
@@ -59,6 +61,7 @@ export function BrowseRecordMenu({
   const playlists = usePlaylists();
   const addToPlaylist = usePlaylistAdd();
   const createPlaylist = useCreatePlaylist();
+  const pinEntry = usePinMenuEntry();
   const [picking, setPicking] = useState<PlaylistAdd | null>(null);
   const single = album.kind === "single";
   // An album goes in as an entry that expands against album membership; a single goes in as its track.
@@ -85,6 +88,13 @@ export function BrowseRecordMenu({
                 : { kind: "albums", albumIds: [album.id] },
             ),
         };
+      case "pin": {
+        // An album is one item; a single is its member track, and a single with no member has nothing to pin.
+        const picks: PinPick[] = single
+          ? actions.tracks.slice(0, 1).map((track) => ({ kind: "track", id: track.track_id }))
+          : [{ kind: "album", id: album.id }];
+        return picks.length > 0 ? pinEntry(picks, album.title ?? t((d) => d.albums.untitled)) : null;
+      }
       case "visualizer":
         return visualizerMenuItem({ album: album.id }, t);
       case "open":

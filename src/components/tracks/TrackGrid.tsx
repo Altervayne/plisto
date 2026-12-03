@@ -28,6 +28,7 @@ import { TrackGridHeader } from "./TrackGridHeader";
 import { TrackRow } from "./TrackRow";
 import { TrackCardWall } from "./TrackCardWall";
 import { ratingMenuEntries } from "../rating/ratingMenuEntries";
+import { usePinMenuEntry } from "../home/pinned/pinMenuEntry";
 import { lyricsMenuEntry } from "../lyrics/lyricsMenuEntry";
 import { AlbumPicker } from "../organize/AlbumPicker";
 import { PlaylistPicker } from "../playlists/PlaylistPicker";
@@ -347,6 +348,7 @@ export function TrackGrid({
   const createPlaylist = useCreatePlaylist();
   const albumsGate = useWriteGate("albums");
   const playlistsGate = useWriteGate("playlists");
+  const pinEntry = usePinMenuEntry();
   const stampFiles = useStampFiles();
   // A flat list is not a container, so playing from it plays just that track; the source tag still
   // names where it came from.
@@ -456,6 +458,7 @@ export function TrackGrid({
         tooltip: playlistsGate.tip,
         onSelect: () => setPlaylistPickerTrack(track.id),
       },
+      pinEntry([{ kind: "track", id: track.id }], track.title_edit ?? track.raw_title ?? track.filename),
       ...(stampFiles
         ? [
             {

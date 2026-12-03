@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // -- State Imports --
 import { pinsLoader, usePinsStore } from "./store";
 import { announcePin, dismissPinToast } from "./pinToast";
-import { addPlaylistToPin, removePinnedItems } from "./actions";
+import { addPicksToPin, addPlaylistToPin, removePinnedItems } from "./actions";
 
 // -- IPC Imports --
 import * as ipc from "../../lib/ipc";
@@ -20,6 +20,8 @@ vi.mock("../../lib/ipc", async (original) => {
     removePinItems: vi.fn(),
     restorePinItems: vi.fn(),
     addPlaylistToPin: vi.fn(),
+    addPinTracks: vi.fn(),
+    addPinAlbums: vi.fn(),
     reorderPin: vi.fn(),
   };
 });
@@ -48,6 +50,8 @@ beforeEach(() => {
   listPins.mockReset();
   vi.mocked(ipc.removePinItems).mockReset();
   vi.mocked(ipc.restorePinItems).mockReset().mockResolvedValue();
+  vi.mocked(ipc.addPinTracks).mockReset();
+  vi.mocked(ipc.addPinAlbums).mockReset();
 });
 
 afterEach(() => {
@@ -125,6 +129,45 @@ describe("toast Undo", () => {
     const { undoPin } = await import("./pinToast");
     undoPin();
     expect(ipc.removePinItems).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing and offers no Undo for a pick the box already holds", async () => {
+    await settle(usePinsStore.getState().load());
+    usePinsStore.setState({ items: [item(10, 1, 1)] });
+    await addPicksToPin(pin(1), [{ kind: "track", id: 10 }], "Song");
+    expect(ipc.addPinTracks).not.toHaveBeenCalled();
+    expect(ipc.addPinAlbums).not.toHaveBeenCalled();
+    const { undoPin } = await import("./pinToast");
+    undoPin();
+    expect(ipc.removePinItems).not.toHaveBeenCalled();
+  });
+
+  it("adds only the missing picks of a mixed selection and takes them back on Undo", async () => {
+    await settle(usePinsStore.getState().load());
+    usePinsStore.setState({ items: [item(10, 1, 1)] });
+    vi.mocked(ipc.addPinTracks).mockResolvedValue([21]);
+    vi.mocked(ipc.addPinAlbums).mockResolvedValue([22]);
+    vi.mocked(ipc.removePinItems).mockResolvedValue([]);
+    await addPicksToPin(
+      pin(1),
+      [
+        { kind: "track", id: 10 },
+        { kind: "track", id: 11 },
+        { kind: "album", id: 4 },
+      ],
+      "Song",
+    );
+    expect(ipc.addPinTracks).toHaveBeenCalledWith(1, [11]);
+    expect(ipc.addPinAlbums).toHaveBeenCalledWith(1, [4]);
+    const { undoPin } = await import("./pinToast");
+    undoPin();
+    await vi.runAllTimersAsync();
+    expect(ipc.removePinItems).toHaveBeenCalledWith([21, 22]);
+  });
+
+  it("refuses to write before the boxes have loaded", async () => {
+    await addPicksToPin(pin(1), [{ kind: "track", id: 11 }], "Song");
+    expect(ipc.addPinTracks).not.toHaveBeenCalled();
   });
 
   it("a newer notice replaces the Undo of the older one", () => {

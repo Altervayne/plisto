@@ -10,11 +10,12 @@ import { useSyncExternalStore } from "react";
 /** How long the pill stays before it fades. */
 const VISIBLE_MS = 5000;
 
-/** What the pill says. */
+/** What the pill says. A `count` names several things at once in place of the title. */
 export type PinNotice =
-  | { kind: "added"; title: string; box: string }
-  | { kind: "already"; title: string; box: string }
+  | { kind: "added"; title: string; box: string; count?: number; skipped?: number }
+  | { kind: "already"; title: string; box: string; count?: number }
   | { kind: "removed"; title: string; box: string }
+  | { kind: "failed" }
   | { kind: "copied"; count: number; playlist: string }
   | { kind: "addedFrom"; count: number; skipped: number; playlist: string; box: string }
   | { kind: "allPresent"; playlist: string; box: string };

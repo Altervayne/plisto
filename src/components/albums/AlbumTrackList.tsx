@@ -25,6 +25,7 @@ import { FolderOpen, Image as ImageIcon, Info, ListEnd, ListPlus, ListStart, Pen
 import { AlbumSelectionBar } from "./AlbumSelectionBar";
 import { AlbumTrackRow } from "./AlbumTrackRow";
 import { PlaylistPicker } from "../playlists/PlaylistPicker";
+import { PinPicker } from "../home/pinned/PinPicker";
 import { reportPlaylistFailure } from "../playlists/reportPlaylistFailure";
 import { ExtractPanel } from "../extract/ExtractPanel";
 
@@ -52,6 +53,7 @@ import { useStampFiles } from "../../state/preferences/store";
 // -- Hook Imports --
 import { useMountTransition } from "../../hooks/useMountTransition";
 import { useWriteGate } from "../organize/useWriteGate";
+import { usePinMenuEntry } from "../home/pinned/pinMenuEntry";
 
 // -- Utils Imports --
 import { groupByDisc, moveManyToDisc, moveToDisc, placeAt, reorderOnto } from "./albumLayout";
@@ -114,6 +116,7 @@ export function AlbumTrackList({
   const album = useAlbum(albumId);
   const albumsGate = useWriteGate("albums");
   const playlistsGate = useWriteGate("playlists");
+  const pinEntry = usePinMenuEntry();
   const stampFiles = useStampFiles();
   const t = useT();
 
@@ -129,6 +132,7 @@ export function AlbumTrackList({
   // The playlist picker serves two openers: the selection bar (a snapshot of the whole selection, which
   // clears once added) and a row's right-click menu (that one track, which leaves the selection alone).
   // `fromSelection` remembers which, so only the bar's flow clears the selection after.
+  const [pinPickerOpen, setPinPickerOpen] = useState(false);
   const [playlistPicker, setPlaylistPicker] = useState<{
     tracks: number[];
     fromSelection: boolean;
@@ -348,6 +352,7 @@ export function AlbumTrackList({
         tooltip: playlistsGate.tip,
         onSelect: () => setPlaylistPicker({ tracks: [row.track_id], fromSelection: false }),
       },
+      pinEntry([{ kind: "track", id: row.track_id }], row.title_override ?? row.raw_title ?? row.filename),
       ...(stampFiles
         ? [
             {
@@ -422,6 +427,9 @@ export function AlbumTrackList({
   // The next new disc sits one past the highest real disc, mirroring the add-disc foot.
   const nextDisc = (groups.length ? groups[groups.length - 1].disc : 1) + 1;
 
+  const firstPicked = tracks.find((r) => selected.has(r.track_id));
+  const pinnedTitle = firstPicked ? (firstPicked.title_override ?? firstPicked.raw_title ?? firstPicked.filename) : "";
+
   return (
     <>
       {selectionBar.mounted ? (
@@ -436,6 +444,7 @@ export function AlbumTrackList({
           onMoveToDisc={moveSelectedToDisc}
           onExtract={openExtract}
           onAddToPlaylist={() => setPlaylistPicker({ tracks: [...selected], fromSelection: true })}
+          onAddToPinnedBox={() => setPinPickerOpen((open) => !open)}
           onSetCover={() => void setSelectedCover()}
           onKeepOwnCover={() => setSelectedKeepOwnCover(true)}
           onUseAlbumCover={() => setSelectedKeepOwnCover(false)}
@@ -446,6 +455,14 @@ export function AlbumTrackList({
               : undefined
           }
           onClear={clearSelection}
+        />
+      ) : null}
+
+      {pinPickerOpen ? (
+        <PinPicker
+          picks={tracks.filter((r) => selected.has(r.track_id)).map((r) => ({ kind: "track", id: r.track_id }))}
+          title={pinnedTitle}
+          onClose={() => setPinPickerOpen(false)}
         />
       ) : null}
 
