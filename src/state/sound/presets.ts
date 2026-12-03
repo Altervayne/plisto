@@ -8,7 +8,7 @@
 import { BAND_COUNT, GAIN_MAX_DB, GAIN_MIN_DB, PREAMP_MAX_DB, PREAMP_MIN_DB } from "./settings";
 
 // -- Type Imports --
-import type { SoundSettings } from "./settings";
+import type { LevellingMode, SoundSettings } from "./settings";
 
 export const PRESET_KEYS = ["flat", "bass", "treble", "vocal", "loudness"] as const;
 export type PresetKey = (typeof PRESET_KEYS)[number];
@@ -54,8 +54,14 @@ export function setEqOn(s: SoundSettings, on: boolean): SoundSettings {
   return { ...s, eq: { ...s.eq, on } };
 }
 
+/** Switching on restores the remembered mode; switching off keeps it for the next time. */
 export function setLevelling(s: SoundSettings, on: boolean): SoundSettings {
-  return { ...s, levelling: on ? "track" : "off" };
+  return { ...s, levelling: on ? s.levellingMode : "off" };
+}
+
+/** Remembers the mode, and applies it right away when levelling is on. */
+export function setLevellingMode(s: SoundSettings, mode: LevellingMode): SoundSettings {
+  return { ...s, levellingMode: mode, levelling: s.levelling === "off" ? "off" : mode };
 }
 
 export function applyPreset(s: SoundSettings, key: PresetKey): SoundSettings {

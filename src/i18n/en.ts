@@ -1341,6 +1341,7 @@ export const en = {
     preset: ["flat", "bass", "vocal"],
     preamp: ["gain", "headroom", "boost"],
     levelLoudness: ["replaygain", "volume", "normalise"],
+    levellingMode: ["album gain", "replaygain album", "smart", "track gain"],
     visualizerCatalog: ["visualizer", "visualization", "classic", "dots", "fluid", "cozy", "cyber", "cosmic", "hide", "turn off", "picker"],
     visualizerStopFlashing: ["flash", "photosensitive", "epilepsy", "plugin", "stop", "seizure"],
     theme: ["dark mode", "light mode", "colour", "appearance"],
@@ -1894,6 +1895,15 @@ export const en = {
     levelLoudness: "Level loudness between tracks",
     levellingHelper:
       "Plays quiet and loud tracks at a similar volume. Uses ReplayGain tags when a file has them and measures the rest in the background.",
+    levellingMode: "Level by",
+    levellingModeSmart: "Smart",
+    levellingModeAlbum: "Album",
+    levellingModeTrack: "Track",
+    levellingSmartHelper:
+      "Keeps an album's own quiet and loud moments when it plays in order, and levels each track in shuffle and mixes.",
+    levellingAlbumHelper:
+      "Levels whole albums, so quiet tracks stay quiet next to loud ones on the same album.",
+    levellingTrackHelper: "Levels every track to the same volume.",
     levellingPending: {
       one: "{{n}} track has no gain data yet.",
       other: "{{n}} tracks have no gain data yet.",

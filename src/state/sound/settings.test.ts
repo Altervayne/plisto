@@ -8,6 +8,7 @@ import {
   parseSoundSettings,
   serializeSoundSettings,
   type Levelling,
+  type LevellingMode,
 } from "./settings";
 
 const FLAT = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -20,9 +21,11 @@ interface Case {
   gains: number[];
   preampDb: number;
   levelling: Levelling;
+  levellingMode: LevellingMode;
 }
 
-// The same table runs in src-tauri/src/sound_settings.rs; keep the two in step.
+// The same table runs in src-tauri/src/sound_settings.rs; keep the two in step. The levelling_mode
+// cases are front-end only: Rust never reads that key.
 const CASES: Case[] = [
   {
     name: "full blob",
@@ -32,6 +35,7 @@ const CASES: Case[] = [
     gains: [1, 2, 3, -1, -2, -3, 4, 5],
     preampDb: -3,
     levelling: "track",
+    levellingMode: "track",
   },
   {
     name: "version mismatch",
@@ -41,6 +45,7 @@ const CASES: Case[] = [
     gains: FLAT,
     preampDb: 0,
     levelling: "off",
+    levellingMode: "smart",
   },
   {
     name: "missing version",
@@ -50,6 +55,7 @@ const CASES: Case[] = [
     gains: FLAT,
     preampDb: 0,
     levelling: "off",
+    levellingMode: "smart",
   },
   {
     name: "wrong gains length",
@@ -59,6 +65,7 @@ const CASES: Case[] = [
     gains: FLAT,
     preampDb: -3,
     levelling: "track",
+    levellingMode: "track",
   },
   {
     name: "non-finite gain",
@@ -68,6 +75,7 @@ const CASES: Case[] = [
     gains: FLAT,
     preampDb: 2,
     levelling: "off",
+    levellingMode: "smart",
   },
   {
     name: "gains clamp",
@@ -77,6 +85,7 @@ const CASES: Case[] = [
     gains: [12, -12, 12, -12, 0, 0, 0, 0],
     preampDb: 0,
     levelling: "off",
+    levellingMode: "smart",
   },
   {
     name: "preamp clamps high",
@@ -86,6 +95,7 @@ const CASES: Case[] = [
     gains: FLAT,
     preampDb: 6,
     levelling: "off",
+    levellingMode: "smart",
   },
   {
     name: "preamp clamps low",
@@ -95,15 +105,67 @@ const CASES: Case[] = [
     gains: FLAT,
     preampDb: -12,
     levelling: "off",
+    levellingMode: "smart",
   },
   {
-    name: "unknown levelling",
+    name: "album",
     raw: '{"v":1,"eq":{"on":true,"gains":[0,0,0,0,0,0,0,0]},"preamp_db":1,"levelling":"album"}',
     on: true,
     preset: null,
     gains: FLAT,
     preampDb: 1,
+    levelling: "album",
+    levellingMode: "album",
+  },
+  {
+    name: "smart",
+    raw: '{"v":1,"eq":{"on":true,"gains":[0,0,0,0,0,0,0,0]},"preamp_db":1,"levelling":"smart"}',
+    on: true,
+    preset: null,
+    gains: FLAT,
+    preampDb: 1,
+    levelling: "smart",
+    levellingMode: "smart",
+  },
+  {
+    name: "unknown levelling word",
+    raw: '{"v":1,"eq":{"on":true,"gains":[0,0,0,0,0,0,0,0]},"preamp_db":1,"levelling":"loud"}',
+    on: true,
+    preset: null,
+    gains: FLAT,
+    preampDb: 1,
     levelling: "off",
+    levellingMode: "smart",
+  },
+  {
+    name: "off remembers the stored mode",
+    raw: '{"v":1,"levelling":"off","levelling_mode":"album"}',
+    on: false,
+    preset: null,
+    gains: FLAT,
+    preampDb: 0,
+    levelling: "off",
+    levellingMode: "album",
+  },
+  {
+    name: "junk stored mode reads smart",
+    raw: '{"v":1,"levelling":"off","levelling_mode":"loud"}',
+    on: false,
+    preset: null,
+    gains: FLAT,
+    preampDb: 0,
+    levelling: "off",
+    levellingMode: "smart",
+  },
+  {
+    name: "an active mode wins over the stored one",
+    raw: '{"v":1,"levelling":"track","levelling_mode":"album"}',
+    on: false,
+    preset: null,
+    gains: FLAT,
+    preampDb: 0,
+    levelling: "track",
+    levellingMode: "track",
   },
   {
     name: "missing fields",
@@ -113,6 +175,7 @@ const CASES: Case[] = [
     gains: FLAT,
     preampDb: 0,
     levelling: "off",
+    levellingMode: "smart",
   },
   {
     name: "missing eq keeps the other fields",
@@ -122,6 +185,7 @@ const CASES: Case[] = [
     gains: FLAT,
     preampDb: -2,
     levelling: "track",
+    levellingMode: "track",
   },
   {
     name: "empty string",
@@ -131,6 +195,7 @@ const CASES: Case[] = [
     gains: FLAT,
     preampDb: 0,
     levelling: "off",
+    levellingMode: "smart",
   },
   {
     name: "unparsable json",
@@ -140,6 +205,7 @@ const CASES: Case[] = [
     gains: FLAT,
     preampDb: 0,
     levelling: "off",
+    levellingMode: "smart",
   },
 ];
 
@@ -151,6 +217,7 @@ describe("parseSoundSettings", () => {
     expect(got.eq.gains).toEqual(c.gains);
     expect(got.preampDb).toBe(c.preampDb);
     expect(got.levelling).toBe(c.levelling);
+    expect(got.levellingMode).toBe(c.levellingMode);
   });
 
   it("round-trips through the wire form", () => {
@@ -158,8 +225,18 @@ describe("parseSoundSettings", () => {
       eq: { on: true, preset: "vocal", gains: [1.5, 0, -2, 3, 0.5, -1, 2, 4] },
       preampDb: -4.5,
       levelling: "track" as const,
+      levellingMode: "track" as const,
     };
     expect(parseSoundSettings(serializeSoundSettings(settings))).toEqual(settings);
+  });
+
+  it("keeps the remembered mode while levelling is off", () => {
+    const settings = {
+      ...defaultSoundSettings(),
+      levellingMode: "album" as const,
+    };
+    expect(parseSoundSettings(serializeSoundSettings(settings))).toEqual(settings);
+    expect(JSON.parse(serializeSoundSettings(settings)).levelling_mode).toBe("album");
   });
 
   it("defaults to bypassed, flat, preamp 0, levelling off", () => {
@@ -167,6 +244,7 @@ describe("parseSoundSettings", () => {
       eq: { on: false, preset: null, gains: FLAT },
       preampDb: 0,
       levelling: "off",
+      levellingMode: "smart",
     });
   });
 });

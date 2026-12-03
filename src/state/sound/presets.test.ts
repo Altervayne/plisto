@@ -12,9 +12,11 @@ import {
   resetSound,
   setBandGain,
   setEqOn,
+  setLevelling,
+  setLevellingMode,
   setPreampDb,
 } from "./presets";
-import { defaultSoundSettings } from "./settings";
+import { defaultSoundSettings, parseSoundSettings } from "./settings";
 
 describe("presets", () => {
   it("applies each preset's table and names it", () => {
@@ -64,6 +66,46 @@ describe("hand edits", () => {
   it("clamps the preamp to its range", () => {
     expect(setPreampDb(defaultSoundSettings(), 20).preampDb).toBe(6);
     expect(setPreampDb(defaultSoundSettings(), -20).preampDb).toBe(-12);
+  });
+});
+
+describe("levelling", () => {
+  it("first switch-on picks smart", () => {
+    expect(setLevelling(defaultSoundSettings(), true).levelling).toBe("smart");
+  });
+
+  it("a stored track stays track", () => {
+    const stored = parseSoundSettings('{"v":1,"levelling":"track"}');
+    expect(stored.levelling).toBe("track");
+    expect(setLevelling(setLevelling(stored, false), true).levelling).toBe("track");
+  });
+
+  it("off then on returns the last mode", () => {
+    const on = setLevellingMode(setLevelling(defaultSoundSettings(), true), "album");
+    const off = setLevelling(on, false);
+    expect(off.levelling).toBe("off");
+    expect(off.levellingMode).toBe("album");
+    expect(setLevelling(off, true).levelling).toBe("album");
+  });
+
+  it("picking a mode while off only remembers it", () => {
+    const s = setLevellingMode(defaultSoundSettings(), "track");
+    expect(s.levelling).toBe("off");
+    expect(s.levellingMode).toBe("track");
+  });
+
+  it("picking a mode while on applies it", () => {
+    const s = setLevellingMode(setLevelling(defaultSoundSettings(), true), "album");
+    expect(s.levelling).toBe("album");
+  });
+
+  it("a preset keeps the mode", () => {
+    const s = applyPreset(
+      setLevellingMode(setLevelling(defaultSoundSettings(), true), "album"),
+      "bass",
+    );
+    expect(s.levelling).toBe("album");
+    expect(s.levellingMode).toBe("album");
   });
 });
 

@@ -28,6 +28,7 @@ export type SettingId =
   | "preset"
   | "preamp"
   | "levelLoudness"
+  | "levellingMode"
   | "visualizerCatalog"
   | "visualizerStopFlashing"
   | "theme"
@@ -166,6 +167,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     label: (d) => d.sound.levelLoudness,
     sublabel: (d) => d.sound.levellingHelper,
     synonyms: (d) => d.settingsIndex.levelLoudness,
+  },
+  {
+    id: "levellingMode",
+    section: "sound",
+    label: (d) => d.sound.levellingMode,
+    sublabel: (d) => d.sound.levellingSmartHelper,
+    synonyms: (d) => d.settingsIndex.levellingMode,
   },
   {
     id: "visualizerCatalog",

@@ -1357,6 +1357,7 @@ export const fr: Dict = {
     preset: ["neutre", "basses", "voix"],
     preamp: ["gain", "amplification", "marge"],
     levelLoudness: ["replaygain", "volume", "normalisation"],
+    levellingMode: ["gain d'album", "replaygain album", "auto", "gain de piste"],
     visualizerCatalog: ["visualiseur", "visualisation", "classiques", "points", "fluides", "cosy", "cyber", "cosmique", "masquer", "désactiver", "sélecteur"],
     visualizerStopFlashing: ["flash", "photosensible", "épilepsie", "plugin", "arrêter", "crise"],
     theme: ["mode sombre", "mode clair", "couleur", "apparence"],
@@ -1913,6 +1914,15 @@ export const fr: Dict = {
     levelLoudness: "Égaliser le volume entre les pistes",
     levellingHelper:
       "Lit les pistes faibles et fortes à un volume proche. Utilise les balises ReplayGain quand un fichier en a et mesure le reste en arrière-plan.",
+    levellingMode: "Égaliser par",
+    levellingModeSmart: "Auto",
+    levellingModeAlbum: "Album",
+    levellingModeTrack: "Piste",
+    levellingSmartHelper:
+      "Garde les passages calmes et forts d'un album joué dans l'ordre, et égalise chaque piste en lecture aléatoire et dans les mélanges.",
+    levellingAlbumHelper:
+      "Égalise les albums entiers : une piste calme reste calme à côté des pistes fortes du même album.",
+    levellingTrackHelper: "Égalise chaque piste au même volume.",
     levellingPending: {
       one: "{{n}} piste n'a pas encore de données de gain.",
       other: "{{n}} pistes n'ont pas encore de données de gain.",

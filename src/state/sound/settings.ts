@@ -16,7 +16,14 @@ export const PEAK_Q = 1;
 export const SHELF_SLOPE = 1;
 
 export type BandKind = "lowShelf" | "peak" | "highShelf";
-export type Levelling = "off" | "track";
+export type LevellingMode = "track" | "album" | "smart";
+export type Levelling = "off" | LevellingMode;
+
+const LEVELLING_MODES: readonly string[] = ["track", "album", "smart"];
+
+function isMode(v: unknown): v is LevellingMode {
+  return typeof v === "string" && LEVELLING_MODES.includes(v);
+}
 
 export interface Band {
   freqHz: number;
@@ -44,10 +51,17 @@ export interface SoundSettings {
   eq: EqSettings;
   preampDb: number;
   levelling: Levelling;
+  /** The mode to return to when levelling is switched on; the backend ignores it. */
+  levellingMode: LevellingMode;
 }
 
 export function defaultSoundSettings(): SoundSettings {
-  return { eq: flatEq(), preampDb: 0, levelling: "off" };
+  return {
+    eq: flatEq(),
+    preampDb: 0,
+    levelling: "off",
+    levellingMode: "smart",
+  };
 }
 
 function flatEq(): EqSettings {
@@ -97,13 +111,19 @@ export function parseSoundSettings(raw: string): SoundSettings {
   }
   if (!isRecord(root) || root.v !== SOUND_VERSION) return defaultSoundSettings();
   const preamp = root.preamp_db;
+  const levelling: Levelling = isMode(root.levelling) ? root.levelling : "off";
   return {
     eq: parseEq(root.eq),
     preampDb:
       typeof preamp === "number" && Number.isFinite(preamp)
         ? clamp(preamp, PREAMP_MIN_DB, PREAMP_MAX_DB)
         : 0,
-    levelling: root.levelling === "track" ? "track" : "off",
+    levelling,
+    levellingMode: isMode(levelling)
+      ? levelling
+      : isMode(root.levelling_mode)
+        ? root.levelling_mode
+        : "smart",
   };
 }
 
@@ -114,5 +134,6 @@ export function serializeSoundSettings(s: SoundSettings): string {
     eq: { on: s.eq.on, preset: s.eq.preset, gains: s.eq.gains },
     preamp_db: s.preampDb,
     levelling: s.levelling,
+    levelling_mode: s.levellingMode,
   });
 }
