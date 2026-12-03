@@ -5,6 +5,7 @@
 
 // -- Component Imports --
 import { PinnedStep } from "./steps/PinnedStep";
+import { SpotlightStep } from "./steps/SpotlightStep";
 
 // -- Type Imports --
 import type { ComponentType } from "react";
@@ -20,4 +21,5 @@ export interface PickerStepProps {
 /** Each type's second step, when it has one. */
 export const PICKER_STEPS: Partial<Record<BoxType, ComponentType<PickerStepProps>>> = {
   pinned: PinnedStep,
+  spotlight: SpotlightStep,
 };

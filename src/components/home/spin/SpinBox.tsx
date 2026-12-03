@@ -122,7 +122,7 @@ export function SpinBox({ box, configure, onNavigate, preview = false }: HomeBox
     if (!held) return;
     if (held.kind !== "playlist") actions.activate(asHomeItem(held));
     else if (actions.plays) playlist.play();
-    else onNavigate("playlists");
+    else onNavigate({ playlist: held.id });
   };
 
   const toggle = (kind: SpinKind) => {

@@ -94,6 +94,7 @@ const render = (type: BoxType, layout?: LayoutKind) =>
       onNavigate: () => {},
       box: { id: type, type, size: BOX_CATALOG[type].size, ...(layout ? { layout } : {}) },
       configure: () => {},
+      remove: () => {},
     }),
   );
 

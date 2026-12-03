@@ -48,7 +48,7 @@ export type PinSearchScope = "all" | PinScope;
 
 /** How many rows each kind shows, in All and when it is the one scope. */
 const LIMIT_ALL: Record<PinScope, number> = { album: 6, single: 4, track: 6 };
-const LIMIT_ONE = 30;
+export const LIMIT_ONE = 30;
 /** How many tracks an empty query offers. */
 const RECENT_TRACKS = 5;
 

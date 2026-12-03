@@ -111,6 +111,34 @@ describe("leaving Lyrics", () => {
   });
 });
 
+describe("a playlist target", () => {
+  const playlistWrites = () => h.writes.filter(([slot]) => slot === 1).map(([, next]) => next);
+
+  it("opens that playlist on the Playlists destination", () => {
+    h.mode = "home";
+    shell().navigate({ playlist: 7 });
+    expect(playlistWrites()).toEqual([7]);
+    expect(modeWrites()).toEqual(["playlists"]);
+    expect(h.routed).toEqual([]);
+  });
+
+  it("is held with its playlist until Discard when Lyrics has unsaved edits", () => {
+    makeDirty();
+    shell().navigate({ playlist: 7 });
+    expect(playlistWrites()).toEqual([]);
+    useLyricsDraft.getState().confirmExit();
+    expect(playlistWrites()).toEqual([7]);
+    expect(modeWrites()).toEqual(["playlists"]);
+  });
+
+  it("is where the Player's playing-from link takes a playlist", () => {
+    h.mode = "player";
+    shell().onNavigate({ kind: "playlist", id: 4, label: "Late night" });
+    expect(playlistWrites()).toEqual([4]);
+    expect(modeWrites()).toEqual(["playlists"]);
+  });
+});
+
 describe("the Lyrics hold", () => {
   const holding = () => useLyricsHold.setState({ held: { kind: "playing", trackId: 5, plugin: null, startSeq: 0 } });
   const runEffects = () => {

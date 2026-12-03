@@ -118,11 +118,18 @@ export function useShellNavigation({
   const openTool = useOpenTool();
 
   // The one way into any destination. A Collection target sets its segment (and any pane) in the store,
-  // which remembers it, then lands on the destination.
+  // which remembers it, then lands on the destination. A playlist target opens that playlist's pane.
   const navigate = useCallback(
     (target: NavTarget) => {
       if (typeof target === "string") {
         setMode(target);
+        return;
+      }
+      if ("playlist" in target) {
+        guardModeChange(modeRef.current, "playlists", () => {
+          setOpenPlaylistId(target.playlist);
+          setModeNow("playlists");
+        });
         return;
       }
       guardModeChange(modeRef.current, "collection", () => {
@@ -130,7 +137,7 @@ export function useShellNavigation({
         setModeNow("collection");
       });
     },
-    [routeCollection, setMode],
+    [routeCollection, setMode, setOpenPlaylistId],
   );
 
   // Routes the Player's "playing from" link back into the library: a container opens its full pane, a flat
@@ -143,8 +150,7 @@ export function useShellNavigation({
           navigate({ segment: "albums", full: source.id });
           break;
         case "playlist":
-          setOpenPlaylistId(source.id);
-          setMode("playlists");
+          navigate({ playlist: source.id });
           break;
         case "files":
           setMode("files");
@@ -165,7 +171,7 @@ export function useShellNavigation({
           break;
       }
     },
-    [navigate, setOpenPlaylistId],
+    [navigate],
   );
 
   // The one-way "Open library" reveal, standalone only: an empty library lands the main region on the

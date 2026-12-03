@@ -31,6 +31,7 @@ import {
   applyCommand,
   commandToIpc,
   invertCommand,
+  landAlbumMerge,
   replayAlbumMerge,
   replayDuplicateMerge,
 } from "./orgCommands";
@@ -602,7 +603,8 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       const landed = new Set(outcome.receipts.map((r) => r.keeper_id));
       const merged = requests.filter((r) => landed.has(r.keeper_id));
       await reloadAfterAlbumMerge(merged);
-      const entry: AlbumMerge = { kind: "albumMerge", requests: merged, receipts: outcome.receipts, applied: true };
+      const albums = get().org.albums;
+      const entry = landAlbumMerge(merged, outcome.receipts, (id) => albums.find((a) => a.id === id)?.created_at);
       set((s) => ({ past: [...s.past, entry], future: [], error: null }));
       return outcome;
     },

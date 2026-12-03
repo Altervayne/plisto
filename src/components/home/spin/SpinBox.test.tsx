@@ -50,6 +50,7 @@ const render = (config?: BoxConfig) =>
       onNavigate={() => {}}
       box={{ id: "spin", type: "spin", size: "2x2", ...(config ? { config } : {}) }}
       configure={() => {}}
+      remove={() => {}}
     />,
   );
 

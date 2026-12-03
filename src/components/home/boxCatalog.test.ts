@@ -161,6 +161,7 @@ describe("sections", () => {
       missingMetadata: "organizer",
       pinned: "yours",
       spin: "listening",
+      spotlight: "yours",
     };
     for (const type of BOX_ORDER) expect(BOX_CATALOG[type].section).toBe(expected[type]);
   });

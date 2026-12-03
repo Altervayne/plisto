@@ -1,0 +1,311 @@
+/*
+ * The Spotlight box: its head, the cover beside the name and the line under it, the track rows, and the
+ * placeholder a gone or emptied target leaves. The cover is the one object; everything else is type and
+ * quiet controls. Tokens only.
+ */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* The cover and the caption beside it. Small and large give it the whole body; medium only its own height. */
+.top {
+  display: flex;
+  gap: 18px;
+  min-width: 0;
+}
+
+.small > .top,
+.large > .top {
+  flex: 1;
+  min-height: 0;
+}
+
+.cover {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  cursor: pointer;
+}
+
+.cover:focus-visible,
+.nameButton:focus-visible,
+.row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.caption {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 620;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+
+.big {
+  margin-top: 2px;
+  font-size: 19px;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+}
+
+.nameButton {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sub {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.note {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.large .buttons {
+  margin-top: 12px;
+  padding-top: 0;
+}
+
+/* Play on a resting veil: the box's main action, still short of the one solid accent. */
+.veilButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--veil);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-standard);
+}
+
+.veilButton:hover {
+  background: var(--veil-2);
+}
+
+.veilButton:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.veilButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.veilButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.divider {
+  flex: none;
+  height: 1px;
+  margin: 12px 0 6px;
+  background: var(--hairline);
+}
+
+.large .divider {
+  margin: 14px 0 4px;
+}
+
+/* The rows fill what is left and are counted to fit it, so none is ever cut. */
+.tracks {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.small .tracks {
+  margin-top: 8px;
+}
+
+.row {
+  display: grid;
+  flex: none;
+  grid-template-columns: 24px minmax(0, 1fr) 44px;
+  align-items: center;
+  height: 30px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.small .row {
+  height: 26px;
+}
+
+.row:hover {
+  background: var(--veil);
+}
+
+.row[data-gone] {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.row[data-gone]:hover {
+  background: transparent;
+}
+
+.no {
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  overflow: hidden;
+  font-weight: 550;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.artist {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.length {
+  font-size: 12px;
+  text-align: right;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* -- Gone and emptied -- */
+
+.placeholderBody {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 18px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.placeholderBody .caption {
+  flex: 0 1 auto;
+  gap: 6px;
+}
+
+.placeholderBody .buttons {
+  margin-top: 4px;
+  padding-top: 0;
+}
+
+.placeholderBody .name {
+  white-space: normal;
+}
+
+.placeholder {
+  flex: none;
+  border-radius: var(--r-md);
+  background: var(--sunken);
+}
+
+/* -- Cover mosaic -- */
+
+.mosaic {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  box-shadow: var(--cover-shadow, var(--shadow-soft));
+  --cover-radius: 0;
+}
+
+.mosaic > * {
+  --cover-shadow: none;
+}
+
+/* -- The target list, in the picker step and the change popover -- */
+
+.pick {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.hint {
+  margin: 0 0 4px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .veilButton {
+    transition: none;
+  }
+}

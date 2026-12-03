@@ -60,7 +60,7 @@ export function StagedBox({ type, size, fit }: { type: BoxType; size: BoxSize; f
         className={styles.cell}
         style={{ width: fit.width, height: fit.height, transform: `scale(${fit.scale})` }}
       >
-        <Box onNavigate={ignore} box={{ id: type, type, size }} configure={ignore} preview />
+        <Box onNavigate={ignore} box={{ id: type, type, size }} configure={ignore} remove={ignore} preview />
       </div>
     </div>
   );

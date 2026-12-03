@@ -175,7 +175,7 @@ export function ArrangeBox({
       onKeyDown={onKeyDown}
     >
       <div className={styles.content} aria-hidden="true">
-        <Box onNavigate={onNavigate} box={seed} configure={() => {}} />
+        <Box onNavigate={onNavigate} box={seed} configure={() => {}} remove={() => {}} />
       </div>
 
       {resizing ? (

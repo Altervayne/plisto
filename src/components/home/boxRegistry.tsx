@@ -18,6 +18,7 @@ import { SuggestionBox } from "./SuggestionBox";
 import { FavouritesBox as FavouritesBoxView } from "./FavouritesBox";
 import { PinnedBox } from "./pinned/PinnedBox";
 import { SpinBox } from "./spin/SpinBox";
+import { SpotlightBox } from "./spotlight/SpotlightBox";
 import { TagAlbumsLead } from "../organize/albumsFromTags/TagAlbumsLead";
 import { useLibraryTagReview } from "../organize/albumsFromTags/useLibraryTagReview";
 
@@ -73,12 +74,14 @@ const RECENT_ARTIST_WINDOW = 24;
 const NOTE_DELAY_MS = 400;
 
 /** The props every box takes: the one nav path the whole landing shares, the placed box it draws (its
- *  instance id, size, layout and config), and the writer for that box's config. configure answers user
- *  actions only, never an effect: the drag and Arrange copies get a no-op. */
+ *  instance id, size, layout and config), the writer for that box's config, and its removal from the
+ *  layout. configure and remove answer user actions only, never an effect: the drag and Arrange copies
+ *  get a no-op. */
 export interface HomeBoxProps {
   onNavigate: (target: NavTarget) => void;
   box: BoxSeed;
   configure: (config: BoxConfig) => void;
+  remove: () => void;
   /** The picker's inert copy: it draws as the box would but keeps nothing it draws. */
   preview?: boolean;
 }
@@ -379,4 +382,5 @@ export const BOX_COMPONENTS: Record<BoxType, (props: HomeBoxProps) => ReactNode>
   favourites: FavouritesBox,
   pinned: PinnedBox,
   spin: SpinBox,
+  spotlight: SpotlightBox,
 };

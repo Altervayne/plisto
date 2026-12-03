@@ -335,7 +335,7 @@ describe("album merge", () => {
     { keeper_id: 7, twin_ids: [8] },
   ];
   const refusal = { keeper_id: 7, reason: "twin_gone", album_id: 8, album_title: "X" } as const;
-  const landed = () => [{ kind: "albumMerge" as const, requests, receipts: [receipt(1), receipt(7)], applied: true }];
+  const landed = () => [{ kind: "albumMerge" as const, requests, receipts: [receipt(1), receipt(7)], merged: [], spotlights: [], applied: true }];
 
   it("pushes one entry for the groups that landed and reloads with the covers dropped", async () => {
     vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: [receipt(1)], refused: [refusal] });

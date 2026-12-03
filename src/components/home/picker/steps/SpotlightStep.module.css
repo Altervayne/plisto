@@ -1,0 +1,21 @@
+/* Spotlight's target step in the picker sheet: a line, then the shared list, which scrolls on its own. */
+
+.line {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  padding-top: 8px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}

@@ -26,7 +26,15 @@ import {
   undoMergeDuplicates,
 } from "../../lib/ipc";
 
+// -- State Imports --
+import { retargetSpotlightPrefs, revertSpotlightPrefs } from "../home/spotlightPrefs";
+
+// -- Unit Imports --
+import { mergedAlbums } from "../../components/home/spotlight/spotlightRetarget";
+
 // -- Type Imports --
+import type { MergedAlbum } from "../../components/home/spotlight/spotlightRetarget";
+import type { SpotlightPrefRewrite } from "../home/spotlightPrefs";
 import type {
   AlbumFields,
   AlbumMergeReceipt,
@@ -126,12 +134,16 @@ export interface DuplicateMerge {
 /**
  * A same-named albums merge, already written when it lands on the stack. `requests` are the groups that
  * landed. Undo replays the receipts back; redo merges the same requests again, which yields fresh receipts.
- * The store reloads from the backend after each replay.
+ * The store reloads from the backend after each replay. Home Spotlights that followed a twin follow the
+ * keeper: `merged` pairs each twin with its keeper, `spotlights` holds the last rewrite so undo can put
+ * it back.
  */
 export interface AlbumMerge {
   kind: "albumMerge";
   requests: AlbumMergeRequest[];
   receipts: AlbumMergeReceipt[];
+  merged: MergedAlbum[];
+  spotlights: SpotlightPrefRewrite[];
   applied: boolean;
 }
 
@@ -334,18 +346,34 @@ export class AlbumMergeRefusedError extends Error {
 }
 
 /**
+ * The stack entry for a merge that just landed, with the Spotlights that followed a twin pointed at its
+ * keeper. `keeperStamp` reads a keeper's `created_at`, which a merge never changes.
+ */
+export function landAlbumMerge(
+  requests: AlbumMergeRequest[],
+  receipts: AlbumMergeReceipt[],
+  keeperStamp: (keeperId: number) => number | undefined,
+): AlbumMerge {
+  const merged = mergedAlbums(receipts, keeperStamp);
+  return { kind: "albumMerge", requests, receipts, merged, spotlights: retargetSpotlightPrefs(merged), applied: true };
+}
+
+/**
  * Writes one side of an album merge and returns the entry as it now stands: undoing replays the
- * receipts, merging again swaps in the receipts that run produced. A refusal on the second run throws
- * after what passed is written.
+ * receipts and puts the Spotlights back, merging again swaps in the receipts that run produced and
+ * follows the keepers again. A refusal on the second run throws after what passed is written.
  */
 export async function replayAlbumMerge(cmd: AlbumMerge): Promise<AlbumMerge> {
   if (!cmd.applied) {
     await undoMergeAlbums(cmd.receipts);
+    revertSpotlightPrefs(cmd.spotlights);
     return cmd;
   }
   const outcome = await mergeAlbums(cmd.requests);
+  const removed = new Set(outcome.receipts.flatMap((r) => r.removed_albums.map((twin) => twin.id)));
+  const spotlights = retargetSpotlightPrefs(cmd.merged.filter((m) => removed.has(m.twinId)));
   if (outcome.refused.length > 0) throw new AlbumMergeRefusedError();
-  return { ...cmd, receipts: outcome.receipts };
+  return { ...cmd, receipts: outcome.receipts, spotlights };
 }
 
 // ---- Membership transition ----

@@ -42,11 +42,17 @@ export type Mode =
 /** A destination that is not a plugin page. */
 export type BuiltInMode = Exclude<Mode, `plugin:${string}`>;
 
+/** One playlist, opened on the Playlists destination. */
+export interface PlaylistTarget {
+  playlist: number;
+}
+
 /**
- * Where a navigation lands: a destination as it stands, or a Collection segment named explicitly. A bare
- * "collection" opens the remembered segment; a target overrides it and becomes the remembered one.
+ * Where a navigation lands: a destination as it stands, a Collection segment named explicitly, or one
+ * playlist. A bare "collection" opens the remembered segment; a target overrides it and becomes the
+ * remembered one.
  */
-export type NavTarget = Mode | CollectionTarget;
+export type NavTarget = Mode | CollectionTarget | PlaylistTarget;
 
 /** The three labeled sidebar sections, each holding its destinations in nav order. */
 export const NAV_SECTIONS = {

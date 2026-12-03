@@ -26,6 +26,7 @@ describe("pickerGroups", () => {
       "moreFromArtist",
       "favourites",
       "pinned",
+      "spotlight",
     ]);
   });
 
@@ -40,13 +41,14 @@ describe("pickerGroups", () => {
       "missingMetadata",
       "favourites",
       "pinned",
+      "spotlight",
     ]);
   });
 
   it("shows every section with a box in Both, Organizer last", () => {
     const groups = pickerGroups("both", [], name, "");
     expect(groups.map((group) => group.section)).toEqual(["listening", "library", "yours", "organizer"]);
-    expect(typesOf("both")).toHaveLength(12);
+    expect(typesOf("both")).toHaveLength(13);
   });
 
   it("filters on the name, ignoring case and accents, and drops emptied sections", () => {
@@ -96,8 +98,8 @@ describe("stepRow", () => {
   });
 
   it("wraps at both ends, across sections", () => {
-    expect(stepRow(rows, "pinned", 1)).toBe("playNext");
-    expect(stepRow(rows, "playNext", -1)).toBe("pinned");
+    expect(stepRow(rows, "spotlight", 1)).toBe("playNext");
+    expect(stepRow(rows, "playNext", -1)).toBe("spotlight");
     expect(stepRow(rows, "moreFromArtist", 1)).toBe("favourites");
   });
 

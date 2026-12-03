@@ -195,6 +195,7 @@ export function Bento({
                         onNavigate={onNavigate}
                         box={activeSeed}
                         configure={() => {}}
+                        remove={() => {}}
                       />
                     </div>
                   </div>
@@ -220,6 +221,7 @@ export function Bento({
                   onNavigate={onNavigate}
                   box={seed}
                   configure={(config) => configure(seed.id, config)}
+                  remove={() => remove(seed.id)}
                 />
               </div>
             );

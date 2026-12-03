@@ -8,6 +8,7 @@
 
 // -- Unit Imports --
 import { parseSpinConfig } from "./spin/spinKinds";
+import { parseSpotlightConfig } from "./spotlight/spotlightTarget";
 
 // -- Type Imports --
 import type { AppMode } from "../../state/player/store";
@@ -25,7 +26,8 @@ export type BoxType =
   | "moreFromArtist"
   | "favourites"
   | "pinned"
-  | "spin";
+  | "spin"
+  | "spotlight";
 
 /** A box footprint on the grid, as cols x rows. 1x2 and 1x3 are deliberately unauthorized. */
 export type BoxSize = "1x1" | "2x1" | "3x1" | "2x2" | "3x2" | "2x3" | "3x3";
@@ -104,6 +106,7 @@ export const PICKER_ORDER: readonly BoxType[] = [
   "unsortedPreview",
   "missingMetadata",
   "pinned",
+  "spotlight",
 ];
 
 /** The footprints every list box may take. */
@@ -169,6 +172,17 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
     modes: ["player"],
     section: "listening",
     parseConfig: parseSpinConfig,
+  },
+  // A live view of one playlist or album: any number, never seeded, one fixed look. Its config names the
+  // target, so an entry without one is dropped.
+  spotlight: {
+    size: "2x2",
+    allowedSizes: ["2x1", "2x2", "3x2"],
+    modes: ["player", "organizer"],
+    section: "yours",
+    multi: true,
+    seeds: false,
+    parseConfig: parseSpotlightConfig,
   },
 };
 

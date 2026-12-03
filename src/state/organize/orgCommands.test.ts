@@ -15,6 +15,9 @@ import type { AlbumMerge, Command, OrgState } from "./orgCommands";
 // -- IPC Imports --
 import * as ipc from "../../lib/ipc";
 
+// -- State Imports --
+import { retargetSpotlightPrefs, revertSpotlightPrefs } from "../home/spotlightPrefs";
+
 // -- Type Imports --
 import type { AlbumMergeReceipt, AlbumRow, AlbumTrackRow } from "../../types";
 
@@ -30,6 +33,12 @@ vi.mock("../../lib/ipc", () => ({
   setAlbumLayout: vi.fn(async () => {}),
   setMemberPlacement: vi.fn(async () => {}),
   setTrackOverrides: vi.fn(async () => {}),
+}));
+
+// The Home layout writes a merge makes for its Spotlights, stubbed so a test can see when each runs.
+vi.mock("../home/spotlightPrefs", () => ({
+  retargetSpotlightPrefs: vi.fn(() => [{ key: "home_layout_player", changes: [] }]),
+  revertSpotlightPrefs: vi.fn(),
 }));
 
 const fields = {
@@ -60,6 +69,8 @@ function albumMerge(over: Partial<AlbumMerge> = {}): AlbumMerge {
     kind: "albumMerge",
     requests: [{ keeper_id: 1, twin_ids: [2] }],
     receipts: [receipt(1)],
+    merged: [],
+    spotlights: [],
     applied: true,
     ...over,
   };
@@ -304,6 +315,28 @@ describe("commandToIpc", () => {
     expect(ipc.mergeAlbums).toHaveBeenCalledWith(cmd.requests);
     expect(next.receipts).toBe(fresh);
     expect(next.requests).toBe(cmd.requests);
+  });
+
+  it("puts the Spotlights back after the undo is written", async () => {
+    const spotlights = [{ key: "home_layout_both", changes: [] }];
+    const cmd = albumMerge({ applied: false, spotlights });
+    await replayAlbumMerge(cmd);
+    expect(revertSpotlightPrefs).toHaveBeenCalledWith(spotlights);
+    expect(vi.mocked(revertSpotlightPrefs).mock.invocationCallOrder[0]).toBeGreaterThan(
+      vi.mocked(ipc.undoMergeAlbums).mock.invocationCallOrder[0],
+    );
+  });
+
+  it("follows the keepers again on redo, only for the twins this run removed", async () => {
+    const landed = { ...receipt(1), removed_albums: [{ id: 2, created_at: 20 }] } as unknown as AlbumMergeReceipt;
+    vi.mocked(ipc.mergeAlbums).mockResolvedValue({ receipts: [landed], refused: [] });
+    const merged = [
+      { twinId: 2, twinStamp: 20, keeperId: 1, keeperStamp: 10 },
+      { twinId: 3, twinStamp: 30, keeperId: 1, keeperStamp: 10 },
+    ];
+    const next = await replayAlbumMerge(albumMerge({ merged }));
+    expect(retargetSpotlightPrefs).toHaveBeenLastCalledWith([merged[0]]);
+    expect(next.spotlights).toEqual([{ key: "home_layout_player", changes: [] }]);
   });
 
   it("throws when a redo merge is refused, after what passed is written", async () => {

@@ -269,10 +269,7 @@ export function AppShell({
     go: navigate,
     openAlbum: (albumId) => navigate({ segment: "albums", full: albumId }),
     openSingle: (albumId) => navigate({ segment: "singles", drawer: albumId }),
-    openPlaylist: (playlistId) => {
-      setOpenPlaylistId(playlistId);
-      setMode("playlists");
-    },
+    openPlaylist: (playlistId) => navigate({ playlist: playlistId }),
     openPlugin,
   };
 
