@@ -5,7 +5,7 @@
  */
 
 // -- Local Imports --
-import { LAYOUTS, REACTIVITIES } from "./context.js";
+import { LAYOUTS, PLACES, REACTIVITIES } from "./context.js";
 
 /** Builds an element with attributes and children (strings or nodes). */
 export function el(tag, attrs = {}, ...kids) {
@@ -178,6 +178,7 @@ export function buildControls(form, { kinds, state, change, actions }) {
       segmented("Theme", [["dark", "Dark"], ["light", "Light"]], state.theme, set("theme")),
       segmented("Reactivity", REACTIVITIES.map((r) => [r, cap(r)]), state.reactivity, set("reactivity")),
       select("Layout", Object.entries(LAYOUTS).map(([id, l]) => [id, l.label]), state.layout, set("layout")),
+      segmented("Cover", PLACES.map((p) => [p, cap(p)]), state.place, set("place")),
       checkbox("Reduced motion", state.reducedMotion, set("reducedMotion")),
     ),
     el(

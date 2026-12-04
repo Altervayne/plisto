@@ -246,6 +246,43 @@ fn flags_parse() {
 }
 
 #[test]
+fn the_cover_tile_defaults_to_show_and_a_string_covers_both_places() {
+    let d = &run(&manifest(&["visualizer"], json!([kind()]))).unwrap()[0];
+    assert_eq!(d.cover_tile, CoverTile::default());
+    assert_eq!(d.cover_tile.center, TileMode::Show);
+    assert_eq!(d.cover_tile.edge, TileEdge::Ring);
+    let d = &run(&with_kind("cover_tile", json!("drawn"))).unwrap()[0];
+    assert_eq!((d.cover_tile.center, d.cover_tile.corner), (TileMode::Drawn, TileMode::Drawn));
+    assert_eq!(d.cover_tile.edge, TileEdge::Ring);
+}
+
+#[test]
+fn a_cover_tile_object_sets_each_place_and_the_edge() {
+    let one = json!({ "corner": "none" });
+    let d = &run(&with_kind("cover_tile", one)).unwrap()[0];
+    assert_eq!((d.cover_tile.center, d.cover_tile.corner), (TileMode::Show, TileMode::None));
+    let full = json!({ "center": "drawn", "corner": "drawn", "edge": "gloss" });
+    let d = &run(&with_kind("cover_tile", full)).unwrap()[0];
+    assert_eq!((d.cover_tile.center, d.cover_tile.corner), (TileMode::Drawn, TileMode::Drawn));
+    assert_eq!(d.cover_tile.edge, TileEdge::Gloss);
+}
+
+#[test]
+fn a_bad_cover_tile_rejects() {
+    for tile in [
+        json!("hidden"),
+        json!(3),
+        json!(true),
+        json!({ "center": "hidden" }),
+        json!({ "corner": 1 }),
+        json!({ "edge": "glow" }),
+        json!({ "edge": 2 }),
+    ] {
+        assert_eq!(field_refusal(&with_kind("cover_tile", tile.clone())), "cover_tile", "{tile}");
+    }
+}
+
+#[test]
 fn display_lines_are_single_lines() {
     let errors = [
         VisualizerError::NeedsCapability,

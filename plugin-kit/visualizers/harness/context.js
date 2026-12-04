@@ -52,25 +52,6 @@ export const LAYOUTS = {
       hush: [],
     },
   },
-  // The full-screen stage with the small corner tile: the cover rect is an invisible anchor at a full
-  // cover's size above the chrome, so nothing hides what a scene draws there.
-  anchor: {
-    label: "Ambient, anchor",
-    ambient: true,
-    layout: {
-      width: 1000,
-      height: 680,
-      cover: [330, 95, 340, 340],
-      radius: 20,
-      coverShown: false,
-      place: "corner",
-      // The small tile in the top-left corner.
-      tile: [38, 38, 88, 88],
-      mask: null,
-      floor: 537,
-      hush: [[144, 38, 240, 88]],
-    },
-  },
   compact: {
     label: "Compact",
     ambient: false,
@@ -108,6 +89,44 @@ export const LAYOUTS = {
   },
 };
 
+/** Where the Player shows the cover. */
+export const PLACES = ["center", "corner"];
+
+/** The corner tile's corner radius. */
+export const CORNER_RADIUS = 12;
+
+/**
+ * The corner tile of a stage, from the app's own proportions: its side is 13% of the stage height, held
+ * between 96 and 160 px, and it sits 6% from the left and 5.6% from the top.
+ */
+function cornerTile(width, height) {
+  const side = Math.round(Math.min(160, Math.max(96, height * 0.13)));
+  return [Math.round(height * 0.06), Math.round(height * 0.056), side, side];
+}
+
+/**
+ * A preset's layout with the cover at `place`. In the corner the preset's cover rect stays as the invisible
+ * anchor the scenes frame on, the tile moves to the corner and the text block follows it. A kind whose tile
+ * mode is not `show` for the place sees `coverShown` false.
+ */
+export function placeLayout(layout, place, coverTile) {
+  const mode = coverTile?.[place] ?? "show";
+  if (place !== "corner") {
+    return { ...layout, coverShown: layout.coverShown && mode === "show", place, tile: cloneRect(layout.cover) };
+  }
+  const tile = cornerTile(layout.width, layout.height);
+  const [x, y, side] = tile;
+  const left = x + side + Math.round(Math.min(24, Math.max(14, layout.height * 0.022)));
+  const hush = [[left, y, Math.min(240, layout.width - left - x), side]];
+  return { ...layout, coverShown: false, place, tile, hush };
+}
+
+/** The layout a kind runs in under the controls' current state. */
+export function layoutOf(decl, controls) {
+  const preset = LAYOUTS[controls.layout] ?? LAYOUTS.player;
+  return placeLayout(preset.layout, controls.place ?? "center", decl.coverTile);
+}
+
 export const REACTIVITIES = ["calm", "balanced", "lively"];
 
 /** A dark-only kind draws dark in a light theme, so its stage stays dark too. */
@@ -125,7 +144,7 @@ const cloneRect = (rect) => (rect ? [...rect] : null);
 /** The VisContext for a kind under the controls' current state. `cover` is the bitmap or null. */
 export function buildContext(decl, controls, cover) {
   const preset = LAYOUTS[controls.layout] ?? LAYOUTS.player;
-  const { layout } = preset;
+  const layout = layoutOf(decl, controls);
   const theme = stageTheme(decl, controls.theme);
   const { ground, backing, ink } = THEMES[theme];
   return {

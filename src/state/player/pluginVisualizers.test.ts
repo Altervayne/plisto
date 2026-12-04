@@ -195,6 +195,21 @@ describe("the plugin table", () => {
     });
   });
 
+  it("carries the declared cover tile and defaults to show", () => {
+    const hidden = decl({ id: "hidden", cover_tile: { center: "none", corner: "drawn", edge: "gloss" } });
+    applyPluginRows([visRow("com.example.vis", "Example", [decl(), hidden])]);
+    expect(pluginVisualizer("com.example.vis/aurora-rings")?.coverTile).toEqual({
+      center: "show",
+      corner: "show",
+      edge: "ring",
+    });
+    expect(pluginVisualizer("com.example.vis/hidden")?.coverTile).toEqual({
+      center: "none",
+      corner: "drawn",
+      edge: "gloss",
+    });
+  });
+
   it("leaves out disabled, unready and manifest-less rows", () => {
     applyPluginRows([
       visRow("com.a.vis", "A", [decl()], { enabled: false }),

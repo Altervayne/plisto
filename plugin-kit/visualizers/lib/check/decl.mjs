@@ -22,6 +22,11 @@ const BLENDS = [
   "soft-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity", "plus-lighter",
 ];
 const COMPOSITES = ["light", "ink", "image"];
+const TILE_SHAPE = "must be a mode or an object of 'center', 'corner' and 'edge'";
+const TILE_MODE = "has a mode that is not show, drawn or none";
+const TILE_EDGE = "has an edge that is not ring or gloss";
+const TILE_MODES = ["show", "drawn", "none"];
+const TILE_EDGES = ["ring", "gloss"];
 
 /** A look that is refused, with the reason Plisto gives. */
 class LookReason extends Error {}
@@ -66,6 +71,26 @@ function parseLook(look) {
   return { light: parsePair(look.light), dark: parsePair(look.dark) };
 }
 
+function tileMode(value) {
+  if (value === undefined) return "show";
+  if (!TILE_MODES.includes(value)) throw new LookReason(TILE_MODE);
+  return value;
+}
+
+/** A mode string covers both places; an object sets each place and the edge, each optional. */
+function parseCoverTile(tile) {
+  if (tile === undefined || tile === null) return { center: "show", corner: "show", edge: "ring" };
+  if (typeof tile === "string") {
+    const mode = tileMode(tile);
+    return { center: mode, corner: mode, edge: "ring" };
+  }
+  if (!isObject(tile)) throw new LookReason(TILE_SHAPE);
+  const center = tileMode(tile.center);
+  const corner = tileMode(tile.corner);
+  if (tile.edge !== undefined && !TILE_EDGES.includes(tile.edge)) throw new LookReason(TILE_EDGE);
+  return { center, corner, edge: tile.edge ?? "ring" };
+}
+
 function validateOne(index, raw, caps) {
   const missing = (field) => new Refusal(`visualizer ${index + 1} is missing '${field}'`);
   if (!isObject(raw)) {
@@ -101,6 +126,13 @@ function validateOne(index, raw, caps) {
     if (!(e instanceof LookReason)) throw e;
     throw bad(id, "look", e.message);
   }
+  let coverTile;
+  try {
+    coverTile = parseCoverTile(raw.cover_tile);
+  } catch (e) {
+    if (!(e instanceof LookReason)) throw e;
+    throw bad(id, "cover_tile", e.message);
+  }
   const needs = isObject(raw.needs) ? raw.needs : {};
   const flag = (key) => needs[key] === true;
   if (flag("waveform") && !caps.includes("visualizer.waveform")) {
@@ -123,6 +155,7 @@ function validateOne(index, raw, caps) {
     look,
     fillsStage: raw.fills_stage === true,
     darkOnly: raw.dark_only === true,
+    coverTile,
     needs: { fine: flag("fine"), cover: flag("cover"), pointer: flag("pointer"), waveform: flag("waveform") },
     aliases,
     settings,

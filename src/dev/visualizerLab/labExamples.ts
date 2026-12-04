@@ -20,6 +20,7 @@ import {
 
 // -- Type Imports --
 import type { VisInit } from "../../visRuntime/protocol";
+import type { CoverTile, CoverTileMode } from "../../state/player/visualizerRegistry";
 
 const EXAMPLES = "../../../plugin-kit/visualizers/examples/";
 const MANIFESTS = import.meta.glob<string>("../../../plugin-kit/visualizers/examples/*/plugin.json", {
@@ -50,6 +51,7 @@ export interface ExampleDecl {
   look: unknown;
   fillsStage: boolean;
   darkOnly: boolean;
+  coverTile: CoverTile;
   needs: { fine: boolean; cover: boolean; pointer: boolean; waveform: boolean };
   settings: ExampleSetting[];
 }
@@ -81,6 +83,7 @@ export function parseDecls(manifest: string): ExampleDecl[] {
       look: v.look,
       fillsStage: v.fills_stage === true,
       darkOnly: v.dark_only === true,
+      coverTile: coverTileOf(v.cover_tile),
       needs: {
         fine: needs.fine === true,
         cover: needs.cover === true,
@@ -90,6 +93,23 @@ export function parseDecls(manifest: string): ExampleDecl[] {
       settings: Array.isArray(v.settings) ? (v.settings as ExampleSetting[]) : [],
     };
   });
+}
+
+const TILE_MODES: readonly CoverTileMode[] = ["show", "drawn", "none"];
+
+function tileMode(v: unknown): CoverTileMode {
+  return TILE_MODES.find((m) => m === v) ?? "show";
+}
+
+/** The tile modes of a manifest `cover_tile`: a string covers both places, an object sets each. */
+export function coverTileOf(tile: unknown): CoverTile {
+  if (typeof tile === "string") return { center: tileMode(tile), corner: tileMode(tile), edge: "ring" };
+  const o = (tile ?? {}) as { center?: unknown; corner?: unknown; edge?: unknown };
+  return {
+    center: tileMode(o.center),
+    corner: tileMode(o.corner),
+    edge: o.edge === "gloss" ? "gloss" : "ring",
+  };
 }
 
 /** The composite the runtime tone-maps with, per theme, from a manifest `look`. */
@@ -184,7 +204,7 @@ async function registerKind(folder: string, decl: ExampleDecl, stand: Window): P
 /** The init `port` builds for a fixture, with the fields the manifest decides. */
 function exampleInit(decl: ExampleDecl, theme: LabTheme, layout: LabLayoutId, cover: ImageBitmap): VisInit {
   // "ridge" names no registry scene, so the base carries only the lab's frame, layout and colors.
-  const base = initFor("ridge", theme, layout, cover, decl.needs.fine);
+  const base = initFor("ridge", theme, layout, cover, decl.needs.fine, decl.coverTile);
   const settings = settingDefaults(decl.settings);
   return {
     ...base,

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { compositeOf, exampleKind, joinPath, pageScripts, parseDecls, settingDefaults } from "./labExamples";
+import { compositeOf, coverTileOf, exampleKind, joinPath, pageScripts, parseDecls, settingDefaults } from "./labExamples";
 // @ts-expect-error the looks tool is a plain script without declarations
 import { exampleSha, filesSha, isExampleKind } from "../../../tools/vis-looks.mjs";
 
@@ -46,6 +46,15 @@ describe("manifest facts", () => {
     );
     expect(d).toMatchObject({ id: "k", shader: "vis/k.frag", page: null, fillsStage: true, darkOnly: false });
     expect(d.needs).toEqual({ fine: false, cover: true, pointer: false, waveform: false });
+  });
+
+  it("reads a kind's cover tile: absent shows, a string covers both places, an object sets each", () => {
+    const show = { center: "show", corner: "show", edge: "ring" };
+    expect(coverTileOf(undefined)).toEqual(show);
+    expect(coverTileOf("drawn")).toMatchObject({ center: "drawn", corner: "drawn", edge: "ring" });
+    expect(coverTileOf({ corner: "none", edge: "gloss" })).toEqual({ center: "show", corner: "none", edge: "gloss" });
+    const [d] = parseDecls(JSON.stringify({ visualizers: [{ id: "k", page: "k.html", look: "glow", cover_tile: "none" }] }));
+    expect(d.coverTile).toMatchObject({ center: "none", corner: "none" });
   });
 
   it("maps a look to its composite per theme", () => {

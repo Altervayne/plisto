@@ -11,7 +11,7 @@ import { createFeed } from "./feed.js";
 import { VIS_INIT_TYPE, createTickSender } from "./protocol.js";
 
 // The player layout the lab calibrated the limits on, at pixel ratio 1.
-const LAYOUT = {
+const PLAYER_LAYOUT = {
   width: 1000,
   height: 680,
   cover: [330, 90, 340, 340],
@@ -26,6 +26,9 @@ const LAYOUT = {
     [320, 484, 360, 20],
   ],
 };
+
+/** The layout a kind runs in: the cover is not on the stage when the kind draws or hides it. */
+const layoutFor = (decl) => ({ ...PLAYER_LAYOUT, coverShown: decl.coverTile.center === "show" });
 const PALETTE = [224, 100, 79, 42, 138, 160, 246, 201, 138].map((v) => v / 255);
 const COLORS = { ground: [0.063, 0.071, 0.086], backing: [0.09, 0.098, 0.118], ink: [0.93, 0.94, 0.96] };
 const STILL_WAIT_MS = 20000;
@@ -66,7 +69,7 @@ function initFor(kind, cover, live) {
     })),
     meter: live,
     context: {
-      layout: LAYOUT,
+      layout: layoutFor(decl),
       palette: Float32Array.from(PALETTE),
       cover,
       colors: COLORS,
@@ -83,7 +86,7 @@ function initFor(kind, cover, live) {
 async function openMount(kind, live, onMessage) {
   const frame = document.createElement("iframe");
   frame.setAttribute("sandbox", "allow-scripts");
-  const { width, height } = LAYOUT;
+  const { width, height } = PLAYER_LAYOUT;
   frame.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:${height}px;border:0`;
   frame.src = kind.src;
   const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));

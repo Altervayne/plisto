@@ -19,6 +19,19 @@ export interface PluginVisualizerLook {
   dark: PluginVisualizerLookPair;
 }
 
+/** What the Player does with its cover tile while a kind is shown. Mirrors TileMode in visualizer_decl.rs. */
+export type PluginVisualizerTileMode = "show" | "drawn" | "none";
+
+/** The edge of a drawn tile. Mirrors TileEdge in visualizer_decl.rs. */
+export type PluginVisualizerTileEdge = "ring" | "gloss";
+
+/** The tile mode with the cover centered and in the corner, and the edge of a drawn tile. */
+export interface PluginVisualizerCoverTile {
+  center: PluginVisualizerTileMode;
+  corner: PluginVisualizerTileMode;
+  edge: PluginVisualizerTileEdge;
+}
+
 /** What a kind asks Plisto to feed it beyond the levels. */
 export interface PluginVisualizerNeeds {
   fine: boolean;
@@ -59,6 +72,7 @@ export interface PluginVisualizerDecl {
   look: PluginVisualizerLook;
   fills_stage: boolean;
   dark_only: boolean;
+  cover_tile: PluginVisualizerCoverTile;
   needs: PluginVisualizerNeeds;
   /** Former ids; a stored pick naming one resolves to this kind. */
   aliases: string[];

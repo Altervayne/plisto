@@ -8,6 +8,6 @@
   "min_plisto": "2.8.0",
   "author": "Your Name",
   "visualizers": [
-    { "id": "starter", "name": "Starter", "api": 1, "shader": "vis/starter.frag", "look": "glow" }
+    { "id": "starter", "name": "Starter", "api": 1, "shader": "vis/starter.frag", "look": "glow", "cover_tile": "show" }
   ]
 }

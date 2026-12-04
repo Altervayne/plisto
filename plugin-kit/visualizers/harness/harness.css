@@ -61,6 +61,7 @@ h2 {
   background: linear-gradient(135deg, #2a8aa0, #1b4560 55%, #e0644f);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
 }
+.overlay .cover.drawn { background: none; box-shadow: inset 0 0 0 1px rgba(128, 128, 140, 0.6); }
 .overlay .hush { position: absolute; border-radius: 4px; background: rgba(128, 128, 140, 0.5); }
 .overlay .guide { position: absolute; border: 1px dashed var(--accent); }
 .overlay .guide.floor { border-width: 1px 0 0; }

@@ -94,7 +94,7 @@ function descriptorsOf(row: PluginRow): PluginVisualizerDescriptor[] {
     needs: decl.needs,
     fillsStage: decl.fills_stage,
     darkOnly: decl.dark_only,
-    coverTile: { center: "show", corner: "show" },
+    coverTile: decl.cover_tile,
     settings: decl.settings,
     presets: decl.presets,
     aliases: decl.aliases.map((alias): PluginKindId => `${row.id}/${alias}`),

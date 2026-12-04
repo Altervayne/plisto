@@ -166,6 +166,29 @@ test("look is glow, image or a pair per theme", () => {
   assert.equal(withKind({ look: pair("ink", "multiply") }), null);
 });
 
+test("cover_tile defaults to show, a string covers both places, an object sets each", () => {
+  const tile = (over) => readFacts(null, manifest({ visualizers: [kind(over)] })).decls[0].coverTile;
+  assert.deepEqual(tile({}), { center: "show", corner: "show", edge: "ring" });
+  assert.deepEqual(tile({ cover_tile: "drawn" }), { center: "drawn", corner: "drawn", edge: "ring" });
+  assert.deepEqual(tile({ cover_tile: { corner: "none", edge: "gloss" } }), {
+    center: "show",
+    corner: "none",
+    edge: "gloss",
+  });
+});
+
+test("a bad cover_tile is refused with Plisto's wording", () => {
+  const shape = "must be a mode or an object of 'center', 'corner' and 'edge'";
+  const mode = "has a mode that is not show, drawn or none";
+  assert.equal(withKind({ cover_tile: "hidden" }), `visualizer 'glow': 'cover_tile' ${mode}`);
+  assert.equal(withKind({ cover_tile: 3 }), `visualizer 'glow': 'cover_tile' ${shape}`);
+  assert.equal(withKind({ cover_tile: { center: 1 } }), `visualizer 'glow': 'cover_tile' ${mode}`);
+  assert.equal(
+    withKind({ cover_tile: { edge: "glow" } }),
+    "visualizer 'glow': 'cover_tile' has an edge that is not ring or gloss",
+  );
+});
+
 test("needs.waveform asks for its capability", () => {
   assert.equal(
     withKind({ needs: { waveform: true } }),

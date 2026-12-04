@@ -1,8 +1,8 @@
 /*
  * The shader form: one fragment source over the cozy prelude, drawn as a single feedback pass. The
- * prelude adds the eased level, the previous frame as `uPrev`, the fine spectrum as `uFine`, and one
- * uniform per declared setting. `uFlow` advances at a base rate plus the eased level. `#line 1` follows
- * the prelude, so compile errors name the author's lines.
+ * prelude adds the eased level, the previous frame as `uPrev`, the fine spectrum as `uFine`, the visible
+ * cover tile as `uTile` and `uPlace`, and one uniform per declared setting. `uFlow` advances at a base
+ * rate plus the eased level. `#line 1` follows the prelude, so compile errors name the author's lines.
  */
 
 // -- Local Imports --
@@ -40,6 +40,8 @@ export function shaderPrelude(shapes: VisSettingShape[]): string {
     .join("\n");
   return `${COZY_PRELUDE}
 uniform float uLevel;
+uniform vec4 uTile;
+uniform float uPlace;
 uniform sampler2D uPrev;
 uniform float uFine[${FINE_BAND_COUNT}];
 ${settings}
@@ -89,6 +91,9 @@ export function shaderForm(spec: ShaderSpec): Registration {
         return flow;
       },
       uniforms(_pass, p, kit, frame) {
+        // With no tile the cover rect stands in, so a shader can always draw on uTile.
+        kit.set4(p, "uTile", kit.geo.tile ?? kit.geo.cover);
+        kit.set1(p, "uPlace", kit.geo.place === "corner" ? 1 : 0);
         fine.fill(0);
         if (frame.fine) fine.set(frame.fine.slice(0, FINE_BAND_COUNT));
         const loc = kit.uniform(p, "uFine");

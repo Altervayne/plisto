@@ -32,6 +32,9 @@ pub const SUPPORTED_API: u64 = 1;
 
 const ID_RULE: &str = "must be 1 to 24 characters of a-z, 0-9 and '-'";
 const LOOK_SHAPE: &str = "must be \"glow\", \"image\" or a 'light' and 'dark' pair";
+const TILE_SHAPE: &str = "must be a mode or an object of 'center', 'corner' and 'edge'";
+const TILE_MODE: &str = "has a mode that is not show, drawn or none";
+const TILE_EDGE: &str = "has an edge that is not ring or gloss";
 
 // The CSS mix-blend-mode keywords. The blend lands in the slot's style, so nothing else passes.
 const BLENDS: &[&str] = &[
@@ -76,6 +79,36 @@ pub struct Look {
     pub dark: LookPair,
 }
 
+/// What the Player does with its own cover tile while a kind is shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TileMode {
+    /// The real cover stays on the tile.
+    #[default]
+    Show,
+    /// The kind paints the cover itself into the tile rect; the Player keeps an empty tile.
+    Drawn,
+    /// The cover is hidden and the tile draws nothing.
+    None,
+}
+
+/// The edge of a drawn tile.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TileEdge {
+    #[default]
+    Ring,
+    Gloss,
+}
+
+/// The tile mode with the cover centered and in the corner, and the edge of a drawn tile.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct CoverTile {
+    pub center: TileMode,
+    pub corner: TileMode,
+    pub edge: TileEdge,
+}
+
 /// What a kind asks Plisto to feed it beyond the levels. Each defaults to false.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -98,6 +131,7 @@ pub struct VisualizerDecl {
     pub look: Look,
     pub fills_stage: bool,
     pub dark_only: bool,
+    pub cover_tile: CoverTile,
     pub needs: Needs,
     /// Former ids. A stored pick naming one resolves to this kind.
     pub aliases: Vec<String>,
@@ -115,6 +149,7 @@ pub(super) struct RawVisualizer {
     look: Option<Value>,
     fills_stage: Option<bool>,
     dark_only: Option<bool>,
+    cover_tile: Option<Value>,
     needs: Option<Needs>,
     aliases: Option<Vec<String>>,
     settings: Option<Vec<RawSetting>>,
@@ -286,6 +321,49 @@ fn look_of(pairs: &Map<String, Value>) -> Result<Look, &'static str> {
     })
 }
 
+fn parse_mode(v: Option<&Value>) -> Result<TileMode, &'static str> {
+    match v {
+        None => Ok(TileMode::Show),
+        Some(Value::String(s)) => match s.as_str() {
+            "show" => Ok(TileMode::Show),
+            "drawn" => Ok(TileMode::Drawn),
+            "none" => Ok(TileMode::None),
+            _ => Err(TILE_MODE),
+        },
+        Some(_) => Err(TILE_MODE),
+    }
+}
+
+fn parse_edge(v: Option<&Value>) -> Result<TileEdge, &'static str> {
+    match v.map(Value::as_str) {
+        None => Ok(TileEdge::Ring),
+        Some(Some("ring")) => Ok(TileEdge::Ring),
+        Some(Some("gloss")) => Ok(TileEdge::Gloss),
+        Some(_) => Err(TILE_EDGE),
+    }
+}
+
+/// A mode string covers both places; an object sets each place and the edge, each optional.
+fn parse_cover_tile(v: Option<&Value>) -> Result<CoverTile, &'static str> {
+    match v {
+        None => Ok(CoverTile::default()),
+        Some(Value::Object(o)) => Ok(CoverTile {
+            center: parse_mode(o.get("center"))?,
+            corner: parse_mode(o.get("corner"))?,
+            edge: parse_edge(o.get("edge"))?,
+        }),
+        Some(Value::String(_)) => {
+            let mode = parse_mode(v)?;
+            Ok(CoverTile {
+                center: mode,
+                corner: mode,
+                edge: TileEdge::Ring,
+            })
+        }
+        Some(_) => Err(TILE_SHAPE),
+    }
+}
+
 fn validate_one(
     index: usize,
     raw: RawVisualizer,
@@ -313,6 +391,8 @@ fn validate_one(
     }
     let look = raw.look.ok_or_else(|| missing("look"))?;
     let look = parse_look(&look).map_err(|reason| bad(&id, "look", reason))?;
+    let cover_tile = parse_cover_tile(raw.cover_tile.as_ref())
+        .map_err(|reason| bad(&id, "cover_tile", reason))?;
     let needs = raw.needs.unwrap_or_default();
     if needs.waveform && !caps.contains(&Capability::VisualizerWaveform) {
         return Err(VisualizerError::NeedsWaveform(id));
@@ -339,6 +419,7 @@ fn validate_one(
         look,
         fills_stage: raw.fills_stage.unwrap_or(false),
         dark_only: raw.dark_only.unwrap_or(false),
+        cover_tile,
         needs,
         aliases,
         settings,

@@ -613,6 +613,8 @@ float vig(vec2 fc) { vec2 su = fc / uRes; return smoothstep(1.15, 0.25, length((
     const settings = shapes.map((s) => `uniform ${s.type === "color" ? "vec3" : "float"} ${settingUniform(s.id)};`).join("\n");
     return `${COZY_PRELUDE}
 uniform float uLevel;
+uniform vec4 uTile;
+uniform float uPlace;
 uniform sampler2D uPrev;
 uniform float uFine[${FINE_BAND_COUNT}];
 ${settings}
@@ -658,6 +660,8 @@ ${settings}
           return flow;
         },
         uniforms(_pass, p, kit, frame) {
+          kit.set4(p, "uTile", kit.geo.tile ?? kit.geo.cover);
+          kit.set1(p, "uPlace", kit.geo.place === "corner" ? 1 : 0);
           fine.fill(0);
           if (frame.fine) fine.set(frame.fine.slice(0, FINE_BAND_COUNT));
           const loc = kit.uniform(p, "uFine");

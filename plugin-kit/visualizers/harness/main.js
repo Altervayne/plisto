@@ -12,13 +12,16 @@ import { paintBackdrop } from "./backdrop.js";
 import { mountChannelBox } from "./channel.js";
 import { buildControls, el } from "./controls.js";
 import {
+  CORNER_RADIUS,
   LAYOUTS,
   PALETTE,
+  PLACES,
   REACTIVITIES,
   blendOf,
   buildContext,
   createContextTracker,
   defaultSettings,
+  layoutOf,
   stageTheme,
 } from "./context.js";
 import { createRecordedFeed, createScriptedFeed, parseRecording, shapeTick } from "./feeds.js";
@@ -64,6 +67,7 @@ function initialState(kinds, stored) {
     kind: pick(stored.kind, kinds.map((k) => k.decl.id), kinds[0].decl.id),
     theme: pick(stored.theme, ["dark", "light"], "dark"),
     layout: pick(stored.layout, Object.keys(LAYOUTS), "player"),
+    place: pick(stored.place, PLACES, "center"),
     reactivity: pick(stored.reactivity, REACTIVITIES, "balanced"),
     reducedMotion: flag(stored.reducedMotion, false),
     playing: flag(stored.playing, true),
@@ -124,6 +128,7 @@ function start(config) {
     $("notice").textContent = text ?? "";
     $("notice").hidden = !text;
   };
+  const layoutNow = () => layoutOf(kindOf().decl, state);
   const contextNow = () =>
     buildContext(kindOf().decl, { ...state, settings: state.settings[state.kind] }, cover);
   const isVisible = () => document.visibilityState === "visible" && slot.inView && !state.hidden;
@@ -131,7 +136,8 @@ function start(config) {
   // -- Stage --
 
   function drawOverlay() {
-    const { layout } = LAYOUTS[state.layout];
+    const layout = layoutNow();
+    const { decl } = kindOf();
     const box = (cls, [x, y, w, h], radius) => {
       const node = el("div", { class: cls });
       Object.assign(node.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
@@ -139,9 +145,15 @@ function start(config) {
       return node;
     };
     const nodes = layout.hush.map((rect) => box("hush", rect));
-    if (!kindOf().decl.fillsStage && layout.coverShown) nodes.push(box("cover", layout.cover, layout.radius));
+    // The mock tile follows the kind's mode: the real cover stays, a drawn tile is an empty outline, none is blank.
+    const corner = layout.place === "corner";
+    const tileRadius = corner ? CORNER_RADIUS : layout.radius;
+    const mode = decl.coverTile[layout.place];
+    if (layout.tile && mode === "show") nodes.push(box("cover", layout.tile, tileRadius));
+    if (layout.tile && mode === "drawn") nodes.push(box("cover drawn", layout.tile, tileRadius));
     if (state.guides) {
       nodes.push(box("guide", layout.cover, layout.radius));
+      if (corner) nodes.push(box("guide", layout.tile, tileRadius));
       if (layout.mask) nodes.push(box("guide", layout.mask));
       if (layout.floor !== null) nodes.push(box("guide floor", [0, layout.floor, layout.width, 0]));
     }
@@ -157,7 +169,7 @@ function start(config) {
   }
 
   function applyStage() {
-    const { layout } = LAYOUTS[state.layout];
+    const layout = layoutNow();
     const decl = kindOf().decl;
     document.documentElement.dataset.theme = state.theme;
     stage.style.width = `${layout.width}px`;
@@ -301,7 +313,7 @@ function start(config) {
     slot.inView = entries[entries.length - 1].isIntersecting;
   });
   seen.observe(stage);
-  new ResizeObserver(() => fitStage(LAYOUTS[state.layout].layout)).observe(stage.parentElement);
+  new ResizeObserver(() => fitStage(layoutNow())).observe(stage.parentElement);
   $("still-close").addEventListener("click", () => ($("still").hidden = true));
 
   buildControls($("controls"), {

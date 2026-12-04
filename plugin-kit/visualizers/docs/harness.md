@@ -23,8 +23,8 @@ The stage is the frame at the size of the chosen layout (scaled down to fit the 
 a soft color bloom in the cover's palette that stands in for the app's backdrop. The frame is blended onto
 it with your kind's own blend for the theme: a `glow` look is `screen` on dark and `multiply` on light, an
 `image` look is `normal`, and a pair gives what you declared. The cover and the text blocks of the layout
-sit above the frame, except for a kind that declares `fills_stage`, which draws its own cover. "Show layout
-guides" outlines the cover, the mask and the floor.
+sit above the frame, as in the app, whatever `fills_stage` says. "Show layout guides" outlines the cover, the
+mask and the floor.
 
 ## Controls
 
@@ -35,7 +35,8 @@ guides" outlines the cover, the mask and the floor.
 | Playing | `playing` in the tick. A paused track keeps `drive`, so a kind that must hold still reads this |
 | Theme | `context.light` and the stage `colors`. A `dark_only` kind sees `light: false` and a dark stage |
 | Reactivity | `context.reactivity` and the signal: Calm zeroes the motion channel (`drive`, `beat`, the motion and hit envelopes, `surge`, `cut`) and counts no beat, Balanced passes it, Lively raises it by 1.6 |
-| Layout | `context.layout` and `context.ambient`: Player, Ambient (no mask or floor), Ambient anchor (`coverShown` false: the cover rect is an invisible anchor, no tile drawn), Compact, Portrait |
+| Layout | `context.layout` and `context.ambient`: Player, Ambient (no mask or floor), Compact, Portrait |
+| Cover | `layout.place`, `layout.tile` and `layout.coverShown`. Center puts the tile on the cover rect. Corner moves a small tile to the top-left, leaves the cover rect as an invisible anchor, and moves the text block beside the tile. A mock tile follows your `cover_tile` for the place: the cover for `show`, an empty outline for `drawn`, nothing for `none`, and `coverShown` is false for the last two |
 | Reduced motion | `context.reducedMotion`. Use "Show the still" for the picture a reduced-motion user gets |
 | Flash meter | Sends the runtime's meter switch. Off, the readout says "meter off" |
 | Simulate a hidden slot | Withholds ticks as Plisto does when the slot is not visible. The held ticks fold into one |

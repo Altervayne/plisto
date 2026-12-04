@@ -18,7 +18,7 @@ const num = (v, digits = 1) => (v === null || v === undefined ? "n/a" : Number(v
 /** The verdict for one kind: its manifest facts, its raw run and the judgement of the run. */
 export function verdictFor(decl, raw) {
   const form = decl.shader !== null ? "shader" : "page";
-  const kind = { id: decl.id, name: decl.name, source: decl.shader ?? decl.page, form };
+  const kind = { id: decl.id, name: decl.name, source: decl.shader ?? decl.page, form, coverTile: decl.coverTile };
   if (raw.error) {
     const { stage, message } = raw.error;
     const compile = { ok: false, stage, message, readyMs: raw.readyMs };
@@ -62,6 +62,10 @@ function kindLines(v, seconds) {
   }
   const r = v.run;
   lines.push(`  compile   ready in ${num(v.compile.readyMs, 0)} ms`);
+  const tile = v.coverTile;
+  if (tile.center !== "show" || tile.corner !== "show") {
+    lines.push(`  cover     tile mode: center ${tile.center}, corner ${tile.corner}, edge ${tile.edge}`);
+  }
   const steps = `median step ${num(r.medianMs, 2)} ms, worst ${num(r.worstMs, 2)} ms`;
   lines.push(`  run       ${seconds} s, ${r.frames} frames, ${steps}`);
   if (r.judged && r.flashesPerSec === null) {

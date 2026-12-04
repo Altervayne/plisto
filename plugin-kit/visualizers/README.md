@@ -84,6 +84,7 @@ The prelude declares these uniforms:
 | `uFlow` | A running phase: time that advances at 0.25 plus the level per second, for motion that should not stall or jump |
 | `uPal[3]` | The cover palette, three colors |
 | `uCover`, `uRadius`, `uCoverTex` | The cover rect (left, bottom, width, height, in device pixels), its radius, and its pixels when the kind needs `cover` |
+| `uTile`, `uPlace` | The visible cover tile (the same units as `uCover`, equal to it when there is no tile) and where the Player shows the cover: 0 centered, 1 in the corner |
 | `uAmbient`, `uLight`, `uGround`, `uFloor` | Ambient mode, the theme, the stage ground and the top edge of the element the layer rests on |
 | `uRings[3]` | The live beat rings, as age and height per ring |
 | `uHush[2]`, `uHushFeather` | The text blocks to quiet behind, and the feather width |
@@ -243,6 +244,7 @@ The `visualizer` capability and the `visualizers` list always come together. Eac
 | `look` | How Plisto maps the picture onto the stage; see below |
 | `fills_stage` | Optional, default false. True when the kind paints every pixel of the stage, not just a layer over it |
 | `dark_only` | Optional, default false. True when the kind only works on a dark ground; it is drawn dark in a light theme |
+| `cover_tile` | Optional, default `"show"`. What the Player does with its cover tile while the kind runs: `"show"`, `"drawn"` or `"none"` for both places, or an object with optional `center`, `corner` and `edge` (`"ring"` or `"gloss"`, default `ring`). See "Drawing the cover yourself" |
 | `needs` | Optional. `fine` (the 128-band spectrum), `cover` (the cover's pixels), `pointer` (the pointer position), `waveform` (see below). Each defaults to false |
 | `aliases` | Optional, up to 4 former ids. A stored choice that names an alias resolves to this kind, so renaming a kind does not lose users' choices |
 | `settings` | Optional, up to 8. Controls in the Player's sheet |
@@ -269,7 +271,29 @@ name settings of the same kind and give values they accept.
 **needs.waveform** asks for 256 samples of the waveform in each frame. It needs the capability
 `visualizer.waveform` next to `visualizer`, and Plisto only sends it while such a kind is shown.
 
+**cover_tile.** The Player shows the cover either centered or as a small tile in a corner, and tells a kind which
+(`layout.place`, `uPlace`) and where the visible tile is (`layout.tile`, `uTile`). `coverShown` is true only
+when the real art sits on the `cover` rect.
+
 Plisto refuses a manifest that breaks a rule and says which field. Fix it and install again.
+
+## Drawing the cover yourself
+
+`cover_tile` asks for one of three modes per place, `center` and `corner`:
+
+- `show`: the Player keeps the real cover on the tile. This is the default.
+- `drawn`: the Player fades its art out and keeps an empty tile with the cover's shadow and an edge (`ring`, a
+  hairline, or `gloss`, a glossy rim). You paint the art into `layout.tile`. Declare `needs.cover` for its pixels.
+- `none`: the Player fades its art out and draws nothing on the tile. The square keeps its size and you own it.
+
+The mode is declared up front and static; there is no runtime switch. In every mode the title, artist and source
+line stay: hiding the cover never hides the words.
+
+The cover comes back by itself while your kind is not drawing: still loading, slow to start, failed, stopped for
+flashing, or turned off. Plisto then shows the real cover again and fades it out when your kind is ready, so a
+kind never leaves an empty slot. `layout.cover` keeps its meaning: the rect to frame on, the tile when centered
+and an invisible anchor in the middle when the tile sits in the corner. The harness has a Cover switch, Center
+or Corner, that moves a mock tile and follows your `cover_tile`.
 
 ## Capabilities
 

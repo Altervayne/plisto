@@ -23,9 +23,10 @@ import { registryScene } from "../../components/player/visualizers/gl/registrySc
 import bundleSource from "../../../plugin-kit/visualizers/runtime/plisto-vis-1.js?raw";
 
 // -- State Imports --
-import { isDarkOnly, type GlKind, type VisualizerKind } from "../../state/player/visualizerKind";
+import { coverTileMode, isDarkOnly, type GlKind, type VisualizerKind } from "../../state/player/visualizerKind";
 
 // -- Type Imports --
+import type { CoverTile } from "../../state/player/visualizerRegistry";
 import type { Candidate, Kit } from "../../components/player/visualizers/gl/kit";
 import type { RawHandlers } from "../../visRuntime/lifecycle";
 import type { FrameMessage, VisInit } from "../../visRuntime/protocol";
@@ -113,17 +114,23 @@ function canvasBytes(canvas: HTMLCanvasElement): Uint8Array {
   return new Uint8Array(g.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
 }
 
-/** The init for one mount; `fine` says the kind draws from the fine spectrum, so its ticks carry it. */
+/**
+ * The init for one mount; `fine` says the kind draws from the fine spectrum, so its ticks carry it.
+ * `coverTile` defaults to the registry's declaration for the kind and sets `coverShown` as the app does.
+ */
 export function initFor(
   kind: string,
   theme: LabTheme,
   layout: LabLayoutId,
   cover: ImageBitmap,
   fine = false,
+  coverTile?: CoverTile,
 ): VisInit {
   const frame = labFrame(theme, layout, cover);
   const traits = kind === "ridge" ? null : registryScene(kind as GlKind).descriptor;
-  const { id: _id, ...stage } = LAB_LAYOUTS[layout];
+  const { id: _id, ...layoutStage } = LAB_LAYOUTS[layout];
+  const mode = coverTile ? coverTile[layoutStage.place] : coverTileMode(kind as VisualizerKind, layoutStage.place, true);
+  const stage = { ...layoutStage, coverShown: layoutStage.coverShown && mode === "show" };
   return {
     plisto: 1,
     type: "plisto:vis-init",

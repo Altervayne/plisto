@@ -66,16 +66,44 @@ test("theme, reactivity, reduced motion, layout and settings land on the VisCont
   assert.equal(buildContext(decl, controls(), null).ambient, false);
 });
 
-test("the anchor preset hands over an invisible cover rect, and the tracker sees the switch", () => {
+test("the corner puts the tile in the corner and leaves the cover rect as an invisible anchor", () => {
   const decl = declOf("level-glow");
-  const ctx = buildContext(decl, controls({ layout: "anchor" }), null);
+  const ctx = buildContext(decl, controls({ layout: "ambient", place: "corner" }), null);
   assert.equal(ctx.ambient, true);
+  assert.equal(ctx.layout.place, "corner");
   assert.equal(ctx.layout.coverShown, false);
-  assert.equal(buildContext(decl, controls({ layout: "ambient" }), null).layout.coverShown, true);
+  assert.deepEqual(ctx.layout.cover, [330, 90, 340, 340]);
+  const [x, y, side] = ctx.layout.tile;
+  assert.deepEqual([x, y, side], [41, 38, 96]);
+  assert.ok(ctx.layout.hush[0][0] > x + side, "the text block sits beside the tile");
+  const centered = buildContext(decl, controls({ layout: "ambient" }), null).layout;
+  assert.equal(centered.place, "center");
+  assert.equal(centered.coverShown, true);
+  assert.deepEqual(centered.tile, centered.cover);
+});
+
+test("the tracker sees the switch between center and corner", () => {
+  const decl = declOf("level-glow");
   const settings = defaultSettings(decl);
-  const tracker = createContextTracker(buildContext(decl, controls({ layout: "ambient", settings }), null));
-  const moved = tracker.diff(buildContext(decl, controls({ layout: "anchor", settings }), null));
+  const tracker = createContextTracker(buildContext(decl, controls({ settings }), null));
+  assert.equal(tracker.diff(buildContext(decl, controls({ settings }), null)), null);
+  const moved = tracker.diff(buildContext(decl, controls({ place: "corner", settings }), null));
   assert.deepEqual(Object.keys(moved), ["layout"]);
+});
+
+test("a kind that draws or hides the cover sees coverShown false in the place it declares", () => {
+  const base = declOf("level-glow");
+  const tile = (center, corner) => ({ ...base, coverTile: { center, corner, edge: "ring" } });
+  const shown = (decl, place) => buildContext(decl, controls({ place }), null).layout.coverShown;
+  assert.equal(shown(tile("show", "show"), "center"), true);
+  assert.equal(shown(tile("drawn", "show"), "center"), false);
+  assert.equal(shown(tile("show", "none"), "center"), true);
+  assert.equal(shown(tile("show", "none"), "corner"), false);
+  assert.equal(
+    buildContext(tile("none", "show"), controls({ place: "center" }), null).layout.tile[2],
+    340,
+    "the tile keeps its rect whatever the mode",
+  );
 });
 
 test("the cover reaches a kind only when it needs one", () => {
