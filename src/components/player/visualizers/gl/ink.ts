@@ -8,6 +8,9 @@
  * pushes harder out of the rim, which lifts a new plume; each beat adds a radial pressure front that also
  * bends the view of the dye as it passes; the mids hurry the drift. Dye enters at a few slowly wandering
  * spots on the rim at a rate set by the eased level only.
+ *
+ * With the cover in a corner nothing holds the middle clear: the dye enters at wandering spots across the anchor
+ * instead of its rim, and the outward drift eases off at the very centre, so the plumes curl through the middle.
  */
 
 // -- Local Imports --
@@ -29,7 +32,25 @@ const PREROLL_SWELL = 0.2;
 // The longest advection step, so a stalled frame never tears the plumes.
 const MAX_STEP = 1 / 20;
 
-const ADVECT_FS = `${FLUID_PRELUDE}
+// -- Tunables: the cover in a corner --
+// The source's radius in cover widths, its share of the rim's injection rate, and the radius inside which the
+// outward drift eases to nothing.
+const CORNER_SOURCE = 0.42;
+const CORNER_INJECT = 0.6;
+const CORNER_CALM = 0.25;
+
+// The centred variant's rim source and the corner variant's source across the anchor.
+const RIM_SOURCE = `float rim = exp(-pow(max(sd, 0.0) / 0.05, 2.0)) * step(-0.01, sd);
+  float spot = smoothstep(0.38, 0.75, vnoise(dir * 2.6 + vec2(uFlow * 0.07, 3.0 - uFlow * 0.05)));
+  float amt = uInject * uDt * rim * spot;`;
+const CORE_SOURCE = `float core = exp(-pow(length(q) / ${CORNER_SOURCE.toFixed(3)}, 2.0));
+  float spot = smoothstep(0.38, 0.75, vnoise(q * 3.2 + vec2(uFlow * 0.07, 3.0 - uFlow * 0.05)));
+  float amt = uInject * ${CORNER_INJECT.toFixed(3)} * uDt * core * spot;`;
+// The centred variant keeps the cover's own area clear of dye.
+const CLEAR_INSIDE = `  dye *= step(0.0, sd);
+`;
+
+const advectFs = (corner: boolean) => `${FLUID_PRELUDE}
 uniform sampler2D uPrev;
 uniform vec2 uTexSize;
 uniform float uScale;
@@ -45,7 +66,7 @@ vec2 velocity(vec2 P) {
   float d = length(q);
   vec2 dir = q / max(d, 1e-3);
   float near = exp(-max(d - 0.55, 0.0) * 1.6);
-  vec2 v = curl * 0.16 + dir * (0.07 + uPush * near);
+  vec2 v = curl * 0.16 + dir * (0.07 + uPush * near)${corner ? ` * smoothstep(0.0, ${CORNER_CALM.toFixed(3)}, d)` : ""};
   v += dir * rings(d, 0.75, 0.12);
   return v * uCover.z;
 }
@@ -57,13 +78,10 @@ void main() {
   float sd = sdRound(P - coverCenter(), uCover.zw * 0.5, uRadius) / uCover.z;
   vec2 q = coverQ(P);
   vec2 dir = q / max(length(q), 1e-3);
-  float rim = exp(-pow(max(sd, 0.0) / 0.05, 2.0)) * step(-0.01, sd);
-  float spot = smoothstep(0.38, 0.75, vnoise(dir * 2.6 + vec2(uFlow * 0.07, 3.0 - uFlow * 0.05)));
-  float amt = uInject * uDt * rim * spot;
+  ${corner ? CORE_SOURCE : RIM_SOURCE}
   vec2 cuv = clamp((P - uCover.xy) / uCover.zw, 0.03, 0.97);
   dye += vec4(textureLod(uCoverTex, cuv, 3.5).rgb * amt, amt);
-  dye *= step(0.0, sd);
-  outColor = min(dye, vec4(2.0));
+${corner ? "" : CLEAR_INSIDE}  outColor = min(dye, vec4(2.0));
 }`;
 
 const FS = `${FLUID_PRELUDE}
@@ -95,10 +113,11 @@ void main() {
   outColor = vec4(settle(col, fc), 1.0);
 }`;
 
-const INK_ADVECT_PROGRAM: ProgramSource = { name: "inkAdvect", vs: FS_VS, fs: ADVECT_FS };
+const INK_ADVECT_PROGRAM: ProgramSource = { name: "inkAdvect", vs: FS_VS, fs: advectFs(false) };
+const INK_ADVECT_CORNER_PROGRAM: ProgramSource = { name: "inkAdvectCorner", vs: FS_VS, fs: advectFs(true) };
 const INK_PROGRAM: ProgramSource = { name: "ink", vs: FS_VS, fs: FS };
 /** The programs ink compiles, for warming the shader cache ahead of the stage. */
-export const INK_PROGRAMS: readonly ProgramSource[] = [INK_ADVECT_PROGRAM, INK_PROGRAM];
+export const INK_PROGRAMS: readonly ProgramSource[] = [INK_ADVECT_PROGRAM, INK_ADVECT_CORNER_PROGRAM, INK_PROGRAM];
 
 export function createInk(kit: Kit): Candidate {
   const { gl } = kit;
@@ -120,7 +139,8 @@ export function createInk(kit: Kit): Candidate {
     const s = f.sig;
     flow += dt * (0.25 + s.level * 0.25 + s.midMotion * 0.5);
     const [src, dst] = dye;
-    const p = kit.program(INK_ADVECT_PROGRAM);
+    const corner = kit.geo.place === "corner" && (kit.geo.tile?.[2] ?? 0) > 0;
+    const p = corner ? kit.program(INK_ADVECT_CORNER_PROGRAM) : kit.program(INK_ADVECT_PROGRAM);
     kit.bindTarget(dst);
     gl.disable(gl.BLEND);
     setFluid(kit, p, f, flow, rings.packed, art.tex);

@@ -59,7 +59,55 @@ const SERVER_LIGHTS = {
     AMB_DOWN: 0.15,
 };
 const RNG_SEED = 41;
-const FS = `${SCENE_PRELUDE}${CYBER_KIT}
+const DOOR_W = 0.36;
+const DOOR_H = 1.25;
+const END_HAZE = 0.7;
+const FAR_GLOW = `    // The far wall: only a glow of the wall monitor beyond the cover.
+    z = END_Z;
+    col = dk ? vec3(0.10, 0.34, 0.46) : vec3(0.78, 0.90, 0.98);`;
+const END_WALL = `    // The end wall, in less haze than its depth gives, so the door reads.
+    z = END_Z * ${END_HAZE.toFixed(2)};
+    col = endWall(r * END_Z / F, END_Z / F, dk, emit);`;
+const END_WALL_FN = `vec3 endWall(vec2 w, float pw, bool dk, inout vec3 emit) {
+  float y = w.y + FLOOR_H;
+  float aa = pw * 1.2;
+  vec3 c = dk ? vec3(0.060, 0.072, 0.098) : vec3(0.80, 0.84, 0.90);
+  // Panels with a seam every half unit and a dark skirting.
+  c *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, aa, abs(fract(w.x / 0.5 + 0.5) - 0.5) * 0.5));
+  c *= 1.0 - 0.35 * (1.0 - smoothstep(0.06, 0.06 + aa, y));
+  // The double door in its frame: a dark gap between the leaves, a lit pane and a push bar on each.
+  float dw = ${DOOR_W.toFixed(2)}, dh = ${DOOR_H.toFixed(2)};
+  vec2 dq = vec2(w.x, y - dh * 0.5);
+  c = mix(c, dk ? vec3(0.13, 0.15, 0.20) : vec3(0.62, 0.66, 0.73), 1.0 - smoothstep(-aa, aa, sdBox(dq, vec2(dw + 0.04, dh * 0.5 + 0.02))));
+  float leaf = 1.0 - smoothstep(-aa, aa, sdBox(dq, vec2(dw, dh * 0.5)));
+  c = mix(c, dk ? vec3(0.030, 0.036, 0.052) : vec3(0.50, 0.55, 0.63), leaf);
+  c *= 1.0 - 0.6 * leaf * (1.0 - smoothstep(0.0, aa, abs(w.x) - 0.006));
+  vec2 lq = vec2(abs(w.x) - dw * 0.5, y);
+  float pane = 1.0 - smoothstep(-aa, aa, sdBox(lq - vec2(0.0, dh * 0.72), vec2(0.06, 0.16)));
+  vec3 paneC = vec3(0.55, 0.85, 1.0) * (0.55 + 0.45 * uLamp);
+  c = mix(c, paneC * (dk ? 0.35 : 0.9), pane);
+  emit += paneC * pane * (dk ? 0.35 : 0.05);
+  float bar = 1.0 - smoothstep(-aa, aa, sdBox(lq - vec2(0.0, dh * 0.45), vec2(dw * 0.38, 0.018)));
+  c = mix(c, dk ? vec3(0.30, 0.32, 0.36) : vec3(0.85, 0.87, 0.90), bar * leaf);
+  // The exit sign above the door, glowing on the wall around it.
+  vec2 sq = vec2(w.x, y - dh - 0.16);
+  float sign1 = 1.0 - smoothstep(-aa, aa, sdBox(sq, vec2(0.13, 0.045)));
+  vec3 green = vec3(0.15, 1.0, 0.45);
+  c = mix(c, green * (dk ? 0.6 : 0.8), sign1);
+  emit += green * (sign1 * 0.6 + exp(-dot(sq, sq) / 0.02) * 0.25) * (dk ? 1.0 : 0.15);
+  // The badge reader beside the door, its LED breathing.
+  vec2 rq = vec2(w.x - dw - 0.16, y - 0.62);
+  c = mix(c, dk ? vec3(0.02) : vec3(0.15, 0.16, 0.18), 1.0 - smoothstep(-aa, aa, sdBox(rq, vec2(0.035, 0.055))));
+  float led = 1.0 - smoothstep(-aa, aa, length(rq - vec2(0.0, 0.035)) - max(0.008, pw));
+  emit += vec3(0.25, 0.65, 1.0) * led * (0.82 + 0.18 * sin(uSlow * 0.7)) * 1.5;
+  // The tubes wash the upper wall, as they wash the rack faces.
+  float wash = 0.78 + 0.30 * smoothstep(0.8, 1.8, y) * uLamp + 0.25 * smoothstep(0.2, 1.0, y / RACK_H);
+  c *= dk ? wash : 1.0 + 0.12 * (wash - 0.9);
+  c += (dk ? vec3(0.06, 0.28, 0.50) : vec3(0.0, 0.05, 0.12)) * exp(-pow((abs(w.x) - 0.36) / 0.20, 2.0)) * smoothstep(0.6, 1.8, y) * 0.5 * uLamp;
+  return c;
+}
+`;
+const serverFs = (corner) => `${SCENE_PRELUDE}${CYBER_KIT}
 uniform vec2 uFront[3];
 uniform float uBeat;
 uniform float uSeed;
@@ -175,7 +223,7 @@ vec3 rackFace(float z, float h, float sgn, float pxW, float pxRow, float det, bo
   }
   return c;
 }
-void main() {
+${corner ? END_WALL_FN : ""}void main() {
   vec2 fc = gl_FragCoord.xy;
   vec2 p = fc / uDpr, cc = coverCenter() / uDpr;
   float cw = uCover.z / uDpr;
@@ -192,9 +240,7 @@ void main() {
   float z;
   float lampL = 1.0;
   if (min(zs, zv) > END_Z) {
-    // The far wall: only a glow of the wall monitor beyond the cover.
-    z = END_Z;
-    col = dk ? vec3(0.10, 0.34, 0.46) : vec3(0.78, 0.90, 0.98);
+${corner ? END_WALL : FAR_GLOW}
   } else if (zs < zv) {
     z = zs;
     float sgn = sign(r.x);
@@ -434,8 +480,9 @@ function stepServerRoom(st, sig, dt, drive, rng) {
     st.glow = clamp01(sig.level * 1.5);
     stepLights(st, sig, dt, drive);
 }
-const SERVER_ROOM_PROGRAM = { name: "server-room", vs: FS_VS, fs: FS };
-const SERVER_ROOM_PROGRAMS = [SERVER_ROOM_PROGRAM];
+const SERVER_ROOM_PROGRAM = { name: "server-room", vs: FS_VS, fs: serverFs(false) };
+const SERVER_ROOM_CORNER_PROGRAM = { name: "server-room-corner", vs: FS_VS, fs: serverFs(true) };
+const SERVER_ROOM_PROGRAMS = [SERVER_ROOM_PROGRAM, SERVER_ROOM_CORNER_PROGRAM];
 function createServerRoom(kit) {
     const { gl } = kit;
     const art = createCoverTexture(gl);
@@ -453,7 +500,8 @@ function createServerRoom(kit) {
                 return;
             art.sync(f.cover);
             stepServerRoom(st, f.sig, f.dt, cyberGain(f.sig, f.playing), rng);
-            const p = kit.program(SERVER_ROOM_PROGRAM);
+            const corner = kit.geo.place === "corner" && (kit.geo.tile?.[2] ?? 0) > 0;
+            const p = corner ? kit.program(SERVER_ROOM_CORNER_PROGRAM) : kit.program(SERVER_ROOM_PROGRAM);
             setScene(kit, p, f, 0, null, art.tex);
             gl.uniform4fv(kit.uniform(p, "uRack"), st.cols);
             gl.uniform2fv(kit.uniform(p, "uFront"), st.packed);

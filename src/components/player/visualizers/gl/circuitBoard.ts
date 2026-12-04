@@ -26,6 +26,9 @@
  * (hysteresis). The screens keep their lit area: content scrolls or reshapes, a panel never switches on or off.
  * Calm and a paused track start nothing from a motion signal; their trickle idles at IDLE_LANES and an idle burst
  * runs on a timer, one every IDLE_EVERY seconds.
+ *
+ * With the cover in a corner the chip shows its bare die instead of the cover lid: blocks of cores and cache whose
+ * gutters light with each burst's launch and whose cores warm with the field's activity.
  */
 
 // -- Local Imports --
@@ -142,8 +145,39 @@ const circuitLabel = (s: string): string =>
     }, 0)
     .toFixed(1);
 
+// -- Tunables: the cover in a corner --
+// Blocks across the bare die, and how much of the burst light its gutters and cores carry.
+const DIE_GRID = 6;
+const DIE_BUS = 0.6;
+const DIE_CORE = 0.18;
+
+// The cover lid the board prints, and the bare die the corner variant shows in its place.
+const COVER_LID = "coverAt(q / cw + 0.5, 0.0) * (dk ? 0.9 : 1.0)";
+const DIE_LID = "dieAt(q / u, 0.5 * cw / u, dk, pulseC, scale)";
+// The die in design px from its centre, L its half size: cores and cache banks on dark silicon under a drifting
+// thin-film tint, a bus in the gutters that lights as a burst leaves the chip, and each core warmed by the field's
+// activity at its own threshold.
+const DIE_AT = `vec3 dieAt(vec2 d, float L, bool dk, vec3 glowC, float k) {
+  float n = ${DIE_GRID.toFixed(1)};
+  vec2 g = (d / L * 0.5 + 0.5) * n;
+  vec2 ci = floor(g);
+  float hb = L / n;
+  vec2 f = (fract(g) - 0.5) * 2.0 * hb;
+  float h = hash21(ci + 5.3);
+  vec3 si = dk ? vec3(0.040, 0.046, 0.062) : vec3(0.26, 0.29, 0.36);
+  vec3 film = mix(vec3(0.30, 0.16, 0.50), vec3(0.06, 0.40, 0.46), 0.5 + 0.5 * sin(dot(d, vec2(0.021, 0.013)) * 6.0 + h * 3.0));
+  float blk = soft(sdBox(f, vec2(hb - 3.0)), 0.8);
+  bool isCore = h < 0.45;
+  float tex = isCore ? 0.5 + 0.5 * step(0.5, hash21(floor(f / 4.0) + ci * 7.0)) : 0.6 + 0.4 * step(0.5, fract(f.y / 3.0));
+  vec3 c = si + film * (dk ? 0.10 : 0.16) * blk * tex;
+  float on = isCore ? smoothstep(h * 2.0 - 0.06, h * 2.0 + 0.06, uField) : 0.0;
+  vec3 e = glowC * ((1.0 - blk) * uLaunch * ${DIE_BUS.toFixed(2)} + blk * tex * on * ${DIE_CORE.toFixed(2)}) * k;
+  return c + (dk ? e : e * 0.4);
+}
+`;
+
 // The board, its parts, the screens and the chip, in one opaque pass.
-const FS = `${SCENE_PRELUDE}${CYBER_KIT}
+const circuitFs = (corner: boolean) => `${SCENE_PRELUDE}${CYBER_KIT}
 uniform float uPk;
 uniform float uGlow;
 uniform float uSlow;
@@ -617,7 +651,7 @@ bool onLane(vec2 c, float hc, float H, float dd0, float cw, float pitch) {
   }
   return false;
 }
-
+${corner ? DIE_AT : ""}
 void main() {
   vec2 fc = gl_FragCoord.xy;
   vec2 p = fc / uDpr, sz = uRes / uDpr, cc = coverCenter() / uDpr;
@@ -833,7 +867,7 @@ void main() {
     vec3 plastic = shade(vec3(0.030, 0.034, 0.040), q, sdC, 0.8) + 0.02;
     float lidSd = sdBox(q, vec2(0.5 * cw)) - 2.0;
     float lidM = soft(lidSd, 0.8);
-    vec3 lid = coverAt(q / cw + 0.5, 0.0) * (dk ? 0.9 : 1.0);
+    vec3 lid = ${corner ? DIE_LID : COVER_LID};
     vec3 rimc = plastic + (dk ? vec3(0.05, 0.055, 0.06) : vec3(0.10, 0.11, 0.12)) * smoothstep(8.0, 0.0, -sdC);
     rimc = mix(rimc, plastic * 0.55, soft(abs(lidSd) - 1.0, 0.7));
     vec3 chipc = mix(rimc, lid, lidM);
@@ -1365,9 +1399,10 @@ export function stepCircuitBoard(st: CircuitBoardState, s: VisualSignal, dt: num
   circuitIndicators(st, dt, act, sync);
 }
 
-const CIRCUIT_BOARD_PROGRAM: ProgramSource = { name: "circuit-board", vs: FS_VS, fs: FS };
+const CIRCUIT_BOARD_PROGRAM: ProgramSource = { name: "circuit-board", vs: FS_VS, fs: circuitFs(false) };
+const CIRCUIT_BOARD_CORNER_PROGRAM: ProgramSource = { name: "circuit-board-corner", vs: FS_VS, fs: circuitFs(true) };
 /** The programs circuit board compiles, for warming the shader cache ahead of the stage. */
-export const CIRCUIT_BOARD_PROGRAMS: readonly ProgramSource[] = [CIRCUIT_BOARD_PROGRAM];
+export const CIRCUIT_BOARD_PROGRAMS: readonly ProgramSource[] = [CIRCUIT_BOARD_PROGRAM, CIRCUIT_BOARD_CORNER_PROGRAM];
 
 export function createCircuitBoard(kit: Kit): Candidate {
   const { gl } = kit;
@@ -1390,7 +1425,8 @@ export function createCircuitBoard(kit: Kit): Candidate {
       stepCircuitBoard(st, s, f.dt, cyberGain(s, f.playing));
       layoutCircuitModules(kit.geo, kit.size, f.ambient, mods);
       circuitFit(kit.geo, kit.size, fit);
-      const p = kit.program(CIRCUIT_BOARD_PROGRAM);
+      const corner = kit.geo.place === "corner" && (kit.geo.tile?.[2] ?? 0) > 0;
+      const p = corner ? kit.program(CIRCUIT_BOARD_CORNER_PROGRAM) : kit.program(CIRCUIT_BOARD_PROGRAM);
       setScene(kit, p, f, 0, null, art.tex);
       kit.set1(p, "uPk", st.pk);
       kit.set1(p, "uGlow", clamp01(0.25 + 0.9 * s.loudness));

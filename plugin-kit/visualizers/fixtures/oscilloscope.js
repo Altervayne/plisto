@@ -238,7 +238,9 @@ const FIG = {
 function figureAt(I, u, P, o) {
     FIG[I.fig](u, I, P, o);
 }
-const FS = `${SCENE_PRELUDE}${CYBER_KIT}
+const LABEL_SD = "sdBox(ll, vec2(0.5 * cw + 5.0)) - 1.5";
+const NO_LABEL_SD = "1e4";
+const oscilloscopeFs = (corner) => `${SCENE_PRELUDE}${CYBER_KIT}
 const int NSEG = ${SCOPE.NSEG};
 const int CH = ${SCOPE.CHUNK};
 const int NC = ${SCOPE.NSEG / SCOPE.CHUNK};
@@ -375,7 +377,7 @@ void main() {
     vec2 g = u * (1.0 + 0.035 * rr);
     // The label covers the beam: it is paper stuck on the glass.
     vec2 ll = rot(0.022) * (p - cc);
-    float lsd = sdBox(ll, vec2(0.5 * cw + 5.0)) - 1.5;
+    float lsd = ${corner ? NO_LABEL_SD : LABEL_SD};
     // The beam, unless this pixel is under the label.
     vec3 bm = vec3(0.0);
     float wide = 0.0;
@@ -983,8 +985,9 @@ function stepOscilloscope(st, s, dt, drive, rng, glass) {
     st.bloom = Math.max(P.bloom, 0.8 * P.surge);
     st.ready = true;
 }
-const OSCILLOSCOPE_PROGRAM = { name: "oscilloscope", vs: FS_VS, fs: FS };
-const OSCILLOSCOPE_PROGRAMS = [OSCILLOSCOPE_PROGRAM];
+const OSCILLOSCOPE_PROGRAM = { name: "oscilloscope", vs: FS_VS, fs: oscilloscopeFs(false) };
+const OSCILLOSCOPE_CORNER_PROGRAM = { name: "oscilloscope-corner", vs: FS_VS, fs: oscilloscopeFs(true) };
+const OSCILLOSCOPE_PROGRAMS = [OSCILLOSCOPE_PROGRAM, OSCILLOSCOPE_CORNER_PROGRAM];
 function createOscilloscope(kit) {
     const { gl } = kit;
     const art = createCoverTexture(gl);
@@ -1004,7 +1007,8 @@ function createOscilloscope(kit) {
             art.sync(f.cover);
             fitGlass(kit.geo, kit.size, glass);
             stepOscilloscope(st, f.sig, f.dt, cyberGain(f.sig, f.playing), rng, glass);
-            const p = kit.program(OSCILLOSCOPE_PROGRAM);
+            const corner = kit.geo.place === "corner" && (kit.geo.tile?.[2] ?? 0) > 0;
+            const p = corner ? kit.program(OSCILLOSCOPE_CORNER_PROGRAM) : kit.program(OSCILLOSCOPE_PROGRAM);
             setScene(kit, p, f, 0, null, art.tex);
             gl.uniform4fv(kit.uniform(p, "uGlass"), st.glass);
             gl.uniform4fv(kit.uniform(p, "uP"), st.uP);

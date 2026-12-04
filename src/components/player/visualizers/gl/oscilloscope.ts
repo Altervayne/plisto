@@ -6,7 +6,7 @@
  * 1/speed: turning points glow, fast strokes are faint, and the light on the glass is the same whatever the
  * figure. The same polyline from a tenth of a second earlier is drawn again, wide and dim, as the afterglow. The
  * glass fills the stage inside a thin frame; the cover sits on it as a paper label wherever the stage puts it, and
- * the beam passes behind it.
+ * the beam passes behind it. With the cover in a corner the glass carries no label.
  *
  * Loudness sets the figure's size and depth, the spin and the beam's power, so a near-silent passage is a small,
  * slow, dim figure and a loud one fills the glass. Intensity's place in the range of the last 45 s picks the pool
@@ -408,7 +408,11 @@ function figureAt(I: Instance, u: number, P: Drivers, o: BeamPoint): void {
   (FIG[I.fig] as FigureFn<Instance>)(u, I, P, o);
 }
 
-const FS = `${SCENE_PRELUDE}${CYBER_KIT}
+// The label's distance field; the corner variant has no label, so the beam and the glass fill the middle.
+const LABEL_SD = "sdBox(ll, vec2(0.5 * cw + 5.0)) - 1.5";
+const NO_LABEL_SD = "1e4";
+
+const oscilloscopeFs = (corner: boolean) => `${SCENE_PRELUDE}${CYBER_KIT}
 const int NSEG = ${SCOPE.NSEG};
 const int CH = ${SCOPE.CHUNK};
 const int NC = ${SCOPE.NSEG / SCOPE.CHUNK};
@@ -545,7 +549,7 @@ void main() {
     vec2 g = u * (1.0 + 0.035 * rr);
     // The label covers the beam: it is paper stuck on the glass.
     vec2 ll = rot(0.022) * (p - cc);
-    float lsd = sdBox(ll, vec2(0.5 * cw + 5.0)) - 1.5;
+    float lsd = ${corner ? NO_LABEL_SD : LABEL_SD};
     // The beam, unless this pixel is under the label.
     vec3 bm = vec3(0.0);
     float wide = 0.0;
@@ -1228,9 +1232,10 @@ export function stepOscilloscope(
   st.ready = true;
 }
 
-const OSCILLOSCOPE_PROGRAM: ProgramSource = { name: "oscilloscope", vs: FS_VS, fs: FS };
+const OSCILLOSCOPE_PROGRAM: ProgramSource = { name: "oscilloscope", vs: FS_VS, fs: oscilloscopeFs(false) };
+const OSCILLOSCOPE_CORNER_PROGRAM: ProgramSource = { name: "oscilloscope-corner", vs: FS_VS, fs: oscilloscopeFs(true) };
 /** The programs the oscilloscope compiles, for warming the shader cache ahead of the stage. */
-export const OSCILLOSCOPE_PROGRAMS: readonly ProgramSource[] = [OSCILLOSCOPE_PROGRAM];
+export const OSCILLOSCOPE_PROGRAMS: readonly ProgramSource[] = [OSCILLOSCOPE_PROGRAM, OSCILLOSCOPE_CORNER_PROGRAM];
 
 export function createOscilloscope(kit: Kit): Candidate {
   const { gl } = kit;
@@ -1251,7 +1256,8 @@ export function createOscilloscope(kit: Kit): Candidate {
       art.sync(f.cover);
       fitGlass(kit.geo, kit.size, glass);
       stepOscilloscope(st, f.sig, f.dt, cyberGain(f.sig, f.playing), rng, glass);
-      const p = kit.program(OSCILLOSCOPE_PROGRAM);
+      const corner = kit.geo.place === "corner" && (kit.geo.tile?.[2] ?? 0) > 0;
+      const p = corner ? kit.program(OSCILLOSCOPE_CORNER_PROGRAM) : kit.program(OSCILLOSCOPE_PROGRAM);
       setScene(kit, p, f, 0, null, art.tex);
       gl.uniform4fv(kit.uniform(p, "uGlass"), st.glass);
       gl.uniform4fv(kit.uniform(p, "uP"), st.uP);

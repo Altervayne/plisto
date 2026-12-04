@@ -24,7 +24,23 @@ function stepLatte(st, s, dt) {
 function latteRingBeat(s) {
     return s.beat > 0 && s.bassMotion > 0.25 ? Math.min(1.5, s.beat * (0.4 + 0.7 * s.bassMotion)) : 0;
 }
-const FS = `${COZY_PRELUDE}
+const HEART_SIZE = 0.5;
+const HEART_LINES = [0.1, 0.22];
+const ROSETTE = "max(body * edge * (1.0 - 0.60 * max(line, stem * 0.8)), haze)";
+const WITH_HEART = `max(${ROSETTE}, heart(q, soft))`;
+const HEART = `float heart(vec2 q, float soft) {
+  vec2 h = q / ${HEART_SIZE.toFixed(3)} + vec2(0.0, 0.5);
+  h.x = abs(h.x);
+  float sd = h.y + h.x > 1.0
+    ? length(h - vec2(0.25, 0.75)) - 0.35355
+    : sqrt(min(dot(h - vec2(0.0, 1.0), h - vec2(0.0, 1.0)), dot(h - 0.5 * max(h.x + h.y, 0.0), h - 0.5 * max(h.x + h.y, 0.0)))) * sign(h.x - h.y);
+  float w = 1.0 + 3.0 * soft;
+  float body = smoothstep(0.03 * w, -0.03 * w, sd);
+  float line = max(1.0 - smoothstep(0.012 * w, 0.04 * w, abs(sd + ${HEART_LINES[0].toFixed(3)})), 1.0 - smoothstep(0.012 * w, 0.04 * w, abs(sd + ${HEART_LINES[1].toFixed(3)})));
+  return body * (1.0 - 0.6 * line);
+}
+`;
+const latteFs = (corner) => `${COZY_PRELUDE}
 uniform float uRot;
 uniform float uBreath;
 uniform float uTwist;
@@ -50,7 +66,7 @@ const float PLANK_PX = 130.0;      // walnut board width at night, CSS px
 const vec2 LAMP_AT = vec2(0.22, 1.10); // the night lamp's pool centre, above and left of the cup, stage fractions
 const float SAUCER = 1.70;         // saucer radius, in cup radii
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
-// The rosette: a ring of feathered petals around the heart, each a stack of chevrons with a stem. soft widens
+${corner ? HEART : ""}// The rosette: a ring of feathered petals around the heart, each a stack of chevrons with a stem. soft widens
 // every edge. 1 is milk, 0 is coffee.
 float foam(vec2 q, float soft) {
   float r = length(q);
@@ -63,7 +79,7 @@ float foam(vec2 q, float soft) {
   float line = 1.0 - smoothstep(0.02 * w, 0.10 * w, abs(fract(s + 0.5) - 0.5));
   float stem = 1.0 - smoothstep(0.015 * w, 0.06 * w, t);
   float haze = 0.22 * (1.0 - smoothstep(0.3, 0.9, r));
-  return max(body * edge * (1.0 - 0.60 * max(line, stem * 0.8)), haze);
+  return ${corner ? WITH_HEART : ROSETTE};
 }
 // The cup, saucer and table with the milk art in the given pose. At rest (all zero) it is the still scenery.
 // One light from the top left (the window by day, the lamp at night): shadows fall to the lower right, the
@@ -185,8 +201,9 @@ void main() {
   vec3 col = backdrop(fc, p, sz, hu, uRot, uBreath, uTwist, uTime * 0.012);
   outColor = vec4(settle(col, fc), 1.0);
 }`;
-const LATTE_PROGRAM = { name: "latte", vs: FS_VS, fs: FS };
-const LATTE_PROGRAMS = [LATTE_PROGRAM];
+const LATTE_PROGRAM = { name: "latte", vs: FS_VS, fs: latteFs(false) };
+const LATTE_CORNER_PROGRAM = { name: "latteCorner", vs: FS_VS, fs: latteFs(true) };
+const LATTE_PROGRAMS = [LATTE_PROGRAM, LATTE_CORNER_PROGRAM];
 function createLatte(kit) {
     const art = createCoverTexture(kit.gl);
     const st = createLatteState();
@@ -204,7 +221,8 @@ function createLatte(kit) {
             art.sync(f.cover);
             const pose = stepLatte(st, f.sig, f.dt);
             rings.step(f.dt, latteRingBeat(f.sig));
-            const p = kit.program(LATTE_PROGRAM);
+            const corner = kit.geo.place === "corner" && (kit.geo.tile?.[2] ?? 0) > 0;
+            const p = corner ? kit.program(LATTE_CORNER_PROGRAM) : kit.program(LATTE_PROGRAM);
             setFluid(kit, p, f, 0, rings.packed, art.tex);
             kit.set1(p, "uRot", pose.rot);
             kit.set1(p, "uBreath", pose.breath);

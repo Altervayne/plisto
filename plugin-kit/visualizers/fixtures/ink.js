@@ -7,7 +7,18 @@ const PREROLL_DT = 1 / 20;
 const PREROLL_LEVEL = 0.4;
 const PREROLL_SWELL = 0.2;
 const MAX_STEP = 1 / 20;
-const ADVECT_FS = `${FLUID_PRELUDE}
+const CORNER_SOURCE = 0.42;
+const CORNER_INJECT = 0.6;
+const CORNER_CALM = 0.25;
+const RIM_SOURCE = `float rim = exp(-pow(max(sd, 0.0) / 0.05, 2.0)) * step(-0.01, sd);
+  float spot = smoothstep(0.38, 0.75, vnoise(dir * 2.6 + vec2(uFlow * 0.07, 3.0 - uFlow * 0.05)));
+  float amt = uInject * uDt * rim * spot;`;
+const CORE_SOURCE = `float core = exp(-pow(length(q) / ${CORNER_SOURCE.toFixed(3)}, 2.0));
+  float spot = smoothstep(0.38, 0.75, vnoise(q * 3.2 + vec2(uFlow * 0.07, 3.0 - uFlow * 0.05)));
+  float amt = uInject * ${CORNER_INJECT.toFixed(3)} * uDt * core * spot;`;
+const CLEAR_INSIDE = `  dye *= step(0.0, sd);
+`;
+const advectFs = (corner) => `${FLUID_PRELUDE}
 uniform sampler2D uPrev;
 uniform vec2 uTexSize;
 uniform float uScale;
@@ -23,7 +34,7 @@ vec2 velocity(vec2 P) {
   float d = length(q);
   vec2 dir = q / max(d, 1e-3);
   float near = exp(-max(d - 0.55, 0.0) * 1.6);
-  vec2 v = curl * 0.16 + dir * (0.07 + uPush * near);
+  vec2 v = curl * 0.16 + dir * (0.07 + uPush * near)${corner ? ` * smoothstep(0.0, ${CORNER_CALM.toFixed(3)}, d)` : ""};
   v += dir * rings(d, 0.75, 0.12);
   return v * uCover.z;
 }
@@ -35,13 +46,10 @@ void main() {
   float sd = sdRound(P - coverCenter(), uCover.zw * 0.5, uRadius) / uCover.z;
   vec2 q = coverQ(P);
   vec2 dir = q / max(length(q), 1e-3);
-  float rim = exp(-pow(max(sd, 0.0) / 0.05, 2.0)) * step(-0.01, sd);
-  float spot = smoothstep(0.38, 0.75, vnoise(dir * 2.6 + vec2(uFlow * 0.07, 3.0 - uFlow * 0.05)));
-  float amt = uInject * uDt * rim * spot;
+  ${corner ? CORE_SOURCE : RIM_SOURCE}
   vec2 cuv = clamp((P - uCover.xy) / uCover.zw, 0.03, 0.97);
   dye += vec4(textureLod(uCoverTex, cuv, 3.5).rgb * amt, amt);
-  dye *= step(0.0, sd);
-  outColor = min(dye, vec4(2.0));
+${corner ? "" : CLEAR_INSIDE}  outColor = min(dye, vec4(2.0));
 }`;
 const FS = `${FLUID_PRELUDE}
 uniform sampler2D uDye;
@@ -71,9 +79,10 @@ void main() {
   }
   outColor = vec4(settle(col, fc), 1.0);
 }`;
-const INK_ADVECT_PROGRAM = { name: "inkAdvect", vs: FS_VS, fs: ADVECT_FS };
+const INK_ADVECT_PROGRAM = { name: "inkAdvect", vs: FS_VS, fs: advectFs(false) };
+const INK_ADVECT_CORNER_PROGRAM = { name: "inkAdvectCorner", vs: FS_VS, fs: advectFs(true) };
 const INK_PROGRAM = { name: "ink", vs: FS_VS, fs: FS };
-const INK_PROGRAMS = [INK_ADVECT_PROGRAM, INK_PROGRAM];
+const INK_PROGRAMS = [INK_ADVECT_PROGRAM, INK_ADVECT_CORNER_PROGRAM, INK_PROGRAM];
 function createInk(kit) {
     const { gl } = kit;
     const art = createCoverTexture(gl);
@@ -93,7 +102,8 @@ function createInk(kit) {
         const s = f.sig;
         flow += dt * (0.25 + s.level * 0.25 + s.midMotion * 0.5);
         const [src, dst] = dye;
-        const p = kit.program(INK_ADVECT_PROGRAM);
+        const corner = kit.geo.place === "corner" && (kit.geo.tile?.[2] ?? 0) > 0;
+        const p = corner ? kit.program(INK_ADVECT_CORNER_PROGRAM) : kit.program(INK_ADVECT_PROGRAM);
         kit.bindTarget(dst);
         gl.disable(gl.BLEND);
         setFluid(kit, p, f, flow, rings.packed, art.tex);
