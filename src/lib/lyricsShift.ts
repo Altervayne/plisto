@@ -5,6 +5,7 @@
 
 // -- State Imports --
 import { PREF_KEYS } from "../state/preferences/store";
+import { flushLibraryChanges } from "../state/store";
 
 // -- IPC Imports --
 import { lyricsShift, lyricsUndo, setSetting } from "./ipc";
@@ -58,7 +59,7 @@ export async function shiftLyrics(
       enable(true);
       await setSetting(PREF_KEYS.lyricsFiles, "1").catch(() => {});
     }
-    const done = await lyricsShift(trackId, -ms, expected);
+    const done = await lyricsShift(trackId, -ms, expected).finally(flushLibraryChanges);
     return { ok: true, handle: done.undoHandle, reencoded: done.reencoded };
   } catch (error) {
     return { ok: false, failure: shiftFailureOf(error) };
@@ -68,7 +69,7 @@ export async function shiftLyrics(
 /** Puts the lyrics file back as the shift behind `handle` found it; null when it did, else why not. */
 export async function undoShift(handle: string): Promise<ShiftFailure | null> {
   try {
-    await lyricsUndo(handle);
+    await lyricsUndo(handle).finally(flushLibraryChanges);
     return null;
   } catch (error) {
     return shiftFailureOf(error);

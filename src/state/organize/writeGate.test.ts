@@ -95,6 +95,8 @@ function seed(): void {
     past: [{ kind: "setAlbumFields", albumId: 4, next: FIELDS, prev: { ...FIELDS, title: "a" } }],
     future: [{ kind: "setAlbumFields", albumId: 4, next: FIELDS, prev: { ...FIELDS, title: "a" } }],
     error: null,
+    // The catch-all mock answers the genre list with a non-list, so a genre write leaves junk here.
+    genres: [],
   });
 }
 

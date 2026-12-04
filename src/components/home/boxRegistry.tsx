@@ -44,7 +44,7 @@ import { useItemActions } from "./items/useItemActions";
 
 // -- State Imports --
 import { useNeedsCoverCount } from "../../state/covers/store";
-import { useAlbumIndex, useAlbumTracks, useMembership, useUnsortedTracks } from "../../state/organize/store";
+import { useAlbumIndex, useAlbumTracks, useMembership, useUnsortedCount, useUnsortedTracks } from "../../state/organize/store";
 import { useTagEntry } from "../../state/organize/tagProposals";
 import {
   useMostPlayed,
@@ -127,7 +127,7 @@ function MissingCoversBox({ onNavigate }: HomeBoxProps) {
 function UnsortedStatBox({ onNavigate }: HomeBoxProps) {
   const t = useT();
   const ready = useOrgStatus() === "ready";
-  const count = useUnsortedTracks().length;
+  const count = useUnsortedCount();
   return (
     <StatBox
       label={t((d) => d.home.unsortedLabel)}

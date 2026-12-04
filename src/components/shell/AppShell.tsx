@@ -66,7 +66,7 @@ import {
   useBooted,
   useRoots,
   useSetLibraryGone,
-  useTracks,
+  useTrackCount,
 } from "../../state/store";
 import {
   useAlbums,
@@ -77,7 +77,7 @@ import {
   useRedo,
   useSingles,
   useUndo,
-  useUnsortedTracks,
+  useUnsortedCount,
 } from "../../state/organize/store";
 import { usePlaylists } from "../../state/playlists/store";
 import { useOrgStatus, usePlaylistsStatus } from "../../state/projectionStatus";
@@ -139,14 +139,13 @@ export function AppShell({
   sidebarExpanded?: boolean;
   onOpenLibrary?: () => void;
 } = {}) {
-  const tracks = useTracks();
   const addRoot = useAddRoot();
   const booted = useBooted();
   const roots = useRoots();
   const setLibraryGone = useSetLibraryGone();
   const albums = useAlbums();
   const singles = useSingles();
-  const unsorted = useUnsortedTracks();
+  const unsortedCount = useUnsortedCount();
   const playlists = usePlaylists();
   const orgReady = useOrgStatus() === "ready";
   const playlistsReady = usePlaylistsStatus() === "ready";
@@ -164,7 +163,7 @@ export function AppShell({
   const appMode = useAppMode();
   // The library's own track count gates content-vs-empty and feeds the Files nav - it holds on boot
   // hydration (no fresh scan summary) as well as after a scan.
-  const count = tracks.length;
+  const count = useTrackCount();
   // The sidebar collapses only in standalone-not-expanded; the full app is always expanded.
   const collapsed = !sidebarExpanded;
   // The revealed sidebar has no library to list: strip the empty nav groups and keep only the foot, so
@@ -298,7 +297,7 @@ export function AppShell({
         onModeChange={setMode}
         onOpenPlugin={openPlugin}
         filesCount={count}
-        unsortedCount={orgReady ? unsorted.length : undefined}
+        unsortedCount={orgReady ? unsortedCount : undefined}
         playlistsCount={playlistsReady ? playlists.length : undefined}
         coversCount={coversNeeded}
         collapsed={collapsed}

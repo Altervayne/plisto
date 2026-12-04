@@ -32,7 +32,17 @@ import { busyKind } from "../lib/busyError";
 import type { BusyKind } from "../lib/busyError";
 import { showFileWriteBusy } from "./fileWrites/store";
 import { createProjectionLoader } from "./projectionLoad";
-import { mergeDelta, mergeRowsById, NO_DELTA, offlineRootIds, summaryFromSync } from "./librarySync";
+import {
+  deltaWait,
+  keepEqualRows,
+  mergeDelta,
+  mergeRowsById,
+  NO_DELTA,
+  offlineRootIds,
+  orgNeedsReload,
+  PACE_AFTER_IDS,
+  summaryFromSync,
+} from "./librarySync";
 import type { LibrarySummary, PendingDelta } from "./librarySync";
 import { reportLibraryChange } from "./plugins/libraryWatch";
 import { bestCandidate, needsRelinkCheck } from "./relocate";
@@ -168,6 +178,7 @@ interface AppStore {
   setRootStates: (states: RootWatchState[]) => void;
   queueDelta: (delta: LibraryDelta) => void;
   flushDelta: () => Promise<void>;
+  flushDeltaNow: () => void;
   holdSync: (hold: SyncHold) => void;
   releaseSync: (hold: SyncHold) => void;
   purgeGoneTracks: (trackIds: number[]) => Promise<PurgeSummary>;
@@ -204,6 +215,16 @@ const RELOAD_FAILED = "library reload failed";
 /** Whether the scan state belongs to a blocking scan still running, which nothing quiet may touch. */
 function blockingRun(scan: ScanState): boolean {
   return scan.status === "scanning" && scan.mode === "blocking";
+}
+
+/** Whether a background session is running, which paces the deltas it sends. */
+function quietRun(scan: ScanState): boolean {
+  return scan.status === "scanning" && scan.mode === "quiet";
+}
+
+// The ids of every track filed in an album or single.
+function filedIds(): Set<number> {
+  return new Set(useOrganizeStore.getState().org.membership.map((m) => m.track_id));
 }
 
 export const useAppStore = create<AppStore>((set, get) => {
@@ -263,7 +284,7 @@ export const useAppStore = create<AppStore>((set, get) => {
   const tracksLoader = createProjectionLoader({
     name: "tracks",
     read: async () => (await listTracks({})).rows,
-    apply: (tracks) => set({ tracks }),
+    apply: (tracks) => set((s) => ({ tracks: keepEqualRows(s.tracks, tracks, (r) => r.id) })),
     onFlags: ({ stalled }) => set({ bootStalled: stalled }),
   });
   // A function: the organize store and this one import each other, so its loader may not exist yet here.
@@ -310,29 +331,73 @@ export const useAppStore = create<AppStore>((set, get) => {
     set({ scan: { ...scan, status: "error", mode: "quiet", error } });
   };
 
+  // Reloads the organization when the rows that replaced `before` touched a filed track's membership
+  // columns; the result says whether it is current.
+  const refreshOrgFor = async (before: TrackRow[], fresh: TrackRow[]): Promise<boolean> => {
+    if (!orgNeedsReload(before, fresh, filedIds())) return true;
+    return useOrganizeStore.getState().refreshOrganization();
+  };
+
   // Applies one batch of gathered deltas: fetch the changed rows and patch them in by id, falling
   // back to a full keep-on-error refresh on a reload or a failed fetch. Album membership rows carry
-  // missing_at too, so a filed track also refreshes the organization.
+  // track columns too, so a filed track whose columns changed also refreshes the organization.
   const applyDelta = async ({ ids, reload }: PendingDelta) => {
     // A change event proves the backend is answering: a read still waiting tries again at once.
     for (const loader of loaders()) loader.wake();
+    const before = get().tracks;
     if (!reload) {
       const rows = await getTracksByIds(ids).catch(() => null);
       if (rows) {
         set((s) => ({ tracks: mergeRowsById(s.tracks, rows) }));
-        const changed = new Set(ids);
-        const org = useOrganizeStore.getState();
-        if (org.org.membership.some((m) => changed.has(m.track_id))) {
-          if (!(await org.refreshOrganization())) failQuietly(RELOAD_FAILED);
-        }
+        if (!(await refreshOrgFor(before, rows))) failQuietly(RELOAD_FAILED);
         return;
       }
     }
-    if (!(await refreshLibrary())) failQuietly(RELOAD_FAILED);
+    // The full fallback: the organization reloads only when the fresh rows call for it, or when the
+    // tracks read failed and nothing says what changed.
+    const tracksFirst = !tracksLoader.isReady();
+    const orgFirst = !orgLoader.isReady();
+    const roots = await get().loadRoots();
+    const tracks = await get().loadTracks();
+    const org = tracks
+      ? await refreshOrgFor(before, get().tracks)
+      : await useOrganizeStore.getState().refreshOrganization();
+    if (!(roots && (tracks || tracksFirst) && (org || orgFirst))) failQuietly(RELOAD_FAILED);
   };
 
-  // One flush at a time; a delta that lands mid-flush is picked up by the same loop.
+  // One flush at a time; a delta that lands mid-flush is picked up by the same loop unless a session's
+  // pacing defers it to the timer.
   let flushing = false;
+  // When the running session last applied a delta, and how many ids it has applied; null and 0
+  // outside a session.
+  let lastAppliedAt: number | null = null;
+  let sessionIds = 0;
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearFlushTimer = () => {
+    if (flushTimer != null) clearTimeout(flushTimer);
+    flushTimer = null;
+  };
+
+  const waitNow = () => deltaWait(Date.now(), lastAppliedAt, quietRun(get().scan), sessionIds);
+
+  const hasPending = () => {
+    const { pendingDelta, syncHolds } = get();
+    return syncHolds.length === 0 && (pendingDelta.reload || pendingDelta.ids.length > 0);
+  };
+
+  // Applies the gathered deltas now, or once the running session's interval has passed.
+  const scheduleFlush = () => {
+    const wait = waitNow();
+    if (wait === 0) {
+      void get().flushDelta();
+      return;
+    }
+    flushTimer ??= setTimeout(() => {
+      flushTimer = null;
+      void get().flushDelta();
+    }, wait);
+  };
 
   return {
     roots: [],
@@ -550,6 +615,10 @@ export const useAppStore = create<AppStore>((set, get) => {
       }
       if (scan.status !== "scanning") return;
       set({ scan: { ...scan, status: "done", mode: "quiet", progress: null } });
+      // The session is over: what it gathered applies now, and the next one starts unpaced.
+      lastAppliedAt = null;
+      sessionIds = 0;
+      void get().flushDelta();
     },
 
     // A session's end: its totals become the summary line, it counts as a check, and what it added
@@ -575,25 +644,43 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     setRootStates: (rootStates) => set({ rootStates }),
 
+    // A large running session's deltas gather and apply at most once per interval; its end flushes them.
     queueDelta: (delta) => {
       set((s) => ({ pendingDelta: mergeDelta(s.pendingDelta, delta) }));
-      void get().flushDelta();
+      scheduleFlush();
     },
 
     // Applies the gathered deltas unless a surface holds them back; a release flushes again.
     flushDelta: async () => {
       if (flushing) return;
       flushing = true;
+      clearFlushTimer();
       try {
+        let first = true;
         while (get().syncHolds.length === 0) {
           const pending = get().pendingDelta;
           if (!pending.reload && pending.ids.length === 0) break;
+          if (!first && waitNow() > 0) break;
+          first = false;
           set({ pendingDelta: NO_DELTA });
+          const running = quietRun(get().scan);
+          lastAppliedAt = running ? Date.now() : null;
+          // A reload stands for more ids than the cap, so it paces the session at once.
+          sessionIds = running ? sessionIds + (pending.reload ? PACE_AFTER_IDS : pending.ids.length) : 0;
           await applyDelta(pending);
         }
       } finally {
         flushing = false;
       }
+      // Whatever arrived while this flush ran, or was deferred by the pacing, always has a way out.
+      if (hasPending() && flushTimer == null) scheduleFlush();
+    },
+
+    // A user's own write reports through the same deltas: its rows apply at once, and so does a delta
+    // that lands after the write resolved.
+    flushDeltaNow: () => {
+      lastAppliedAt = null;
+      void get().flushDelta();
     },
 
     holdSync: (hold) => {
@@ -702,6 +789,9 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     reset: () => {
       for (const loader of loaders()) loader.reset();
+      clearFlushTimer();
+      lastAppliedAt = null;
+      sessionIds = 0;
       set({
         roots: [],
         booted: false,
@@ -775,15 +865,31 @@ export const useOfflineRoots = (): number[] => {
 export const useQuietCheckFailed = (): boolean =>
   useAppStore((s) => s.scan.status === "error" && s.scan.mode === "quiet");
 
-/** How many indexed tracks have their source file gone from disk. */
-export const useGoneCount = (): number =>
-  useAppStore((s) => {
+// The gone count of the last tracks list counted. The selector runs on every store change, scan ticks
+// included, so it counts once per list rather than once per call.
+let goneMemo: { tracks: TrackRow[]; n: number } | null = null;
+
+function goneCount(tracks: TrackRow[]): number {
+  if (goneMemo?.tracks !== tracks) {
     let n = 0;
-    for (const r of s.tracks) if (r.missing_at != null) n += 1;
-    return n;
-  });
+    for (const r of tracks) if (r.missing_at != null) n += 1;
+    goneMemo = { tracks, n };
+  }
+  return goneMemo.n;
+}
+
+/** How many indexed tracks have their source file gone from disk. */
+export const useGoneCount = (): number => useAppStore((s) => goneCount(s.tracks));
+
+/** Applies the gathered sync deltas at once, for a caller whose own write just reported through them. */
+export function flushLibraryChanges(): void {
+  useAppStore.getState().flushDeltaNow();
+}
 
 export const useTracks = (): TrackRow[] => useAppStore((s) => s.tracks);
+
+/** How many tracks the library indexes; a re-render follows the count, not every row change. */
+export const useTrackCount = (): number => useAppStore((s) => s.tracks.length);
 
 /**
  * The live row for one track id, or undefined when it is gone. Returns the stored row reference

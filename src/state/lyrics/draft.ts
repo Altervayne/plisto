@@ -17,6 +17,7 @@ import { lyricsForTrack, lyricsSave, lyricsUndo, setSetting, setUnsavedLyrics } 
 // -- State Imports --
 import { forgetLyrics } from "../player/useLyrics";
 import { PREF_KEYS } from "../preferences/store";
+import { flushLibraryChanges } from "../store";
 import { useLyricsWorkspace } from "./workspace";
 
 // -- Utils Imports --
@@ -188,7 +189,7 @@ export const useLyricsDraft = create<DraftStore>((set, get) => {
       set({ busy: true, outcome: null });
       let result;
       try {
-        result = await lyricsSave(trackId, toDoc(model), view.sidecar_hash);
+        result = await lyricsSave(trackId, toDoc(model), view.sidecar_hash).finally(flushLibraryChanges);
       } catch (error) {
         if (get().trackId !== trackId) return;
         const failure = lyricsFailureOf(error);
@@ -219,7 +220,7 @@ export const useLyricsDraft = create<DraftStore>((set, get) => {
       if (trackId == null || outcome?.kind !== "saved" || busy) return;
       set({ busy: true });
       try {
-        await lyricsUndo(outcome.undoHandle);
+        await lyricsUndo(outcome.undoHandle).finally(flushLibraryChanges);
       } catch (error) {
         if (get().trackId !== trackId) return;
         // Only a file changed since the save ends the undo; any other refusal may pass, so it stays.

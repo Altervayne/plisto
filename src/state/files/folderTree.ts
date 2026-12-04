@@ -41,6 +41,34 @@ export function foldId(p: string): string {
   return folded.length > 1 && folded.endsWith("/") ? folded.slice(0, -1) : folded;
 }
 
+// A row's folded source path, kept per row object: a sync merge keeps unchanged rows, so a rebuild
+// folds only the rows that changed.
+const foldedPaths = new WeakMap<TrackRow, string>();
+
+function foldedPath(t: TrackRow): string {
+  let folded = foldedPaths.get(t);
+  if (folded === undefined) {
+    folded = foldId(t.source_path);
+    foldedPaths.set(t, folded);
+  }
+  return folded;
+}
+
+/**
+ * True when two track lists have the same rows in the same order as far as the tree reads them: id,
+ * source path and display path. The tree, breadcrumb and folder contents of one then hold for the other.
+ */
+export function samePaths(a: TrackRow[], b: TrackRow[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x === y) continue;
+    if (x.id !== y.id || x.source_path !== y.source_path || x.display_path !== y.display_path) return false;
+  }
+  return true;
+}
+
 /** The parent directory of a folded path. A filesystem root maps to itself (no parent). */
 export function parentId(id: string): string {
   const cut = id.lastIndexOf("/");
@@ -74,7 +102,7 @@ function nameAt(tracks: TrackRow[], folderId: string): string {
   const idx = segmentIndex(folderId);
   const prefix = folderId + "/";
   for (const t of tracks) {
-    if (!foldId(t.source_path).startsWith(prefix)) continue;
+    if (!foldedPath(t).startsWith(prefix)) continue;
     if (t.display_path == null) continue;
     const name = t.display_path.split(/[\\/]/)[idx];
     if (name != null && name !== "") return name;
@@ -87,7 +115,7 @@ function immediateSubfolderCount(members: TrackRow[], folderId: string): number 
   const prefix = folderId + "/";
   const subs = new Set<string>();
   for (const t of members) {
-    const rel = foldId(t.source_path).slice(prefix.length);
+    const rel = foldedPath(t).slice(prefix.length);
     const slash = rel.indexOf("/");
     if (slash >= 0) subs.add(rel.slice(0, slash));
   }
@@ -104,7 +132,7 @@ export function childFolders(tracks: TrackRow[], scopeId: string): FolderNode[] 
   const prefix = scopeId + "/";
   const groups = new Map<string, TrackRow[]>();
   for (const t of tracks) {
-    const folded = foldId(t.source_path);
+    const folded = foldedPath(t);
     if (!folded.startsWith(prefix)) continue;
     const rel = folded.slice(prefix.length);
     const slash = rel.indexOf("/");
@@ -131,13 +159,13 @@ export function childFolders(tracks: TrackRow[], scopeId: string): FolderNode[] 
 
 /** The tracks sitting directly in `scopeId`: their parent directory folds to exactly the scope. */
 export function immediateTracks(tracks: TrackRow[], scopeId: string): TrackRow[] {
-  return tracks.filter((t) => parentId(foldId(t.source_path)) === scopeId);
+  return tracks.filter((t) => parentId(foldedPath(t)) === scopeId);
 }
 
 /** Every track under `scopeId`, at any depth. At the workspace root this is the whole index. */
 export function descendantTracks(tracks: TrackRow[], scopeId: string): TrackRow[] {
   const prefix = scopeId + "/";
-  return tracks.filter((t) => foldId(t.source_path).startsWith(prefix));
+  return tracks.filter((t) => foldedPath(t).startsWith(prefix));
 }
 
 /** The track ids a folder row can gather: every one beneath it, and only those sitting directly in it. */
@@ -147,8 +175,9 @@ export interface FolderContents {
 }
 
 /**
- * The gatherable track ids of each folder in `folders`, keyed by folder id. One fold per track, so the
- * map is cheap to rebuild whenever the tracks change; a folder with no tracks maps to empty lists.
+ * The gatherable track ids of each folder in `folders`, keyed by folder id. Each track walks up its own
+ * ancestors rather than testing every folder, so the cost follows path depth, not the folder count; a
+ * folder with no tracks maps to empty lists.
  */
 export function folderContents(
   tracks: TrackRow[],
@@ -157,14 +186,17 @@ export function folderContents(
   const contents = new Map<string, FolderContents>();
   for (const folder of folders) contents.set(folder.id, { all: [], own: [] });
   for (const t of tracks) {
-    const folded = foldId(t.source_path);
-    const dir = parentId(folded);
-    for (const folder of folders) {
-      if (!folded.startsWith(folder.id + "/")) continue;
-      const entry = contents.get(folder.id);
-      if (!entry) continue;
-      entry.all.push(t.id);
-      if (dir === folder.id) entry.own.push(t.id);
+    const dir = parentId(foldedPath(t));
+    let cur = dir;
+    while (true) {
+      const entry = contents.get(cur);
+      if (entry) {
+        entry.all.push(t.id);
+        if (cur === dir) entry.own.push(t.id);
+      }
+      const up = parentId(cur);
+      if (up === cur) break;
+      cur = up;
     }
   }
   return contents;

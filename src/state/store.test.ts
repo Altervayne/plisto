@@ -2,11 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // -- Unit Imports --
-import { useAppStore } from "./store";
+import { flushLibraryChanges, useAppStore } from "./store";
 import { orgLoader, useOrganizeStore } from "./organize/store";
 import { playlistsLoader } from "./playlists/store";
 import { useFileWritesStore } from "./fileWrites/store";
 import { usePlayerStore } from "./player/store";
+import { PACE_AFTER_IDS, QUIET_DELTA_INTERVAL_MS } from "./librarySync";
 
 // -- IPC Imports --
 import * as dialog from "../lib/dialog";
@@ -216,7 +217,7 @@ describe("sync deltas", () => {
     expect(useAppStore.getState().scan.status).not.toBe("error");
   });
 
-  it("refresh the organization only when a changed track is filed", async () => {
+  it("refresh the organization only when a filed track's membership columns change", async () => {
     mocked.getTracksByIds.mockResolvedValue([track(5)]);
     useAppStore.getState().queueDelta({ ids: [5] });
     await vi.runAllTimersAsync();
@@ -226,7 +227,110 @@ describe("sync deltas", () => {
     useOrganizeStore.setState({ org: { albums: [], membership: [member] } });
     useAppStore.getState().queueDelta({ ids: [5] });
     await vi.runAllTimersAsync();
+    expect(mocked.loadOrganization).not.toHaveBeenCalled();
+
+    mocked.getTracksByIds.mockResolvedValue([{ ...track(5), missing_at: 9 }]);
+    useAppStore.getState().queueDelta({ ids: [5] });
+    await vi.runAllTimersAsync();
     expect(mocked.loadOrganization).toHaveBeenCalledTimes(1);
+  });
+
+  it("keep the tracks list and skip the organization on a reload that changed nothing", async () => {
+    const member = { album_id: 1, track_id: 1 } as AlbumTrackRow;
+    useOrganizeStore.setState({ org: { albums: [], membership: [member] } });
+    const before = useAppStore.getState().tracks;
+    mocked.listTracks.mockResolvedValue({ rows: [track(1)] } as never);
+    useAppStore.getState().queueDelta({ reload: true });
+    await vi.runAllTimersAsync();
+    expect(mocked.listTracks).toHaveBeenCalled();
+    expect(useAppStore.getState().tracks).toBe(before);
+    expect(mocked.loadOrganization).not.toHaveBeenCalled();
+  });
+
+  // A session's opening delta large enough to pace the rest of it.
+  const big = () => Array.from({ length: PACE_AFTER_IDS }, (_, i) => 1000 + i);
+  const startSession = () =>
+    useAppStore.getState().applySyncTick({ running: true, scanned: 1, total: 10, deferred: 0 });
+
+  it("pace a large session to once per interval after its first delta, and flush at its end", async () => {
+    mocked.getTracksByIds.mockResolvedValue([]);
+    const s = useAppStore.getState();
+    startSession();
+    s.queueDelta({ ids: big() });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocked.getTracksByIds).toHaveBeenCalledTimes(1);
+
+    s.queueDelta({ ids: [2] });
+    await vi.advanceTimersByTimeAsync(2000);
+    s.queueDelta({ ids: [3] });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(mocked.getTracksByIds).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(QUIET_DELTA_INTERVAL_MS);
+    expect(mocked.getTracksByIds).toHaveBeenCalledTimes(2);
+    expect(mocked.getTracksByIds).toHaveBeenLastCalledWith([2, 3]);
+
+    s.queueDelta({ ids: [4] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocked.getTracksByIds).toHaveBeenCalledTimes(2);
+    s.applySyncTick({ running: false, scanned: 10, total: 10, deferred: 0 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocked.getTracksByIds).toHaveBeenCalledTimes(3);
+    expect(mocked.getTracksByIds).toHaveBeenLastCalledWith([4]);
+  });
+
+  it("apply every delta of a small session as it lands", async () => {
+    mocked.getTracksByIds.mockResolvedValue([]);
+    const s = useAppStore.getState();
+    startSession();
+    s.queueDelta({ ids: [1, 2] });
+    await vi.advanceTimersByTimeAsync(0);
+    s.queueDelta({ ids: [3] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocked.getTracksByIds).toHaveBeenCalledTimes(2);
+  });
+
+  it("flush a paced delta from the timer when no final tick arrives", async () => {
+    mocked.getTracksByIds.mockResolvedValue([]);
+    const s = useAppStore.getState();
+    startSession();
+    s.queueDelta({ ids: big() });
+    await vi.advanceTimersByTimeAsync(0);
+    s.queueDelta({ ids: [7] });
+    await vi.advanceTimersByTimeAsync(QUIET_DELTA_INTERVAL_MS);
+    expect(mocked.getTracksByIds).toHaveBeenLastCalledWith([7]);
+  });
+
+  it("apply at once when a hold releases during a paced session", async () => {
+    mocked.getTracksByIds.mockResolvedValue([]);
+    const s = useAppStore.getState();
+    startSession();
+    s.queueDelta({ ids: big() });
+    await vi.advanceTimersByTimeAsync(0);
+    s.holdSync("export");
+    s.queueDelta({ ids: [8] });
+    await vi.advanceTimersByTimeAsync(QUIET_DELTA_INTERVAL_MS);
+    expect(mocked.getTracksByIds).toHaveBeenCalledTimes(1);
+    s.releaseSync("export");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocked.getTracksByIds).toHaveBeenLastCalledWith([8]);
+  });
+
+  it("apply a user write's delta at once during a paced session, before or after it resolves", async () => {
+    mocked.getTracksByIds.mockResolvedValue([]);
+    const s = useAppStore.getState();
+    startSession();
+    s.queueDelta({ ids: big() });
+    await vi.advanceTimersByTimeAsync(0);
+    s.queueDelta({ ids: [9] });
+    flushLibraryChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocked.getTracksByIds).toHaveBeenLastCalledWith([9]);
+
+    // Nothing pending at the flush: the write's own delta, landing just after, still skips the pacing.
+    flushLibraryChanges();
+    s.queueDelta({ ids: [10] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocked.getTracksByIds).toHaveBeenLastCalledWith([10]);
   });
 
   it("never touch the player store", async () => {

@@ -69,6 +69,7 @@ vi.mock("../../state/projectionStatus", () => ({ useOrgStatus: () => h.status })
 vi.mock("../../state/covers/store", () => ({ useNeedsCoverCount: () => 0 }));
 vi.mock("../../state/organize/store", () => ({
   useUnsortedTracks: () => [{ id: 1 }, { id: 2 }, { id: 3 }],
+  useUnsortedCount: () => 3,
   useAlbumIndex: () => new Map(),
   useAlbumTracks: () => [],
   useMembership: () => [],

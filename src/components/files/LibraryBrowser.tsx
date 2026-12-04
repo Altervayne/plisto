@@ -18,6 +18,7 @@ import { CheckCheck } from "lucide-react";
 // -- Hook Imports --
 import { useDrawerResize } from "../common/Resizer/useDrawerResize";
 import { useBandResize } from "../common/Resizer/useBandResize";
+import { sameItems, useStable } from "../../hooks/useStable";
 
 // -- State Imports --
 import { useAddSelection, useSelectRange } from "../../state/organize/store";
@@ -39,6 +40,7 @@ import {
   libraryBreadcrumb,
   parentId,
   rootFolders,
+  samePaths,
 } from "../../state/files/folderTree";
 
 // -- Utils Imports --
@@ -121,23 +123,27 @@ export function LibraryBrowser({
   const atLibrary = isLibraryScope(scope);
   const libraryName = t((d) => d.files.library);
 
+  // The tree reads only ids and paths, so a row change that moves no file keeps the last list and
+  // skips the rebuild.
+  const pathTracks = useStable(tracks, samePaths);
   const crumbs = useMemo(
-    () => libraryBreadcrumb(tracks, roots, scope, libraryName),
-    [tracks, roots, scope, libraryName],
+    () => libraryBreadcrumb(pathTracks, roots, scope, libraryName),
+    [pathTracks, roots, scope, libraryName],
   );
   // At the library level the rows are the roots; below it the scope's subfolders. No immediate
   // tracks sit at the library level, so its grid stays quietly empty in the Folders lens.
   const folders = useMemo(
-    () => (atLibrary ? rootFolders(tracks, roots) : childFolders(tracks, scope)),
-    [atLibrary, tracks, roots, scope],
+    () => (atLibrary ? rootFolders(pathTracks, roots) : childFolders(pathTracks, scope)),
+    [atLibrary, pathTracks, roots, scope],
   );
-  const immediate = useMemo(
-    () => (atLibrary ? [] : immediateTracks(tracks, scope)),
-    [atLibrary, tracks, scope],
+  // Held while they list the same rows, so the grid skips its sort when a change missed this folder.
+  const immediate = useStable(
+    useMemo(() => (atLibrary ? [] : immediateTracks(tracks, scope)), [atLibrary, tracks, scope]),
+    sameItems,
   );
-  const descendant = useMemo(
-    () => (atLibrary ? tracks : descendantTracks(tracks, scope)),
-    [atLibrary, tracks, scope],
+  const descendant = useStable(
+    useMemo(() => (atLibrary ? tracks : descendantTracks(tracks, scope)), [atLibrary, tracks, scope]),
+    sameItems,
   );
 
   // Drilling drops the open peek: the track may not sit in the folder just entered.
@@ -151,8 +157,8 @@ export function LibraryBrowser({
   const onUp = () =>
     navigate(roots.length > 1 && scopeIsRoot ? LIBRARY_SCOPE : parentId(scope));
 
-  // Every row's gatherable ids, rebuilt only when the tracks or the visible folders change.
-  const contents = useMemo(() => folderContents(tracks, folders), [tracks, folders]);
+  // Every row's gatherable ids, rebuilt only when the paths or the visible folders change.
+  const contents = useMemo(() => folderContents(pathTracks, folders), [pathTracks, folders]);
 
   // Plain gathers replace the shared selection; Ctrl/Cmd unions into it. Never removes.
   const selectRange = useSelectRange();

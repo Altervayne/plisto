@@ -19,6 +19,9 @@ import {
   scanIssuesText,
 } from "../lib/ipc";
 
+// -- State Imports --
+import { flushLibraryChanges } from "./store";
+
 // -- Utils Imports --
 import { withRetry } from "../lib/withRetry";
 import { busyKind } from "../lib/busyError";
@@ -154,7 +157,7 @@ export const useScanIssuesStore = create<ScanIssuesStore>((set, get) => {
     if (retrying()) return;
     set({ notice: { kind: "retrying", n } });
     try {
-      const result = await scanIssuesRetry(ids, ids ? null : get().filter);
+      const result = await scanIssuesRetry(ids, ids ? null : get().filter).finally(flushLibraryChanges);
       // Nothing retried means the folder's drive is offline.
       set({
         notice:

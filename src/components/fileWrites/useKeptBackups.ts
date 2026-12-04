@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 
 // -- State Imports --
 import { showFileWriteBusy } from "../../state/fileWrites/store";
+import { flushLibraryChanges } from "../../state/store";
 
 // -- IPC Imports --
 import { keptBackupDiscard, keptBackupsDiscardAll, keptBackupsList, trimUndo } from "../../lib/ipc";
@@ -71,7 +72,7 @@ export function useKeptBackups() {
     error,
     undo: (backup: KeptBackup) =>
       act(
-        () => trimUndo(backup.undoHandle).then(() => null),
+        () => trimUndo(backup.undoHandle).finally(flushLibraryChanges).then(() => null),
         (error) => undoFailureLine(t, trimFailureOf(error), backup),
       ),
     discard: (backup: KeptBackup) =>

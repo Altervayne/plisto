@@ -40,11 +40,11 @@ import { useWriteGate } from "../organize/useWriteGate";
 
 // -- State Imports --
 import {
+  useAppStore,
   useEditTrack,
   useHoldSync,
   usePurgeGoneTracks,
   useReleaseSync,
-  useTracks,
 } from "../../state/store";
 import { useScanIssuesStore } from "../../state/scanIssues";
 import {
@@ -110,6 +110,8 @@ const NO_FACETS: GridFacet[] = [];
 
 // A stable empty group list, so the ungrouped path holds one reference rather than a fresh array.
 const NO_GROUPS: TrackGroup[] = [];
+
+const NO_ROWS: TrackRowData[] = [];
 
 /** The filename without its extension: everything before the last dot, or the whole name when it has none. */
 function filenameStem(filename: string): string {
@@ -193,7 +195,8 @@ export function TrackGrid({
   revealId?: number | null;
   onRevealed?: () => void;
 }) {
-  const allTracks = useTracks();
+  // A caller that feeds its own rows never reads the store's, so their churn does not re-render it.
+  const allTracks = useAppStore((s) => (tracks ? NO_ROWS : s.tracks));
   const t = useT();
   const scoped = tracks ?? allTracks;
   const columnDefs = useMemo(

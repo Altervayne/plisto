@@ -14,6 +14,7 @@ import {
   libraryBreadcrumb,
   parentId,
   rootFolders,
+  samePaths,
 } from "./folderTree";
 
 // -- Type Imports --
@@ -272,5 +273,21 @@ describe("folderContents", () => {
       { id: "f:/x", name: "x", trackCount: 0, subfolderCount: 0 },
     ]);
     expect(map.get("f:/x")).toEqual({ all: [], own: [] });
+  });
+});
+
+describe("samePaths", () => {
+  const a = track(1, "f:/m/a.mp3", null);
+
+  it("holds across a row change that moves no file", () => {
+    expect(samePaths([a], [{ ...a, title_edit: "x" }])).toBe(true);
+  });
+
+  it("breaks on a moved, renamed-in-case, added or reordered row", () => {
+    const b = track(2, "f:/m/b.mp3", null);
+    expect(samePaths([a], [{ ...a, source_path: "f:/n/a.mp3" }])).toBe(false);
+    expect(samePaths([a], [{ ...a, display_path: "F:/M/a.mp3" }])).toBe(false);
+    expect(samePaths([a], [a, b])).toBe(false);
+    expect(samePaths([a, b], [b, a])).toBe(false);
   });
 });

@@ -19,6 +19,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../store";
 import { usePinsStore } from "../pins/store";
 import { createProjectionLoader } from "../projectionLoad";
+import { keepEqualRows } from "../librarySync";
 import { refreshAfterMerge } from "../duplicates/store";
 import { usePlaylistsStore } from "../playlists/store";
 import { useAlbumTwinsStore } from "../albumTwins/store";
@@ -794,11 +795,16 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
 export const orgLoader = createProjectionLoader({
   name: "organization",
   read: () => ipcLoadOrganization(),
-  apply: (snapshot) =>
+  // Unchanged rows keep their references, so a reload that changed nothing re-renders nothing.
+  apply: (snapshot) => {
+    const { org, genres } = useOrganizeStore.getState();
+    const albums = keepEqualRows(org.albums, snapshot.albums, (a) => a.id);
+    const membership = keepEqualRows(org.membership, snapshot.membership, (m) => `${m.album_id}:${m.track_id}`);
     useOrganizeStore.setState({
-      org: { albums: snapshot.albums, membership: snapshot.membership },
-      genres: snapshot.genres,
-    }),
+      org: albums === org.albums && membership === org.membership ? org : { albums, membership },
+      genres: keepEqualRows(genres, snapshot.genres, (g) => g.id),
+    });
+  },
   onFlags: ({ ready, stalled }) => useOrganizeStore.setState({ orgReady: ready, orgStalled: stalled }),
 });
 
@@ -878,6 +884,28 @@ export const useUnsortedTracks = (): TrackRow[] => {
     const assigned = new Set(membership.map((r) => r.track_id));
     return tracks.filter((t) => !assigned.has(t.id));
   }, [tracks, membership]);
+};
+
+/**
+ * How many tracks are loose. The count is the selected value, so a row change that leaves it the same
+ * re-renders nothing; the counter remembers its last tracks list, as the selector runs on every change.
+ */
+export const useUnsortedCount = (): number => {
+  const membership = useOrganizeStore(useShallow((s) => s.org.membership));
+  const count = useMemo(() => {
+    const assigned = new Set(membership.map((r) => r.track_id));
+    let last: TrackRow[] | null = null;
+    let n = 0;
+    return (tracks: TrackRow[]): number => {
+      if (tracks !== last) {
+        last = tracks;
+        n = 0;
+        for (const t of tracks) if (!assigned.has(t.id)) n += 1;
+      }
+      return n;
+    };
+  }, [membership]);
+  return useAppStore((s) => count(s.tracks));
 };
 
 /**

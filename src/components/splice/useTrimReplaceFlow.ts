@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { showFileWriteBusy, useFileWritesSheet } from "../../state/fileWrites/store";
 import { usePlayerStore } from "../../state/player/store";
 import { useTrimBackupDays, useTrimReplace } from "../../state/preferences/store";
-import { useOfflineRoots, useRoots, useTrack } from "../../state/store";
+import { flushLibraryChanges, useOfflineRoots, useRoots, useTrack } from "../../state/store";
 
 // -- IPC Imports --
 import {
@@ -224,7 +224,10 @@ export function useTrimReplaceFlow({
       blocked: runBlocked,
       stopPreview,
       cancelAsked: () => cancelAsked.current,
-      call: () => trimReplace({ trackId, segment: snapshot.segment, expect: snapshot.expect }, channel),
+      call: () =>
+        trimReplace({ trackId, segment: snapshot.segment, expect: snapshot.expect }, channel).finally(
+          flushLibraryChanges,
+        ),
     }).then((outcome) => {
       if (outcome.kind === "done") {
         setFlow({ kind: "done", result: outcome.result, undo: "idle", undoFailure: null });
@@ -270,7 +273,7 @@ export function useTrimReplaceFlow({
       blocked: undoBlocked,
       stopPreview,
       cancelAsked: () => false,
-      call: () => trimUndo(undoHandle),
+      call: () => trimUndo(undoHandle).finally(flushLibraryChanges),
     }).then((outcome) => {
       if (outcome.kind === "done") {
         setFlow({ kind: "undone" });
