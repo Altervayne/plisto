@@ -70,6 +70,8 @@ pub use visualizer_defaults::{
 // -- Library Imports --
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -108,6 +110,9 @@ pub fn open_in_memory() -> rusqlite::Result<Connection> {
     Ok(conn)
 }
 
+/// How long a write waits on another connection's lock before it fails.
+const BUSY_TIMEOUT: Duration = Duration::from_millis(5000);
+
 /// WAL so a reader and the scan writer do not block each other; NORMAL sync as the safe pair
 /// for WAL; foreign keys on; a busy timeout so a brief lock retries instead of erroring.
 fn apply_pragmas(conn: &Connection) -> rusqlite::Result<()> {
@@ -117,9 +122,46 @@ fn apply_pragmas(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;
          PRAGMA synchronous = NORMAL;
-         PRAGMA foreign_keys = ON;
-         PRAGMA busy_timeout = 5000;",
-    )
+         PRAGMA foreign_keys = ON;",
+    )?;
+    conn.busy_timeout(BUSY_TIMEOUT)
+}
+
+/// Runs `work` with the busy timeout off, so a write that would wait on another connection's lock
+/// fails at once. For writes that can be dropped and are worth less than the wait.
+pub fn without_busy_wait<T>(
+    conn: &Connection,
+    work: impl FnOnce(&Connection) -> T,
+) -> rusqlite::Result<T> {
+    conn.busy_timeout(Duration::ZERO)?;
+    let out = work(conn);
+    conn.busy_timeout(BUSY_TIMEOUT)?;
+    Ok(out)
+}
+
+/// How many app writes want the write lock right now. A scan writer that never runs dry would
+/// otherwise reopen its transaction before a waiting write's busy handler wakes, so it gives way
+/// between transactions while this is non-zero.
+static WRITES_WAITING: AtomicUsize = AtomicUsize::new(0);
+
+/// Marks one app write as wanting the write lock until it drops.
+pub struct WaitingWrite(());
+
+impl Drop for WaitingWrite {
+    fn drop(&mut self) {
+        WRITES_WAITING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Counts the caller as an app write waiting for the write lock; hold the result across the write.
+pub fn wait_to_write() -> WaitingWrite {
+    WRITES_WAITING.fetch_add(1, Ordering::SeqCst);
+    WaitingWrite(())
+}
+
+/// How many app writes are waiting for the write lock.
+pub fn writes_waiting() -> usize {
+    WRITES_WAITING.load(Ordering::SeqCst)
 }
 
 /// Inserts a track, or updates the existing row when `source_path` already exists. Keying on

@@ -15,9 +15,8 @@ use super::library::{app_state, db, id_arg, with_conn};
 use super::library_rows::{album, playlist, track_keeps_own_cover};
 use super::rate::RateClass;
 use super::{CallCtx, MethodSpec, Need, Outcome};
-use crate::commands::album_covers::{finish, plan_albums, plan_track, Plan};
+use crate::commands::album_covers::{finish, plan_albums, plan_track, write_back_keys, Plan};
 use crate::commands::covers::{max_edge, prepare_playlist_cover};
-use crate::db as library_db;
 use crate::dto::CoverSize;
 use crate::plugins::manifest::Capability;
 
@@ -85,12 +84,7 @@ fn read_cover(ctx: &CallCtx<'_>, args: &Map<String, Value>) -> Result<Value, Api
     })?;
     // The decode runs with the database unlocked.
     let (found, writeback) = finish(plan, covers_dir, &app.covers_in_flight, edge);
-    if let Some((track_id, (size_bytes, mtime), key)) = writeback {
-        // Best-effort, as in the app's own cover reads.
-        if let Ok(conn) = app.db.lock() {
-            let _ = library_db::write_embedded_art_key(&conn, track_id, size_bytes, mtime, &key);
-        }
-    }
+    write_back_keys(app, writeback.into_iter().collect());
     let bytes = found.and_then(|cover| std::fs::read(cover.path).ok());
     let Some(bytes) = bytes.filter(|b| b.starts_with(&[0xFF, 0xD8, 0xFF])) else {
         return Ok(json!({ "data_url": null }));
@@ -105,6 +99,7 @@ fn read_cover(ctx: &CallCtx<'_>, args: &Map<String, Value>) -> Result<Value, Api
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db as library_db;
     use crate::plugins::api::error::ApiCode;
     use crate::plugins::api::test_rig::{insert_track, mark_gone, Rig};
     use crate::plugins::stage::Temp;

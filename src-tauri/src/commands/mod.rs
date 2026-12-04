@@ -68,7 +68,7 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
 use tauri::ipc::Channel;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 // -- Local Imports --
 use crate::db;
@@ -120,6 +120,24 @@ pub(crate) fn forward_progress(channel: &Channel<ScanProgress>, emit: ScanEmit) 
     if let ScanEmit::Progress(p) = emit {
         let _ = channel.send(p);
     }
+}
+
+/// Runs a write on the shared connection on a blocking thread, once every lane write that started
+/// before it has finished. A write waiting on a scan's lock then never stalls the main thread, and two
+/// writes of the same value land in the order they were sent. While it runs, a scan writer gives way.
+pub(crate) async fn in_write_lane<T: Send + 'static>(
+    app: &AppHandle,
+    work: impl FnOnce(&AppState) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let state = app.state::<AppState>();
+    let _turn = state.write_lane.lock().await;
+    let worker = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _waiting = db::wait_to_write();
+        work(&worker.state::<AppState>())
+    })
+    .await
+        .map_err(|_| "the write task failed to run".to_string())?
 }
 
 /// Signals a running scan to stop. The workers stop feeding, the writer commits what it has,

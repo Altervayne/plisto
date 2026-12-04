@@ -13,10 +13,9 @@ use serde::Serialize;
 use tauri::State;
 
 // -- Local Imports --
-use super::album_covers::{finish, Plan};
+use super::album_covers::{finish, write_back_keys, Plan};
 use super::covers::{max_edge, prepare_resolution, resolve_ad_hoc_cover, Resolution};
 use crate::adhoc::is_ad_hoc;
-use crate::db;
 use crate::dto::{CoverRef, CoverSize};
 use crate::state::AppState;
 
@@ -98,12 +97,7 @@ pub(super) async fn resolve_tracks(
 
     let (library, writebacks): (Vec<_>, Vec<_>) = resolved.into_iter().unzip();
     entries.extend(library);
-    // Best-effort: a failed write leaves the key unknown and the next read tries again.
-    if let Ok(conn) = state.db.lock() {
-        for (track_id, (size_bytes, mtime), key) in writebacks.into_iter().flatten() {
-            let _ = db::write_embedded_art_key(&conn, track_id, size_bytes, mtime, &key);
-        }
-    }
+    write_back_keys(state, writebacks.into_iter().flatten().collect());
     Ok(entries)
 }
 
@@ -117,6 +111,7 @@ mod tests {
 
     use super::*;
     use crate::commands::covers::{resolve_at, GRID_EDGE};
+    use crate::db;
 
     struct TempDir {
         path: PathBuf,

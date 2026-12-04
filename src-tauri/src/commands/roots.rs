@@ -215,8 +215,15 @@ pub fn root_removal_impact(
     db::root_removal_impact(&conn, id).map_err(|e| e.to_string())
 }
 
+/// The tag readers a user scan runs on: all cores but two, so cover decodes on the global pool and
+/// the webview keep a core each.
+fn scan_threads(cores: usize) -> usize {
+    cores.saturating_sub(2).max(1)
+}
+
 /// Runs the root-aware scan on a blocking thread and awaits it, so the runtime stays free to
-/// service a cancel. The caller holds the scan lock; this only spawns the walk. What the pass settled
+/// service a cancel. The caller holds the scan lock; this only spawns the walk. The reads run on a
+/// pool of their own rather than the global one the cover commands decode on. What the pass settled
 /// of unfinished writes is noted for the front end whatever the outcome.
 pub(super) async fn run_scan_blocking(
     state: &State<'_, AppState>,
@@ -229,19 +236,30 @@ pub(super) async fn run_scan_blocking(
     let recovered = Arc::new(Mutex::new(WriteRecovery::default()));
     let sink = Arc::clone(&recovered);
     let outcome = tauri::async_runtime::spawn_blocking(move || {
-        scan::run_scan(
-            &roots,
-            &db_path,
-            &cancel,
-            scanned_at,
-            &HashMap::new(),
-            move |e| match e {
-                ScanEmit::Recovered(found) => {
-                    sink.lock().unwrap_or_else(|e| e.into_inner()).merge(found)
-                }
-                e => super::forward_progress(&on_progress, e),
-            },
-        )
+        let run = || {
+            scan::run_scan(
+                &roots,
+                &db_path,
+                &cancel,
+                scanned_at,
+                &HashMap::new(),
+                move |e| match e {
+                    ScanEmit::Recovered(found) => {
+                        sink.lock().unwrap_or_else(|e| e.into_inner()).merge(found)
+                    }
+                    e => super::forward_progress(&on_progress, e),
+                },
+            )
+        };
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(scan_threads(cores))
+            .thread_name(|i| format!("user-scan-{i}"))
+            .build();
+        match pool {
+            Ok(pool) => pool.install(run),
+            Err(_) => run(),
+        }
     })
     .await;
     let found = std::mem::take(&mut *recovered.lock().unwrap_or_else(|e| e.into_inner()));
@@ -394,5 +412,13 @@ mod tests {
         let want = Path::new("/Music").join("a.opus").to_string_lossy().into_owned();
         assert_eq!(files, vec![want]);
         assert!(pending_paths(&conn, 999).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_user_scan_leaves_two_cores_free_and_keeps_one_reader() {
+        assert_eq!(scan_threads(16), 14);
+        assert_eq!(scan_threads(3), 1);
+        assert_eq!(scan_threads(2), 1);
+        assert_eq!(scan_threads(1), 1);
     }
 }

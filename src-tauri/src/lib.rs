@@ -336,6 +336,7 @@ pub fn run() {
 
             app.manage(AppState {
                 db: Mutex::new(conn),
+                write_lane: tauri::async_runtime::Mutex::new(()),
                 db_path,
                 cancel: Arc::new(AtomicBool::new(false)),
                 cancel_count: std::sync::atomic::AtomicU64::new(0),

@@ -626,7 +626,7 @@ impl Engine {
     /// The single choke point for a counted listen. Both guards ride here: it fires at most once per
     /// listen (`listen_recorded`), and never for a preview or stopped engine (`cur_track_id` None) nor
     /// an ad-hoc file (a negative id would violate the plays foreign key). Emits `player:played`; the
-    /// engine never opens a connection - a thin listener does the insert on the event thread.
+    /// engine never opens a connection - a thin listener hands the insert to a blocking thread.
     fn record_play(&mut self, completed: bool) {
         if self.listen_recorded {
             return;

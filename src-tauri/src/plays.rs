@@ -1,8 +1,10 @@
 /*
  * The play-log listener. The resident engine stays DB-free: it resolves each listen's verdict and
- * emits `player:played`, and this thin listener does the one insert off the engine thread, holding the
- * index lock only for the write. A single Rust-side listener, not a per-webview frontend one, so a
- * listen counts once however many now-playing surfaces are open.
+ * emits `player:played`, and this thin listener does the one insert, holding the index lock only for
+ * the write. A Rust listener runs on the emitting thread, which is the engine's, so the insert moves
+ * to a blocking thread: a scan holding the write lock must never stall playback. A single Rust-side
+ * listener, not a per-webview frontend one, so a listen counts once however many now-playing surfaces
+ * are open.
  */
 
 // -- Library Imports --
@@ -29,13 +31,20 @@ pub fn init(app: &AppHandle) {
         if is_ad_hoc(report.track_id) {
             return;
         }
-        if let Some(state) = handle.try_state::<AppState>() {
-            if let Ok(conn) = state.db.lock() {
-                // Signal the frontend only when the row lands, so its refetch reads the new play in.
-                if db::insert_play(&conn, report.track_id, report.completed).is_ok() {
-                    let _ = handle.emit("plays:changed", ());
-                }
+        let handle = handle.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let Some(state) = handle.try_state::<AppState>() else {
+                return;
+            };
+            let _waiting = db::wait_to_write();
+            let Ok(conn) = state.db.lock() else {
+                return;
+            };
+            // Signal the frontend only when the row lands, so its refetch reads the new play in.
+            if db::insert_play(&conn, report.track_id, report.completed).is_ok() {
+                drop(conn);
+                let _ = handle.emit("plays:changed", ());
             }
-        }
+        });
     });
 }

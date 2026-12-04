@@ -3,7 +3,7 @@
  * add tracks under single membership, reorder, edit album and per-track fields, and bind an album
  * cover. Every write goes through the shared read connection's Mutex - the same single writer the
  * cover commands use, no third connection - and each multi-statement command runs in one
- * transaction. The album cover reuses the cover pipeline: decode and cache off the runtime thread,
+ * transaction. The single edits go through the write lane, off the main thread and in order. The album cover reuses the cover pipeline: decode and cache off the runtime thread,
  * then write the manifest row and the binding together. load_organization is the load-all snapshot
  * the frontend hydrates its organize state from.
  */
@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 // -- Local Imports --
 use super::restore_points::point_before;
@@ -32,31 +32,34 @@ use crate::state::AppState;
 /// pre-fills the cover from a shared folder cover when every track lives in the same folder. The
 /// suggested title/artist/year/genre come from the frontend; the backend only pre-fills the cover.
 #[tauri::command]
-pub fn create_album(
+pub async fn create_album(
     title: Option<String>,
     album_artist: Option<String>,
     year: Option<i64>,
     genre: Option<String>,
     track_ids: Vec<i64>,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<AlbumRow, String> {
-    let mut conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    let cover_id = resolve_prefill_cover(&conn, &track_ids).map_err(|e| e.to_string())?;
-    db::create_album(
-        &mut conn,
-        title,
-        album_artist,
-        year,
-        genre,
-        cover_id,
-        &track_ids,
-        db::ALBUM_KIND,
-        super::now_unix(),
-    )
-    .map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        let cover_id = resolve_prefill_cover(&conn, &track_ids).map_err(|e| e.to_string())?;
+        db::create_album(
+            &mut conn,
+            title,
+            album_artist,
+            year,
+            genre,
+            cover_id,
+            &track_ids,
+            db::ALBUM_KIND,
+            super::now_unix(),
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Files many groups of loose tracks at once, each into a new album or an existing one, in one
@@ -128,119 +131,140 @@ pub(super) fn with_scan_guard<T>(
 /// seeded from the track's raw tags. The single's cover resolves from the member track's own art,
 /// so no pre-fill is written here.
 #[tauri::command]
-pub fn create_single(track_id: i64, state: State<'_, AppState>) -> Result<AlbumRow, String> {
-    let mut conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::create_single(&mut conn, track_id, super::now_unix()).map_err(|e| e.to_string())
+pub async fn create_single(track_id: i64, app: AppHandle) -> Result<AlbumRow, String> {
+    super::in_write_lane(&app, move |state| {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::create_single(&mut conn, track_id, super::now_unix()).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Deletes an album. Its playlist entries become its tracks, membership cascades away, and the
 /// tracks themselves stay and fall back to loose. A single is a plain album row, so this un-singles
 /// it too: its one member falls back to loose.
 #[tauri::command]
-pub fn delete_album(album_id: i64, state: State<'_, AppState>) -> Result<(), String> {
-    let mut conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::delete_album(&mut conn, album_id).map_err(|e| e.to_string())
+pub async fn delete_album(album_id: i64, app: AppHandle) -> Result<(), String> {
+    super::in_write_lane(&app, move |state| {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::delete_album(&mut conn, album_id).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Assigns tracks to an album under single membership: a track already elsewhere moves here, a
 /// loose track is appended, a track already here is left in place.
 #[tauri::command]
-pub fn add_tracks_to_album(
+pub async fn add_tracks_to_album(
     album_id: i64,
     track_ids: Vec<i64>,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let mut conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::add_tracks_to_album(&mut conn, album_id, &track_ids).map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::add_tracks_to_album(&mut conn, album_id, &track_ids).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Sets one member's position within its disc and its keep-own-cover flag. Membership only: the
 /// track's edits are untouched.
 #[tauri::command]
-pub fn set_member_placement(
+pub async fn set_member_placement(
     album_id: i64,
     track_id: i64,
     track_no: Option<i64>,
     keep_own_cover: bool,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let mut conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::set_member_placement(&mut conn, album_id, track_id, track_no, keep_own_cover)
-        .map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::set_member_placement(&mut conn, album_id, track_id, track_no, keep_own_cover)
+            .map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Removes tracks from an album. They become loose again; their rows are untouched.
 #[tauri::command]
-pub fn remove_tracks_from_album(
+pub async fn remove_tracks_from_album(
     album_id: i64,
     track_ids: Vec<i64>,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let mut conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::remove_tracks_from_album(&mut conn, album_id, &track_ids).map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::remove_tracks_from_album(&mut conn, album_id, &track_ids).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Replaces an album's title, artist, year and genre with the given full set (a None clears one).
 #[tauri::command]
-pub fn set_album_fields(
+pub async fn set_album_fields(
     album_id: i64,
     fields: AlbumFields,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::set_album_fields(
-        &conn,
-        album_id,
-        fields.title,
-        fields.album_artist,
-        fields.year,
-        fields.genre,
-        super::now_unix(),
-    )
-    .map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::set_album_fields(
+            &conn,
+            album_id,
+            fields.title,
+            fields.album_artist,
+            fields.year,
+            fields.genre,
+            super::now_unix(),
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Replaces one membership row's overrides and numbering with the given full set. The raw source
 /// cache stays intact.
 #[tauri::command]
-pub fn set_track_overrides(
+pub async fn set_track_overrides(
     album_id: i64,
     track_id: i64,
     over: TrackOverride,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::set_track_overrides(
-        &conn,
-        album_id,
-        track_id,
-        over.title_override,
-        over.artist_override,
-        over.track_no,
-        over.disc_no,
-    )
-    .map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::set_track_overrides(
+            &conn,
+            album_id,
+            track_id,
+            over.title_override,
+            over.artist_override,
+            over.track_no,
+            over.disc_no,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Imports a picked image as an album's cover. The image is decoded and both cache sizes are
@@ -286,28 +310,35 @@ pub async fn set_album_cover(
 /// Clears the cover the user bound to an album and bumps updated_at. An album falls back to a member
 /// track's art, so it stays covered by its members rather than art-less.
 #[tauri::command]
-pub fn remove_album_cover(album_id: i64, state: State<'_, AppState>) -> Result<(), String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::remove_album_cover(&conn, album_id, super::now_unix()).map_err(|e| e.to_string())
+pub async fn remove_album_cover(album_id: i64, app: AppHandle) -> Result<(), String> {
+    super::in_write_lane(&app, move |state| {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::remove_album_cover(&conn, album_id, super::now_unix()).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Sets the keep-own-cover flag on the given memberships of one album. The list serves single-track
 /// and multi-select alike. A flagged track embeds its own art on export instead of the album cover.
 #[tauri::command]
-pub fn set_track_keep_own_cover(
+pub async fn set_track_keep_own_cover(
     album_id: i64,
     track_ids: Vec<i64>,
     value: bool,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let mut conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::set_track_keep_own_cover(&mut conn, album_id, &track_ids, value).map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::set_track_keep_own_cover(&mut conn, album_id, &track_ids, value)
+            .map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// The whole genre vocabulary, each entry with its usage count.
@@ -322,32 +353,41 @@ pub fn list_genres(state: State<'_, AppState>) -> Result<Vec<GenreRow>, String> 
 
 /// Creates a genre, or returns the existing row when its folded spelling already exists.
 #[tauri::command]
-pub fn create_genre(name: String, state: State<'_, AppState>) -> Result<GenreRow, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::create_genre(&conn, &name, super::now_unix()).map_err(|e| e.to_string())
+pub async fn create_genre(name: String, app: AppHandle) -> Result<GenreRow, String> {
+    super::in_write_lane(&app, move |state| {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::create_genre(&conn, &name, super::now_unix()).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Renames a genre; a rename that collides with another genre's folded key is rejected.
 #[tauri::command]
-pub fn rename_genre(id: i64, name: String, state: State<'_, AppState>) -> Result<(), String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::rename_genre(&conn, id, &name).map_err(|e| e.to_string())
+pub async fn rename_genre(id: i64, name: String, app: AppHandle) -> Result<(), String> {
+    super::in_write_lane(&app, move |state| {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::rename_genre(&conn, id, &name).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Deletes a genre; it cascades off every track that carried it.
 #[tauri::command]
-pub fn delete_genre(id: i64, state: State<'_, AppState>) -> Result<(), String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::delete_genre(&conn, id).map_err(|e| e.to_string())
+pub async fn delete_genre(id: i64, app: AppHandle) -> Result<(), String> {
+    super::in_write_lane(&app, move |state| {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::delete_genre(&conn, id).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// How many distinct tracks carry a genre, for the counted confirm before deleting it.
@@ -366,58 +406,70 @@ pub fn genre_removal_impact(
 
 /// Folds one genre into another: source-carrying tracks keep the target, then the source is deleted.
 #[tauri::command]
-pub fn merge_genres(
+pub async fn merge_genres(
     source_id: i64,
     target_id: i64,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let mut conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::merge_genres(&mut conn, source_id, target_id).map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::merge_genres(&mut conn, source_id, target_id).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Replaces one track's whole genre list with `genre_ids`, in order. Works for a loose track too.
 #[tauri::command]
-pub fn set_track_genres(
+pub async fn set_track_genres(
     track_id: i64,
     genre_ids: Vec<i64>,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::set_track_genres(&conn, track_id, &genre_ids).map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::set_track_genres(&conn, track_id, &genre_ids).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Bulk-adds a genre to every member of an album, skipping members that already carry it.
 #[tauri::command]
-pub fn add_album_genre(
+pub async fn add_album_genre(
     album_id: i64,
     genre_id: i64,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let mut conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::add_album_genre(&mut conn, album_id, genre_id).map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::add_album_genre(&mut conn, album_id, genre_id).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Bulk-removes a genre from every member of an album.
 #[tauri::command]
-pub fn remove_album_genre(
+pub async fn remove_album_genre(
     album_id: i64,
     genre_id: i64,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let mut conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::remove_album_genre(&mut conn, album_id, genre_id).map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::remove_album_genre(&mut conn, album_id, genre_id).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Force-applies an album's chosen fallback fields onto every member track, overwriting each
@@ -427,20 +479,23 @@ pub fn remove_album_genre(
 /// member loses one. Album NAME is deliberately excluded - export already hard-replaces it. Holds the
 /// DB lock once for the whole batch. Returns how many members were touched; all-false touches none.
 #[tauri::command]
-pub fn apply_album_fields_to_members(
+pub async fn apply_album_fields_to_members(
     album_id: i64,
     album_artist: bool,
     year: bool,
     genre: bool,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<AppliedResult, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    let tracks = apply_album_fields(&conn, album_id, album_artist, year, genre)
-        .map_err(|e| e.to_string())?;
-    Ok(AppliedResult { tracks })
+    super::in_write_lane(&app, move |state| {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        let tracks = apply_album_fields(&conn, album_id, album_artist, year, genre)
+            .map_err(|e| e.to_string())?;
+        Ok(AppliedResult { tracks })
+    })
+    .await
 }
 
 /// The lock-free core of the force-apply: reads the album row once for its album_artist/year, gathers
@@ -509,26 +564,29 @@ fn apply_album_fields(
 /// Replaces one track's whole edit-layer metadata with the given full set (a null clears one). The
 /// Files-view full editor's write; works for a loose track too.
 #[tauri::command]
-pub fn set_track_edit(
+pub async fn set_track_edit(
     track_id: i64,
     fields: TrackEditFields,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::set_track_edit(
-        &conn,
-        track_id,
-        fields.title,
-        fields.artist,
-        fields.album,
-        fields.album_artist,
-        fields.year,
-        fields.disc_no,
-    )
-    .map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::set_track_edit(
+            &conn,
+            track_id,
+            fields.title,
+            fields.artist,
+            fields.album,
+            fields.album_artist,
+            fields.year,
+            fields.disc_no,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Reads one track's raw edit-layer overrides and its genres, to hydrate the Files-view editor.
@@ -583,16 +641,19 @@ pub(crate) fn resolve_track_display(
 
 /// Applies a whole album layout atomically: each member's disc and its per-disc track number.
 #[tauri::command]
-pub fn set_album_layout(
+pub async fn set_album_layout(
     album_id: i64,
     placements: Vec<TrackPlacement>,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let mut conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    db::set_album_layout(&mut conn, album_id, &placements).map_err(|e| e.to_string())
+    super::in_write_lane(&app, move |state| {
+        let mut conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        db::set_album_layout(&mut conn, album_id, &placements).map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Loads the whole organize state in one lock: every album with its track count, every membership

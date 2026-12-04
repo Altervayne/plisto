@@ -88,13 +88,24 @@ pub(super) async fn resolve_albums(
     .map_err(|_| "cover task failed to run".to_string())?;
 
     let (entries, writebacks): (Vec<_>, Vec<_>) = resolved.into_iter().unzip();
-    // Best-effort: a failed write leaves the key unknown and the next read tries again.
-    if let Ok(conn) = state.db.lock() {
-        for (track_id, (size_bytes, mtime), key) in writebacks.into_iter().flatten() {
-            let _ = db::write_embedded_art_key(&conn, track_id, size_bytes, mtime, &key);
-        }
-    }
+    write_back_keys(state, writebacks.into_iter().flatten().collect());
     Ok(entries)
+}
+
+/// Stores the embedded-art keys a cover read learned. Best-effort and never waits: while a scan holds
+/// the write lock the keys stay unknown, and the next read of those tracks learns them again.
+pub(crate) fn write_back_keys(state: &AppState, writebacks: Vec<KeyWriteback>) {
+    if writebacks.is_empty() {
+        return;
+    }
+    let Ok(conn) = state.db.lock() else {
+        return;
+    };
+    let _ = db::without_busy_wait(&conn, |conn| {
+        for (track_id, (size_bytes, mtime), key) in writebacks {
+            let _ = db::write_embedded_art_key(conn, track_id, size_bytes, mtime, &key);
+        }
+    });
 }
 
 /// Reads the DB to decide every album's cover at `edge`. A bound cover and a folder or track
@@ -327,6 +338,51 @@ mod tests {
 
         let detail = run(&conn, &covers.path, &[album], DETAIL_EDGE);
         assert!(Path::new(&detail[0].cover.as_ref().unwrap().path).exists());
+    }
+
+    #[test]
+    fn a_key_write_back_gives_up_at_once_while_another_connection_writes() {
+        let dir = TempDir::new("busy");
+        let db_path = dir.path.join("plisto.sqlite");
+        let state = AppState::for_test(db::open_db(&db_path).unwrap(), dir.path.clone());
+        let track = {
+            let conn = state.db.lock().unwrap();
+            conn.execute(
+                "INSERT INTO tracks (source_path, filename, ext, size_bytes, mtime, has_embedded_cover, scanned_at)
+                 VALUES ('/music/a.mp3', 'a.mp3', 'mp3', 10, 20, 1, 30)",
+                [],
+            )
+            .unwrap();
+            conn.last_insert_rowid()
+        };
+        let key = ArtKey {
+            hash: "aa".into(),
+            width: 1,
+            height: 1,
+        };
+        let hash_of = |state: &AppState| -> Option<String> {
+            let conn = state.db.lock().unwrap();
+            conn.query_row("SELECT art_hash FROM tracks WHERE id = ?1", [track], |r| r.get(0))
+                .unwrap()
+        };
+
+        let other = db::open_db(&db_path).unwrap();
+        other.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let started = std::time::Instant::now();
+        write_back_keys(&state, vec![(track, (10, 20), key.clone())]);
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        other.execute_batch("ROLLBACK").unwrap();
+        assert_eq!(hash_of(&state), None, "the key is left for the next read");
+
+        let wait: i64 = state
+            .db
+            .lock()
+            .unwrap()
+            .query_row("PRAGMA busy_timeout", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(wait, 5000, "the connection waits again afterwards");
+        write_back_keys(&state, vec![(track, (10, 20), key)]);
+        assert_eq!(hash_of(&state).as_deref(), Some("aa"));
     }
 
     #[test]

@@ -29,6 +29,9 @@ use crate::scan_lock::Holder;
 pub struct AppState {
     /// Mutex because rusqlite's Connection is not Sync.
     pub db: Mutex<Connection>,
+    /// Queues the off-thread writes on `db` in the order their commands started. The async Mutex hands
+    /// its turns out first come, first served, which `db`'s Mutex does not promise.
+    pub write_lane: tauri::async_runtime::Mutex<()>,
     pub db_path: PathBuf,
     // Each long job owns a cancel flag and an overlap guard, kept as separate pairs so cancelling or
     // running one never touches another: scan, export, splice, playlist export, discovery sweep.
@@ -139,6 +142,7 @@ impl AppState {
         let (loudness, _loudness_rx) = crossbeam_channel::unbounded();
         Self {
             db: Mutex::new(db),
+            write_lane: tauri::async_runtime::Mutex::new(()),
             db_path: PathBuf::new(),
             cancel: Arc::new(AtomicBool::new(false)),
             cancel_count: AtomicU64::new(0),

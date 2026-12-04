@@ -50,9 +50,18 @@ use tags::read_tags_detailed;
 // Re-exported so ad-hoc playback reads a lone file's tags through the same reader the scan uses.
 pub(crate) use tags::{raw_from_art, read_tags};
 
-// Rows committed per transaction. A batch keeps each transaction short so a reader is never
-// blocked for long, without paying a commit per file.
-const WRITE_BATCH: u32 = 512;
+// Rows per transaction at most, and per batch of changed ids announced through `emit`.
+const WRITE_BATCH: usize = 512;
+
+// The longest the writer keeps a transaction open. Commands write through another connection and
+// wait on this one's write lock, so the writer also commits whenever no row is queued.
+const WRITE_HOLD: Duration = Duration::from_millis(150);
+
+// After a commit, while an app write waits for the lock, the writer sleeps in steps of the poll for up
+// to the max before it begins again. A waiting write's busy handler sleeps up to 100 ms between tries,
+// so the max covers at least two of them.
+const GIVE_WAY_POLL: Duration = Duration::from_millis(2);
+const GIVE_WAY_MAX: Duration = Duration::from_millis(250);
 
 // Bound on the channel between workers and the writer, so fast readers cannot outrun the DB
 // and balloon memory on a large library.
@@ -683,9 +692,12 @@ struct ReconcileInput<'a> {
     healed: &'a Mutex<Vec<String>>,
 }
 
-/// Drains the channel, committing batched upserts stamped with each track's root id, then
-/// reconciles presence on a complete pass. Owns its connection for the whole scan. The ids of the
-/// rows each commit touched go out through `emit` once that commit lands.
+/// Drains the channel, committing upserts stamped with each track's root id, then reconciles presence
+/// on a complete pass. Owns its connection for the whole scan. A transaction closes as soon as the
+/// channel runs dry, when it reaches `WRITE_BATCH` rows, or after `WRITE_HOLD`, so the write lock is
+/// never held while the workers read files; after a commit it gives way to waiting app writes before
+/// beginning again. Committed ids go out through `emit` in batches of
+/// `WRITE_BATCH`, the rest once the drain ends.
 fn writer_loop<E>(
     conn: Connection,
     rx: Receiver<Write>,
@@ -699,26 +711,44 @@ where
 {
     let to_msg = |e: rusqlite::Error| e.to_string();
 
-    conn.execute_batch("BEGIN").map_err(to_msg)?;
-    let mut batch: Vec<i64> = Vec::new();
+    // An error returns with the open transaction unfinished; dropping the connection rolls it back.
+    let mut began: Option<Instant> = None;
+    let mut pending: Vec<i64> = Vec::new();
+    let mut committed: Vec<i64> = Vec::new();
     while let Ok(write) = rx.recv() {
-        let id = match write {
-            Write::Track(rec, root_id) => db::upsert_track(&conn, &rec, Some(root_id)),
-            Write::Sidecar(key, side) => match db::set_track_sidecar(&conn, &key, side.as_ref()) {
-                Ok(Some(id)) => Ok(id),
-                Ok(None) => continue,
-                Err(e) => Err(e),
-            },
+        let opened = match began {
+            Some(at) => at,
+            None => {
+                conn.execute_batch("BEGIN").map_err(to_msg)?;
+                *began.insert(Instant::now())
+            }
         };
-        batch.push(id.map_err(to_msg)?);
-        if batch.len() as u32 >= WRITE_BATCH {
-            conn.execute_batch("COMMIT; BEGIN").map_err(to_msg)?;
-            emit(ScanEmit::Changed(std::mem::take(&mut batch)));
+        let id = match write {
+            Write::Track(rec, root_id) => Some(db::upsert_track(&conn, &rec, Some(root_id))),
+            Write::Sidecar(key, side) => db::set_track_sidecar(&conn, &key, side.as_ref()).transpose(),
+        };
+        if let Some(id) = id {
+            pending.push(id.map_err(to_msg)?);
+        }
+        if commit_due(pending.len(), opened.elapsed(), rx.is_empty()) {
+            conn.execute_batch("COMMIT").map_err(to_msg)?;
+            began = None;
+            let paused = Instant::now();
+            while give_way(db::writes_waiting(), paused.elapsed()) {
+                std::thread::sleep(GIVE_WAY_POLL);
+            }
+            committed.append(&mut pending);
+            if committed.len() >= WRITE_BATCH {
+                emit(ScanEmit::Changed(std::mem::take(&mut committed)));
+            }
         }
     }
-    conn.execute_batch("COMMIT").map_err(to_msg)?;
-    if !batch.is_empty() {
-        emit(ScanEmit::Changed(batch));
+    if began.is_some() {
+        conn.execute_batch("COMMIT").map_err(to_msg)?;
+    }
+    committed.append(&mut pending);
+    if !committed.is_empty() {
+        emit(ScanEmit::Changed(committed));
     }
 
     let drafts = take_all(input.issues);
@@ -767,6 +797,18 @@ where
         gone: gone.iter().map(|r| r.id).collect(),
         issues,
     })
+}
+
+/// Whether the writer's open transaction closes now: it holds `rows` rows, has been open for `held`,
+/// and `drained` says no write is queued behind it.
+fn commit_due(rows: usize, held: Duration, drained: bool) -> bool {
+    drained || rows >= WRITE_BATCH || held >= WRITE_HOLD
+}
+
+/// Whether the writer waits before its next transaction: `waiting` app writes want the lock, and it
+/// has given way for `waited` so far.
+fn give_way(waiting: usize, waited: Duration) -> bool {
+    waiting > 0 && waited < GIVE_WAY_MAX
 }
 
 /// A walked root's scope as the issue sweep takes it.
@@ -909,6 +951,9 @@ pub(crate) fn under_dir(key: &str, dir: &str) -> bool {
         rest.is_empty() || rest.starts_with(MAIN_SEPARATOR) || dir.ends_with(MAIN_SEPARATOR)
     })
 }
+
+#[cfg(test)]
+mod tests_writer;
 
 #[cfg(test)]
 mod tests {

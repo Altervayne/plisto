@@ -8,7 +8,7 @@
 use std::sync::atomic::Ordering;
 
 use rusqlite::Connection;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 // -- Local Imports --
 use crate::audio::PlayerCmd;
@@ -56,15 +56,23 @@ pub fn get_setting(key: String, state: State<'_, AppState>) -> Result<Option<Str
     db::get_setting(&conn, &key).map_err(|e| e.to_string())
 }
 
-/// Stores `value` under `key`, replacing any prior value.
+/// Stores `value` under `key`, replacing any prior value. Writes through the write lane, so the
+/// player's periodic resume write never waits on a scan from the main thread.
 #[tauri::command]
-pub fn set_setting(key: String, value: String, state: State<'_, AppState>) -> Result<(), String> {
+pub async fn set_setting(key: String, value: String, app: AppHandle) -> Result<(), String> {
     guard_key(&key)?;
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    save_setting(&conn, &key, &value).map_err(|e| e.to_string())?;
+    super::in_write_lane(&app, move |state| apply_setting(state, &key, &value)).await
+}
+
+/// Writes the setting, then refreshes the mirrors and workers that follow it.
+fn apply_setting(state: &AppState, key: &str, value: &str) -> Result<(), String> {
+    {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| "index is unavailable".to_string())?;
+        save_setting(&conn, key, value).map_err(|e| e.to_string())?;
+    }
     // Keep the close-behavior mirror fresh, so the window-event handler never has to read the kv.
     if key == "closeToTray" {
         state.close_to_tray.store(value == "1", Ordering::Relaxed);
@@ -75,12 +83,12 @@ pub fn set_setting(key: String, value: String, state: State<'_, AppState>) -> Re
         let _ = state.library_sync.send(SyncCmd::SetEnabled(on));
     }
     if key == "sound" {
-        let sound = sound_settings::parse(&value);
+        let sound = sound_settings::parse(value);
         let on = sound.levelling != Levelling::Off;
         let _ = state.loudness.send(LoudnessCmd::SetEnabled(on));
         let _ = state.player.send(PlayerCmd::SetSound(sound));
     }
-    notify_plugins(&key, state.plugins.api());
+    notify_plugins(key, state.plugins.api());
     Ok(())
 }
 

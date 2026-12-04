@@ -15,6 +15,7 @@ use rusqlite::Connection;
 use tauri::State;
 
 // -- Local Imports --
+use super::album_covers::write_back_keys;
 use crate::adhoc::{is_ad_hoc, AdHocCover};
 use crate::audio::stream::isolate::inspect::InspectedCover;
 use crate::covers::{
@@ -610,11 +611,8 @@ pub(super) async fn resolve_at(
             .await
             .map_err(|_| "cover task failed to run".to_string())?;
 
-            if let (Some((size_bytes, mtime)), Some((_, Some(key)))) = (backfill, &generated) {
-                // Best-effort: a failed write leaves the key unknown and the next read tries again.
-                if let Ok(conn) = state.db.lock() {
-                    let _ = db::write_embedded_art_key(&conn, track_id, size_bytes, mtime, key);
-                }
+            if let (Some(stamp), Some((_, Some(key)))) = (backfill, &generated) {
+                write_back_keys(state, vec![(track_id, stamp, key.clone())]);
             }
             // Own art wins; the folder cover stands in only when the keep-own track has none.
             Ok(generated.map(|(own, _)| own).or(fallback))
