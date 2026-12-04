@@ -23,6 +23,8 @@
   text-align: center;
   /* Inherited, so every line of text in the column holds its own over the aurora. */
   text-shadow: var(--text-halo);
+  /* The corner layout sizes its tile off the column. */
+  container: hero / inline-size;
 }
 
 /* The identity group: source, cover and title, centred in the flexible space above the controls, so the
@@ -230,6 +232,72 @@
   :root:not([data-theme="light"]) .sourceNamePlain {
     color: var(--ink);
   }
+}
+
+/* The corner layout: the tile at the column's top left, the source line over the title and artist beside
+ * it, left-aligned like a broadcast tag. In flow, so a short window never lays it over the controls. */
+.column[data-cover="corner"] .identity {
+  flex: none;
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: start;
+  justify-items: start;
+  column-gap: 14px;
+  row-gap: 4px;
+  text-align: left;
+}
+
+.column[data-cover="corner"] .cover {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 96px;
+}
+
+.column[data-cover="corner"] .source,
+.column[data-cover="corner"] .text {
+  grid-column: 2;
+  align-items: flex-start;
+}
+
+.column[data-cover="corner"] .source {
+  grid-row: 1;
+  align-self: end;
+}
+
+.column[data-cover="corner"] .text {
+  grid-row: 2;
+  align-self: start;
+}
+
+.column[data-cover="corner"] .titleRow {
+  justify-content: flex-start;
+}
+
+@container hero (max-width: 420px) {
+  .column[data-cover="corner"] .cover {
+    width: 72px;
+  }
+}
+
+/* The middle of the corner layout: an invisible square at the centered cover's size, which the aurora and
+ * the visualizer frame on, so a scene sits where it sits with the cover centered. */
+.anchorStage {
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+.anchor {
+  width: min(72cqw, 320px, 100cqh);
+  aspect-ratio: 1;
+  border-radius: var(--r-md);
+  visibility: hidden;
 }
 
 /* The seek bar spans the column so the fill reads across the full width. */

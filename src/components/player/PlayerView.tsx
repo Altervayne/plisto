@@ -26,6 +26,7 @@ import { useVisualizerChoice } from "./visualizers/useVisualizerChoice";
 // -- State Imports --
 import {
   usePlayerColumn,
+  usePlayerCoverPosition,
   usePlayerVisualizer,
   usePlayerVisualizerReactivity,
 } from "../../state/preferences/store";
@@ -163,10 +164,13 @@ function PlayerStage({
   const choice = useVisualizerChoice(coverSrc, artStatus, trackId, panelRef, "player");
   const { shown } = choice;
   const easedAurora = auroraEased(useVisualizersAllowed(), usePlayerVisualizer(), usePlayerVisualizerReactivity());
-  // Liquid and Dot cover draw the art themselves, under a clear tile over the cover.
+  const coverPosition = usePlayerCoverPosition();
+  const corner = coverPosition === "corner";
+  // Liquid and Dot cover draw the art themselves, under a clear tile over the cover. In the corner they draw
+  // it at the anchor in the middle, and the corner tile keeps the real cover.
   let drawnArt: "liquid" | "dots" | null = null;
-  if (!ambient && shown === "liquid") drawnArt = "liquid";
-  else if (!ambient && shown === "dot-cover") drawnArt = "dots";
+  if (!ambient && !corner && shown === "liquid") drawnArt = "liquid";
+  else if (!ambient && !corner && shown === "dot-cover") drawnArt = "dots";
   // Any drawn visualizer sits behind the labels, so they take the legible treatment while one runs.
   const legible = !ambient && shown !== "off";
   // A dark-only kind makes the panel a dark island in either theme.
@@ -186,7 +190,13 @@ function PlayerStage({
       >
         <CoverBackdrop src={coverSrc} className={styles.glow} />
         {ambient ? null : (
-          <Aurora trackId={trackId} coverRef={coverRef} coverless={artStatus === "coverless"} eased={easedAurora} />
+          <Aurora
+            trackId={trackId}
+            coverRef={coverRef}
+            frameKey={coverPosition}
+            coverless={artStatus === "coverless"}
+            eased={easedAurora}
+          />
         )}
         {ambient ? null : (
           <Visualizer
@@ -213,6 +223,7 @@ function PlayerStage({
             onEnterAmbient={onEnterAmbient}
             ambientRef={entryRef}
             noticeHere={!compact}
+            corner={corner}
           />
           {lyricsShown ? <LyricsColumn trackId={trackId} /> : <QueueList />}
         </div>

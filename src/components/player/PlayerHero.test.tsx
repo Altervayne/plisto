@@ -66,6 +66,11 @@ vi.mock("./Volume", () => ({ Volume: () => null }));
 vi.mock("./Transport", () => ({ Transport: () => <i data-transport="" /> }));
 vi.mock("./SequenceToggle", () => ({ SequenceToggle: ({ kind }: { kind: string }) => <i data-seq={kind} /> }));
 vi.mock("./VisualizerButton", () => ({ VisualizerButton: () => <i data-viz="" /> }));
+vi.mock("./CoverPositionToggle", () => ({ CoverPositionToggle: () => <i data-cover-toggle="" /> }));
+// The real hook needs a render, which the plain-function calls in this file do not have.
+vi.mock("./useCoverFlip", () => ({
+  useCoverFlip: () => ({ capture: () => {}, tileRef: undefined, titleRowRef: undefined, artistRef: undefined }),
+}));
 vi.mock("./useFoldedRow", async (orig) => ({
   ...(await orig<typeof import("./useFoldedRow")>()),
   useFoldedRow: () => [{ current: null }, h.folded],
@@ -317,5 +322,58 @@ describe("PlayerHero favourite heart", () => {
     h.favourite = true;
     press();
     expect(h.heartOne).toHaveBeenLastCalledWith(7, false);
+  });
+});
+
+describe("PlayerHero cover position", () => {
+  const renderAt = (corner: boolean) =>
+    renderToStaticMarkup(<PlayerHero trackId={7} onNavigate={() => {}} corner={corner} />);
+
+  beforeEach(() => {
+    h.seated = false;
+    h.now = null;
+    h.track = { id: 7, missing_at: null };
+  });
+
+  it("has no anchor and no corner mark when centered", () => {
+    const html = renderAt(false);
+    expect(html).not.toContain("data-cover-anchor");
+    expect(html).not.toContain('data-cover="corner"');
+  });
+
+  it("marks the column and adds one hidden anchor in the corner", () => {
+    const html = renderAt(true);
+    expect(html).toContain('data-cover="corner"');
+    expect(html.match(/data-cover-anchor/g)).toHaveLength(1);
+    expect(html).toMatch(/<span[^>]*aria-hidden="true"[^>]*data-cover-anchor=""/);
+  });
+
+  it("keeps the source, title, heart and artist in order in the corner", () => {
+    const html = renderAt(true);
+    const order = [
+      html.indexOf("Salt Flats at Dusk"),
+      html.indexOf("Harbor Lights"),
+      html.indexOf('aria-label="Favourite"'),
+      html.indexOf("Ines Varga"),
+    ];
+    expect(order.every((at) => at > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("puts the toggle after the visualizer and before shuffle, and after the transport when folded", () => {
+    const html = renderAt(false);
+    expect(html.indexOf("data-viz")).toBeLessThan(html.indexOf("data-cover-toggle"));
+    expect(html.indexOf("data-cover-toggle")).toBeLessThan(html.indexOf('data-seq="shuffle"'));
+    h.folded = true;
+    const folded = renderAt(false);
+    expect(folded.indexOf("data-transport")).toBeLessThan(folded.indexOf("data-cover-toggle"));
+  });
+
+  it("still names the plugin in the source line for a stream in the corner", () => {
+    h.seated = true;
+    h.now = streamNowFixture();
+    const html = renderAt(true);
+    expect(html).toMatch(/<button[^>]*>Night Radio<\/button>/);
+    expect(html).toContain('data-cover="corner"');
   });
 });

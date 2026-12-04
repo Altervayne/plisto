@@ -1,6 +1,7 @@
 // -- Component Imports --
 import { AmbientButton } from "./ambient/AmbientButton";
 import { Cover } from "../common/Cover/Cover";
+import { CoverPositionToggle } from "./CoverPositionToggle";
 import { HeartButton } from "../rating/HeartButton";
 import { IconButton } from "../common/IconButton";
 import { Tooltip } from "../common/Tooltip";
@@ -17,6 +18,7 @@ import { Square } from "lucide-react";
 // -- Hook Imports --
 import { useTrackCover } from "../tracks/useTrackCover";
 import { coverStatus } from "../tracks/coverStatus";
+import { useCoverFlip } from "./useCoverFlip";
 import { transportOrder, useFoldedRow } from "./useFoldedRow";
 import { useTrackDisplay } from "./useTrackDisplay";
 
@@ -47,7 +49,7 @@ import styles from "./PlayerHero.module.css";
 
 /**
  * The now-playing column: the source line, the cover, the title and artist, the seek bar, and the
- * transport row: the Sound and visualizer buttons leading, shuffle and repeat flanking the previous, play
+ * transport row: the Sound, visualizer and cover-position buttons leading, shuffle and repeat flanking the previous, play
  * and next cluster, and Stop (stream only), the ambient entry and the volume rail trailing. Below a narrow
  * controls width the row folds to two lines, the cluster over the leading and trailing groups, and the
  * DOM order follows the lines so Tab does too. Mounts only with a real track id, so its id-typed hooks
@@ -55,6 +57,10 @@ import styles from "./PlayerHero.module.css";
  * of the view; every other control reads by weight and material. Under the Liquid and Dot cover
  * visualizers the art is drawn by the visualizer beneath a clear tile that keeps the cover's shadow, and
  * the real cover crossfades with it through the stage's dip.
+ *
+ * In the corner layout the cover shrinks to a tile at the column's top left with the words beside it, and an
+ * invisible anchor at the centered cover's size takes `coverRef`, so the aurora and the visualizer keep
+ * their framing in the middle. The quick toggle plays the move; a change from Settings just switches.
  *
  * A seated plugin stream swaps the content, not the layout: the source line names the plugin (linking to
  * its page), the plugin's now line or title leads, a scrubber shows only for an item that is seekable
@@ -75,6 +81,7 @@ export function PlayerHero({
   onEnterAmbient,
   ambientRef,
   noticeHere = true,
+  corner = false,
 }: {
   trackId: number;
   onNavigate: (source: PlaybackSource) => void;
@@ -95,6 +102,8 @@ export function PlayerHero({
   ambientRef?: Ref<HTMLButtonElement>;
   // False where the flash notice is not drawn (the compact window), so the visualizer button points to the Player.
   noticeHere?: boolean;
+  // The cover and title sit in the column's top left instead of its middle.
+  corner?: boolean;
 }) {
   const stream = useSeatedStream();
   const { cover, coverFor, loading } = useTrackCover(trackId, false, stream?.art_rev ?? 0);
@@ -112,11 +121,13 @@ export function PlayerHero({
   // of any other.
   const note = wait ? waitWord(t, wait) : null;
   const [controlsRef, folded] = useFoldedRow();
+  const flip = useCoverFlip(corner, coverRef, sourceRef);
   const slots = {
     sound: (
       <div key="sound" className={styles.soundSlot}>
         <SoundMenu />
         <VisualizerButton noticeHere={noticeHere} />
+        <CoverPositionToggle onBeforeChange={flip.capture} />
       </div>
     ),
     cluster: (
@@ -143,8 +154,8 @@ export function PlayerHero({
 
   return (
     <div ref={heroRef} className={styles.hero}>
-      <div className={styles.column} data-legible={legible ? "" : undefined}>
-        {/* The identity - source, cover, title - centers in the flexible upper space. */}
+      <div className={styles.column} data-legible={legible ? "" : undefined} data-cover={corner ? "corner" : undefined}>
+        {/* The identity - source, cover, title - centers in the flexible upper space, or sits at the top left. */}
         <div className={styles.identity}>
           {stream ? (
             <StreamSourceLine stream={stream} sourceRef={sourceRef} />
@@ -152,7 +163,7 @@ export function PlayerHero({
             <SourceLine onNavigate={onNavigate} sourceRef={sourceRef} />
           )}
 
-          <span ref={coverRef} className={styles.cover}>
+          <span ref={flip.tileRef} className={styles.cover}>
             <span className={styles.coverArt} data-drawn={drawnArt ? "" : undefined}>
               <Cover src={coverSrc} alt="" tint={coverless ? coverTint(trackId) : undefined} />
             </span>
@@ -162,16 +173,22 @@ export function PlayerHero({
           </span>
 
           <div ref={textRef} className={styles.text}>
-            <div className={styles.titleRow}>
+            <div ref={flip.titleRowRef} className={styles.titleRow}>
               <h1 className={styles.title}>{lines ? lines.first : title ?? t((d) => d.albums.untitled)}</h1>
               <HeartButton trackId={trackId} size={20} large disabledReason={heartReason} />
             </div>
             {/* The second line of a stream is empty, not absent, so the centred block never jumps. */}
-            <p className={styles.artist}>
+            <p ref={flip.artistRef} className={styles.artist}>
               {lines ? (lines.second ?? " ") : (artist ?? t((d) => d.albums.unknownArtist))}
             </p>
           </div>
         </div>
+
+        {corner ? (
+          <div className={styles.anchorStage}>
+            <span ref={coverRef} className={styles.anchor} aria-hidden="true" data-cover-anchor="" />
+          </div>
+        ) : null}
 
         {/* The seek bar and transport sit at the foot of the column. */}
         <div ref={controlsRef} className={styles.controls}>

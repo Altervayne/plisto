@@ -24,6 +24,7 @@ export type SettingId =
   | "lyricsLineEnd"
   | "restorePoints"
   | "outputDevice"
+  | "coverPosition"
   | "playHistory"
   | "equalizer"
   | "preset"
@@ -142,6 +143,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     section: "playback",
     label: (d) => d.settings.outputDevice,
     synonyms: (d) => d.settingsIndex.outputDevice,
+  },
+  {
+    id: "coverPosition",
+    section: "playback",
+    label: (d) => d.settings.coverPosition,
+    sublabel: (d) => d.settings.coverPositionHelper,
+    synonyms: (d) => d.settingsIndex.coverPosition,
   },
   {
     id: "playHistory",

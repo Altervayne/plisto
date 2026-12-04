@@ -14,6 +14,7 @@ import { catalogOf, toggleKind } from "../player/visualizerCatalog";
 // -- Unit Imports --
 import {
   PREF_KEYS,
+  normalizeCoverPosition,
   normalizeKaraokeSweep,
   normalizeLyricsLineEnd,
   normalizePlayerColumn,
@@ -213,6 +214,27 @@ describe("player column preference", () => {
     await vi.advanceTimersByTimeAsync(20000);
     await done;
     expect(normalizePlayerColumn(usePreferencesStore.getState().values[PREF_KEYS.playerColumn])).toBe("lyrics");
+  });
+});
+
+describe("player cover position preference", () => {
+  beforeEach(() => {
+    vi.mocked(setSetting).mockReset();
+    vi.mocked(setSetting).mockResolvedValue(undefined);
+    usePreferencesStore.setState({ values: {}, failedKeys: new Set(), loaded: false });
+  });
+
+  it("reads an absent or unknown value as centered", () => {
+    expect(normalizeCoverPosition(undefined)).toBe("centered");
+    expect(normalizeCoverPosition("diagonal")).toBe("centered");
+    expect(normalizeCoverPosition("centered")).toBe("centered");
+    expect(normalizeCoverPosition("corner")).toBe("corner");
+  });
+
+  it("writes the choice through under its key", () => {
+    usePreferencesStore.getState().setPreference(PREF_KEYS.playerCoverPosition, "corner");
+    expect(setSetting).toHaveBeenCalledWith("player_cover_position", "corner");
+    expect(usePreferencesStore.getState().values[PREF_KEYS.playerCoverPosition]).toBe("corner");
   });
 });
 

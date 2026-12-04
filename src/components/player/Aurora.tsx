@@ -129,6 +129,7 @@ const BLOOMS: Bloom[] = [
 export function Aurora({
   trackId,
   coverRef,
+  frameKey,
   eased = false,
   coverless = false,
 }: {
@@ -139,6 +140,8 @@ export function Aurora({
   // The now-playing cover, so the mask centers the field on the art. Absent, the mask stays centered
   // on the whole panel (the CSS default).
   coverRef?: RefObject<HTMLElement | null>;
+  // Changes when another element takes coverRef, so the mask re-measures and observes the new frame.
+  frameKey?: string;
   // Breathe on the level eased over about a second instead of the punchy band attack. The full-screen
   // ambient stage needs it: a stage-filling pulse on every beat is a flash.
   eased?: boolean;
@@ -183,7 +186,7 @@ export function Aurora({
     ro.observe(canvas);
     if (coverRef?.current) ro.observe(coverRef.current);
     return () => ro.disconnect();
-  }, [coverRef]);
+  }, [coverRef, frameKey]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
