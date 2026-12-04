@@ -10,6 +10,9 @@
  * a text edit keeps those of the words it leaves alone and drops those of the words it changes. Pasted
  * LRC text brings its own stamps instead of staying literal. Every structural edit is one undo step; a
  * run of typing in one row is one step too, and so is each word timing edit.
+ *
+ * A gap (a stamped empty line) right after a line with one stamp is that line's end. It stays its own
+ * entry, so the file keeps it as the blank timed line it is; only the views fold it into the line.
  */
 
 // -- Utils Imports --
@@ -355,7 +358,8 @@ function withStamps(entry: DraftEntry, stamps: number[], shiftMs: number): Draft
 
 /**
  * Sets a row's first stamp to `ms` in one step, and moves the caret to row `next`. A line with several
- * stamps keeps the others. An unchanged stamp is no step, only the caret move.
+ * stamps keeps the others. An unchanged stamp is no step, only the caret move. A start at or past the
+ * row's end drops the end in the same step.
  */
 export function stampRow(model: DraftModel, row: number, ms: number, next: number): DraftModel {
   const rows = lyricRows(model);
@@ -366,18 +370,107 @@ export function stampRow(model: DraftModel, row: number, ms: number, next: numbe
     if (next === row) return model;
     return { ...model, typing: null, caret: { row: next, at: 0 }, caretSeq: model.caretSeq + 1 };
   }
+  const end = endOf(model, row);
   const entries = [...model.entries];
   const shift = stamps.length > 0 ? ms - stamps[0] : 0;
   entries[index] = withStamps(entries[index], [ms, ...stamps.slice(1)], shift);
-  return commit(model, entries, { row, at: 0 }, { row: next, at: 0 });
+  let caretRow = next;
+  if (end != null && ms >= entries[end].line.stamps[0]) {
+    entries.splice(end, 1);
+    // The end was row + 1, so the rows after it move up one.
+    caretRow = shiftedRow(next, row + 1, -1);
+  }
+  return commit(model, entries, { row, at: 0 }, { row: caretRow, at: 0 });
+}
+
+/** Whether a line is an instrumental gap: stamped, with no text. */
+export function isGapLine(line: LyricsLine): boolean {
+  return line.stamps.length > 0 && line.text.trim() === "";
 }
 
 /**
- * The entry index a line stamped `ms` goes before: directly after the lyric line with the greatest first
- * stamp at or before `ms` (a tie goes to the later line), else before the first timed line. With no timed
- * line at all it is the highlighted row `row`, the first pass over an untimed file.
+ * The entry index of a row's end, or null: the next lyric line when it is a gap with one stamp, after the
+ * row's one stamp. Any other gap stands on its own, a gap with several stamps included.
  */
-export function timedSlot(model: DraftModel, ms: number, row: number): number {
+export function endOf(model: DraftModel, row: number): number | null {
+  const rows = lyricRows(model);
+  if (row < 0 || row + 1 >= rows.length) return null;
+  const { line } = model.entries[rows[row]];
+  if (line.stamps.length !== 1 || isGapLine(line)) return null;
+  const end = model.entries[rows[row + 1]].line;
+  return isGapLine(end) && end.stamps.length === 1 && end.stamps[0] > line.stamps[0] ? rows[row + 1] : null;
+}
+
+/**
+ * Where a row's end may go, both bounds excluded: after its start and before the next stamp in the song,
+ * null past the last one. Null for a row that cannot take an end: a gap, or a line with no stamp or several.
+ */
+export function endRange(model: DraftModel, row: number): { from: number; to: number | null } | null {
+  const rows = lyricRows(model);
+  if (row < 0 || row >= rows.length) return null;
+  const { line } = model.entries[rows[row]];
+  if (line.stamps.length !== 1 || isGapLine(line)) return null;
+  const from = line.stamps[0];
+  const own = endOf(model, row);
+  let to: number | null = null;
+  for (const i of rows) {
+    if (i === rows[row] || i === own) continue;
+    for (const ms of model.entries[i].line.stamps) {
+      if (ms > from && (to == null || ms < to)) to = ms;
+    }
+  }
+  return { from, to };
+}
+
+// A row after `row` moves one down when an entry is inserted right after it, one up when one is removed.
+function shiftedRow(caretRow: number, row: number, by: 1 | -1): number {
+  return caretRow > row ? caretRow + by : caretRow;
+}
+
+/**
+ * Ends a row at `ms`: moves its end, else inserts a gap right after it. Refused outside `endRange`. The
+ * caret stays on the highlighted row `caretRow`. With `merge` the edit joins the last undo step, so the
+ * stamp that started the line and its end undo together.
+ */
+export function stampEnd(model: DraftModel, row: number, ms: number, caretRow = row, merge = false): DraftModel {
+  const range = endRange(model, row);
+  if (!range || ms <= range.from || (range.to != null && ms >= range.to)) return model;
+  const rows = lyricRows(model);
+  const end = endOf(model, row);
+  const entries = [...model.entries];
+  let after = caretRow;
+  if (end != null) {
+    if (entries[end].line.stamps[0] === ms) return model;
+    entries[end] = withStamps(entries[end], [ms], 0);
+  } else {
+    entries.splice(rows[row] + 1, 0, { line: addedLine("", [ms]), origin: null });
+    after = shiftedRow(caretRow, row, 1);
+  }
+  if (merge && model.past.length > 0) {
+    return { ...model, entries, future: [], typing: null, caret: { row: after, at: 0 }, caretSeq: model.caretSeq + 1 };
+  }
+  return commit(model, entries, { row: caretRow, at: 0 }, { row: after, at: 0 });
+}
+
+/**
+ * Removes a row's end in one step; on a gap row with one stamp, the gap itself. A gap with several stamps
+ * holds other breaks, so it stays. The caret stays on `row`.
+ */
+export function clearEnd(model: DraftModel, row: number): DraftModel {
+  const rows = lyricRows(model);
+  if (row < 0 || row >= rows.length) return model;
+  const { line } = model.entries[rows[row]];
+  if (isGapLine(line) && line.stamps.length > 1) return model;
+  const gone = isGapLine(line) ? rows[row] : endOf(model, row);
+  if (gone == null) return model;
+  const entries = model.entries.filter((_, i) => i !== gone);
+  const left = entries.filter((e) => e.line.tag == null).length;
+  return commit(model, entries, { row, at: 0 }, { row: Math.min(row, Math.max(0, left - 1)), at: 0 });
+}
+
+// The timed lyric entry with the greatest first stamp at or before `ms` (a tie goes to the later line), and
+// the first timed entry; -1 when there is none.
+function timedAround(model: DraftModel, ms: number): { after: number; firstTimed: number } {
   let after = -1;
   let afterStamp = Number.NEGATIVE_INFINITY;
   let firstTimed = -1;
@@ -390,10 +483,35 @@ export function timedSlot(model: DraftModel, ms: number, row: number): number {
       afterStamp = stamp;
     }
   });
+  return { after, firstTimed };
+}
+
+/**
+ * The entry index a line stamped `ms` goes before: directly after the lyric line with the greatest first
+ * stamp at or before `ms` (a tie goes to the later line), else before the first timed line. With no timed
+ * line at all it is the highlighted row `row`, the first pass over an untimed file.
+ */
+export function timedSlot(model: DraftModel, ms: number, row: number): number {
+  const { after, firstTimed } = timedAround(model, ms);
   if (after >= 0) return after + 1;
   if (firstTimed >= 0) return firstTimed;
   const rows = lyricRows(model);
   return row < rows.length ? rows[row] : model.entries.length;
+}
+
+/**
+ * The row sounding at `ms` that an end stamped there would close, or null: the line `timedSlot` places
+ * `ms` after, read through its end when that is the entry found, and only when `ms` fits its `endRange`.
+ */
+export function endTarget(model: DraftModel, ms: number): number | null {
+  const { after } = timedAround(model, ms);
+  if (after < 0) return null;
+  const rows = lyricRows(model);
+  let row = rows.indexOf(after);
+  if (row > 0 && endOf(model, row - 1) === after) row -= 1;
+  const range = endRange(model, row);
+  if (!range || ms <= range.from || (range.to != null && ms >= range.to)) return null;
+  return row;
 }
 
 /**

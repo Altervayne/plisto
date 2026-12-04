@@ -21,6 +21,7 @@ export type SettingId =
   | "stampFiles"
   | "trimReplace"
   | "lyricsFiles"
+  | "lyricsLineEnd"
   | "restorePoints"
   | "outputDevice"
   | "playHistory"
@@ -121,6 +122,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     label: (d) => d.fileWrites.settings.lyricsLabel,
     sublabel: (d) => d.fileWrites.settings.lyricsNote,
     synonyms: (d) => d.settingsIndex.lyricsFiles,
+  },
+  {
+    id: "lyricsLineEnd",
+    section: "musicFiles",
+    label: (d) => d.fileWrites.settings.lineEndLabel,
+    sublabel: (d) => d.fileWrites.settings.lineEndHelper,
+    synonyms: (d) => d.settingsIndex.lyricsLineEnd,
   },
   {
     id: "restorePoints",

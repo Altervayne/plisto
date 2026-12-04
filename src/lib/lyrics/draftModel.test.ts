@@ -3,11 +3,15 @@ import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
 import {
+  clearEnd,
   deleteRows,
   draftOf,
   editText,
+  endOf,
+  endRange,
   insertGap,
   isDirty,
+  isGapLine,
   isSynced,
   joinUp,
   newDoc,
@@ -17,7 +21,9 @@ import {
   rowLines,
   seedLines,
   splitRow,
+  stampEnd,
   stampLabel,
+  stampRow,
   timedSlot,
   toDoc,
   undo,
@@ -398,5 +404,139 @@ describe("a gap placed by time", () => {
       .filter((l) => l.text !== "")
       .forEach((l, i) => expect(l).toBe(m.base.lines[i]));
     expect(rowLines(undo(next))).toEqual(rowLines(m));
+  });
+});
+
+// A line at 1 s ended at 2 s, then a line at 4 s.
+const ENDED = () => draftOf(doc([lyric("a", [1000]), lyric("", [2000]), lyric("b", [4000])]));
+
+describe("a line end", () => {
+  it("counts a stamped line with no text, spaces included, as a gap", () => {
+    expect(isGapLine(lyric("", [1000]))).toBe(true);
+    expect(isGapLine(lyric("  ", [1000]))).toBe(true);
+    expect(isGapLine(lyric(""))).toBe(false);
+    expect(isGapLine(lyric("a", [1000]))).toBe(false);
+  });
+
+  it("is the gap right after a line, later than its one stamp", () => {
+    expect(endOf(ENDED(), 0)).toBe(1);
+    const tagged = draftOf(doc([lyric("a", [1000]), tagLine("ar", "x"), lyric("", [2000])]));
+    expect(endOf(tagged, 0)).toBe(2);
+  });
+
+  it("leaves every other gap standing on its own", () => {
+    const standalone = (lines: LyricsLine[]) => {
+      const m = draftOf(doc(lines));
+      return rowLines(m).every((_, row) => endOf(m, row) == null);
+    };
+    // An intro gap, a gap after an untimed line, at or before its line, after a line with several stamps.
+    expect(standalone([lyric("", [500]), lyric("a", [1000])])).toBe(true);
+    expect(standalone([lyric("a"), lyric("", [2000])])).toBe(true);
+    expect(standalone([lyric("a", [2000]), lyric("", [2000])])).toBe(true);
+    expect(standalone([lyric("a", [2000]), lyric("", [1500])])).toBe(true);
+    expect(standalone([lyric("a", [1000, 9000]), lyric("", [2000])])).toBe(true);
+    // A second blank in a row: the first ends the line, the second stands alone.
+    const twice = draftOf(doc([lyric("a", [1000]), lyric("", [2000]), lyric("", [2500])]));
+    expect(endOf(twice, 0)).toBe(1);
+    expect(endOf(twice, 1)).toBeNull();
+  });
+
+  it("is inserted right after the line, as an added blank timed line, the caret staying put", () => {
+    const m = draftOf(doc([lyric("a", [1000]), lyric("b", [4000])]));
+    const next = stampEnd(m, 0, 2500, 1);
+    expect(rowLines(next).map((l) => [l.text, l.stamps])).toEqual([
+      ["a", [1000]],
+      ["", [2500]],
+      ["b", [4000]],
+    ]);
+    expect(next.entries[1].origin).toBeNull();
+    expect(next.entries[0].line).toBe(m.base.lines[0]);
+    // The highlighted line b moved one row down with it.
+    expect(next.caret).toEqual({ row: 2, at: 0 });
+    expect(next.past).toHaveLength(1);
+    expect(rowLines(undo(next))).toEqual(rowLines(m));
+  });
+
+  it("moves an existing end, and settles back to the file line when moved back", () => {
+    const m = ENDED();
+    const moved = stampEnd(m, 0, 2500);
+    expect(rowLines(moved)[1].stamps).toEqual([2500]);
+    expect(moved.entries).toHaveLength(3);
+    const back = stampEnd(moved, 0, 2000);
+    expect(back.entries[1].line).toBe(m.base.lines[1]);
+    expect(isDirty(back)).toBe(false);
+    expect(stampEnd(m, 0, 2000)).toBe(m);
+  });
+
+  it("is refused before its start, at or past the next stamp, and on a line that cannot take one", () => {
+    const m = ENDED();
+    expect(stampEnd(m, 0, 1000)).toBe(m);
+    expect(stampEnd(m, 0, 900)).toBe(m);
+    expect(stampEnd(m, 0, 4000)).toBe(m);
+    expect(stampEnd(m, 0, 4500)).toBe(m);
+    const untimed = draftOf(doc([lyric("a"), lyric("b", [4000])]));
+    expect(stampEnd(untimed, 0, 2000)).toBe(untimed);
+    const repeated = draftOf(doc([lyric("a", [1000, 9000]), lyric("b", [4000])]));
+    expect(stampEnd(repeated, 0, 2000)).toBe(repeated);
+    expect(endRange(m, 1)).toBeNull();
+    expect(endRange(m, 0)).toEqual({ from: 1000, to: 4000 });
+    expect(endRange(m, 2)).toEqual({ from: 4000, to: null });
+  });
+
+  it("joins the last undo step with merge, and takes its own without", () => {
+    const m = draftOf(doc([lyric("a"), lyric("b")]));
+    const started = stampRow(m, 0, 1000, 1);
+    const merged = stampEnd(started, 0, 1800, 1, true);
+    expect(merged.past).toHaveLength(1);
+    expect(rowLines(undo(merged))).toEqual(rowLines(m));
+    const own = stampEnd(started, 0, 1800, 1);
+    expect(own.past).toHaveLength(2);
+    expect(rowLines(undo(own))).toEqual(rowLines(started));
+  });
+
+  it("is cleared in one step, and on a gap row the gap goes", () => {
+    const m = ENDED();
+    const cleared = clearEnd(m, 0);
+    expect(rowLines(cleared).map((l) => l.text)).toEqual(["a", "b"]);
+    expect(cleared.caret).toEqual({ row: 0, at: 0 });
+    expect(rowLines(undo(cleared))).toEqual(rowLines(m));
+    const intro = draftOf(doc([lyric("", [500]), lyric("a", [1000])]));
+    expect(rowLines(clearEnd(intro, 0)).map((l) => l.text)).toEqual(["a"]);
+    const bare = draftOf(doc([lyric("a", [1000]), lyric("b", [4000])]));
+    expect(clearEnd(bare, 0)).toBe(bare);
+  });
+
+  it("goes with a start stamped at or past it, in the same step", () => {
+    const m = ENDED();
+    const restamped = stampRow(m, 0, 2000, 2);
+    expect(rowLines(restamped).map((l) => [l.text, l.stamps])).toEqual([
+      ["a", [2000]],
+      ["b", [4000]],
+    ]);
+    expect(restamped.caret).toEqual({ row: 1, at: 0 });
+    expect(restamped.past).toHaveLength(1);
+    expect(rowLines(undo(restamped))).toEqual(rowLines(m));
+    expect(rowLines(stampRow(m, 0, 1500, 2))[1].stamps).toEqual([2000]);
+  });
+
+  it("never folds a blank with several stamps, so no end edit can lose its other breaks", () => {
+    // A compressed LRC blank: two breaks on one line.
+    const m = draftOf(doc([lyric("a", [10000]), lyric("", [12000, 70000]), lyric("b", [20000]), lyric("c", [72000])]));
+    expect(endOf(m, 0)).toBeNull();
+    // The 12 s break is the next stamp, so an end goes before it.
+    expect(stampEnd(m, 0, 13000)).toBe(m);
+    const ended = stampEnd(m, 0, 11000);
+    expect(rowLines(ended).map((l) => l.stamps)).toEqual([[10000], [11000], [12000, 70000], [20000], [72000]]);
+    expect(ended.entries[2].line).toBe(m.base.lines[1]);
+    expect(clearEnd(m, 0)).toBe(m);
+    expect(clearEnd(m, 1)).toBe(m);
+    const restamped = stampRow(m, 0, 15000, 2);
+    expect(restamped.entries[1].line).toBe(m.base.lines[1]);
+    expect(rowLines(restamped)).toHaveLength(4);
+  });
+
+  it("keeps an untouched file with blank timed lines byte for byte", () => {
+    const m = ENDED();
+    toDoc(m).lines.forEach((l, i) => expect(l).toBe(m.base.lines[i]));
   });
 });

@@ -22,7 +22,11 @@ const lyric = (text: string, stamps: number[] = []): LyricsLine => ({
 
 const rows = (offsetMs = 0) =>
   timingRows(
-    draftOf({ ...newDoc(), offset_ms: offsetMs, lines: [lyric("Harbour lights", [18_200]), lyric("", [21_000]), lyric("one by one")] }),
+    draftOf({
+      ...newDoc(),
+      offset_ms: offsetMs,
+      lines: [lyric("", [2_000]), lyric("Harbour lights", [18_200]), lyric("", [21_000]), lyric("one by one")],
+    }),
   );
 
 const render = (at: number, offsetMs = 0) =>
@@ -30,7 +34,7 @@ const render = (at: number, offsetMs = 0) =>
 
 describe("TimingList", () => {
   it("is a listbox in the timing scope with the highlighted line as its active option", () => {
-    const html = render(2);
+    const html = render(1);
     const active = /aria-activedescendant="([^"]+)"/.exec(html)?.[1];
     expect(html).toContain('role="listbox"');
     expect(html).toContain("data-timing-scope");
@@ -44,6 +48,13 @@ describe("TimingList", () => {
     expect(html).toContain("[00:18.00]");
     expect(html).toContain("Instrumental gap");
     expect(html).toContain("--:--.--");
+  });
+
+  it("shows a line end after its text, and never lists the gap it folds", () => {
+    const html = render(1, 200);
+    expect(html).toContain("ends 00:20.80");
+    expect(html.match(/role="option"/g)).toHaveLength(3);
+    expect(html.match(/Instrumental gap/g)).toHaveLength(1);
   });
 
   it("names no active option once every line is past", () => {

@@ -1,8 +1,9 @@
 /*
  * The karaoke sweep of one lyric line: the span each word fills over, and how far along it is at a play
- * position. A line with word stamps (an enhanced file) sweeps each word from its own stamp. Any other line is
- * spread over the time to the next line by characters, and a word without a stamp inside a stamped line takes
- * a character-weighted share of the gap around it. Pure: the caller passes the position.
+ * position. A line with word stamps (an enhanced file) sweeps each word from its own stamp. Any other line
+ * is spread by characters over the time to its end, or else to the next line, and a word without a stamp
+ * inside a stamped line takes a character-weighted share of the gap around it. Pure: the caller passes the
+ * position.
  */
 
 // -- Type Imports --
@@ -94,7 +95,7 @@ export function sweepOfRow(doc: LyricsDoc, timeline: LyricsTimeline, row: number
   const r = timeline.rows[row];
   if (!r || r.timeMs == null || r.gap) return [];
   const next = timeline.rows.slice(row + 1).find((x) => x.timeMs != null);
-  return buildSweep(doc.lines[r.line], r.timeMs, next?.timeMs ?? null, doc.offset_ms);
+  return buildSweep(doc.lines[r.line], r.timeMs, r.endMs ?? next?.timeMs ?? null, doc.offset_ms);
 }
 
 /** How far each word is filled at `posMs`, 0 to 1. Under reduced motion every word is whole. */

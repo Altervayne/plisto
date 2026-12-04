@@ -13,6 +13,7 @@ const row = (text: string, timeMs: number | null, gap = false): LyricRow => ({
   text,
   timeMs,
   gap,
+  endMs: null,
 });
 
 const timelineOf = (rows: LyricRow[]): LyricsTimeline => ({ rows, times: [], timedRows: [] });

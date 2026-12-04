@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { resolveRatingKey, resolveShortcut, resolveTimingKey, resolveWordKey } from "./resolveShortcut";
+import { resolveRatingKey, resolveShortcut, resolveTimingKey, resolveTimingKeyUp, resolveWordKey } from "./resolveShortcut";
 
 // -- Type Imports --
 import type { ShortcutKey, ShortcutScope } from "./resolveShortcut";
@@ -239,7 +239,8 @@ describe("resolveShortcut: the Lyrics timing scope", () => {
 describe("resolveTimingKey", () => {
   it("maps the stamping keys", () => {
     expect(resolveTimingKey(press("Enter"))).toBe("stamp");
-    expect(resolveTimingKey(press("Enter", shift))).toBe("gap");
+    expect(resolveTimingKey(press("Enter", shift))).toBe("end");
+    expect(resolveTimingKey(press("Delete"))).toBe("clearEnd");
     expect(resolveTimingKey(press("Backspace"))).toBe("back");
     expect(resolveTimingKey(press(" "))).toBe("toggle");
     expect(resolveTimingKey(press("ArrowUp", { altKey: true }))).toBe("earlier");
@@ -264,11 +265,28 @@ describe("resolveTimingKey", () => {
       press("ArrowUp", shift),
       press("ArrowUp", { ctrlKey: true, altKey: true }),
       press("Backspace", shift),
+      press("Delete", shift),
+      press("ArrowLeft", { altKey: true, shiftKey: true }),
       press("Escape"),
       press("a"),
     ]) {
       expect(resolveTimingKey(key)).toBeNull();
     }
+  });
+});
+
+describe("resolveTimingKey line ends", () => {
+  it("nudges the end with Alt+Shift+Up and Alt+Shift+Down, the line with Alt alone", () => {
+    expect(resolveTimingKey(press("ArrowUp", { altKey: true, shiftKey: true }))).toBe("endEarlier");
+    expect(resolveTimingKey(press("ArrowDown", { altKey: true, shiftKey: true }))).toBe("endLater");
+    expect(resolveTimingKey(press("ArrowUp", { altKey: true }))).toBe("earlier");
+    expect(resolveTimingKey(press("ArrowDown", { altKey: true }))).toBe("later");
+  });
+
+  it("reads a let-go Enter as the release, and no other key-up", () => {
+    expect(resolveTimingKeyUp({ key: "Enter" })).toBe("release");
+    expect(resolveTimingKeyUp({ key: " " })).toBeNull();
+    expect(resolveTimingKeyUp({ key: "Shift" })).toBeNull();
   });
 });
 

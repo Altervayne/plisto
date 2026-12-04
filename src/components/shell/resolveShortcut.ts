@@ -127,11 +127,14 @@ export function resolveRatingKey(e: Pick<ShortcutKey, "key" | "code" | "shiftKey
 /** A key the Lyrics timing list acts on. */
 export type TimingKey =
   | "stamp"
-  | "gap"
+  | "end"
+  | "clearEnd"
   | "back"
   | "toggle"
   | "earlier"
   | "later"
+  | "endEarlier"
+  | "endLater"
   | "up"
   | "down"
   | "seekBack"
@@ -140,10 +143,10 @@ export type TimingKey =
   | "redo";
 
 /**
- * Resolves a key on the Lyrics timing list. Enter stamps, Shift+Enter stamps a gap, Backspace steps
- * back, Space plays or stops, Alt+Up and Alt+Down nudge the line earlier or later, Up and Down move the
- * highlight, Left and Right seek, and Ctrl+Z / Ctrl+Y step the draft's history. Ctrl+arrow and
- * Shift+arrow stay the shell's.
+ * Resolves a key on the Lyrics timing list. Enter stamps, Shift+Enter ends the sounding line, Delete
+ * clears the line's end, Backspace steps back, Space plays or stops, Alt+Up and Alt+Down nudge the line
+ * earlier or later and Alt+Shift+Up and Alt+Shift+Down its end, Up and Down move the highlight, Left and
+ * Right seek, and Ctrl+Z / Ctrl+Y step the draft's history. Ctrl+arrow and Shift+arrow stay the shell's.
  */
 export function resolveTimingKey(e: ShortcutKey): TimingKey | null {
   const mod = e.ctrlKey || e.metaKey;
@@ -154,18 +157,24 @@ export function resolveTimingKey(e: ShortcutKey): TimingKey | null {
   }
   if (mod) return null;
   if (e.altKey) {
-    if (e.shiftKey) return null;
-    if (key === "ArrowUp") return "earlier";
-    return key === "ArrowDown" ? "later" : null;
+    if (key === "ArrowUp") return e.shiftKey ? "endEarlier" : "earlier";
+    if (key === "ArrowDown") return e.shiftKey ? "endLater" : "later";
+    return null;
   }
-  if (key === "Enter") return e.shiftKey ? "gap" : "stamp";
+  if (key === "Enter") return e.shiftKey ? "end" : "stamp";
   if (e.shiftKey) return null;
+  if (key === "Delete") return "clearEnd";
   if (key === "Backspace") return "back";
   if (key === " ") return "toggle";
   if (key === "ArrowUp") return "up";
   if (key === "ArrowLeft") return "seekBack";
   if (key === "ArrowRight") return "seekForward";
   return key === "ArrowDown" ? "down" : null;
+}
+
+/** Resolves a key-up on the Lyrics timing list: letting go of Enter, which a held Enter ends the line on. */
+export function resolveTimingKeyUp(e: Pick<ShortcutKey, "key">): "release" | null {
+  return e.key === "Enter" ? "release" : null;
 }
 
 /** A key the Words pass of Lyrics timing acts on. */

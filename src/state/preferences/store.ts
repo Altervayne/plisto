@@ -74,6 +74,8 @@ export const PREF_KEYS = {
   ambientKaraokeSweep: "ambient_karaoke_sweep",
   // "1" when the Lyrics workspace's track list is collapsed; absent reads open.
   lyricsListCollapsed: "lyrics_list_collapsed",
+  // How Lyrics timing ends a line: "key" (Shift+Enter) or "hold" (Enter released); absent or unknown reads "key".
+  lyricsLineEnd: "lyrics_line_end",
   // The resume-on-launch blob: the library queue, current track, position, volume and repeat.
   playerResume: "player_resume",
   // Whether the startup update check runs; only an explicit "0" turns it off.
@@ -367,6 +369,23 @@ export const useLyricsListCollapsed = (): boolean => usePreference(PREF_KEYS.lyr
 export const useSetLyricsListCollapsed = (): ((collapsed: boolean) => void) => {
   const setPreference = useSetPreference();
   return (collapsed) => setPreference(PREF_KEYS.lyricsListCollapsed, collapsed ? "1" : "0");
+};
+
+/** How Lyrics timing ends a line: Shift+Enter only, or also by releasing a held Enter. */
+export type LyricsLineEnd = "key" | "hold";
+
+/** The stored gesture; an absent or unknown value reads "key". */
+export function normalizeLyricsLineEnd(raw: string | undefined): LyricsLineEnd {
+  return raw === "hold" ? "hold" : "key";
+}
+
+/** The remembered line-end gesture. */
+export const useLyricsLineEnd = (): LyricsLineEnd => normalizeLyricsLineEnd(usePreference(PREF_KEYS.lyricsLineEnd));
+
+/** Persists the line-end gesture. Best-effort like every other pref. */
+export const useSetLyricsLineEnd = (): ((mode: LyricsLineEnd) => void) => {
+  const setPreference = useSetPreference();
+  return (mode) => setPreference(PREF_KEYS.lyricsLineEnd, mode);
 };
 
 /** How long a trim in place keeps the original: 7 or 30 days, or until the user discards it. */

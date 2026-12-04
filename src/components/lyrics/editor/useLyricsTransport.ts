@@ -41,6 +41,8 @@ export interface LyricsTransport {
   halt: () => void;
   /** Whether audio sounds now, read at call time. */
   isSounding: () => boolean;
+  /** Changes whenever the play head jumps: a seek or move here, or a seek or new start on the player. */
+  seekMark: () => string;
 }
 
 /**
@@ -66,6 +68,7 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
   // The head the readout shows; the ref is the truth, read at key time.
   const [headMs, setHeadMs] = useState(0);
   const live = useRef({ source, sounding, fileMs });
+  const seeks = useRef(0);
   live.current = { source, sounding, fileMs };
 
   const update = useCallback((next: PreviewHead) => {
@@ -119,6 +122,7 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
 
   const moveTo = useCallback(
     (ms: number) => {
+      seeks.current += 1;
       if (live.current.source === "main") {
         seek(Math.max(0, ms) / 1000);
         return;
@@ -131,6 +135,7 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
 
   const seekTo = useCallback(
     (ms: number) => {
+      seeks.current += 1;
       if (!head.current) return;
       const { source: from, sounding: on, fileMs: length } = live.current;
       const next = seekTransport({ source: from, sounding: on, head: head.current, fileMs: length }, ms, {
@@ -147,6 +152,7 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
 
   const playRange = useCallback(
     (fromMs: number, toMs: number) => {
+      seeks.current += 1;
       const from = Math.max(0, fromMs);
       if (live.current.source === "main") {
         seek(from / 1000);
@@ -171,6 +177,25 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
 
   const isSounding = useCallback(() => live.current.sounding, []);
 
+  const seekMark = useCallback(() => {
+    const { seek_seq, start_seq } = usePlayerStore.getState().status;
+    return `${seeks.current}:${seek_seq}:${start_seq}`;
+  }, []);
+
   const shownSecs = source === "main" || sounding ? status.position_secs : headMs / 1000;
-  return { source, sounding, shownSecs, durationSecs, positionMs, toggle, stopPreview, moveTo, seekTo, playRange, halt, isSounding };
+  return {
+    source,
+    sounding,
+    shownSecs,
+    durationSecs,
+    positionMs,
+    toggle,
+    stopPreview,
+    moveTo,
+    seekTo,
+    playRange,
+    halt,
+    isSounding,
+    seekMark,
+  };
 }

@@ -7,7 +7,7 @@ import { Kbd } from "./Kbd";
 
 // -- Utils Imports --
 import { keepInView } from "./keepInView";
-import { stampLabel } from "../../../lib/lyrics/draftModel";
+import { isGapLine, stampLabel } from "../../../lib/lyrics/draftModel";
 
 // -- Type Imports --
 import type { TimingRow } from "../../../state/lyrics/timing";
@@ -22,7 +22,7 @@ import styles from "./TimingList.module.css";
  * Timing mode's lines, one option each, the line to stamp next highlighted as the active option. Focus
  * stays on the list itself, which a click on a line also lands on, so its keys reach the editor. A stamp
  * shows as the file's time minus the offset, as the gutter in Text mode does. An empty timed line is an
- * instrumental gap, and a stanza break is space before its first line.
+ * instrumental gap, and a stanza break is space before its first line. A line's end shows after its text.
  */
 export function TimingList({
   rows,
@@ -58,10 +58,10 @@ export function TimingList({
       aria-label={t((d) => d.lyricsEditor.timingListLabel)}
       aria-activedescendant={at < rows.length ? optionId(at) : undefined}
     >
-      {rows.map(({ line, breakBefore }, i) => {
+      {rows.map(({ line, breakBefore, end }, i) => {
         const next = i === at;
         const stamp = line.stamps[0];
-        const gap = line.text === "";
+        const gap = isGapLine(line);
         const cls = [
           styles.row,
           next ? styles.next : stamp == null || i > at ? styles.todo : "",
@@ -90,6 +90,11 @@ export function TimingList({
             <span className={styles.text} dir="auto">
               {gap ? t((d) => d.lyricsEditor.gap) : line.text}
             </span>
+            {end ? (
+              <span className={styles.end}>
+                {t((d) => d.lyricsEditor.lineEnds, { time: stampLabel(end.ms - offsetMs) })}
+              </span>
+            ) : null}
             {next ? (
               <span className={styles.hint} aria-hidden="true">
                 <Kbd>{t((d) => d.lyricsEditor.keyEnter)}</Kbd>

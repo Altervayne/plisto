@@ -36,6 +36,7 @@ const transport: LyricsTransport = {
   playRange: () => {},
   halt: () => {},
   isSounding: () => false,
+  seekMark: () => "0",
 };
 
 // A session open on line `at` with the highlight on unit `cur`, built the way the hook builds it.

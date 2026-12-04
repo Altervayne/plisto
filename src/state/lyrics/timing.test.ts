@@ -3,16 +3,21 @@ import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
 import {
+  HOLD_MIN_MS,
   NUDGE_MS,
   OFFSET_STEP_MS,
+  clearLineEnd,
   fileStamp,
   firstUntimed,
+  holdEnds,
   indexOfRow,
+  nudgeEnd,
   nudgeLine,
   nudgeOffset,
   playTimeOf,
   stampGap,
   stampLine,
+  stampLineEnd,
   stepBack,
   timingRows,
 } from "./timing";
@@ -163,11 +168,133 @@ describe("Shift+Enter", () => {
 });
 
 describe("Shift+Enter on a timed file", () => {
-  it("lands the gap at its time, whichever line is highlighted", () => {
+  it("ends the line sounding at the play head, whichever line is highlighted", () => {
     const m = draftOf(doc([lyric("a", [1250]), lyric("b", [3000]), lyric("c", [5000])]));
-    const next = stampGap(m, timingRows(m), 0, 2840);
-    expect(timingRows(next).map((r) => r.line.stamps[0])).toEqual([1250, 2840, 3000, 5000]);
+    const next = stampGap(m, timingRows(m), 2, 2840);
+    const rows = timingRows(next);
+    expect(rows.map((r) => r.line.stamps[0])).toEqual([1250, 3000, 5000]);
+    expect(rows[0].end?.ms).toBe(2840);
+    expect(highlightAfter(next)).toBe(2);
+    expect(highlightAfter(undo(next))).toBe(2);
+    expect(rowLines(undo(next))).toEqual(rowLines(m));
+  });
+
+  it("moves the end when pressed again, inside the pause or past it", () => {
+    const m = draftOf(doc([lyric("a", [1000]), lyric("", [2000]), lyric("b", [4000])]));
+    expect(timingRows(stampGap(m, timingRows(m), 1, 1500))[0].end?.ms).toBe(1500);
+    const later = stampGap(m, timingRows(m), 1, 2500);
+    expect(timingRows(later)[0].end?.ms).toBe(2500);
+    expect(rowLines(later)).toHaveLength(3);
+  });
+
+  it("places a gap at its time with no line to end", () => {
+    const m = draftOf(doc([lyric("a", [1250]), lyric("b", [3000])]));
+    const next = stampGap(m, timingRows(m), 0, 500);
+    expect(timingRows(next).map((r) => [r.line.text, r.line.stamps[0]])).toEqual([
+      ["", 500],
+      ["a", 1250],
+      ["b", 3000],
+    ]);
+    expect(highlightAfter(next)).toBe(1);
+  });
+});
+
+describe("a line end in the timing list", () => {
+  const ENDED = () => draftOf(doc([lyric("a", [1000]), lyric("", [2000]), lyric("b", [4000])]));
+
+  it("folds into its line and is not listed", () => {
+    const rows = timingRows(ENDED());
+    expect(rows.map((r) => r.line.text)).toEqual(["a", "b"]);
+    expect(rows[0].end).toEqual({ row: 1, ms: 2000 });
+    expect(rows[1]).toMatchObject({ row: 2, end: null, breakBefore: false });
+  });
+
+  it("lists a blank with several stamps as its own gap, and Shift+Enter adds a separate end", () => {
+    const m = draftOf(doc([lyric("a", [10000]), lyric("", [12000, 70000]), lyric("b", [20000]), lyric("c", [72000])]));
+    const rows = timingRows(m);
+    expect(rows.map((r) => [r.line.text, r.end])).toEqual([
+      ["a", null],
+      ["", null],
+      ["b", null],
+      ["c", null],
+    ]);
+    expect(nudgeEnd(m, rows, 0, NUDGE_MS)).toBe(m);
+    const next = stampGap(m, rows, 2, 11000);
+    expect(timingRows(next)[0].end?.ms).toBe(11000);
+    expect(rowLines(next)[2].stamps).toEqual([12000, 70000]);
+  });
+
+  it("lists a gap that ends no line", () => {
+    const m = draftOf(doc([lyric("", [500]), lyric("a", [1000]), lyric("", [2000]), lyric("", [2500])]));
+    expect(timingRows(m).map((r) => [r.line.text, r.line.stamps[0]])).toEqual([
+      ["", 500],
+      ["a", 1000],
+      ["", 2500],
+    ]);
+  });
+
+  it("is cleared by Delete, the highlight staying on its line", () => {
+    const m = ENDED();
+    const next = clearLineEnd(m, timingRows(m), 0);
+    expect(timingRows(next)[0].end).toBeNull();
     expect(highlightAfter(next)).toBe(0);
+    const gap = draftOf(doc([lyric("", [500]), lyric("a", [1000])]));
+    expect(timingRows(clearLineEnd(gap, timingRows(gap), 0)).map((r) => r.line.text)).toEqual(["a"]);
+    const bare = draftOf(doc([lyric("a", [1000])]));
+    expect(clearLineEnd(bare, timingRows(bare), 0)).toBe(bare);
+  });
+
+  it("is nudged by Alt+Shift+arrows, kept after its start and before the next line", () => {
+    const m = draftOf(doc([lyric("a", [1000]), lyric("", [1100]), lyric("b", [1300])]));
+    const rows = timingRows(m);
+    expect(timingRows(nudgeEnd(m, rows, 0, -NUDGE_MS))[0].end?.ms).toBe(1010);
+    expect(timingRows(nudgeEnd(m, rows, 0, NUDGE_MS))[0].end?.ms).toBe(1200);
+    expect(timingRows(nudgeEnd(m, rows, 0, 3 * NUDGE_MS))[0].end?.ms).toBe(1290);
+    expect(highlightAfter(nudgeEnd(m, rows, 0, NUDGE_MS))).toBe(0);
+    expect(nudgeEnd(m, rows, 1, NUDGE_MS)).toBe(m);
+  });
+
+  it("goes when the line is stamped again at or past it", () => {
+    const m = ENDED();
+    const next = stampLine(m, timingRows(m), 0, 2500);
+    expect(timingRows(next).map((r) => [r.line.stamps[0], r.end])).toEqual([
+      [2500, null],
+      [4000, null],
+    ]);
+    expect(highlightAfter(next)).toBe(1);
+  });
+
+  it("keeps its file stamp when the offset moves, as the start does", () => {
+    const m = ENDED();
+    const shifted = nudgeOffset(m, timingRows(m), 0, OFFSET_STEP_MS);
+    expect(timingRows(shifted)[0].end?.ms).toBe(2000);
+  });
+});
+
+describe("a held Enter", () => {
+  it("ends its line only past the hold threshold", () => {
+    expect(holdEnds(1000, 1000 + HOLD_MIN_MS - 1)).toBe(false);
+    expect(holdEnds(1000, 1000 + HOLD_MIN_MS)).toBe(true);
+    expect(holdEnds(1000, 1000)).toBe(false);
+  });
+
+  it("ends the line its press stamped, undone with the stamp in one step", () => {
+    const m = draftOf(doc([lyric("a"), lyric("b")]));
+    const stamped = stampLine(m, timingRows(m), 0, 1000);
+    expect(highlightAfter(stamped)).toBe(1);
+    const ended = stampLineEnd(stamped, timingRows(stamped), 1, 0, 1800, true);
+    expect(timingRows(ended)[0].end?.ms).toBe(1800);
+    expect(highlightAfter(ended)).toBe(1);
+    const undone = undo(ended);
+    expect(stampsOf(undone)).toEqual([[], []]);
+    expect(highlightAfter(undone)).toBe(0);
+  });
+
+  it("takes its own step when the press stamped nothing new", () => {
+    const m = draftOf(doc([lyric("a", [1000]), lyric("b")]));
+    const ended = stampLineEnd(m, timingRows(m), 1, 0, 1800, false);
+    expect(ended.past).toHaveLength(1);
+    expect(stampsOf(undo(ended))).toEqual([[1000], []]);
   });
 });
 

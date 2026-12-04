@@ -15,7 +15,9 @@ import { useMusicFilesStatus } from "./useMusicFilesStatus";
 import {
   TRIM_BACKUP_DAYS,
   useLyricsFiles,
+  useLyricsLineEnd,
   useSetLyricsFiles,
+  useSetLyricsLineEnd,
   useSetStampFiles,
   useSetTrimBackupDays,
   useSetTrimReplace,
@@ -24,7 +26,7 @@ import {
   useTrimReplace,
 } from "../../../state/preferences/store";
 import { openKeptBackups, openStampSheet } from "../../../state/fileWrites/store";
-import type { TrimBackupDays } from "../../../state/preferences/store";
+import type { LyricsLineEnd, TrimBackupDays } from "../../../state/preferences/store";
 
 // -- Utils Imports --
 import { formatBytes } from "../../../lib/format";
@@ -76,9 +78,9 @@ function StatLine({
 
 /**
  * The Music files section: the opt-ins that let Plisto write into the user's music folders, each with
- * its warning always shown, the backup limit, and the lines that report on past writes. A status line whose
- * read failed is left out, so the section stays usable with the backend quiet. `onUndo` opens the undo
- * of a batch; without it the last-write line reports and offers no Undo.
+ * its warning always shown, the backup limit, how lyrics timing ends a line, and the lines that report on
+ * past writes. A status line whose read failed is left out, so the section stays usable with the backend
+ * quiet. `onUndo` opens the undo of a batch; without it the last-write line reports and offers no Undo.
  */
 export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => void }) {
   const t = useT();
@@ -91,6 +93,8 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
   const setDays = useSetTrimBackupDays();
   const lyricsOn = useLyricsFiles();
   const setLyrics = useSetLyricsFiles();
+  const lineEnd = useLyricsLineEnd();
+  const setLineEnd = useSetLyricsLineEnd();
   const { last, differ, kept } = useMusicFilesStatus(stampOn, trimOn);
 
   const keepLabels: Record<TrimBackupDays, string> = {
@@ -102,6 +106,10 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
     value,
     label: keepLabels[value],
   }));
+  const lineEndSegments: Segment<LyricsLineEnd>[] = [
+    { value: "key", label: t((d) => d.fileWrites.settings.lineEndKey) },
+    { value: "hold", label: t((d) => d.fileWrites.settings.lineEndHold) },
+  ];
 
   const showLast = stampOn && last != null;
   const canUndo = showLast && last.kind === "stamp" && last.undoable && onUndo !== undefined;
@@ -216,6 +224,21 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
           </span>
         </div>
         <Note text={t((d) => d.fileWrites.settings.lyricsNote)} />
+      </SettingRow>
+
+      <SettingRow id="lyricsLineEnd" className={pageStyles.pref}>
+        <div className={pageStyles.row}>
+          <span className={pageStyles.rowLabel}>{t((d) => d.fileWrites.settings.lineEndLabel)}</span>
+          <span className={pageStyles.control}>
+            <SegmentedControl
+              segments={lineEndSegments}
+              value={lineEnd}
+              onChange={setLineEnd}
+              label={t((d) => d.fileWrites.settings.lineEndLabel)}
+            />
+          </span>
+        </div>
+        <p className={pageStyles.helper}>{t((d) => d.fileWrites.settings.lineEndHelper)}</p>
       </SettingRow>
     </section>
   );

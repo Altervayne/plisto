@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { buildTimeline, lineAt, nextLineIn } from "./lyricsTimeline";
+import { GAP_DOTS_MS, buildTimeline, lineAt, nextLineIn } from "./lyricsTimeline";
 
 // -- Type Imports --
 import type { LyricsDoc, LyricsLine } from "../../types";
@@ -73,6 +73,67 @@ describe("buildTimeline", () => {
   it("marks a timed empty line as a gap", () => {
     const d = doc([line("a", [1000]), line("", [5000]), line("b", [9000])]);
     expect(buildTimeline(d).rows.map((r) => r.gap)).toEqual([false, true, false]);
+  });
+});
+
+describe("line ends and pauses", () => {
+  it("ends a line at the gap right after it", () => {
+    const { rows } = buildTimeline(doc([line("a", [1000]), line("", [2000]), line("b", [9000])]));
+    expect(rows.map((r) => [r.text, r.endMs])).toEqual([
+      ["a", 2000],
+      ["", null],
+      ["b", null],
+    ]);
+  });
+
+  it("drops a pause shorter than the threshold from rows, times and timed rows", () => {
+    const t = buildTimeline(doc([line("a", [1000]), line("", [2000]), line("b", [2000 + GAP_DOTS_MS - 10])]));
+    expect(t.rows.map((r) => r.text)).toEqual(["a", "b"]);
+    expect(t.rows[0].endMs).toBe(2000);
+    expect(t.times).toEqual([1000, 2000 + GAP_DOTS_MS - 10]);
+    expect(t.timedRows).toEqual([0, 1]);
+  });
+
+  it("keeps a pause of exactly the threshold, and a trailing one", () => {
+    const exact = buildTimeline(doc([line("a", [1000]), line("", [2000]), line("b", [2000 + GAP_DOTS_MS])]));
+    expect(exact.rows.map((r) => r.gap)).toEqual([false, true, false]);
+    const trailing = buildTimeline(doc([line("a", [1000]), line("", [2000])]));
+    expect(trailing.rows.map((r) => r.gap)).toEqual([false, true]);
+    expect(trailing.rows[0].endMs).toBe(2000);
+  });
+
+  it("keeps the ended line current through a short pause, the gap row through a long one", () => {
+    const short = buildTimeline(doc([line("a", [1000]), line("", [2000]), line("b", [3500])]));
+    expect(short.rows[lineAt(short, 2500)].text).toBe("a");
+    const long = buildTimeline(doc([line("a", [1000]), line("", [2000]), line("b", [8000])]));
+    expect(long.rows[lineAt(long, 2500)].gap).toBe(true);
+  });
+
+  it("ends no line with a gap after an untimed line or at the line time, nor with a second blank", () => {
+    const after = buildTimeline(doc([line("a", [1000]), line("loose"), line("", [2000]), line("b", [9000])]));
+    expect(after.rows.map((r) => r.endMs)).toEqual([null, null, null, null]);
+    const same = buildTimeline(doc([line("a", [1000]), line("", [1000]), line("b", [9000])]));
+    expect(same.rows[0].endMs).toBeNull();
+    const twice = buildTimeline(doc([line("a", [1000]), line("", [2000]), line("", [6000]), line("b", [9500])]));
+    expect(twice.rows.map((r) => [r.text, r.endMs])).toEqual([
+      ["a", 2000],
+      ["", null],
+      ["", null],
+      ["b", null],
+    ]);
+  });
+
+  it("ends no line with a blank of several stamps, nor a line of several stamps", () => {
+    const multiGap = buildTimeline(doc([line("a", [10000]), line("", [12000, 70000]), line("b", [20000]), line("c", [72000])]));
+    expect(multiGap.rows.every((r) => r.endMs == null)).toBe(true);
+    const multiLine = buildTimeline(doc([line("a", [1000, 30000]), line("", [2000]), line("b", [9000])]));
+    expect(multiLine.rows.every((r) => r.endMs == null)).toBe(true);
+  });
+
+  it("counts a whitespace-only timed line as a gap", () => {
+    const { rows } = buildTimeline(doc([line("a", [1000]), line("  ", [2000]), line("b", [9000])]));
+    expect(rows[0].endMs).toBe(2000);
+    expect(rows[1].gap).toBe(true);
   });
 });
 

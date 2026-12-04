@@ -23,6 +23,7 @@ const transport: Transport = {
   playRange: () => {},
   halt: () => {},
   isSounding: () => false,
+  seekMark: () => "0",
 };
 
 // The attributes of the element that opens with `role`, read from the markup.

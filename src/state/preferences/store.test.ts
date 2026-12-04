@@ -15,6 +15,7 @@ import { catalogOf, toggleKind } from "../player/visualizerCatalog";
 import {
   PREF_KEYS,
   normalizeKaraokeSweep,
+  normalizeLyricsLineEnd,
   normalizePlayerColumn,
   normalizeTrimBackupDays,
   persistVisualizerCatalog,
@@ -246,6 +247,15 @@ describe("ambient karaoke sweep preference", () => {
     expect(normalizeKaraokeSweep(undefined)).toBe(true);
     expect(normalizeKaraokeSweep("1")).toBe(true);
     expect(normalizeKaraokeSweep("0")).toBe(false);
+  });
+});
+
+describe("lyrics line-end preference", () => {
+  it("reads Shift+Enter when absent or unknown, and hold only for an explicit hold", () => {
+    expect(normalizeLyricsLineEnd(undefined)).toBe("key");
+    expect(normalizeLyricsLineEnd("weird")).toBe("key");
+    expect(normalizeLyricsLineEnd("key")).toBe("key");
+    expect(normalizeLyricsLineEnd("hold")).toBe("hold");
   });
 });
 

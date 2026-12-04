@@ -134,7 +134,7 @@ describe("buildSweep without word stamps", () => {
 });
 
 describe("sweepOfRow", () => {
-  const d = doc([line("one two", [1000]), line("", [3000]), line("last", [5000])]);
+  const d = doc([line("one two", [1000]), line("", [3000]), line("last", [7000])]);
   const timeline = buildTimeline(d);
 
   it("ends a line at the next timed row", () => {
@@ -147,7 +147,24 @@ describe("sweepOfRow", () => {
   });
 
   it("gives the last row the fixed span", () => {
-    expect(sweepOfRow(d, timeline, 2)[0].to).toBe(5000 + LAST_LINE_MS);
+    expect(sweepOfRow(d, timeline, 2)[0].to).toBe(7000 + LAST_LINE_MS);
+  });
+
+  it("ends a line at its end through a short pause, which is no row", () => {
+    const short = doc([line("one two", [1000]), line("", [2500]), line("next", [4000])]);
+    const shortTimeline = buildTimeline(short);
+    expect(shortTimeline.rows.map((r) => r.text)).toEqual(["one two", "next"]);
+    expect(sweepOfRow(short, shortTimeline, 0)[1].to).toBe(2500);
+  });
+
+  it("lets a closing word marker end the line before its end", () => {
+    const words: LyricsWord[] = [
+      { time_ms: 1000, text: "one " },
+      { time_ms: 1500, text: "two" },
+      { time_ms: 2000, text: "" },
+    ];
+    const closed = doc([line("one two", [1000], words), line("", [2500]), line("next", [4000])]);
+    expect(sweepOfRow(closed, buildTimeline(closed), 0)[1].to).toBe(2000);
   });
 });
 

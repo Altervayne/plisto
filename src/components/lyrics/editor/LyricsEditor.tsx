@@ -27,7 +27,7 @@ import { useTimingSession } from "./useTimingSession";
 import { useWordSession } from "./useWordSession";
 
 // -- State Imports --
-import { useSetLyricsFiles } from "../../../state/preferences/store";
+import { useLyricsLineEnd, useSetLyricsFiles } from "../../../state/preferences/store";
 import { useOfflineRoots, useRoots, useTrack } from "../../../state/store";
 import {
   convertibleOf,
@@ -88,6 +88,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
   const roots = useRoots();
   const offlineRootIds = useOfflineRoots();
   const setLyricsFiles = useSetLyricsFiles();
+  const lineEnd = useLyricsLineEnd();
   const phase = useDraftPhase();
   const model = useDraftModel();
   const view = useDraftView();
@@ -162,9 +163,12 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     // A file that cannot be saved takes no timing edits; Space still plays.
     patch: editable && !needsReload ? draft.patch : ignoreEdit,
     announce,
+    lineEnd,
     labels: {
       line: (n, time) => t((d) => d.lyricsEditor.stampedLine, { n, time }),
       gap: (time) => t((d) => d.lyricsEditor.stampedGap, { time }),
+      end: (n, time) => t((d) => d.lyricsEditor.stampedEnd, { n, time }),
+      endCleared: (n) => t((d) => d.lyricsEditor.endCleared, { n }),
       offset: (ms) => t((d) => d.lyricsEditor.offsetNow, { value: offsetText(ms, locale) }),
     },
   });
@@ -187,6 +191,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
   // Entering Timing highlights the first line with no time and puts focus on the list.
   const enterMode = (next: EditorMode) => {
     if (next === mode) return;
+    timing.cancelHold();
     leaveWords();
     setMode(next);
     setPass("lines");
@@ -196,6 +201,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
 
   // The Words pass opens on the line the Lines pass highlights, or on `row` and `unit` when given.
   const enterPass = (next: TimingPassName, row?: number, unit?: number) => {
+    timing.cancelHold();
     if (next === "lines") leaveWords();
     setPass(next);
     if (next === "words") words.open(row ?? timing.rows[timing.at]?.row ?? -1, unit);
@@ -236,6 +242,12 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     if (event.key !== "Escape" || !dirty || dialog) return;
     event.preventDefault();
     draft.requestExit(() => {});
+  };
+
+  // A held Enter ends its line only when let go where it went down; anywhere else the hold is dropped.
+  const onKeyUp = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!wordsOn && timingOn && inLyricsTiming(event.target as Element)) timing.onKeyUp(event);
+    else timing.cancelHold();
   };
 
   // A pointer seek hands focus back to the timing list, so Enter stamps at once; the keys keep the bar.
@@ -310,9 +322,14 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
       tabIndex={timingOn ? -1 : undefined}
       data-timing-scope={timingOn ? "" : undefined}
       onKeyDown={onKeyDown}
+      onKeyUp={onKeyUp}
       onFocus={(event) => {
         // Focus inside the portalled dialogs bubbles here too; only the editor's own counts.
         if (rootRef.current?.contains(event.target)) lastFocus.current = event.target;
+      }}
+      onBlur={(event) => {
+        const to = event.relatedTarget as Element | null;
+        if (!to || !inLyricsTiming(to)) timing.cancelHold();
       }}
     >
       <EditorBar
@@ -341,7 +358,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         }
       />
       {wordsOn ? <WordKeys lead={passSwitch} status={words.status} /> : null}
-      {timingOn && !wordsOn ? <TimingKeys lead={passSwitch} /> : null}
+      {timingOn && !wordsOn ? <TimingKeys lead={passSwitch} lineEnd={lineEnd} /> : null}
       <EditorLines
         outcome={outcome}
         name={name}

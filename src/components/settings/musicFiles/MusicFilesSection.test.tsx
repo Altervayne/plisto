@@ -67,6 +67,14 @@ describe("MusicFilesSection", () => {
     expect(html).toContain('data-setting-id="stampFiles"');
     expect(html).toContain('data-setting-id="trimReplace"');
     expect(html).toContain('data-setting-id="lyricsFiles"');
+    expect(html).toContain('data-setting-id="lyricsLineEnd"');
+  });
+
+  it("offers both line-end gestures with Shift+Enter picked by default", () => {
+    const html = render(false, false);
+    expect(html).toContain(en.fileWrites.settings.lineEndLabel);
+    expect(html).toContain(`aria-pressed="true">${en.fileWrites.settings.lineEndKey}`);
+    expect(html).toContain(en.fileWrites.settings.lineEndHold);
   });
 
   it("keeps the lyrics warning on screen with its switch on", () => {

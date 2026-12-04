@@ -76,6 +76,12 @@ describe("the Words pass lines", () => {
     const m = HARBOUR();
     expect(loopOf(rowAt(m, 0), unitsAt(m, 0))).toEqual({ fromMs: 18_200 - PREROLL_MS, toMs: 23_500 });
   });
+
+  it("stop a line at its end, the blank timed line after it", () => {
+    const m = HARBOUR();
+    expect(lineEndMs(rowAt(m, 1), unitsAt(m, 1))).toBe(28_800);
+    expect(loopOf(rowAt(m, 1), unitsAt(m, 1)).toMs).toBe(28_800);
+  });
 });
 
 describe("word tap-along", () => {
