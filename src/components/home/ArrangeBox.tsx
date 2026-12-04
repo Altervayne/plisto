@@ -54,7 +54,8 @@ interface ArrangeBoxProps {
   cycle: (id: string) => void;
   remove: (id: string) => void;
   switchLayout: (id: string, kind: LayoutKind) => void;
-  isDropTarget: boolean;
+  /** The box the picker just added, ringed until the next arrange gesture. */
+  fresh: boolean;
 }
 
 /** The pixel span a footprint of `count` cells covers, cells parted by the gap. */
@@ -80,7 +81,7 @@ export function ArrangeBox({
   cycle,
   remove,
   switchLayout,
-  isDropTarget,
+  fresh,
 }: ArrangeBoxProps) {
   const t = useT();
   const Box = BOX_COMPONENTS[seed.type];
@@ -97,7 +98,7 @@ export function ArrangeBox({
 
   // No transform off useSortable: the boxes are variable-span, so a scale/translate would size a card to
   // whatever slot it slides through. The grid itself reflows in real order, and the DragOverlay carries
-  // the moving copy; this hook only feeds the node, collisions, and the lifted/hidden source state.
+  // the moving copy; this hook only feeds the node, collisions, and the lifted source state.
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useSortable({ id: seed.id });
 
   const span = SIZE_SPAN[seed.size];
@@ -167,7 +168,7 @@ export function ArrangeBox({
       {...attributes}
       {...pointerListeners(listeners)}
       data-dragging={isDragging ? "" : undefined}
-      data-drop={isDropTarget && !isDragging ? "" : undefined}
+      data-fresh={fresh && !isDragging ? "" : undefined}
       data-active={resizing ? "" : undefined}
       tabIndex={0}
       role="group"

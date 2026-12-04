@@ -34,7 +34,7 @@
 
 /* The DragOverlay clone: the same surfaced card lifted to the pop shadow and accent ring, sized by
  * @dnd-kit to the dragged box's own rect so the moving copy never scales. It rides the cursor while the
- * real box hides in its reflowing slot below. */
+ * real box stands as the placeholder in its preview slot below. */
 .overlayCard {
   box-sizing: border-box;
   width: 100%;

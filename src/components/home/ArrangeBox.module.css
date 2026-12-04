@@ -3,11 +3,10 @@
  * the card surface, border, and soft shadow, adds a grab cursor over the whole face and its controls - a
  * remove disc, a size chip, a corner grip - and lifts to the pop shadow while resizing so a worked-on
  * box reads above its neighbours. The accent ring marks the box under focus or resize, the same ring a
- * selected cover wears; a dragged box hides in place while the overlay carries it and the grid reflows
- * the rest in real order. Padding matches the rest cell's 16px all sides so a box sits identically in
- * and out of arrange; .content clips
- * what would spill the card. The box content sits under a pointer-events veil so its own covers and stats
- * stay inert while it moves.
+ * selected cover wears; a dragged box turns into a dashed placeholder while the overlay carries it.
+ * Padding matches the rest cell's 16px so a box sits identically in and out of arrange; .content clips
+ * what would spill the card. The box content sits under a pointer-events veil so its own covers and
+ * stats stay inert while it moves.
  */
 .box {
   position: relative;
@@ -41,15 +40,21 @@
     0 0 0 2px var(--accent);
 }
 
-/* The source hides while the DragOverlay carries the moving copy. Its box keeps its grid cell, so the
- * empty slot the neighbours reflow around is the live drop preview at the box's true size. */
+/* While the DragOverlay carries the moving copy, the source becomes the placeholder: a dashed accent
+ * outline at its own footprint in the preview order, so the slot it shows is where the drop lands. */
 .box[data-dragging] {
-  opacity: 0;
+  border: 2px dashed var(--accent);
+  background: var(--veil-2);
+  box-shadow: none;
+  cursor: grabbing;
 }
 
-/* The box the drop will land before wears an accent ring. Ring only, no border or size change, so the
- * droppable rect never moves under the cursor. */
-.box[data-drop] {
+.box[data-dragging] > * {
+  visibility: hidden;
+}
+
+/* The box the picker just added wears the accent ring. */
+.box[data-fresh] {
   box-shadow:
     var(--shadow-soft),
     0 0 0 2px var(--accent);

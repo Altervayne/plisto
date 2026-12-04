@@ -38,9 +38,11 @@
   min-width: 0;
 }
 
-/* Transparent track inset from the edges: part of the surface, and it lets clicks fall through. */
+/* Transparent track inset from the edges: part of the surface, and it lets clicks fall through. It ranks
+   over sticky titles (z-index 1) but under a sticky bar carrying its own popover (the album selection bar). */
 .scrollbar {
   position: absolute;
+  z-index: 2;
   top: 4px;
   right: 3px;
   bottom: 4px;

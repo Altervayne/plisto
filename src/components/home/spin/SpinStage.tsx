@@ -32,7 +32,10 @@ function drawShelf(sleeves: Map<number, SleeveParts>, run: SpinRun<SpinItem>, si
   for (const [i, parts] of sleeves) {
     const { root, record, vinyl, veil } = parts;
     if (i < lo || i > hi) {
+      // The record too: its own visibility outranks the hidden sleeve, so a record left out by the last
+      // deck would show through on the sleeve that now holds that index.
       root.style.visibility = "hidden";
+      record.style.visibility = "hidden";
       continue;
     }
     const pose = sleevePose(i, m.p, m.target, m.f, size, m.drop);

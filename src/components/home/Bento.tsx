@@ -12,9 +12,6 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
-  type DragEndEvent,
-  type DragOverEvent,
-  type DragStartEvent,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -36,6 +33,7 @@ import { SIZE_SPAN } from "./boxCatalog";
 // -- Unit Imports --
 import { BASE_COL, GAP, ROW_H, gridColumns } from "./bentoGrid";
 import { returnFocus } from "./picker/pickerModel";
+import { useArrangeDrag } from "./useArrangeDrag";
 
 // -- Type Imports --
 import type { BoxConfig, BoxSeed, BoxSize, BoxType, LayoutKind } from "./boxCatalog";
@@ -84,11 +82,11 @@ export function Bento({
   const [cols, setCols] = useState(1);
   const [cellWidth, setCellWidth] = useState(BASE_COL);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [overId, setOverId] = useState<string | null>(null);
   // The box the picker just added, ringed until the next arrange gesture.
   const [freshId, setFreshId] = useState<string | null>(null);
   const ghostRef = useRef<HTMLButtonElement | null>(null);
+  const drag = useArrangeDrag(layout, reorder);
+  const { order, activeId } = drag;
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
@@ -110,38 +108,14 @@ export function Bento({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  // The overlay renders the lifted box, so track it from the start.
-  const onDragStart = ({ active }: DragStartEvent) => {
-    setActiveId(String(active.id));
-    setFreshId(null);
-  };
-  const clearDrag = () => {
-    setActiveId(null);
-    setOverId(null);
-  };
-
-  // Outline the box the drop will land before. Visual only: an outline never shifts the grid, so the
-  // over target stays put and the drag can't loop.
-  const onDragOver = ({ active, over }: DragOverEvent) => {
-    setOverId(over && over.id !== active.id ? String(over.id) : null);
-  };
-
-  // Commit the move once, on drop: reorderLayout slots the box before the target. The grid holds still
-  // through the drag and reflows only here, so the over target never shifts under the cursor mid-drag -
-  // the reorder-render-reorder loop that a live reflow would spin.
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over && active.id !== over.id) reorder(String(active.id), String(over.id));
-    clearDrag();
-  };
-
   // Leaving arrange drops the picker and any lifted box, so re-entering starts clean.
   useEffect(() => {
     if (!arranging) {
       setPickerOpen(false);
-      setActiveId(null);
-      setOverId(null);
+      drag.onDragCancel();
       setFreshId(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the mode flip resets
   }, [arranging]);
 
   const activeSeed = activeId ? layout.find((seed) => seed.id === activeId) : undefined;
@@ -161,17 +135,22 @@ export function Bento({
               // Measure droppables live: the reflow re-places boxes mid-drag, so a start snapshot would
               // resolve collisions against stale cells.
               measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-              onDragStart={onDragStart}
-              onDragOver={onDragOver}
-              onDragEnd={onDragEnd}
-              onDragCancel={clearDrag}
+              onDragStart={(event) => {
+                drag.onDragStart(event);
+                setFreshId(null);
+              }}
+              onDragOver={drag.onDragOver}
+              onDragMove={drag.onDragMove}
+              onDragEnd={drag.onDragEnd}
+              onDragCancel={drag.onDragCancel}
             >
-              <SortableContext items={layout.map((s) => s.id)} strategy={rectSortingStrategy}>
-                {layout.map((seed) => (
+              {/* Rendered in the preview order while a box is lifted, so the grid shows where it lands. */}
+              <SortableContext items={order.map((s) => s.id)} strategy={rectSortingStrategy}>
+                {order.map((seed) => (
                   <ArrangeBox
                     key={seed.id}
                     seed={seed}
-                    layout={layout}
+                    layout={order}
                     metrics={{ cols, cellWidth, rowHeight: ROW_H, gap: GAP }}
                     onNavigate={onNavigate}
                     reorder={reorder}
@@ -179,8 +158,7 @@ export function Bento({
                     cycle={cycle}
                     remove={remove}
                     switchLayout={switchLayout}
-                    // The just-added box wears the same ring as a drop target.
-                    isDropTarget={overId === seed.id || freshId === seed.id}
+                    fresh={freshId === seed.id}
                   />
                 ))}
               </SortableContext>
