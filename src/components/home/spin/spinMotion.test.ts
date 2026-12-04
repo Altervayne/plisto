@@ -2,7 +2,16 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { SPIN, coast, recordPose, settleDrop, sleevePose, slideCurve, spinPlan } from "./spinMotion";
+import {
+  SPIN,
+  coast,
+  recordPose,
+  settleDrop,
+  shelfStretch,
+  sleevePose,
+  slideCurve,
+  spinPlan,
+} from "./spinMotion";
 
 describe("coast", () => {
   it("runs from rest to the landing", () => {
@@ -36,6 +45,31 @@ describe("slideCurve", () => {
     expect(settleDrop(0.5)).toBe(0);
     expect(settleDrop(0.89)).toBeGreaterThan(0);
     expect(settleDrop(1)).toBeCloseTo(0, 10);
+  });
+});
+
+describe("shelfStretch", () => {
+  it("leaves a shelf that fits its stage as it is", () => {
+    expect(shelfStretch(448, 172)).toBe(1);
+    expect(shelfStretch(0, 172)).toBe(1);
+    expect(shelfStretch(800, 0)).toBe(1);
+  });
+
+  it("widens the far steps on a wide stage, within its cap", () => {
+    const wide = shelfStretch(708, 172);
+    expect(wide).toBeGreaterThan(1.5);
+    expect(wide).toBeLessThan(2.5);
+    expect(shelfStretch(4000, 172)).toBe(2.5);
+  });
+
+  it("moves only the far sleeves", () => {
+    expect(sleevePose(11, 10, 99, 0, 172, 0, 2).x).toBeCloseTo(
+      sleevePose(11, 10, 99, 0, 172).x,
+      10,
+    );
+    expect(sleevePose(12, 10, 99, 0, 172, 0, 2).x).toBeGreaterThan(
+      sleevePose(12, 10, 99, 0, 172).x,
+    );
   });
 });
 
@@ -89,7 +123,14 @@ describe("spinPlan", () => {
   });
 
   it("slips the record back in before a spin from a landed pick", () => {
-    expect(spinPlan(false, true)).toEqual(["return", "windup", "coast", "settle", "spread", "slide"]);
+    expect(spinPlan(false, true)).toEqual([
+      "return",
+      "windup",
+      "coast",
+      "settle",
+      "spread",
+      "slide",
+    ]);
     expect(spinPlan(false, false)[0]).toBe("windup");
   });
 });

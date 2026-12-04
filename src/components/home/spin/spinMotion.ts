@@ -47,6 +47,19 @@ const FADE_FROM = 2.3;
 const FADE_SPAN = 0.9;
 const FAR_DEPTH = 0.35;
 
+// A wide stage stretches the far steps, up to this many times, so the last full sleeve lands this many
+// px short of the stage edge.
+const STRETCH_MAX = 2.5;
+const STRETCH_EDGE = 16;
+
+/** How much a stage `width` px wide stretches the far steps of a shelf of `size` px sleeves; 1 when it fits. */
+export function shelfStretch(width: number, size: number): number {
+  if (size <= 0) return 1;
+  const room = (width / 2 - STRETCH_EDGE - size / 2) / size - SPIN.step1;
+  const natural = (FADE_FROM - 1) * SPIN.step2;
+  return Math.min(STRETCH_MAX, Math.max(1, room / natural));
+}
+
 // The share of the slide spent going out past the rest point; the rest pulls back and settles.
 const SLIDE_OUT_SHARE = 0.78;
 
@@ -54,8 +67,10 @@ const SLIDE_OUT_SHARE = 0.78;
 const RECORD_SCALE = 0.96;
 
 export const easeOutQuad = (t: number): number => 1 - (1 - t) * (1 - t);
-export const easeInOutSine = (t: number): number => -(Math.cos(Math.PI * t) - 1) / 2;
-export const easeInOutCubic = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+export const easeInOutSine = (t: number): number =>
+  -(Math.cos(Math.PI * t) - 1) / 2;
+export const easeInOutCubic = (t: number): number =>
+  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 export const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
 
 /** A phase's duration at the current speed. */
@@ -76,13 +91,18 @@ export function coast(u: number): number {
 export function slideCurve(t: number): number {
   const o = 1 + SPIN.slideOvershoot;
   if (t < SLIDE_OUT_SHARE) return o * easeOutCubic(t / SLIDE_OUT_SHARE);
-  return o + (1 - o) * easeInOutSine((t - SLIDE_OUT_SHARE) / (1 - SLIDE_OUT_SHARE));
+  return (
+    o + (1 - o) * easeInOutSine((t - SLIDE_OUT_SHARE) / (1 - SLIDE_OUT_SHARE))
+  );
 }
 
 /** How far the landed sleeve sinks during the slide: nothing until the record turns back, then a dip. */
 export function settleDrop(t: number): number {
   if (t <= SLIDE_OUT_SHARE) return 0;
-  return SPIN.settleDropPx * Math.sin((Math.PI * (t - SLIDE_OUT_SHARE)) / (1 - SLIDE_OUT_SHARE));
+  return (
+    SPIN.settleDropPx *
+    Math.sin((Math.PI * (t - SLIDE_OUT_SHARE)) / (1 - SLIDE_OUT_SHARE))
+  );
 }
 
 /** The motion blur for a shelf speed in sleeves per second. */
@@ -105,15 +125,24 @@ export interface SleevePose {
 
 /**
  * The pose of sleeve `i` with the shelf at `p`. `target` is the pick's index; `f` (0 to 1) is how far the
- * neighbours have stepped aside for it. `size` is the sleeve's side in px; `drop` sinks the pick.
+ * neighbours have stepped aside for it. `size` is the sleeve's side in px; `drop` sinks the pick;
+ * `stretch` widens the far steps on a wide stage.
  */
-export function sleevePose(i: number, p: number, target: number, f: number, size: number, drop = 0): SleevePose {
+export function sleevePose(
+  i: number,
+  p: number,
+  target: number,
+  f: number,
+  size: number,
+  drop = 0,
+  stretch = 1,
+): SleevePose {
   const d = i - p;
   const s = Math.sign(d);
   const a = Math.abs(d);
   const near = Math.min(a, 1);
   const far = Math.max(a - 1, 0);
-  let x = s * (near * SPIN.step1 + far * SPIN.step2) * size;
+  let x = s * (near * SPIN.step1 + far * SPIN.step2 * stretch) * size;
   let y = 0;
   // Depth reads as a veil of the card colour over the far sleeves; it deepens once they step aside.
   let veil = Math.min(SPIN.depthVeilMax, a * SPIN.depthVeil);
@@ -136,14 +165,25 @@ export function sleevePose(i: number, p: number, target: number, f: number, size
 }
 
 /** The record's offset out of its sleeve and its turn in degrees, for a slide `out` (0 in, 1 at rest). */
-export function recordPose(out: number, size: number): { dx: number; turn: number } {
+export function recordPose(
+  out: number,
+  size: number,
+): { dx: number; turn: number } {
   const diameter = size * RECORD_SCALE;
   const dx = out * SPIN.slideOut * diameter;
   return { dx, turn: (dx / (Math.PI * diameter)) * 360 * SPIN.roll };
 }
 
 /** One step of a run. */
-export type SpinPhase = "return" | "windup" | "coast" | "settle" | "spread" | "slide" | "fadeOut" | "fadeIn";
+export type SpinPhase =
+  | "return"
+  | "windup"
+  | "coast"
+  | "settle"
+  | "spread"
+  | "slide"
+  | "fadeOut"
+  | "fadeIn";
 
 /**
  * The phases a spin runs. Reduced motion crossfades to the pick and never moves the shelf. Otherwise a
@@ -151,5 +191,12 @@ export type SpinPhase = "return" | "windup" | "coast" | "settle" | "spread" | "s
  */
 export function spinPlan(reduced: boolean, recordOut: boolean): SpinPhase[] {
   if (reduced) return ["fadeOut", "fadeIn"];
-  return [...(recordOut ? (["return"] as const) : []), "windup", "coast", "settle", "spread", "slide"];
+  return [
+    ...(recordOut ? (["return"] as const) : []),
+    "windup",
+    "coast",
+    "settle",
+    "spread",
+    "slide",
+  ];
 }

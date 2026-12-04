@@ -127,8 +127,8 @@ describe("BOX_CATALOG", () => {
     expect(seedLayout("player").map((seed) => seed.type)).not.toContain("lyricsMissing");
   });
 
-  it("places Spin an album in Player only, at 2x2 or 2x3, leading the Player seed", () => {
-    expect(BOX_CATALOG.spin.allowedSizes).toEqual<BoxSize[]>(["2x2", "2x3"]);
+  it("places Spin an album in Player only, at 2x2 or 3x2, leading the Player seed", () => {
+    expect(BOX_CATALOG.spin.allowedSizes).toEqual<BoxSize[]>(["2x2", "3x2"]);
     expect(BOX_CATALOG.spin.section).toBe("listening");
     expect(boxInMode("spin", "player")).toBe(true);
     expect(boxInMode("spin", "organizer")).toBe(false);

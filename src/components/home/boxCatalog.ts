@@ -187,11 +187,11 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
     seeds: false,
     layouts: LAYOUT_KINDS,
   },
-  // One fixed look: the shelf needs two rows, and a third centres it with more room. Its config is the
+  // One fixed look: the shelf needs two rows, and a third column shows more of it. Its config is the
   // kinds that take part.
   spin: {
     size: "2x2",
-    allowedSizes: ["2x2", "2x3"],
+    allowedSizes: ["2x2", "3x2"],
     modes: ["player"],
     section: "listening",
     parseConfig: parseSpinConfig,
