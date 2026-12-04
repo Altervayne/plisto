@@ -1,0 +1,435 @@
+/* The tuner strip: the Track Editor lane's look on a window of the song. The waveform sits on the ground
+ * with no box; accent handles, an ink play head, veil hatches for what is not the line. The root carries
+ * the far peak ink, which the canvas reads at paint. */
+.strip {
+  position: relative;
+  height: 140px;
+  touch-action: none;
+  user-select: none;
+  cursor: ew-resize;
+  color: var(--ink-3);
+  /* The line's span: the accent at a wash that reads on both the recess and the open row. */
+  --region: color-mix(in srgb, var(--accent) 17%, transparent);
+  /* Text on the warn fill: the darker of ink and ground, which swap between the themes. */
+  --on-warn: var(--ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .strip {
+    --on-warn: var(--bg);
+  }
+}
+
+:global([data-theme="dark"]) .strip {
+  --on-warn: var(--bg);
+}
+
+.strip[data-words] {
+  height: 172px;
+}
+
+/* -- Ruler -- */
+.ruler {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 18px;
+  pointer-events: none;
+}
+
+.tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 5px;
+  background: var(--ink-3);
+  opacity: 0.55;
+}
+
+.tick[data-major] {
+  height: 8px;
+  opacity: 0.9;
+}
+
+.tickLabel {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* -- The layer under the ruler: waveform, bands, markers, handles -- */
+.lay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40px;
+  bottom: 0;
+}
+
+.wave {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-sm);
+}
+
+.strip[data-words] .wave {
+  top: 32px;
+}
+
+.canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.wordLane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 26px;
+  pointer-events: none;
+}
+
+.wordBlock {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: 5px;
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--veil-2);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.wordBlock[data-seed] {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 22%, transparent) 0 5px,
+    color-mix(in srgb, var(--accent) 9%, transparent) 5px 10px
+  );
+}
+
+/* -- Bands: the line's span, the lead-in before it and the breath after it -- */
+.reg,
+.pre,
+.post {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.reg {
+  background: var(--region);
+}
+
+/* No end: the line runs on to the next stamp, so its span is hatched rather than solid. */
+.reg[data-open] {
+  background: repeating-linear-gradient(135deg, var(--region) 0 6px, transparent 6px 12px);
+}
+
+.pre {
+  background: repeating-linear-gradient(135deg, var(--veil-2) 0 4px, transparent 4px 9px);
+}
+
+.post {
+  background: repeating-linear-gradient(45deg, var(--veil-2) 0 4px, transparent 4px 9px);
+}
+
+.bandLabel {
+  position: absolute;
+  top: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.pre .bandLabel {
+  left: 4px;
+}
+
+.post .bandLabel {
+  right: 4px;
+}
+
+/* -- Markers: other stamps, the two bounding this line, a stop, the restamp ghost -- */
+.mk {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed color-mix(in srgb, var(--ink-3) 55%, transparent);
+  pointer-events: none;
+}
+
+.mk[data-bound] {
+  border-left: 1px solid var(--ink-3);
+}
+
+.mk[data-stop] {
+  margin-left: -1px;
+  border-left: 3px solid var(--warn);
+}
+
+.tag,
+.edgeTag {
+  position: absolute;
+  top: -21px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--veil-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.tag {
+  color: var(--ink-2);
+  transform: translateX(-50%);
+}
+
+.tag[data-side="l"] {
+  transform: translateX(-100%);
+}
+
+.tag[data-side="r"] {
+  transform: translateX(0);
+}
+
+/* The stop chip is filled warn, its text the theme's dark neutral. */
+.mk[data-stop] .tag {
+  background: var(--warn);
+  color: var(--on-warn);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.edgeTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.edgeTag[data-side="l"] {
+  left: 0;
+}
+
+.edgeTag[data-side="r"] {
+  right: 0;
+}
+
+.was {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px dashed var(--ink-3);
+  pointer-events: none;
+}
+
+.wasTag {
+  position: absolute;
+  bottom: -2px;
+  left: 4px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--veil-2);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* -- Handles: an accent line with a grip on its head, a wide invisible hit zone, and a drag chip -- */
+.hd {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  z-index: 3;
+}
+
+.hd:focus-visible {
+  outline: none;
+}
+
+.line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+/* The arm points into the line, so the pair reads as brackets around it. */
+.arm {
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 3px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.hd[data-edge="start"] .arm,
+.strip[data-rtl] .hd[data-edge="end"] .arm {
+  left: 0;
+  right: auto;
+}
+
+.hd[data-edge="end"] .arm,
+.strip[data-rtl] .hd[data-edge="start"] .arm {
+  left: auto;
+  right: 0;
+}
+
+.hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -9px;
+  width: 18px;
+  cursor: ew-resize;
+}
+
+.grip {
+  position: absolute;
+  top: 0;
+  left: -6px;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 16px;
+  border-radius: 0 0 var(--r-sm) var(--r-sm);
+  background: var(--accent);
+  color: var(--accent);
+  cursor: grab;
+}
+
+.hd[data-drag] .grip,
+.hd[data-drag] .hit {
+  cursor: grabbing;
+}
+
+.hd:focus-visible .grip {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hd[data-stopped] .grip,
+.hd[data-stopped] .line {
+  background: var(--warn);
+}
+
+.chip {
+  position: absolute;
+  top: 22px;
+  left: 12px;
+  z-index: 5;
+  padding: 2px 7px;
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: pre;
+}
+
+.hd[data-edge="end"] .chip,
+.strip[data-rtl] .hd[data-edge="start"] .chip {
+  left: auto;
+  right: 12px;
+}
+
+.strip[data-rtl] .hd[data-edge="end"] .chip {
+  left: 12px;
+  right: auto;
+}
+
+/* No time yet: a dashed line and an outlined grip carrying a plus. */
+.hd[data-ghost] .line {
+  width: 0;
+  background: transparent;
+  border-left: 2px dashed var(--accent);
+}
+
+.hd[data-ghost] .grip {
+  background: transparent;
+  border: 2px solid var(--accent);
+  border-top: 0;
+  cursor: pointer;
+}
+
+.hd[data-ghost] .arm {
+  display: none;
+}
+
+/* -- Play head and overlay note -- */
+.head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+.head::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -4px;
+  border: 5px solid transparent;
+  border-top-color: var(--ink);
+  border-bottom: 0;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.overlayText {
+  padding: 4px 10px;
+  border-radius: var(--pill);
+  background: var(--veil-2);
+}
+
+/* The minimum window height: a lower strip, so at least five list rows stay in view. */
+@media (max-height: 640px) {
+  .strip {
+    height: 84px;
+  }
+
+  .lay {
+    top: 34px;
+  }
+}

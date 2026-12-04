@@ -24,6 +24,7 @@ import {
   selectCatalogUnreadable,
   usePreferencesStore,
   useSetLyricsListCollapsed,
+  useSetLyricsTunerFolded,
 } from "./store";
 
 vi.mock("../../lib/ipc", () => ({ getSetting: vi.fn(), setSetting: vi.fn() }));
@@ -336,5 +337,27 @@ describe("lyrics list collapse preference", () => {
     await vi.advanceTimersByTimeAsync(20000);
     await done;
     expect(usePreferencesStore.getState().values[PREF_KEYS.lyricsListCollapsed]).toBe("1");
+  });
+});
+
+describe("lyrics tuner fold preference", () => {
+  beforeEach(() => {
+    vi.mocked(setSetting).mockReset();
+    vi.mocked(setSetting).mockResolvedValue(undefined);
+    usePreferencesStore.setState({ values: {}, failedKeys: new Set(), loaded: false });
+  });
+
+  it("persists under its own key, open when absent", () => {
+    let setFolded: (folded: boolean) => void = () => {};
+    function Probe() {
+      setFolded = useSetLyricsTunerFolded();
+      return null;
+    }
+    renderToStaticMarkup(createElement(Probe));
+    expect(usePreferencesStore.getState().values[PREF_KEYS.lyricsTunerFolded]).toBeUndefined();
+    setFolded(true);
+    expect(setSetting).toHaveBeenCalledWith("lyrics_tuner_folded", "1");
+    setFolded(false);
+    expect(setSetting).toHaveBeenLastCalledWith("lyrics_tuner_folded", "0");
   });
 });

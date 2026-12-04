@@ -78,6 +78,8 @@ export const PREF_KEYS = {
   ambientKaraokeSweep: "ambient_karaoke_sweep",
   // "1" when the Lyrics workspace's track list is collapsed; absent reads open.
   lyricsListCollapsed: "lyrics_list_collapsed",
+  // "1" when the Lyrics line tuner is folded to its bar; absent reads open.
+  lyricsTunerFolded: "lyrics_tuner_folded",
   // How Lyrics timing ends a line: "key" (Shift+Enter) or "hold" (Enter released); absent or unknown reads "key".
   lyricsLineEnd: "lyrics_line_end",
   // The resume-on-launch blob: the library queue, current track, position, volume and repeat.
@@ -406,6 +408,15 @@ export const useLyricsListCollapsed = (): boolean => usePreference(PREF_KEYS.lyr
 export const useSetLyricsListCollapsed = (): ((collapsed: boolean) => void) => {
   const setPreference = useSetPreference();
   return (collapsed) => setPreference(PREF_KEYS.lyricsListCollapsed, collapsed ? "1" : "0");
+};
+
+/** Whether the line tuner is folded to its bar. Open by default: only an explicit "1" folds it. */
+export const useLyricsTunerFolded = (): boolean => usePreference(PREF_KEYS.lyricsTunerFolded) === "1";
+
+/** Persists the line tuner's fold. Best-effort like every other pref. */
+export const useSetLyricsTunerFolded = (): ((folded: boolean) => void) => {
+  const setPreference = useSetPreference();
+  return (folded) => setPreference(PREF_KEYS.lyricsTunerFolded, folded ? "1" : "0");
 };
 
 /** How Lyrics timing ends a line: Shift+Enter only, or also by releasing a held Enter. */

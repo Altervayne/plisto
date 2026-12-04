@@ -254,6 +254,13 @@ describe("resolveTimingKey", () => {
     expect(resolveTimingKey(press("y", meta))).toBe("redo");
   });
 
+  it("folds the tuner on a bare T only", () => {
+    expect(resolveTimingKey(press("t"))).toBe("tune");
+    expect(resolveTimingKey(press("T", shift))).toBeNull();
+    expect(resolveTimingKey(press("t", ctrl))).toBeNull();
+    expect(resolveTimingKey(press("t", { altKey: true }))).toBeNull();
+  });
+
   it("leaves the shell's arrows and every other key alone", () => {
     for (const key of [
       press("ArrowUp", ctrl),

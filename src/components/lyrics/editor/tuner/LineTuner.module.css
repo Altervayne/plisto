@@ -1,0 +1,244 @@
+/* The docked tuner: one veil panel under the timing list. It is the container the narrow form queries, so
+ * it follows the pane's width and not the window's. */
+.dock {
+  flex: none;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.tuner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 14px 8px;
+  border-radius: var(--r-md);
+  background: var(--veil);
+}
+
+.dock[data-folded] .tuner {
+  padding: 4px 8px 4px 14px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+
+.label {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--pill);
+  background: var(--veil-2);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.read {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Start and End, then whatever follows them, wrapping as the pane narrows. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+}
+
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.name {
+  min-width: 30px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+/* A bare time on the stamp face: a hairline under it on hover, the accent while it holds focus, the
+ * danger red when the text is not a time. */
+.field {
+  width: 9ch;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 1px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--dur-fast) ease;
+}
+
+.field:hover {
+  border-bottom-color: var(--hairline);
+}
+
+.field:focus {
+  outline: none;
+  padding-bottom: 0;
+  border-bottom: 2px solid var(--accent);
+}
+
+.field[data-bad],
+.field[data-bad]:hover,
+.field[data-bad]:focus {
+  padding-bottom: 0;
+  border-bottom: 2px solid var(--danger);
+  color: var(--danger-text);
+}
+
+.field::placeholder {
+  color: var(--ink-3);
+}
+
+.note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.nudge {
+  display: inline-flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  background: var(--veil);
+}
+
+.nudge button {
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.nudge button:hover {
+  background: var(--veil-2);
+  color: var(--ink);
+}
+
+.nudge button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.unit {
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 20px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.msg {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-2);
+}
+
+.msg[data-tone="warn"] {
+  color: var(--warn-text);
+}
+
+.msg[data-tone="err"] {
+  color: var(--danger-text);
+}
+
+.hints {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hints > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* A narrow pane drops the nudge buttons; the fields and handles keep their key nudges. */
+@container (max-width: 600px) {
+  .nudge,
+  .unit {
+    display: none;
+  }
+}
+
+/* The minimum window height: a tighter panel and no key hints; the message row keeps its height. */
+@media (max-height: 640px) {
+  .tuner {
+    gap: 4px;
+    padding: 6px 12px 4px;
+  }
+
+  .dock[data-folded] .tuner {
+    padding: 4px 8px 4px 14px;
+  }
+
+  .head {
+    min-height: 24px;
+  }
+
+  .hints {
+    display: none;
+  }
+
+  .message {
+    min-height: 16px;
+  }
+}

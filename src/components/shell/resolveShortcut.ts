@@ -140,13 +140,15 @@ export type TimingKey =
   | "seekBack"
   | "seekForward"
   | "undo"
-  | "redo";
+  | "redo"
+  | "tune";
 
 /**
  * Resolves a key on the Lyrics timing list. Enter stamps, Shift+Enter ends the sounding line, Delete
  * clears the line's end, Backspace steps back, Space plays or stops, Alt+Up and Alt+Down nudge the line
  * earlier or later and Alt+Shift+Up and Alt+Shift+Down its end, Up and Down move the highlight, Left and
- * Right seek, and Ctrl+Z / Ctrl+Y step the draft's history. Ctrl+arrow and Shift+arrow stay the shell's.
+ * Right seek, T folds the line tuner, and Ctrl+Z / Ctrl+Y step the draft's history. Ctrl+arrow and
+ * Shift+arrow stay the shell's.
  */
 export function resolveTimingKey(e: ShortcutKey): TimingKey | null {
   const mod = e.ctrlKey || e.metaKey;
@@ -163,6 +165,7 @@ export function resolveTimingKey(e: ShortcutKey): TimingKey | null {
   }
   if (key === "Enter") return e.shiftKey ? "end" : "stamp";
   if (e.shiftKey) return null;
+  if (key === "t") return "tune";
   if (key === "Delete") return "clearEnd";
   if (key === "Backspace") return "back";
   if (key === " ") return "toggle";

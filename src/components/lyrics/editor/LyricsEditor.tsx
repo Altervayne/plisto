@@ -20,9 +20,11 @@ import type { TimingPassName } from "./TimingPass";
 import { WordKeys } from "./WordKeys";
 import { WordTiming } from "./WordTiming";
 import { WordTransport } from "./WordTransport";
+import { LineTuner } from "./tuner/LineTuner";
 
 // -- Hook Imports --
 import { useLyricsTransport } from "./useLyricsTransport";
+import { useLineTuner } from "./tuner/useLineTuner";
 import { useTimingSession } from "./useTimingSession";
 import { useWordSession } from "./useWordSession";
 
@@ -255,6 +257,15 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     if (timingOn) listRef.current?.focus({ preventScroll: true });
   };
 
+  const tuner = useLineTuner({
+    on: timingOn && !wordsOn,
+    model,
+    timing,
+    transport,
+    patch: editable && !needsReload ? draft.patch : ignoreEdit,
+    refocus: refocusList,
+  });
+
   const keepEditing = () => {
     draft.cancelExit();
     const back = lastFocus.current;
@@ -382,6 +393,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
       <ScrollArea className={styles.main} contentClassName={styles.scroll} viewportRef={scrollRef}>
         {body}
       </ScrollArea>
+      {timingOn && !wordsOn ? <LineTuner tuner={tuner} track={track} /> : null}
       {reach == null ? (
         <EditorFoot
           name={name}
