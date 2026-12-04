@@ -15,6 +15,7 @@ import { catalogOf, toggleKind } from "../player/visualizerCatalog";
 import {
   PREF_KEYS,
   normalizeCoverPosition,
+  normalizeAmbientCoverPosition,
   normalizeKaraokeSweep,
   normalizeLyricsLineEnd,
   normalizePlayerColumn,
@@ -235,6 +236,28 @@ describe("player cover position preference", () => {
     usePreferencesStore.getState().setPreference(PREF_KEYS.playerCoverPosition, "corner");
     expect(setSetting).toHaveBeenCalledWith("player_cover_position", "corner");
     expect(usePreferencesStore.getState().values[PREF_KEYS.playerCoverPosition]).toBe("corner");
+  });
+});
+
+describe("ambient cover position preference", () => {
+  beforeEach(() => {
+    vi.mocked(setSetting).mockReset();
+    vi.mocked(setSetting).mockResolvedValue(undefined);
+    usePreferencesStore.setState({ values: {}, failedKeys: new Set(), loaded: false });
+  });
+
+  it("reads an absent or unknown value as corner", () => {
+    expect(normalizeAmbientCoverPosition(undefined)).toBe("corner");
+    expect(normalizeAmbientCoverPosition("diagonal")).toBe("corner");
+    expect(normalizeAmbientCoverPosition("corner")).toBe("corner");
+    expect(normalizeAmbientCoverPosition("centered")).toBe("centered");
+  });
+
+  it("writes the choice through under its own key", () => {
+    usePreferencesStore.getState().setPreference(PREF_KEYS.ambientCoverPosition, "centered");
+    expect(setSetting).toHaveBeenCalledWith("ambient_cover_position", "centered");
+    expect(usePreferencesStore.getState().values[PREF_KEYS.ambientCoverPosition]).toBe("centered");
+    expect(usePreferencesStore.getState().values[PREF_KEYS.playerCoverPosition]).toBeUndefined();
   });
 });
 

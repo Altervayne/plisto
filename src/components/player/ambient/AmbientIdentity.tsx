@@ -1,5 +1,5 @@
 // -- Type Imports --
-import type { RefObject } from "react";
+import type { Ref, RefObject } from "react";
 import type { CoverTileEdge, CoverTileMode } from "../../../state/player/visualizerKind";
 
 // -- Icon Imports --
@@ -13,16 +13,21 @@ import { Cover } from "../../common/Cover/Cover";
 import styles from "./AmbientStage.module.css";
 
 /**
- * The top-left corner of ambient mode: a small cover with the words beside it. The visualizers do not frame
- * themselves on this tile or hush behind it; only the words in `textRef` quiet the layer. In karaoke mode
- * the tile shrinks to a small tag so the lyric box owns the stage. A visualizer that draws or hides the art
- * here fades it, glyph included, as the Player's cover does; the words stay.
+ * The cover and the words of ambient mode, in one of two layouts the stage picks through its `data-cover`:
+ * centered, a large cover left of the words in the middle of the stage, or a small tile top-left like a
+ * broadcast tag. One element serves both so the move between them can play. Only the words in `textRef`
+ * quiet the visualizer layer. In karaoke mode the corner tile shrinks to a small tag so the lyric box owns
+ * the stage. A visualizer that draws or hides the art fades it, glyph included, as the Player's cover does;
+ * the words stay.
  */
-export function CornerTile({
+export function AmbientIdentity({
   trackId,
   coverSrc,
   faded,
+  centered,
   karaoke,
+  lifted,
+  lyrics,
   textRef,
   tileRef,
   tile = "show",
@@ -31,23 +36,33 @@ export function CornerTile({
   trackId: number;
   coverSrc: string | null;
   faded: boolean;
+  centered: boolean;
   karaoke: boolean;
+  // The open sheet lifts the centered row clear of it.
+  lifted: boolean;
+  // The centered row rises to leave the lyric box room under it.
+  lyrics: boolean;
   textRef: RefObject<HTMLDivElement | null>;
-  // The visible tile, which the visualizers are told about without framing on it.
-  tileRef: RefObject<HTMLSpanElement | null>;
+  // The visible tile, which the visualizers are told about and, when centered, frame on.
+  tileRef: Ref<HTMLSpanElement>;
   // What the shown visualizer does with the art here, and the edge of its drawn tile.
   tile?: CoverTileMode;
   edge?: CoverTileEdge;
 }) {
   return (
-    <div className={styles.corner} data-karaoke={karaoke ? "" : undefined}>
+    <div
+      className={styles.identity}
+      data-karaoke={karaoke ? "" : undefined}
+      data-lifted={lifted ? "" : undefined}
+      data-lyrics={lyrics ? "" : undefined}
+    >
       <span ref={tileRef} className={styles.tile}>
         <span className={styles.tileArt} data-tile={tile === "show" ? undefined : tile}>
           {coverSrc ? (
             <Cover src={coverSrc} alt="" />
           ) : (
             <span className={styles.noCover} aria-hidden="true">
-              <Music size={36} strokeWidth={1.2} />
+              <Music size={centered ? 72 : 36} strokeWidth={1.2} />
             </span>
           )}
         </span>

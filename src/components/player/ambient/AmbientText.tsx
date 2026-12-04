@@ -16,7 +16,7 @@ import { useT } from "../../../i18n";
 import styles from "./AmbientStage.module.css";
 
 /**
- * The words beside the corner tile in ambient mode: the source kind over the title and artist, and the
+ * The words beside the cover in ambient mode: the source kind over the title and artist, and the
  * album with its year beneath. The source and album lines fade with the chrome; the title and artist stay.
  * `textRef` takes the whole block, which the visualizer quiets itself behind.
  */

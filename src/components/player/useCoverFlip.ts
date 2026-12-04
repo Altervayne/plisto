@@ -28,23 +28,25 @@ function tokenMs(raw: string): number {
 }
 
 /**
- * The cover-position move: `capture()` records where the cover tile, the source line, the title row and
- * the artist sit, and the next `corner` change plays each from that box to its new one. Without a capture
- * (a first mount, a change made from Settings) the layout just switches; under reduced motion capture is
- * a no-op. The tile ref hands the tile to `coverRef` only while centered, so the frame consumers follow the
- * anchor in the corner while `coverRef` keeps one identity. `stageTileRef` always holds the tile, in both
- * layouts, so the visualizers know where the visible cover sits.
+ * The cover-position move: `capture()` records where the cover tile and the `parts` beside it sit (text
+ * travels, only the tile scales), and the next `corner` change plays each from that box to its new one.
+ * Without a capture (a first mount, a change made from Settings) the layout just switches; under reduced
+ * motion capture is a no-op. The tile ref hands the tile to `coverRef` only while centered, so the frame
+ * consumers follow the anchor in the corner while `coverRef` keeps one identity. `stageTileRef` always
+ * holds the tile, in both layouts, so the visualizers know where the visible cover sits.
  */
 export function useCoverFlip(
   corner: boolean,
+  parts: readonly (RefObject<Element | null> | undefined)[],
   coverRef?: RefObject<HTMLSpanElement | null>,
-  sourceRef?: RefObject<HTMLDivElement | null>,
   stageTileRef?: RefObject<HTMLSpanElement | null>,
 ) {
   const reduced = usePrefersReducedMotion();
   const tile = useRef<HTMLSpanElement | null>(null);
-  const titleRowRef = useRef<HTMLDivElement | null>(null);
-  const artistRef = useRef<HTMLParagraphElement | null>(null);
+  const partsRef = useRef(parts);
+  useLayoutEffect(() => {
+    partsRef.current = parts;
+  });
   const pending = useRef<Captured[] | null>(null);
   const running = useRef(new WeakMap<Element, Animation>());
 
@@ -59,15 +61,13 @@ export function useCoverFlip(
 
   const capture = useCallback(() => {
     if (reduced) return;
-    const parts: [Element | null, boolean][] = [
+    const all: [Element | null, boolean][] = [
       [tile.current, true],
-      [sourceRef?.current ?? null, false],
-      [titleRowRef.current, false],
-      [artistRef.current, false],
+      ...partsRef.current.map((ref): [Element | null, boolean] => [ref?.current ?? null, false]),
     ];
     // Boxes mid-move are read as drawn, so a second press reverses from where the parts are.
-    pending.current = parts.flatMap(([el, scale]) => (el ? [{ el, box: el.getBoundingClientRect(), scale }] : []));
-  }, [reduced, sourceRef]);
+    pending.current = all.flatMap(([el, scale]) => (el ? [{ el, box: el.getBoundingClientRect(), scale }] : []));
+  }, [reduced]);
 
   useLayoutEffect(() => {
     const captured = pending.current;
@@ -95,5 +95,5 @@ export function useCoverFlip(
     });
   }, [corner]);
 
-  return { capture, tileRef, titleRowRef, artistRef };
+  return { capture, tileRef };
 }

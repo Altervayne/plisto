@@ -6,6 +6,7 @@ import type { RefObject } from "react";
 import { useAmbientKaraoke, useAmbientKaraokeSweep, usePlayerColumn } from "../../../state/preferences/store";
 import { boxRows, NEXT_COUNT } from "../../../state/player/lyricBoxRows";
 import { buildTimeline } from "../../../state/player/lyricsTimeline";
+import { lyricBoxShows } from "./lyricBoxShows";
 import { useLyrics } from "../../../state/player/useLyrics";
 import { useLyricsLine } from "../../../state/player/useLyricsLine";
 
@@ -14,6 +15,7 @@ import { KaraokeLine } from "./Karaoke";
 
 // -- Type Imports --
 import type { LyricsDoc } from "../../../types";
+import type { LyricsTimeline } from "../../../state/player/lyricsTimeline";
 
 // -- Style Imports --
 import styles from "./AmbientLyricBox.module.css";
@@ -34,28 +36,51 @@ export function AmbientLyricBox({
   trackId: number;
   boxRef: RefObject<HTMLDivElement | null>;
 }) {
-  const lyrics = useLyrics(trackId);
-  const onLyrics = usePlayerColumn() === "lyrics";
+  const box = useLyricBox(trackId);
   const karaoke = useAmbientKaraoke();
   const sweep = useAmbientKaraokeSweep();
-  if (lyrics.shape !== "synced" || !lyrics.doc || !(onLyrics || karaoke)) return null;
-  return <LyricBoxLines key={trackId} doc={lyrics.doc} boxRef={boxRef} karaoke={karaoke} sweep={sweep} />;
+  if (!box) return null;
+  return (
+    <LyricBoxLines
+      key={trackId}
+      doc={box.doc}
+      timeline={box.timeline}
+      boxRef={boxRef}
+      karaoke={karaoke}
+      sweep={sweep}
+    />
+  );
+}
+
+/** The lyrics the box shows, or null when it is off the stage. */
+function useLyricBox(trackId: number): { doc: LyricsDoc; timeline: LyricsTimeline } | null {
+  const { shape, doc } = useLyrics(trackId);
+  const onLyrics = usePlayerColumn() === "lyrics";
+  const karaoke = useAmbientKaraoke();
+  const timeline = useMemo(() => (doc ? buildTimeline(doc) : null), [doc]);
+  if (!doc || !timeline || !lyricBoxShows(shape, timeline, onLyrics, karaoke)) return null;
+  return { doc, timeline };
+}
+
+/** Whether the lyric box is on the stage, which the centered layout makes room for. */
+export function useLyricBoxShown(trackId: number): boolean {
+  return useLyricBox(trackId) != null;
 }
 
 function LyricBoxLines({
   doc,
+  timeline,
   boxRef,
   karaoke,
   sweep,
 }: {
   doc: LyricsDoc;
+  timeline: LyricsTimeline;
   boxRef: RefObject<HTMLDivElement | null>;
   karaoke: boolean;
   sweep: boolean;
 }) {
-  const timeline = useMemo(() => buildTimeline(doc), [doc]);
   const row = useLyricsLine(timeline);
-  if (timeline.rows.length === 0) return null;
   const { rows } = timeline;
   if (karaoke) {
     const { prev, next } = boxRows(timeline, row);

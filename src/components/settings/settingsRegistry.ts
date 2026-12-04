@@ -25,6 +25,7 @@ export type SettingId =
   | "restorePoints"
   | "outputDevice"
   | "coverPosition"
+  | "ambientCoverPosition"
   | "playHistory"
   | "equalizer"
   | "preset"
@@ -150,6 +151,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     label: (d) => d.settings.coverPosition,
     sublabel: (d) => d.settings.coverPositionHelper,
     synonyms: (d) => d.settingsIndex.coverPosition,
+  },
+  {
+    id: "ambientCoverPosition",
+    section: "playback",
+    label: (d) => d.settings.ambientCoverPosition,
+    sublabel: (d) => d.settings.ambientCoverPositionHelper,
+    synonyms: (d) => d.settingsIndex.ambientCoverPosition,
   },
   {
     id: "playHistory",

@@ -70,6 +70,8 @@ export const PREF_KEYS = {
   playerColumn: "player_column",
   // Where the Player's cover and title sit; absent or unknown reads centered.
   playerCoverPosition: "player_cover_position",
+  // Where ambient mode's cover and title sit; absent or unknown reads corner.
+  ambientCoverPosition: "ambient_cover_position",
   // "1" when the ambient lyric box is in karaoke mode; absent reads off.
   ambientKaraoke: "ambient_karaoke",
   // "0" when the karaoke line shows whole words instead of the sweep; absent reads on.
@@ -359,6 +361,21 @@ export const usePlayerCoverPosition = (): CoverPosition =>
 export const useSetPlayerCoverPosition = (): ((position: CoverPosition) => void) => {
   const setPreference = useSetPreference();
   return (position) => setPreference(PREF_KEYS.playerCoverPosition, position);
+};
+
+/** The stored ambient position; an absent or unknown value reads corner. */
+export function normalizeAmbientCoverPosition(raw: string | undefined): CoverPosition {
+  return raw === "centered" ? "centered" : "corner";
+}
+
+/** The remembered ambient cover position, before karaoke claims the corner. */
+export const useAmbientCoverPosition = (): CoverPosition =>
+  normalizeAmbientCoverPosition(usePreference(PREF_KEYS.ambientCoverPosition));
+
+/** Persists the ambient cover position. Best-effort like every other pref. */
+export const useSetAmbientCoverPosition = (): ((position: CoverPosition) => void) => {
+  const setPreference = useSetPreference();
+  return (position) => setPreference(PREF_KEYS.ambientCoverPosition, position);
 };
 
 /** Whether ambient mode shows lyrics as karaoke. Off by default: only an explicit "1" turns it on. */

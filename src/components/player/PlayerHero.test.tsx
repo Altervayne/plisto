@@ -50,6 +50,15 @@ vi.mock("../../state/player/store", () => ({
   usePlayingFrom: () => ({ kind: "album", id: 1, label: "Salt Flats at Dusk" }),
 }));
 vi.mock("../../state/shell/store", () => ({ useRequestPluginPage: () => h.requestPage }));
+vi.mock("../../state/preferences/store", async (orig) => ({
+  ...(await orig<typeof import("../../state/preferences/store")>()),
+  useSetPlayerCoverPosition: () => () => {},
+}));
+// Plain-function calls run outside a render, where React's own ref hook cannot.
+vi.mock("react", async (orig) => {
+  const real = await orig<typeof import("react")>();
+  return { ...real, useRef: (value: unknown) => (h.plain ? { current: value } : real.useRef(value)) };
+});
 // A fixed English translator, so the component can also be called as a plain function.
 vi.mock("../../i18n", async (orig) => {
   const real = await orig<typeof import("../../i18n")>();
@@ -69,7 +78,7 @@ vi.mock("./VisualizerButton", () => ({ VisualizerButton: () => <i data-viz="" />
 vi.mock("./CoverPositionToggle", () => ({ CoverPositionToggle: () => <i data-cover-toggle="" /> }));
 // The real hook needs a render, which the plain-function calls in this file do not have.
 vi.mock("./useCoverFlip", () => ({
-  useCoverFlip: () => ({ capture: () => {}, tileRef: undefined, titleRowRef: undefined, artistRef: undefined }),
+  useCoverFlip: () => ({ capture: () => {}, tileRef: undefined }),
 }));
 vi.mock("./useFoldedRow", async (orig) => ({
   ...(await orig<typeof import("./useFoldedRow")>()),

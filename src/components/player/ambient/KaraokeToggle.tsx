@@ -14,9 +14,10 @@ import { useT } from "../../../i18n";
 
 /**
  * The karaoke switch in ambient mode's trailing group. With plain lyrics, none or a stream it is dimmed
- * but stays hoverable, so its tooltip says why.
+ * but stays hoverable, so its tooltip says why. `onBeforeChange` runs before the write, so the stage can
+ * record where the cover sits when the press moves it.
  */
-export function KaraokeToggle({ trackId }: { trackId: number }) {
+export function KaraokeToggle({ trackId, onBeforeChange }: { trackId: number; onBeforeChange?: () => void }) {
   const { on, available, active } = useKaraoke(trackId);
   const setOn = useSetAmbientKaraoke();
   const t = useT();
@@ -25,7 +26,14 @@ export function KaraokeToggle({ trackId }: { trackId: number }) {
       pressed={active}
       aria-label={t((d) => d.player.karaoke.toggle)}
       aria-disabled={available ? undefined : "true"}
-      onClick={available ? () => setOn(!on) : undefined}
+      onClick={
+        available
+          ? () => {
+              onBeforeChange?.();
+              setOn(!on);
+            }
+          : undefined
+      }
     >
       <Mic size={20} strokeWidth={1.8} />
     </IconToggle>

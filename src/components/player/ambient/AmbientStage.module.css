@@ -1,7 +1,8 @@
 /* Ambient mode: a fixed layer over the whole window, above the app and below tooltips and menus, on
- * the app's own ambient ground. A small cover and the words top-left, chrome along the foot, and the
- * visualizer owns the rest. Sizes scale with the screen height, so a large full-screen display keeps the
- * composition. Everything that fades rides one data-faded flag and one transition. */
+ * the app's own ambient ground. The cover and the words either top-left, the visualizer owning the rest,
+ * or side by side in the middle; the chrome along the foot. Sizes scale with the screen height, so a large
+ * full-screen display keeps the composition. Everything that fades rides one data-faded flag and one
+ * transition. */
 .stage {
   position: fixed;
   inset: 0;
@@ -42,7 +43,7 @@
 }
 
 /* The corner tile: the cover and the words top-left, like a broadcast tag. */
-.corner {
+.identity {
   position: absolute;
   top: clamp(28px, 5.6vh, 64px);
   left: clamp(32px, 6vh, 72px);
@@ -76,6 +77,44 @@
   composes: drawnTile from "../PlayerHero.module.css";
 }
 
+/* Centered: the cover left and the words right, centred in the space above the chrome. The cover is the
+ * visualizers' frame here, and its radius is read by them. */
+.stage[data-cover="centered"] .identity {
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 150px;
+  justify-content: center;
+  gap: clamp(48px, 10vh, 120px);
+  padding-right: 20px;
+  transition: bottom 0.28s var(--ease-cover);
+}
+
+/* The open sheet takes the space above the chrome, so the cover and words rise clear of it. */
+.stage[data-cover="centered"] .identity[data-lifted] {
+  bottom: 372px;
+}
+
+/* The lyric box sits under the row: the row's floor is the box's floor plus its two reserved lines each,
+ * its gap, and a gap above it. */
+.stage[data-cover="centered"] .identity[data-lyrics]:not([data-lifted]) {
+  bottom: calc(150px + 5vh + 2.5 * clamp(26px, 4.1vh, 54px) + 2.6 * clamp(17px, 2.6vh, 34px) + 8px);
+}
+
+.stage[data-cover="centered"] .tile {
+  --r-md: 20px;
+  width: clamp(240px, 50vh, 560px);
+}
+
+.stage[data-cover="centered"] .text {
+  max-width: clamp(320px, 55vh, 620px);
+}
+
+.stage[data-cover="centered"] .title {
+  font-size: clamp(32px, 5.75vh, 64px);
+  -webkit-line-clamp: 3;
+}
+
 /* No art: the quiet recess the empty Player uses, with a music glyph. */
 .noCover {
   display: grid;
@@ -88,20 +127,20 @@
 }
 
 /* Karaoke: the cover and the title shrink to a small tag, and the source and album lines drop out. */
-.corner[data-karaoke] .tile {
+.identity[data-karaoke] .tile {
   width: clamp(48px, 7vh, 88px);
 }
 
-.corner[data-karaoke] .title {
+.identity[data-karaoke] .title {
   font-size: clamp(15px, 2vh, 26px);
 }
 
-.corner[data-karaoke] .artist {
+.identity[data-karaoke] .artist {
   font-size: clamp(11px, 1.4vh, 16px);
 }
 
-.corner[data-karaoke] .sourceLabel,
-.corner[data-karaoke] .albumLine {
+.identity[data-karaoke] .sourceLabel,
+.identity[data-karaoke] .albumLine {
   display: none;
 }
 
@@ -387,7 +426,8 @@
   .right svg,
   .pill,
   .play,
-  .body {
+  .body,
+  .stage[data-cover="centered"] .identity {
     transition: none;
   }
 }

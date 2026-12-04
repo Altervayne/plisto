@@ -16,6 +16,7 @@ import type { PaletteTone } from "../covers/paletteTone";
 import { useCoverPalette, type Palette } from "../covers/useCoverPalette";
 import { seedPalette } from "./visualizers/coverSeed";
 import { isDarkScheme, usePanelScheme } from "../../theme/scheme";
+import { tileNeighbourhood } from "./visualizers/plugin/stageWatch";
 
 // -- Type Imports --
 import { BAND_COUNT } from "../../types";
@@ -140,7 +141,8 @@ export function Aurora({
   // The now-playing cover, so the mask centers the field on the art. Absent, the mask stays centered
   // on the whole panel (the CSS default).
   coverRef?: RefObject<HTMLElement | null>;
-  // Changes when another element takes coverRef, so the mask re-measures and observes the new frame.
+  // Changes when another element takes coverRef or a layout moves it, so the mask re-measures and observes
+  // the frame.
   frameKey?: string;
   // Breathe on the level eased over about a second instead of the punchy band attack. The full-screen
   // ambient stage needs it: a stage-filling pulse on every beat is a flash.
@@ -163,9 +165,9 @@ export function Aurora({
   const repaintRef = useRef<(() => void) | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Center the feather mask on the cover, re-measured whenever a resize moves it. Independent of the
-  // paint loop, so it holds under reduced motion too. Without a cover ref the CSS default (panel
-  // center) stands.
+  // Center the feather mask on the cover, re-measured whenever a resize moves it, its own or a neighbour's.
+  // Independent of the paint loop, so it holds under reduced motion too. Without a cover ref the CSS default
+  // (panel center) stands.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -184,8 +186,27 @@ export function Aurora({
     layout();
     const ro = new ResizeObserver(layout);
     ro.observe(canvas);
-    if (coverRef?.current) ro.observe(coverRef.current);
-    return () => ro.disconnect();
+    const frame = coverRef?.current ?? null;
+    for (const el of tileNeighbourhood(frame)) ro.observe(el);
+    // A move or transition carrying the frame moves it without resizing it, so the mask measures again
+    // where it lands.
+    let live = true;
+    const moving = frame
+      ? document.getAnimations().filter((animation) => {
+          const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+          return target != null && target.contains(frame);
+        })
+      : [];
+    if (moving.length > 0) {
+      const settle = () => {
+        if (live) layout();
+      };
+      void Promise.allSettled(moving.map((animation) => animation.finished)).then(settle);
+    }
+    return () => {
+      live = false;
+      ro.disconnect();
+    };
   }, [coverRef, frameKey]);
 
   useEffect(() => {

@@ -9,6 +9,7 @@ import { QuietButton } from "../common/QuietButton";
 import { SegmentedControl } from "../common/SegmentedControl";
 import { Switch } from "../common/Switch/Switch";
 import { CoverPositionRow } from "./CoverPositionRow";
+import { AmbientCoverPositionRow } from "./AmbientCoverPositionRow";
 import { FolderRow } from "./FolderRow";
 import { GenreAddRow } from "./GenreAddRow";
 import { GenreSettingRow } from "./GenreSettingRow";
@@ -296,6 +297,7 @@ export function SettingsView({
                 </div>
               </SettingRow>
               <CoverPositionRow />
+              <AmbientCoverPositionRow />
               <PlayHistoryRow />
             </section>
           </Page>

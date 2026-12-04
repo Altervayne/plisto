@@ -1,3 +1,6 @@
+// -- Framework Imports --
+import { useRef } from "react";
+
 // -- Component Imports --
 import { AmbientButton } from "./ambient/AmbientButton";
 import { Cover } from "../common/Cover/Cover";
@@ -30,6 +33,7 @@ import {
   useSeatedStream,
 } from "../../state/player/store";
 import { showsScrubber, streamLines, waitingPhase } from "../../state/player/streamView";
+import { useSetPlayerCoverPosition } from "../../state/preferences/store";
 import { useRequestPluginPage } from "../../state/shell/store";
 import { useRatableReason } from "../../state/ratings/useRatable";
 
@@ -127,13 +131,16 @@ export function PlayerHero({
   // of any other.
   const note = wait ? waitWord(t, wait) : null;
   const [controlsRef, folded] = useFoldedRow();
-  const flip = useCoverFlip(corner, coverRef, sourceRef, tileRef);
+  const setCoverPosition = useSetPlayerCoverPosition();
+  const titleRowRef = useRef<HTMLDivElement | null>(null);
+  const artistRef = useRef<HTMLParagraphElement | null>(null);
+  const flip = useCoverFlip(corner, [sourceRef, titleRowRef, artistRef], coverRef, tileRef);
   const slots = {
     sound: (
       <div key="sound" className={styles.soundSlot}>
         <SoundMenu />
         <VisualizerButton noticeHere={noticeHere} />
-        <CoverPositionToggle onBeforeChange={flip.capture} />
+        <CoverPositionToggle corner={corner} onChange={setCoverPosition} onBeforeChange={flip.capture} />
       </div>
     ),
     cluster: (
@@ -177,12 +184,12 @@ export function PlayerHero({
           </span>
 
           <div ref={textRef} className={styles.text}>
-            <div ref={flip.titleRowRef} className={styles.titleRow}>
+            <div ref={titleRowRef} className={styles.titleRow}>
               <h1 className={styles.title}>{lines ? lines.first : title ?? t((d) => d.albums.untitled)}</h1>
               <HeartButton trackId={trackId} size={20} large disabledReason={heartReason} />
             </div>
             {/* The second line of a stream is empty, not absent, so the centred block never jumps. */}
-            <p ref={flip.artistRef} className={styles.artist}>
+            <p ref={artistRef} className={styles.artist}>
               {lines ? (lines.second ?? " ") : (artist ?? t((d) => d.albums.unknownArtist))}
             </p>
           </div>

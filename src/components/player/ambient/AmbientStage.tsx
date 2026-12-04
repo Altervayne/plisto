@@ -7,9 +7,10 @@ import { Minimize2, Waves } from "lucide-react";
 
 // -- Component Imports --
 import { Aurora } from "../Aurora";
-import { AmbientLyricBox } from "./AmbientLyricBox";
+import { AmbientIdentity } from "./AmbientIdentity";
+import { AmbientLyricBox, useLyricBoxShown } from "./AmbientLyricBox";
 import { AmbientTransport } from "./AmbientTransport";
-import { CornerTile } from "./CornerTile";
+import { CoverPositionToggle } from "../CoverPositionToggle";
 import { IconButton } from "../../common/IconButton";
 import { KaraokeToggle } from "./KaraokeToggle";
 import { SweepToggle } from "./SweepToggle";
@@ -23,9 +24,12 @@ import { Volume } from "../Volume";
 
 // -- Hook Imports --
 import { ambientCycleTarget } from "./ambientCycle";
+import { ambientFrameKey, ambientPlace, rowLifted } from "./ambientPlace";
 import { useAmbientIdle } from "./useAmbientIdle";
 import { useAmbientKeys } from "./useAmbientKeys";
 import { useFullscreen } from "./useFullscreen";
+import { useCoverFlip } from "../useCoverFlip";
+import { useHeldWhileLoading } from "./useHeldWhileLoading";
 import { coverStatus } from "../../tracks/coverStatus";
 import { useTrackCover } from "../../tracks/useTrackCover";
 import { useVisualizerChoice } from "../visualizers/useVisualizerChoice";
@@ -33,9 +37,14 @@ import { useLoadingCue } from "../visualizers/useLoadingCue";
 import { useVisualizerPick } from "../visualizers/useVisualizerPick";
 
 // -- State Imports --
-import { useVisualizerCatalog } from "../../../state/preferences/store";
+import {
+  useAmbientCoverPosition,
+  useSetAmbientCoverPosition,
+  useVisualizerCatalog,
+} from "../../../state/preferences/store";
 import { usePlayerActions, usePlayerStatus, useSeatedStream } from "../../../state/player/store";
 import { useKaraoke } from "../../../state/player/useKaraoke";
+import { useLyrics } from "../../../state/player/useLyrics";
 import { showsScrubber, waitingPhase } from "../../../state/player/streamView";
 import { coverTileEdge, coverTileMode, isDarkOnly, type VisualizerKind } from "../../../state/player/visualizerKind";
 import { usePluginDrawing } from "../../../state/player/pluginVis/frameCache";
@@ -60,18 +69,24 @@ const HINT_MS = 3000;
 const TOAST_MS = 1500;
 
 /**
- * Ambient mode: the now-playing track over the whole screen in OS full-screen, a small cover and the title
- * top-left, with the aurora and the picked visualizer filling the stage. The chrome (seek, transport,
- * volume, up next) and the exit control fade after a few idle seconds; the title and artist stay. Escape
- * or the exit control leaves, restoring the window; V cycles the visualizer and the waves button opens the
- * picker sheet, which floats above the chrome, lifts the anchor, and keeps the chrome awake.
+ * Ambient mode: the now-playing track over the whole screen in OS full-screen, the cover and the title
+ * either side by side in the middle or small in the top-left corner, with the aurora and the picked
+ * visualizer filling the stage. The chrome (seek, transport, volume, up next) and the exit control fade
+ * after a few idle seconds; the title and artist stay. Escape or the exit control leaves, restoring the
+ * window; V cycles the visualizer and the waves button opens the picker sheet, which floats above the
+ * chrome, lifts the cover or the anchor, and keeps the chrome awake.
  *
  * `trackId` is the track on show, which outlives the queue: when the last track ends the stage stays on
  * it in its paused look. The app beneath goes inert while the stage is up, so focus never wanders under it.
  *
- * Karaoke mode (a mic switch beside the visualizer button) shrinks the corner tile and gives the lyric box
- * the stage. The visualizers and the aurora frame themselves on an invisible anchor at a full cover's size in
- * the middle of the stage, not on the corner tile, which sits over the stage like the chrome.
+ * Centered, the cover is the frame the visualizers and the aurora center on, and with the lyric box shown
+ * the row rises to leave it room underneath. In the corner they frame themselves on an invisible anchor at
+ * a full cover's size in the middle of the stage, not on the corner tile, which sits over the stage like
+ * the chrome. Karaoke mode (a mic switch beside the visualizer button) always takes the corner, shrinks the
+ * tile and gives the lyric box the stage; the position switch reads locked meanwhile. Either switch plays
+ * the move when it moves the cover; a change from Settings or karaoke ending on its own just switches.
+ * Every layout fact that moves the tile changes the visualizers' frame key, so the scenes follow the
+ * visible cover.
  */
 export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () => void }) {
   const stream = useSeatedStream();
@@ -90,16 +105,26 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
   const sheetOpen = useVisualizerSheetOpen();
   const allowed = useVisualizersAllowed();
   const { faded, wake } = useAmbientIdle(sheetOpen);
-  const karaoke = useKaraoke(trackId).active;
-  // A plugin kind takes the corner art over only once its frame draws.
-  const tile = coverTileMode(shown, "corner", usePluginDrawing("ambient", shown));
+  // Karaoke and the lyric box hold through the next track's lyrics loading, so the layout stays put.
+  const lyricsLoading = useLyrics(trackId).shape === "loading";
+  const karaoke = useHeldWhileLoading(useKaraoke(trackId).active, lyricsLoading);
+  const position = useAmbientCoverPosition();
+  const setPosition = useSetAmbientCoverPosition();
+  const place = ambientPlace(position, karaoke);
+  const centered = place === "center";
+  const lyricBox = useHeldWhileLoading(useLyricBoxShown(trackId), lyricsLoading);
+  const frameKey = ambientFrameKey({ place, karaoke, lyricBox, sheetOpen });
+  // A plugin kind takes the art over only once its frame draws.
+  const tile = coverTileMode(shown, place, usePluginDrawing("ambient", shown));
   const t = useT();
-  const anchorRef = useRef<HTMLSpanElement | null>(null);
+  // The frame: the cover when centered, the anchor in the corner. The tile is always the visible cover.
+  const coverRef = useRef<HTMLSpanElement | null>(null);
   const tileRef = useRef<HTMLSpanElement | null>(null);
   // The seek bar the visualizer rests on, and the words it quiets itself behind.
   const seekRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
   const hushRefs = useMemo(() => [textRef], []);
+  const flip = useCoverFlip(!centered, [textRef], coverRef, tileRef);
   // The lyric box's fixed rect, which the visualizer quiets itself behind whatever the line says.
   const lyricBoxRef = useRef<HTMLDivElement | null>(null);
   const hushBoxRefs = useMemo(() => [lyricBoxRef], []);
@@ -182,36 +207,48 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
         role="region"
         aria-label={t((d) => d.player.ambientMode)}
         {...schemeStamp(scheme)}
+        data-cover={centered ? "centered" : "corner"}
         data-faded={fade}
         data-legible={shown !== "off" ? "" : undefined}
         onPointerMove={wake}
         onPointerDown={wake}
       >
-        <Aurora trackId={trackId} coverRef={anchorRef} coverless={artStatus === "coverless"} eased />
+        <Aurora
+          trackId={trackId}
+          coverRef={coverRef}
+          frameKey={frameKey}
+          coverless={artStatus === "coverless"}
+          eased
+        />
         <Visualizer
           choice={choice}
           trackId={trackId}
           ambient
-          coverRef={anchorRef}
+          coverRef={coverRef}
           tileRef={tileRef}
-          place="corner"
-          frameKey={karaoke ? "karaoke" : ""}
+          place={place}
+          frameKey={frameKey}
           floorRef={seekRef}
           hushRefs={hushRefs}
           hushBoxRefs={hushBoxRefs}
         />
         <LegibilityScrim active={shown !== "off"} floorRef={seekRef} ambient faded={faded} />
 
-        <div className={styles.body} data-lifted={sheetOpen ? "" : undefined}>
-          <span ref={anchorRef} className={styles.anchor} data-cover-anchor="" aria-hidden="true" />
-        </div>
-        <CornerTile
+        {centered ? null : (
+          <div className={styles.body} data-lifted={sheetOpen ? "" : undefined}>
+            <span ref={coverRef} className={styles.anchor} data-cover-anchor="" aria-hidden="true" />
+          </div>
+        )}
+        <AmbientIdentity
           trackId={trackId}
           coverSrc={coverSrc}
           faded={faded}
+          centered={centered}
           karaoke={karaoke}
+          lifted={sheetOpen}
+          lyrics={rowLifted(place, lyricBox)}
           textRef={textRef}
-          tileRef={tileRef}
+          tileRef={flip.tileRef}
           tile={tile}
           edge={coverTileEdge(shown)}
         />
@@ -261,7 +298,14 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
             <UpNextGlance active={status.track_id != null && stream == null} />
             <AmbientTransport />
             <div className={styles.right}>
-              <KaraokeToggle trackId={trackId} />
+              <CoverPositionToggle
+                corner={!centered}
+                onChange={setPosition}
+                onBeforeChange={flip.capture}
+                lockedReason={karaoke ? t((d) => d.player.karaoke.needsCorner) : undefined}
+              />
+              {/* Karaoke moves the cover only away from or back to the centered row. */}
+              <KaraokeToggle trackId={trackId} onBeforeChange={position === "centered" ? flip.capture : undefined} />
               <SweepToggle trackId={trackId} />
               {visualizerButton}
               <Volume volume={status.volume} />

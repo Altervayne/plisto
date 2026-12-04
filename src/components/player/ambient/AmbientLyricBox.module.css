@@ -46,6 +46,13 @@
   color: var(--ink-2);
 }
 
+/* Centered: the box sits low, just above the chrome, under the cover and words, which rise to leave it room. */
+[data-cover="centered"] > .box {
+  top: auto;
+  bottom: calc(150px + 2vh);
+  transform: translateX(-50%);
+}
+
 @keyframes lineIn {
   from {
     opacity: 0.4;
