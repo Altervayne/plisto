@@ -27,7 +27,8 @@ import styles from "./LineTuner.module.css";
 /**
  * The tuner's head row: the bound line, a play-time pill when the file carries an offset, the play head's
  * reading, undo and redo, the zoom and the fold. Folded, it is the whole tuner: one bar naming the line,
- * with the chevron that opens it. The head's reading is written straight onto the DOM each frame.
+ * with the chevron that opens it. Inline in the Words pass the open row above already names the line, so
+ * the text and the fold are left out. The head's reading is written straight onto the DOM each frame.
  */
 export function TunerHead({ tuner }: { tuner: TunerSession }) {
   const t = useT();
@@ -57,7 +58,7 @@ export function TunerHead({ tuner }: { tuner: TunerSession }) {
     <div className={styles.head}>
       <span className={styles.label}>{label}</span>
       <span className={styles.text} dir="auto">
-        {text}
+        {tuner.inline ? null : text}
       </span>
       {tuner.offsetMs !== 0 ? (
         <Tooltip label={t((d) => d.lyricsEditor.tunePlayTimeHint)}>
@@ -114,9 +115,11 @@ export function TunerHead({ tuner }: { tuner: TunerSession }) {
           tuner.refocus();
         }}
       />
-      <IconButton tabIndex={-1} aria-label={t((d) => d.lyricsEditor.tuneFold)} onClick={tuner.toggleFold}>
-        <ChevronDown size={16} strokeWidth={1.8} />
-      </IconButton>
+      {tuner.inline ? null : (
+        <IconButton tabIndex={-1} aria-label={t((d) => d.lyricsEditor.tuneFold)} onClick={tuner.toggleFold}>
+          <ChevronDown size={16} strokeWidth={1.8} />
+        </IconButton>
+      )}
     </div>
   );
 }

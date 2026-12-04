@@ -123,6 +123,59 @@
   );
 }
 
+.wordBlock[data-stale] {
+  opacity: 0.4;
+}
+
+/* An end waiting for the next word's stamp: the block's later edge dashed, on the side time runs to. */
+.wordBlock[data-pending] {
+  border-right: 2px dashed var(--accent);
+}
+
+.strip[data-rtl] .wordBlock[data-pending] {
+  border-right: 0;
+  border-left: 2px dashed var(--accent);
+}
+
+/* The boundary the Words keys act on: an accent line through the lane, its word and time in a tip. */
+.wordFocus {
+  position: absolute;
+  top: 0;
+  height: 26px;
+  width: 0;
+  z-index: 1;
+  border-left: 2px solid var(--accent);
+  margin-left: -1px;
+  pointer-events: none;
+}
+
+.wordTip {
+  position: absolute;
+  top: 30px;
+  left: 0;
+  transform: translateX(-50%);
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.wordTip[data-side="l"] {
+  transform: translateX(-100%);
+}
+
+.wordTip[data-side="r"] {
+  transform: translateX(0);
+}
+
+.wordTip b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* -- Bands: the line's span, the lead-in before it and the breath after it -- */
 .reg,
 .pre,
@@ -427,6 +480,10 @@
 @media (max-height: 640px) {
   .strip {
     height: 84px;
+  }
+
+  .strip[data-words] {
+    height: 116px;
   }
 
   .lay {

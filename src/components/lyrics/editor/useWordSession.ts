@@ -7,12 +7,14 @@ import { redo, stampLabel, undo } from "../../../lib/lyrics/draftModel";
 import { isRtl, unitsOf } from "../../../lib/lyrics/wordMarks";
 import { resolveWordKey } from "../../shell/resolveShortcut";
 import { fileStamp, playTimeOf } from "../../../state/lyrics/timing";
+import { heldAt, heldOffsets, offsetFrom, seedsAt } from "../../../state/lyrics/heldMarks";
 import {
   WORD_FINE_MS,
   WORD_NUDGE_MS,
   boundaryAt,
   dropSplitStamp,
   heldSplitsOf,
+  inLine,
   endWordBefore,
   pendingEndBefore,
   keepSeeds,
@@ -60,6 +62,8 @@ export interface WordSession {
   rtl: boolean;
   /** A word end waiting for the next word's stamp, on the open line. */
   pendingEnd: PendingEnd | null;
+  /** The seeds and pending end, as offsets from the open line's start: what a move of the start carries. */
+  held: number[];
   /** Where the split caret stands while "/" is open, as an offset in the line's text. */
   splitAt: number | null;
   status: WordStatus | null;
@@ -113,7 +117,8 @@ function wordAround(units: readonly WordUnit[], j: number): { from: number; to: 
  * moves on, so the line is tapped along; Tab and the Alt arrows correct one boundary at a time. The loop
  * plays the open line through the editor's transport and restarts at its end. Every result is said on
  * the status line. Seeds and splits without a stamp live here only, until the user keeps or stamps them;
- * a split is held against its line's text, so an edit that moves or changes the line lets it go. The
+ * a split is held against its line's text, so an edit that moves or changes the line lets it go. Seeds
+ * and a pending end are held against the line's start, so they move with it as its word stamps do. The
  * whole session starts afresh when `entryId` changes.
  */
 export function useWordSession({
@@ -131,6 +136,7 @@ export function useWordSession({
   const rows = useMemo(() => (model ? wordRows(model) : []), [model]);
   const [openRow, setOpenRow] = useState<number | null>(null);
   const [cur, setCur] = useState(0);
+  // Each unit's seed, as an offset from the line's start.
   const [seedMap, setSeedMap] = useState<Map<number, number>>(new Map());
   const [stale, setStale] = useState<ReadonlySet<number>>(new Set());
   const [heldSplits, setSplits] = useState<HeldSplits>(new Map());
@@ -142,7 +148,8 @@ export function useWordSession({
   const [splitAt, setSplitAt] = useState<number | null>(null);
   const [status, setStatus] = useState<WordStatus | null>(null);
   // Shift+Enter before an unstamped word: written with that word's stamp, dropped on leaving the line.
-  const [pending, setPending] = useState<(PendingEnd & { row: number; word: string }) | null>(null);
+  // `lineMs` is the line's start when it was set, so the end follows a moved start.
+  const [pending, setPending] = useState<(PendingEnd & { row: number; word: string; lineMs: number }) | null>(null);
 
   useEffect(() => {
     setOpenRow(null);
@@ -165,7 +172,11 @@ export function useWordSession({
   const at = found >= 0 ? found : rows.length > 0 ? 0 : -1;
   const row = at >= 0 ? rows[at] : null;
   const units = useMemo(() => (row ? unitsOf(row.line, splitsOf(row)) : []), [row, heldSplits]);
-  const seeds = units.map((u) => (u.startMs == null ? (seedMap.get(u.from) ?? null) : null));
+  const seeds = row ? seedsAt(units, seedMap, row.startMs) : [];
+  const pendingHere =
+    pending && row && pending.row === row.row
+      ? { unit: pending.unit, ms: heldAt(offsetFrom(pending.ms, pending.lineMs), row.startMs), word: pending.word }
+      : null;
   const offsetMs = model?.offsetMs ?? 0;
   const span = row ? loopOf(row, units) : null;
   const loop = span ? { fromMs: playTimeOf(span.fromMs, offsetMs), toMs: playTimeOf(span.toMs, offsetMs) } : null;
@@ -260,7 +271,7 @@ export function useWordSession({
     const free = targetUnits.findIndex((u) => u.startMs == null);
     const seedsNow = new Map<number, number>();
     if (targetUnits.length > 0 && targetUnits.every((u) => u.startMs == null)) {
-      seedsOf(target, targetUnits).forEach((ms, j) => seedsNow.set(targetUnits[j].from, ms));
+      seedsOf(target, targetUnits).forEach((ms, j) => seedsNow.set(targetUnits[j].from, offsetFrom(ms, target.startMs)));
     }
     setOpenRow(target.row);
     setCur(unit ?? (free < 0 ? 0 : free));
@@ -301,6 +312,8 @@ export function useWordSession({
     if (edit((m) => keepSeeds(m, row, units, seeds))) {
       setSeedMap(new Map());
       say(t((d) => d.lyricsEditor.seedsKept, { n: count }));
+    } else {
+      say(t((d) => d.lyricsEditor.seedOutside));
     }
   };
 
@@ -411,7 +424,7 @@ export function useWordSession({
       moveLine(1);
       return;
     }
-    const waiting = pending && pending.row === row.row && pending.unit === cur - 1 ? pending : null;
+    const waiting = pendingHere && pendingHere.unit === cur - 1 ? pendingHere : null;
     const done = edit((m) => stampWord(m, row, units, cur, pos, stale, waiting));
     if (done === false) refuse(cur);
     if (!done) return;
@@ -419,8 +432,10 @@ export function useWordSession({
     const stamped = t((d) => d.lyricsEditor.wordStamped, { word: units[cur].text, time: stampLabel(pos) });
     if (waiting) {
       setPending(null);
+      const outside = !inLine(row, waiting.ms);
       const dropped = fileStamp(pos, offsetMs) < waiting.ms;
-      say(dropped ? `${stamped}. ${t((d) => d.lyricsEditor.wordEndDropped, { word: waiting.word, next: units[cur].text })}` : stamped);
+      if (outside) say(`${stamped}. ${t((d) => d.lyricsEditor.wordEndOutside, { word: waiting.word })}`);
+      else say(dropped ? `${stamped}. ${t((d) => d.lyricsEditor.wordEndDropped, { word: waiting.word, next: units[cur].text })}` : stamped);
     } else {
       say(stamped);
     }
@@ -452,7 +467,7 @@ export function useWordSession({
         const later = done === false && model ? pendingEndBefore(model, units, cur, pos, stale) : null;
         if (later) {
           const word = units[cur - 1].text;
-          setPending({ ...later, row: row.row, word });
+          setPending({ ...later, row: row.row, word, lineMs: row.startMs });
           say(t((d) => d.lyricsEditor.wordEndPending, { word, time: stampLabel(pos) }));
         } else if (done === false) refuse(Math.max(0, cur - 1));
         else if (done) {
@@ -559,7 +574,8 @@ export function useWordSession({
     pass,
     looping: looping || once,
     rtl: row ? isRtl(row.line.text) : false,
-    pendingEnd: pending && row && pending.row === row.row ? { unit: pending.unit, ms: pending.ms } : null,
+    pendingEnd: pendingHere ? { unit: pendingHere.unit, ms: pendingHere.ms } : null,
+    held: row ? heldOffsets(seeds, pendingHere?.ms ?? null, row.startMs) : [],
     splitAt,
     status,
     loop,

@@ -14,7 +14,9 @@ import { stampLabel } from "../../../lib/lyrics/draftModel";
 import { unitKind, unitsOf } from "../../../lib/lyrics/wordMarks";
 
 // -- Type Imports --
+import type { TrackRow } from "../../../types";
 import type { WordUnit } from "../../../lib/lyrics/wordMarks";
+import type { TunerSession } from "./tuner/useLineTuner";
 import type { LyricsTransport } from "./useLyricsTransport";
 import type { WordSession } from "./useWordSession";
 
@@ -51,6 +53,8 @@ export function totalLabel(t: Translate, units: readonly WordUnit[]): string {
 export function WordTiming({
   session,
   transport,
+  tuner,
+  track,
   offsetMs,
   listRef,
   scrollRef,
@@ -58,6 +62,8 @@ export function WordTiming({
 }: {
   session: WordSession;
   transport: LyricsTransport;
+  tuner: TunerSession;
+  track: TrackRow | undefined;
   offsetMs: number;
   listRef: Ref<HTMLDivElement>;
   /** The scroll viewport the list sits in, the only element its active option scrolls. */
@@ -101,7 +107,14 @@ export function WordTiming({
                   {seeded > 0 ? ` \u00B7 ${t((d) => d.lyricsEditor.seeded, { n: seeded })}` : ""}
                 </span>
               </div>
-              <WordPanel session={session} transport={transport} offsetMs={offsetMs} onRefocus={onRefocus} />
+              <WordPanel
+                session={session}
+                transport={transport}
+                tuner={tuner}
+                track={track}
+                offsetMs={offsetMs}
+                onRefocus={onRefocus}
+              />
             </div>
           );
         }

@@ -272,3 +272,17 @@
     min-height: 16px;
   }
 }
+
+/* Inline in the Words pass: no panel of its own, it sits on the open line's surface. */
+.inline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+@media (max-height: 640px) {
+  .inline {
+    gap: 4px;
+  }
+}

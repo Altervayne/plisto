@@ -5,6 +5,7 @@ import type { KeyboardEvent } from "react";
 // -- Component Imports --
 import { StripHandle } from "./StripHandle";
 import { StripMarks } from "./StripMarks";
+import { StripWordLane } from "./StripWordLane";
 
 // -- Hook Imports --
 import { usePlayFrame } from "../usePlayFrame";
@@ -22,6 +23,7 @@ import { useT } from "../../../../i18n";
 // -- Type Imports --
 import type { Bound, LineSpan } from "../../../../state/lyrics/lineTune";
 import type { StripWindow } from "./stripModel";
+import type { StripWords } from "./StripWordLane";
 import type { LinePeaksState } from "./useLinePeaks";
 
 // -- Style Imports --
@@ -29,14 +31,6 @@ import styles from "./TunerStrip.module.css";
 
 /** The line edge a handle moves. */
 export type StripEdge = "start" | "end";
-
-/** A word block over the waveform, in play-time ms. */
-export interface StripWord {
-  text: string;
-  startMs: number;
-  endMs: number;
-  seed: boolean;
-}
 
 /** A breath narrower than this many pixels is not drawn. */
 const BREATH_MIN_PX = 3;
@@ -72,7 +66,8 @@ export interface TunerStripProps {
   breath: boolean;
   /** The line's start before a restamp, drawn as a dashed ghost. */
   wasMs: number | null;
-  words?: readonly StripWord[];
+  /** The Words pass lane over the waveform. */
+  words?: StripWords;
   rtl: boolean;
   positionMs: () => number;
   sounding: boolean;
@@ -88,7 +83,8 @@ export interface TunerStripProps {
 
 /**
  * The tuner's waveform strip around the bound line: a ruler, the peaks on a canvas, the line's span with
- * its lead-in and breath, the stamps around it, the two handles and the play head. The play head and a
+ * its lead-in and breath, the stamps around it, the two handles and the play head; in the Words pass, the
+ * line's word blocks over the waveform. The play head and a
  * ghost start handle riding it are painted each frame outside React, so playback renders nothing. The
  * wheel zooms at the cursor. A right-to-left line runs time right to left; the ruler's labels still read
  * left to right.
@@ -248,24 +244,7 @@ export function TunerStrip(p: TunerStripProps) {
           : null}
       </div>
       <div className={styles.lay}>
-        {p.words && startMs != null ? (
-          <div className={styles.wordLane} aria-hidden="true">
-            {p.words.map((w) => {
-              const b = band({ from: x(w.startMs), to: x(w.endMs) });
-              return (
-                <span
-                  key={`${w.startMs}-${w.text}`}
-                  className={styles.wordBlock}
-                  dir="auto"
-                  data-seed={w.seed ? "" : undefined}
-                  style={{ left: b.left + 1, width: Math.max(2, b.width - 2) }}
-                >
-                  {w.text}
-                </span>
-              );
-            })}
-          </div>
-        ) : null}
+        {p.words && startMs != null && width > 0 ? <StripWordLane words={p.words} x={x} width={width} /> : null}
         <div className={styles.wave}>
           <canvas className={styles.canvas} ref={canvasRef} />
         </div>

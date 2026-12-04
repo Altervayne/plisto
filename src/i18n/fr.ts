@@ -2283,6 +2283,8 @@ export const fr: Dict = {
     wordEndPending: "\"{word}\" se termine à {time} dès que le mot suivant est horodaté",
     wordEndDropped: "La pause après \"{word}\" est abandonnée : \"{next}\" commence avant elle",
     wordEndLeft: "La pause après \"{word}\" est abandonnée : le mot suivant n'a pas été horodaté",
+    wordEndOutside: "La pause après \"{word}\" est abandonnée : elle tombe hors de la ligne",
+    seedOutside: "Une estimation tombe hors de la ligne. Rien n'a été gardé.",
     lineEndsAt: "Fin de ligne à {time}",
     lineEndsCut: "Après la ligne suivante : la ligne se termine à l'horodatage de la ligne suivante",
     wordBack: "Retour à \"{word}\"",

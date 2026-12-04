@@ -8,6 +8,7 @@ import { Mic } from "lucide-react";
 // -- Component Imports --
 import { QuietButton } from "../../common/QuietButton";
 import { Kbd } from "./Kbd";
+import { LineTuner } from "./tuner/LineTuner";
 
 // -- Hook Imports --
 import { usePrefersReducedMotion } from "../../../hooks/usePrefersReducedMotion";
@@ -15,11 +16,14 @@ import { usePlayFrame } from "./usePlayFrame";
 
 // -- Utils Imports --
 import { stampLabel } from "../../../lib/lyrics/draftModel";
-import { LAST_LINE_MS, buildSweep, sweepProgress } from "../../../state/player/karaokeSweep";
+import { buildSweep, sweepProgress } from "../../../state/player/karaokeSweep";
 import { lineEndMs } from "../../../state/lyrics/wordTiming";
+import { wordLane } from "./wordLane";
 
 // -- Type Imports --
+import type { TrackRow } from "../../../types";
 import type { WordUnit } from "../../../lib/lyrics/wordMarks";
+import type { TunerSession } from "./tuner/useLineTuner";
 import type { WordSession } from "./useWordSession";
 import type { LyricsTransport } from "./useLyricsTransport";
 
@@ -47,19 +51,23 @@ function offsetAt(event: MouseEvent, unit: WordUnit): number | null {
 }
 
 /**
- * The open line's word panel: the units with their stamps, or the karaoke sweep while Preview line plays;
- * a strip of the line in time with a block per stamped unit, the boundaries and the play head; and the
- * loop's span with "Keep seeds" and "Preview line". Time runs in reading direction, so a right-to-left
- * line runs right to left. The play head and the sweep are painted each frame, outside React.
+ * The open line's word panel: the line tuner inline, its strip carrying a block per timed unit and the
+ * highlighted boundary; under the strip the units with their stamps, or the karaoke sweep while Preview
+ * line plays; and the loop's span with "Keep seeds" and "Preview line". Time runs in reading direction, so
+ * a right-to-left line runs right to left. The sweep is painted each frame, outside React.
  */
 export function WordPanel({
   session,
   transport,
+  tuner,
+  track,
   offsetMs,
   onRefocus,
 }: {
   session: WordSession;
   transport: LyricsTransport;
+  tuner: TunerSession;
+  track: TrackRow | undefined;
   offsetMs: number;
   /** Hands focus back to the list after a button or a word took it. */
   onRefocus: () => void;
@@ -67,24 +75,17 @@ export function WordPanel({
   const t = useT();
   const reduced = usePrefersReducedMotion();
   const { row, units, cur, seeds, stale, flash, rtl, splitAt, sweep, loop, pass, pendingEnd } = session;
-  const headRef = useRef<HTMLSpanElement | null>(null);
   const sweepRef = useRef<HTMLDivElement | null>(null);
   const n = units.length;
 
   const play = (ms: number) => ms - offsetMs;
-  const stripFrom = loop?.fromMs ?? 0;
-  const stripTo = row ? play(row.nextMs ?? row.startMs + LAST_LINE_MS) : 1;
-  const pct = (ms: number) => Math.max(0, Math.min(100, (100 * (ms - stripFrom)) / Math.max(1, stripTo - stripFrom)));
-  const side = rtl ? "right" : "left";
-  const other = rtl ? "left" : "right";
 
   const sweepWords = useMemo(
     () => (row ? buildSweep(row.line, play(row.startMs), row.nextMs == null ? null : play(row.nextMs), offsetMs) : []),
     [row, offsetMs],
   );
 
-  usePlayFrame(transport.sounding, transport.positionMs, (pos) => {
-    if (headRef.current) headRef.current.style[side] = `${pct(pos)}%`;
+  usePlayFrame(sweep && transport.sounding, transport.positionMs, (pos) => {
     const box = sweepRef.current;
     if (!box) return;
     const progress = sweepProgress(sweepWords, pos, reduced);
@@ -94,23 +95,7 @@ export function WordPanel({
   });
 
   if (!row || !loop) return null;
-  const lineEnd = play(lineEndMs(row, units));
   const startOf = (j: number) => (stale.has(j) ? null : units[j].startMs);
-  const boundary = (b: number) => {
-    if (b >= n) return lineEnd;
-    const s = units[b].startMs ?? seeds[b];
-    return s == null ? null : play(s);
-  };
-  const unitEnd = (j: number) => {
-    if (pendingEnd?.unit === j) return play(pendingEnd.ms);
-    const end = units[j].endMs;
-    if (end != null && j < n - 1) return play(end);
-    for (let k = j + 1; k < n; k++) {
-      const s = startOf(k) ?? seeds[k];
-      if (s != null) return play(s);
-    }
-    return lineEnd;
-  };
 
   const pickWord = (event: MouseEvent, j: number) => {
     const at = event.altKey && j < n ? offsetAt(event, units[j]) : null;
@@ -174,80 +159,37 @@ export function WordPanel({
     </span>,
   );
 
-  const blocks = units.map((u, j) => {
-    // A stepped-back stamp still shows, dimmed, until it is replaced.
-    const s = u.startMs ?? seeds[j];
-    if (s == null) return null;
-    const from = play(s);
-    const to = unitEnd(j);
-    const cls = [
-      styles.block,
-      u.startMs == null ? styles.seed : "",
-      stale.has(j) ? styles.stale : "",
-      pendingEnd?.unit === j ? styles.pending : "",
-    ].join(" ");
-    return (
-      <span
-        key={u.from}
-        className={cls}
-        dir="auto"
-        style={{ [side]: `${pct(from)}%`, width: `${Math.max(0.4, pct(to) - pct(from))}%` }}
-      >
-        {u.text}
-      </span>
-    );
+  const lane = wordLane({
+    units,
+    seeds,
+    stale,
+    pendingEnd,
+    cur,
+    lineEndMs: lineEndMs(row, units),
+    offsetMs,
+    endLabel: t((d) => d.lyricsEditor.endOfLine),
   });
-  const edges = [];
-  for (let b = 0; b <= n; b++) {
-    const ms = boundary(b);
-    if (ms != null) {
-      edges.push(<span key={b} className={b === cur ? `${styles.edge} ${styles.focus}` : styles.edge} style={{ [side]: `${pct(ms)}%` }} />);
-    }
-  }
-  const focusMs = boundary(cur);
-  const lineAt = pct(play(row.startMs));
-  const tipShift = rtl ? "50%" : "-50%";
 
   const done = units.filter((_, j) => startOf(j) != null).length;
   const seededCount = seeds.filter((s) => s != null).length;
 
   return (
     <div className={styles.panel}>
-      {sweep ? (
-        <div ref={sweepRef} className={styles.sweep} dir={rtl ? "rtl" : "auto"} style={{ ["--dir" as string]: rtl ? "270deg" : "90deg" }}>
-          {sweepWords.map((w, i) => (
-            <span key={i} className={styles.sweepWord}>
-              {w.text}
-            </span>
-          ))}
-        </div>
-      ) : (
-        <div className={styles.words} dir={rtl ? "rtl" : "ltr"}>
-          {words}
-        </div>
-      )}
-      <div className={styles.stripWrap}>
-        {focusMs != null ? (
-          <span className={styles.tip} style={{ [side]: `${pct(focusMs)}%`, transform: `translateX(${tipShift})` }}>
-            <bdi>{cur < n ? units[cur].text : t((d) => d.lyricsEditor.endOfLine)}</bdi>{" "}
-            <b className="tabular">{stampLabel(focusMs)}</b>
-          </span>
-        ) : null}
-        <div className={styles.strip} aria-hidden="true">
-          <span className={styles.hatch} style={{ [side]: 0, width: `${lineAt}%` }} />
-          {closing != null ? <span className={styles.hatch} style={{ [side]: `${pct(play(closing))}%`, [other]: 0 }} /> : null}
-          {blocks}
-          {edges}
-          <span ref={headRef} className={styles.playHead} />
-        </div>
-        <div className={styles.scale} dir={rtl ? "rtl" : "ltr"} aria-hidden="true">
-          <span>{lineAt > 14 ? stampLabel(loop.fromMs) : ""}</span>
-          <span className={styles.mid} style={{ [side]: `${lineAt}%`, transform: `translateX(${tipShift})` }}>
-            {stampLabel(play(row.startMs))}
-          </span>
-          <span>{stampLabel(stripTo)}</span>
-        </div>
-      </div>
+      <LineTuner tuner={tuner} track={track} words={lane}>
+        {sweep ? (
+          <div ref={sweepRef} className={styles.sweep} dir={rtl ? "rtl" : "auto"} style={{ ["--dir" as string]: rtl ? "270deg" : "90deg" }}>
+            {sweepWords.map((w, i) => (
+              <span key={i} className={styles.sweepWord}>
+                {w.text}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className={styles.words} dir={rtl ? "rtl" : "ltr"}>
+            {words}
+          </div>
+        )}
+      </LineTuner>
       <div className={styles.foot}>
         <span className="tabular">
           {t((d) => d.lyricsEditor.loopSpan, { from: stampLabel(loop.fromMs), to: stampLabel(loop.toMs) })}

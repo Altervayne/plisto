@@ -2251,6 +2251,8 @@ export const en = {
     wordEndPending: "\"{word}\" ends at {time} once the next word is stamped",
     wordEndDropped: "The pause after \"{word}\" was dropped: \"{next}\" starts before it",
     wordEndLeft: "The pause after \"{word}\" was dropped: the next word was not stamped",
+    wordEndOutside: "The pause after \"{word}\" was dropped: it lies outside the line",
+    seedOutside: "A seed lies outside the line. Nothing was kept.",
     lineEndsAt: "Line ends at {time}",
     lineEndsCut: "Past the next line: the line ends at the next line's stamp",
     wordBack: "Back to \"{word}\"",

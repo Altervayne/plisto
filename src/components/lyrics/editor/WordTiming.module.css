@@ -224,111 +224,6 @@
   white-space: pre-wrap;
 }
 
-.stripWrap {
-  position: relative;
-  padding-top: 22px;
-}
-
-.strip {
-  position: relative;
-  height: 40px;
-  border-radius: 8px;
-  background: var(--veil-2);
-  overflow: hidden;
-}
-
-.hatch {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: repeating-linear-gradient(135deg, var(--veil-2) 0 4px, transparent 4px 9px);
-}
-
-.block {
-  position: absolute;
-  top: 7px;
-  bottom: 7px;
-  display: flex;
-  align-items: center;
-  padding: 0 5px;
-  border-radius: 5px;
-  overflow: hidden;
-  white-space: nowrap;
-  background: color-mix(in srgb, var(--accent) 26%, transparent);
-  color: var(--ink);
-  font-size: 11px;
-  font-weight: 600;
-  box-shadow: inset 1px 0 0 var(--accent);
-}
-
-.block.seed {
-  background: repeating-linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--accent) 18%, transparent) 0 5px,
-    color-mix(in srgb, var(--accent) 8%, transparent) 5px 10px
-  );
-  color: var(--ink-2);
-}
-
-.block.stale {
-  opacity: 0.4;
-}
-
-.edge {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--ink-3);
-}
-
-.edge.focus {
-  width: 3px;
-  margin-left: -1.5px;
-  background: var(--accent);
-}
-
-.playHead {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--ink);
-}
-
-.tip {
-  position: absolute;
-  top: 0;
-  padding: 1px 7px;
-  border-radius: 5px;
-  background: var(--ink);
-  color: var(--surface);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.tip b {
-  font-weight: 600;
-}
-
-.scale {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  margin-top: 4px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.mid {
-  position: absolute;
-  color: var(--accent-text);
-}
-
 .foot {
   display: flex;
   align-items: center;
@@ -348,12 +243,7 @@
   }
 }
 
-/* An end waiting for the next word's stamp: the block's end edge dashed, its time in italics. */
-.block.pending {
-  box-shadow: inset 1px 0 0 var(--accent);
-  border-right: 2px dashed var(--accent);
-}
-
+/* An end waiting for the next word's stamp: its time in italics. */
 .pendingStamp {
   font-style: italic;
   color: var(--accent-text);

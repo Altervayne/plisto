@@ -158,9 +158,24 @@ describe("spread then nudge", () => {
   it("keeps every seed in one step", () => {
     const m = HARBOUR();
     const seeds = seedsOf(rowAt(m, 0), unitsAt(m, 0));
-    const kept = keepSeeds(m, rowAt(m, 0), unitsAt(m, 0), seeds);
+    const kept = keepSeeds(m, rowAt(m, 0), unitsAt(m, 0), seeds) as DraftModel;
     expect(startsAt(kept, 0)).toEqual(seeds);
     expect(undo(kept).entries).toBe(m.entries);
+  });
+
+  it("refuses to keep a seed outside its line", () => {
+    // Line 10.00, next 14.00: seeds carried past the next stamp never reach the file.
+    const m = draftOf(doc([lyric("one two three four", [10_000]), lyric("next", [14_000])]));
+    const row = rowAt(m, 0);
+    expect(keepSeeds(m, row, unitsAt(m, 0), [14_000, 14_500, 15_500, 16_500])).toBeNull();
+    expect(keepSeeds(m, row, unitsAt(m, 0), [10_000, 11_000, 12_000, 13_990])).not.toBeNull();
+  });
+
+  it("drops a pending end that lies outside the line", () => {
+    const m = tap(draftOf(doc([lyric("one two", [10_000]), lyric("next", [14_000])])), 0, [10_000]);
+    const row = rowAt(m, 0);
+    const out = stampWord(m, row, unitsAt(m, 0), 1, 9_000, new Set(), { unit: 0, ms: 8_000 });
+    expect(out && unitsAt(out, 0)[0].endMs).toBeNull();
   });
 
   it("moves one boundary between its neighbours and says when it was held", () => {

@@ -275,6 +275,28 @@ describe("word stamps before the start", () => {
   });
 });
 
+describe("word times held outside the file", () => {
+  // Line 10.00, next 14.00, four seeds at 10.00 to 13.00: offsets 0 to 3000 from the start.
+  const held = [0, 1000, 2000, 3000];
+  const line = () => draft([lyric("one two three four", [10_000]), lyric("next", [14_000])]);
+
+  it("keep a start from carrying them past the next stamp", () => {
+    const base = line();
+    const long = { durationMs: 60_000 };
+    expect(startBounds(base, 0, 60_000, held).max.ms).toBe(14_000 - 10 - 3000);
+    const r = tuneStart(base, 0, 13_500, { ...long, held });
+    expect(times(r.model)[0]).toEqual([10_990]);
+    expect(r.stop?.why).toBe("nextStart");
+    // Without them the start goes where it is asked.
+    expect(times(tuneStart(base, 0, 13_500, long).model)[0]).toEqual([13_500]);
+  });
+
+  it("keep an end after them", () => {
+    const base = line();
+    expect(endBounds(base, 0, 60_000, held)?.min.ms).toBe(13_010);
+  });
+});
+
 describe("a gap that ends a line", () => {
   it("tunes as that line's end, held after its word stamps", () => {
     const m = SONG();

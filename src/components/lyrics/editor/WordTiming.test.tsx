@@ -7,6 +7,8 @@ import { WordTiming } from "./WordTiming";
 import { draftOf, newDoc } from "../../../lib/lyrics/draftModel";
 import { isRtl, unitsOf } from "../../../lib/lyrics/wordMarks";
 import { loopOf, wordRows } from "../../../state/lyrics/wordTiming";
+import { timingRows } from "../../../state/lyrics/timing";
+import { useLineTuner } from "./tuner/useLineTuner";
 
 // -- Type Imports --
 import type { LyricsLine, LyricsWord } from "../../../types";
@@ -40,9 +42,11 @@ const transport: LyricsTransport = {
   seekMark: () => "0",
 };
 
+const model = (lines: LyricsLine[]) => draftOf({ ...newDoc(), lines });
+
 // A session open on line `at` with the highlight on unit `cur`, built the way the hook builds it.
 function session(lines: LyricsLine[], at: number, cur: number): WordSession {
-  const rows = wordRows(draftOf({ ...newDoc(), lines }));
+  const rows = wordRows(model(lines));
   const row = rows[at];
   const units = unitsOf(row.line);
   return {
@@ -59,6 +63,7 @@ function session(lines: LyricsLine[], at: number, cur: number): WordSession {
     looping: false,
     rtl: isRtl(row.line.text),
     pendingEnd: null,
+    held: [],
     splitAt: null,
     status: null,
     loop: loopOf(row, units),
@@ -84,10 +89,36 @@ const LINES = [
   lyric("\u05D0\u05D5\u05E8\u05D5\u05EA \u05D4\u05E0\u05DE\u05DC", [28_800]),
 ];
 
-const render = (at: number, cur: number) =>
-  renderToStaticMarkup(
-    <WordTiming session={session(LINES, at, cur)} transport={transport} offsetMs={0} listRef={null} scrollRef={{ current: null }} onRefocus={() => {}} />,
+// The editor's wiring: the tuner bound inline to the open line.
+function Harness({ at, cur }: { at: number; cur: number }) {
+  const words = session(LINES, at, cur);
+  const draft = model(LINES);
+  const tuner = useLineTuner({
+    on: true,
+    inlineRow: words.row?.row ?? null,
+    carried: words.held,
+    model: draft,
+    timing: { rows: timingRows(draft), at: 0, restamp: null, selection: { seq: 0, kind: "pick" } },
+    transport,
+    patch: () => {},
+    refocus: () => {},
+    announce: () => {},
+  });
+  return (
+    <WordTiming
+      session={words}
+      transport={transport}
+      tuner={tuner}
+      track={undefined}
+      offsetMs={0}
+      listRef={null}
+      scrollRef={{ current: null }}
+      onRefocus={() => {}}
+    />
   );
+}
+
+const render = (at: number, cur: number) => renderToStaticMarkup(<Harness at={at} cur={cur} />);
 
 describe("WordTiming", () => {
   it("is a listbox in the timing scope with the open line as its active option", () => {
@@ -113,10 +144,20 @@ describe("WordTiming", () => {
     expect(html).toContain("4 words");
   });
 
-  it("runs a right-to-left line's words right to left", () => {
+  it("runs a right-to-left line's words and strip right to left", () => {
     const html = render(2, 0);
     expect(html).toContain('dir="rtl"');
-    expect(html).toMatch(/right:\s*0/);
+    expect(html).toContain("data-rtl");
+  });
+
+  it("holds the tuner inline in the open line: its strip with the word lane, fields without nudges", () => {
+    const html = render(0, 0);
+    expect(html).toContain("Line 1");
+    expect(html).toContain("data-words");
+    expect(html).toContain('aria-label="Start time"');
+    expect(html).not.toContain('aria-label="Nudge"');
+    expect(html).not.toContain('aria-label="Fold the tuner"');
+    expect(html).not.toContain("Play line");
   });
 
   it("says where the line loops, from a second before its stamp", () => {

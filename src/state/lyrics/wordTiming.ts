@@ -112,6 +112,11 @@ function setEnd(model: DraftModel, row: WordRow, to: number, ms: number | null):
   return words ? setRowWords(model, row.row, words) : null;
 }
 
+/** Whether a word time lies within its line: from the line's stamp to just before the next stamp. */
+export function inLine(row: WordRow, ms: number): boolean {
+  return ms >= row.startMs && (row.nextMs == null || ms <= row.nextMs - WORD_MIN_MS);
+}
+
 /** An end waiting for the next word's stamp: the unit it ends and its file time. */
 export interface PendingEnd {
   unit: number;
@@ -120,8 +125,8 @@ export interface PendingEnd {
 
 /**
  * Enter: stamps unit `j` at the play head. A pending end of the unit before it is written with it, in
- * the same undo step, when the stamp comes at or after that end; one it comes before is dropped. Null
- * when the stamp is out of order.
+ * the same undo step, when the stamp comes at or after that end and the end lies within the line; any
+ * other is dropped. Null when the stamp is out of order.
  */
 export function stampWord(
   model: DraftModel,
@@ -136,7 +141,7 @@ export function stampWord(
   if (j < 0 || j >= units.length || !fits(row, units, j, ms, stale)) return null;
   const u = units[j];
   let words = withStart(row.line, u.from, ms);
-  if (pending && pending.unit === j - 1 && ms >= pending.ms) {
+  if (pending && pending.unit === j - 1 && ms >= pending.ms && inLine(row, pending.ms)) {
     words = withEnd({ ...row.line, words }, units[j - 1].to, pending.ms) ?? words;
   }
   // An end the new stamp passed no longer holds.
@@ -232,13 +237,14 @@ export function seedsOf(row: WordRow, units: readonly WordUnit[]): number[] {
   });
 }
 
-/** Ctrl+Enter: every unit with no stamp takes its seed. */
+/** Ctrl+Enter: every unit with no stamp takes its seed. Null when a seed lies outside the line. */
 export function keepSeeds(
   model: DraftModel,
   row: WordRow,
   units: readonly WordUnit[],
   seeds: readonly (number | null)[],
-): DraftModel {
+): DraftModel | null {
+  if (units.some((u, j) => u.startMs == null && seeds[j] != null && !inLine(row, seeds[j] as number))) return null;
   let line = row.line;
   units.forEach((u, j) => {
     const seed = seeds[j];

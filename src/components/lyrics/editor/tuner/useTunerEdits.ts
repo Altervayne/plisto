@@ -93,10 +93,14 @@ export interface TunerEdits {
   onHandleKey: (edge: Edge, event: KeyboardEvent<HTMLElement>) => void;
 }
 
-/** The edits the tuner makes on draft row `row` (null with no line), through `patch`. */
+/**
+ * The edits the tuner makes on draft row `row` (null with no line), through `patch`. `carried` are word
+ * times held outside the file, as offsets from the start, that a start move must keep inside the line.
+ */
 export function useTunerEdits({
   row,
   durationMs,
+  carried,
   rtl,
   patch: rawPatch,
   transport,
@@ -104,6 +108,7 @@ export function useTunerEdits({
 }: {
   row: number | null;
   durationMs: number;
+  carried: readonly number[];
   rtl: boolean;
   patch: (edit: (model: DraftModel) => DraftModel) => void;
   transport: LyricsTransport;
@@ -163,7 +168,7 @@ export function useTunerEdits({
     patch((m) => {
       const g = gesture.current;
       if (!g) return m;
-      const r = tuneOf(edge)(m, row, Math.round(playMs + m.offsetMs), { durationMs, merge: g.step });
+      const r = tuneOf(edge)(m, row, Math.round(playMs + m.offsetMs), { durationMs, merge: g.step, held: carried });
       if (r.step) g.step = r.step;
       report(edge, r.model, r.stop);
       return r.model;
@@ -180,7 +185,9 @@ export function useTunerEdits({
       burst.current = null;
       const file = Math.round(playMs + m.offsetMs);
       const r: Tuned & { endDropped?: boolean } =
-        edge === "start" ? typeStart(m, row, file, { durationMs }) : tuneEnd(m, row, file, { durationMs });
+        edge === "start"
+          ? typeStart(m, row, file, { durationMs, held: carried })
+          : tuneEnd(m, row, file, { durationMs, held: carried });
       report(edge, r.model, r.stop, { dropped: r.endDropped });
       return r.model;
     });
@@ -194,7 +201,7 @@ export function useTunerEdits({
       const cur = valueOf(m, edge);
       if (cur == null) return m;
       const merge = burstStep(burst.current, key, row, now, m);
-      const r = tuneOf(edge)(m, row, cur + deltaMs, { durationMs, merge });
+      const r = tuneOf(edge)(m, row, cur + deltaMs, { durationMs, merge, held: carried });
       const step = r.step ?? merge;
       burst.current = step ? { key, row, at: now, step } : null;
       report(edge, r.model, r.stop, { moved: deltaMs });
@@ -209,7 +216,7 @@ export function useTunerEdits({
       burst.current = null;
       const ms = defaultEnd(m, row, durationMs);
       if (ms == null) return m;
-      const r = tuneEnd(m, row, ms, { durationMs });
+      const r = tuneEnd(m, row, ms, { durationMs, held: carried });
       added = r.model !== m;
       report("end", r.model, r.stop);
       return r.model;

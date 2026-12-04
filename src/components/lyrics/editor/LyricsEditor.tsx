@@ -266,7 +266,9 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
   };
 
   const tuner = useLineTuner({
-    on: timingOn && !wordsOn,
+    on: timingOn,
+    inlineRow: wordsOn ? (words.row?.row ?? null) : null,
+    carried: words.held,
     model,
     timing,
     transport,
@@ -294,6 +296,8 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
       <WordTiming
         session={words}
         transport={transport}
+        tuner={tuner}
+        track={track}
         offsetMs={model.offsetMs}
         listRef={listRef}
         scrollRef={scrollRef}

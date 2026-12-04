@@ -2,7 +2,8 @@
  * The docked tuner's session: the line it is bound to (the timing list's highlight), that line's view, the
  * strip window and its zoom, the fold, and the edits. The window re-fits when the bound line changes and
  * when a typed or nudged edge leaves it, never while a handle is dragged. Past the last line the tuner stays
- * on the last one, so it does not vanish when the final Enter lands.
+ * on the last one, so it does not vanish when the final Enter lands. In the Words pass it sits inline in the
+ * open line's panel, bound to that line, with no loop and no fold: the pass keeps its own loop.
  */
 
 // -- Framework Imports --
@@ -35,6 +36,8 @@ const FOLLOW_MS = 400;
 /** The share of the window at either side where the play head triggers a re-centre. */
 const FOLLOW_EDGE = 0.1;
 
+const NONE: readonly number[] = [];
+
 /** The line the tuner is bound to. */
 export interface TunerLine {
   /** Its place in the timing list, from 1. */
@@ -46,6 +49,8 @@ export interface TunerLine {
 
 export interface TunerSession {
   folded: boolean;
+  /** Inline in the Words pass's open line. */
+  inline: boolean;
   toggleFold: () => void;
   /** Null when there is no line to bind. */
   line: TunerLine | null;
@@ -67,11 +72,15 @@ export interface TunerSession {
 }
 
 /**
- * The tuner for Timing mode's Lines pass. `on` is false outside it, and the hook then does no work. Edits go
- * through `patch`; `refocus` puts focus back on the list.
+ * The tuner for Timing mode. `on` is false outside it, and the hook then does no work. `inlineRow` is the
+ * draft row the Words pass has open, null in the Lines pass, and `carried` its seeds and pending end as
+ * offsets from the start, which a start move keeps inside the line. Edits go through `patch`; `refocus` puts focus
+ * back on the list.
  */
 export function useLineTuner({
   on,
+  inlineRow,
+  carried,
   model,
   timing,
   transport,
@@ -80,6 +89,8 @@ export function useLineTuner({
   announce,
 }: {
   on: boolean;
+  inlineRow: number | null;
+  carried: readonly number[];
   model: DraftModel | null;
   timing: Pick<TimingSession, "rows" | "at" | "restamp" | "selection">;
   transport: LyricsTransport;
@@ -88,10 +99,13 @@ export function useLineTuner({
   /** The editor's status line and screen reader path. */
   announce: (text: string) => void;
 }): TunerSession {
-  const folded = useLyricsTunerFolded();
+  const foldPref = useLyricsTunerFolded();
   const setFolded = useSetLyricsTunerFolded();
+  const inline = inlineRow != null;
+  const folded = foldPref && !inline;
   const { rows } = timing;
-  const current = on && rows.length > 0 ? rows[Math.min(timing.at, rows.length - 1)] : null;
+  const index = inline ? rows.findIndex((r) => r.row === inlineRow) : Math.min(timing.at, rows.length - 1);
+  const current = on && index >= 0 ? rows[index] : null;
   const row = current?.row ?? null;
   const durationMs = Math.round(transport.durationSecs * 1000);
   const text = current?.line.text ?? "";
@@ -101,7 +115,7 @@ export function useLineTuner({
     [on, model, row, durationMs],
   );
 
-  const edits = useTunerEdits({ row, durationMs, rtl, patch, transport, refocus });
+  const edits = useTunerEdits({ row, durationMs, carried: inline ? carried : NONE, rtl, patch, transport, refocus });
   const dragging = useRef(false);
 
   const fitNow = () => fitWindow(view ? fitSpanOf(view) : null, transport.positionMs(), durationMs);
@@ -149,9 +163,9 @@ export function useLineTuner({
     if (model !== live.current.owned.current) live.current.reset();
   }, [model]);
 
-  const n = Math.min(timing.at, rows.length - 1) + 1;
+  const n = index + 1;
   const loop = useLineLoop({
-    on: on && !folded,
+    on: on && !folded && !inline,
     n,
     startMs: view?.startMs ?? null,
     endMs: view?.endMs ?? view?.runEndMs ?? null,
@@ -188,9 +202,9 @@ export function useLineTuner({
     marks: view?.marks ?? [],
     bounds: { prev: view?.prev ?? null, nextMs: view?.nextMs ?? null },
     stop: edits.stop?.bound ?? null,
-    leadMs: loop.stripLeadMs,
-    breath: loop.loop,
-    wasMs: restamp != null && restamp.row === row ? restamp.wasMs : null,
+    leadMs: inline ? 0 : loop.stripLeadMs,
+    breath: loop.loop && !inline,
+    wasMs: !inline && restamp != null && restamp.row === row ? restamp.wasMs : null,
     rtl,
     durationMs,
     positionMs: transport.positionMs,
@@ -212,7 +226,8 @@ export function useLineTuner({
 
   return {
     folded,
-    toggleFold: () => setFolded(!folded),
+    inline,
+    toggleFold: () => setFolded(!foldPref),
     line: current ? { n, text, gap: view?.gap ?? false, rtl } : null,
     view,
     offsetMs: model?.offsetMs ?? 0,

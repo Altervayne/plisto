@@ -8,8 +8,9 @@
  * A start bound reads every other stamp in the song by time, not by row, so out-of-order lines hold too.
  * A gap's stamp may be met (a line can start where the last one ends); a line's stamp keeps one step of
  * room. A line's word stamps travel with its start, so its first and last word stamps narrow how far it
- * goes. A line already outside its bounds (a file stamped that way) may move back toward them, never
- * further out.
+ * goes. Word times held outside the file (seeds, a pending end) come in as `held`, offsets from the start,
+ * and narrow it the same way. A line already outside its bounds (a file stamped that way) may move back
+ * toward them, never further out.
  *
  * A drag or a burst of nudges is one undo step: its first edit reports the step it pushed, and each later
  * edit passes that step as `merge`. The draft folds an edit into it only while it is still the last step.
@@ -79,6 +80,8 @@ export interface Tuned {
 export interface TuneOptions {
   durationMs: number;
   merge?: UndoStep | null;
+  /** Word times not in the file that move with the start, as offsets from it. */
+  held?: readonly number[];
 }
 
 /**
@@ -150,13 +153,25 @@ function around(model: DraftModel, row: number, ms: number) {
   return { below, above, end: endStampOf(model, row) };
 }
 
-// The row's earliest and latest word stamps, null with none.
-function markSpan(model: DraftModel, row: number): { first: number; last: number } | null {
+// The row's earliest and latest word stamps, with the held ones read from `start`; null with none.
+function markSpan(
+  model: DraftModel,
+  row: number,
+  start: number | null,
+  held: readonly number[] = [],
+): { first: number; last: number } | null {
   const marks = marksOf(model.entries[lyricRows(model)[row]].line).map((m) => m.ms);
+  if (start != null) marks.push(...held.map((d) => start + d));
   return marks.length === 0 ? null : { first: Math.min(...marks), last: Math.max(...marks) };
 }
 
-function startBoundsOf(model: DraftModel, row: number, durationMs: number, withEnd: boolean): Bounds {
+function startBoundsOf(
+  model: DraftModel,
+  row: number,
+  durationMs: number,
+  withEnd: boolean,
+  held: readonly number[] = [],
+): Bounds {
   const song = songOf(model, durationMs);
   const songStart: Bound = { ms: song.start, at: song.start, why: "songStart" };
   const songEnd: Bound = { ms: song.end, at: song.end, why: "songEnd" };
@@ -170,7 +185,7 @@ function startBoundsOf(model: DraftModel, row: number, durationMs: number, withE
   if (above != null) max = { ms: above - STEP_MS, at: above, why: "nextStart" };
   if (withEnd && end != null && end <= (above ?? end)) max = { ms: end - STEP_MS, at: end, why: "ownEnd" };
   // The word stamps move with the start: none may pass a bound, nor fall below 0.
-  const marks = markSpan(model, row);
+  const marks = markSpan(model, row, start, held);
   if (marks && marks.first < start) min = { ...min, ms: min.ms + (start - marks.first) };
   if (marks && marks.last > start) max = { ...max, ms: max.ms - (marks.last - start) };
   return { min, max };
@@ -180,19 +195,24 @@ function startBoundsOf(model: DraftModel, row: number, durationMs: number, withE
  * Where a row's first stamp may go. An unstamped row may go anywhere in the song. A gap that ends a line
  * moves as that line's end, so it takes the end's bounds.
  */
-export function startBounds(model: DraftModel, row: number, durationMs: number): Bounds {
+export function startBounds(model: DraftModel, row: number, durationMs: number, held: readonly number[] = []): Bounds {
   const owner = ownerOf(model, row);
-  return (owner != null ? endBounds(model, owner, durationMs) : null) ?? startBoundsOf(model, row, durationMs, true);
+  return (owner != null ? endBounds(model, owner, durationMs) : null) ?? startBoundsOf(model, row, durationMs, true, held);
 }
 
 /**
  * Where a row's end may go: after its start and its word stamps, before the next stamp or the song end.
  * Null for a row that cannot take an end (see `endRange`).
  */
-export function endBounds(model: DraftModel, row: number, durationMs: number): Bounds | null {
+export function endBounds(
+  model: DraftModel,
+  row: number,
+  durationMs: number,
+  held: readonly number[] = [],
+): Bounds | null {
   const range = endRange(model, row);
   if (!range) return null;
-  const marks = markSpan(model, row);
+  const marks = markSpan(model, row, range.from, held);
   const floor = Math.max(range.from, marks?.last ?? range.from);
   const min: Bound = { ms: floor + STEP_MS, at: range.from, why: "ownStart" };
   if (range.to != null) return { min, max: { ms: range.to - STEP_MS, at: range.to, why: "nextStart" } };
@@ -219,7 +239,7 @@ const tuned = (before: DraftModel, after: DraftModel, stop: Bound | null): Tuned
 });
 
 function endTo(model: DraftModel, row: number, ms: number, opts: TuneOptions, caretRow: number): Tuned {
-  const bounds = endBounds(model, row, opts.durationMs);
+  const bounds = endBounds(model, row, opts.durationMs, opts.held);
   if (!bounds) return { model, stop: null, step: null };
   const held = hold(ms, bounds, endStampOf(model, row));
   if (!held) return { model, stop: bounds.max, step: null };
@@ -234,7 +254,7 @@ export function tuneStart(model: DraftModel, row: number, ms: number, opts: Tune
   if (row < 0 || row >= lyricRows(model).length) return { model, stop: null, step: null };
   const owner = ownerOf(model, row);
   if (owner != null) return endTo(model, owner, ms, opts, row);
-  const held = hold(ms, startBoundsOf(model, row, opts.durationMs, true), startOf(model, row));
+  const held = hold(ms, startBoundsOf(model, row, opts.durationMs, true, opts.held), startOf(model, row));
   if (!held) return { model, stop: null, step: null };
   return tuned(model, stampRow(model, row, held.ms, row, opts.merge ?? null), held.stop);
 }
@@ -252,12 +272,12 @@ export function typeStart(
   model: DraftModel,
   row: number,
   ms: number,
-  { durationMs }: { durationMs: number },
+  { durationMs, held }: { durationMs: number; held?: readonly number[] },
 ): Tuned & { endDropped: boolean } {
   const endMs = endStampOf(model, row);
-  if (endMs == null || snap(ms) < endMs) return { ...tuneStart(model, row, ms, { durationMs }), endDropped: false };
+  if (endMs == null || snap(ms) < endMs) return { ...tuneStart(model, row, ms, { durationMs, held }), endDropped: false };
   const cleared = clearEnd(model, row);
-  const moved = tuneStart(cleared, row, ms, { durationMs, merge: pushedStep(model, cleared) });
+  const moved = tuneStart(cleared, row, ms, { durationMs, merge: pushedStep(model, cleared), held });
   return { model: moved.model, stop: moved.stop, step: pushedStep(model, moved.model), endDropped: true };
 }
 
