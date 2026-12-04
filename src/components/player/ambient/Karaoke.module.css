@@ -12,6 +12,11 @@
   color: transparent;
 }
 
+/* The sweep switched off: every word whole. */
+.whole .word {
+  --p: 1;
+}
+
 /* An instrumental gap: three dots, breathing. */
 .gapDots {
   display: inline-flex;

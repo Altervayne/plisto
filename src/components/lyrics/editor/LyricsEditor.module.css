@@ -7,6 +7,11 @@
   gap: 10px;
 }
 
+/* The root takes focus on a background click so the timing keys work; the highlighted line marks focus. */
+.editor:focus-visible {
+  outline: none;
+}
+
 .main {
   flex: 1;
   min-height: 0;

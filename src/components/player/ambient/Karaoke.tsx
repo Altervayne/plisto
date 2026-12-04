@@ -20,23 +20,25 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
  * The current line of karaoke mode: one span per word, each filled left to right by its `--p`. The fill is
  * written straight onto the spans each animation frame from the lyrics clock, so a sweep renders nothing in
  * React; the frames run only while the song plays. Under reduced motion no frame runs and the stylesheet
- * shows every word whole. An instrumental gap shows three dots.
+ * shows every word whole, as does a line with the sweep off. An instrumental gap shows three dots.
  */
 export function KaraokeLine({
   doc,
   timeline,
   row,
+  sweep,
 }: {
   doc: LyricsDoc;
   timeline: LyricsTimeline;
   row: number;
+  sweep: boolean;
 }) {
   const words = useMemo(() => sweepOfRow(doc, timeline, row), [doc, timeline, row]);
   const lineRef = useRef<HTMLSpanElement | null>(null);
 
   useLayoutEffect(() => {
     const el = lineRef.current;
-    if (!el || words.length === 0 || reducedMotion()) return;
+    if (!el || words.length === 0 || !sweep || reducedMotion()) return;
     const spans = Array.from(el.children) as HTMLElement[];
     const written: string[] = [];
     let clock = anchorClock(null, usePlayerStore.getState().status, performance.now());
@@ -70,8 +72,10 @@ export function KaraokeLine({
     return () => {
       unsubscribe();
       cancelAnimationFrame(frame);
+      // Inline fills would beat the stylesheet when the sweep turns off or reduced motion switches on.
+      spans.forEach((span) => span.style.removeProperty("--p"));
     };
-  }, [words]);
+  }, [words, sweep]);
 
   const current = timeline.rows[row];
   if (current?.gap) {
@@ -84,7 +88,7 @@ export function KaraokeLine({
     );
   }
   return (
-    <span ref={lineRef}>
+    <span ref={lineRef} className={sweep ? undefined : styles.whole}>
       {words.length > 0
         ? words.map((w, i) => (
             <span key={i} className={styles.word}>

@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // -- Library Imports --
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
@@ -9,6 +9,10 @@ import { formatDuration } from "../../lib/format";
 
 // -- State Imports --
 import { SEEK_STEP } from "../../state/player/nudge";
+
+// -- Hook Imports --
+import { HOLD_TIMEOUT_MS, shownPosition } from "./seekHold";
+import type { SeekHold } from "./seekHold";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -28,7 +32,10 @@ function clamp01(v: number): number {
  * Commit-on-release: a drag holds a local position and paints the fill and handle from it, ignoring
  * the incoming prop so the engine's ticks never fight the thumb, then seeks once on release. A track
  * with no known length renders inert - there is nowhere to seek to. Keyboard: arrows nudge, Home/End
- * jump to the ends, each seeking at once.
+ * jump to the ends, each seeking at once and stepping from the shown value.
+ *
+ * After a seek the bar holds the target until the reported position lands near it (or a timeout passes),
+ * so the thumb does not drop back to the stale position in between.
  *
  * `listenedOnly` swaps the whole bar for the listened time, for an item that cannot be scrubbed (a plugin
  * stream with no known length or no seek). `note` is one static word: between the two times when
@@ -41,6 +48,7 @@ export function SeekBar({
   listenedOnly = false,
   note = null,
   mark = null,
+  trackKey = null,
 }: {
   position: number;
   duration: number;
@@ -48,15 +56,35 @@ export function SeekBar({
   listenedOnly?: boolean;
   note?: string | null;
   mark?: { from: number; to: number } | null;
+  /** The playing track's identity; a change drops any held seek, whatever the durations. */
+  trackKey?: number | string | null;
 }) {
   const t = useT();
   const railRef = useRef<HTMLDivElement>(null);
   // The dragged position, or null when not scrubbing. While set it drives the fill and handle, so the
   // thumb tracks the pointer rather than the engine's live position underneath it.
   const [scrubbing, setScrubbing] = useState<number | null>(null);
+  const [held, setHeld] = useState<SeekHold | null>(null);
+
+  // Let the hold go once the report lands, when it times out (a paused player sends no reports), and on
+  // another track.
+  useEffect(() => {
+    if (held && shownPosition(held, position, performance.now()).hold == null) setHeld(null);
+  }, [held, position]);
+  useEffect(() => {
+    if (!held) return;
+    const id = setTimeout(() => setHeld(null), HOLD_TIMEOUT_MS);
+    return () => clearTimeout(id);
+  }, [held]);
+  useEffect(() => setHeld(null), [duration, trackKey]);
 
   const known = duration > 0;
-  const value = scrubbing ?? position;
+  const value = scrubbing ?? shownPosition(held, position, performance.now()).value;
+
+  const seek = (secs: number) => {
+    setHeld({ secs, since: performance.now() });
+    onSeek(secs);
+  };
   const pct = known ? clamp01(value / duration) * 100 : 0;
   const markStyle =
     known && mark
@@ -88,7 +116,7 @@ export function SeekBar({
     const secs = secsFromPointer(e);
     railRef.current?.releasePointerCapture(e.pointerId);
     setScrubbing(null);
-    onSeek(secs);
+    seek(secs);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -96,19 +124,19 @@ export function SeekBar({
     switch (e.key) {
       case "ArrowLeft":
         e.preventDefault();
-        onSeek(Math.max(0, position - SEEK_STEP));
+        seek(Math.max(0, value - SEEK_STEP));
         break;
       case "ArrowRight":
         e.preventDefault();
-        onSeek(Math.min(duration, position + SEEK_STEP));
+        seek(Math.min(duration, value + SEEK_STEP));
         break;
       case "Home":
         e.preventDefault();
-        onSeek(0);
+        seek(0);
         break;
       case "End":
         e.preventDefault();
-        onSeek(duration);
+        seek(duration);
         break;
       default:
         break;

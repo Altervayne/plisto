@@ -17,7 +17,8 @@
 }
 
 .current,
-.next {
+.next,
+.prev {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -56,13 +57,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .current,
-  .next {
+  .next,
+  .prev {
     animation: none;
   }
 }
 
-/* Karaoke: a larger box higher on the stage, the current line big and the next one under it. The words
- * fill by background clip, so the halo is a filter, which follows the painted glyphs. */
+/* Karaoke: a larger box higher on the stage: the previous line dim above, the current line big, three next-up
+ * lines under it. The words fill by background clip, so the halo is a filter, which follows the painted
+ * glyphs. */
 .karaoke {
   top: 47%;
   width: min(calc(100% - 192px), clamp(640px, 119.6vh, 1580px));
@@ -79,9 +82,14 @@
   line-height: 1.14;
 }
 
-.karaoke .next {
+.karaoke .next,
+.karaoke .prev {
   --size: clamp(18px, 3vh, 40px);
   height: calc(var(--size) * 1.3);
   -webkit-line-clamp: 1;
   font-weight: 600;
+}
+
+.karaoke .prev {
+  color: var(--ink-3);
 }

@@ -14,6 +14,7 @@ import { catalogOf, toggleKind } from "../player/visualizerCatalog";
 // -- Unit Imports --
 import {
   PREF_KEYS,
+  normalizeKaraokeSweep,
   normalizePlayerColumn,
   normalizeTrimBackupDays,
   persistVisualizerCatalog,
@@ -237,6 +238,14 @@ describe("ambient karaoke preference", () => {
     await vi.advanceTimersByTimeAsync(20000);
     await done;
     expect(usePreferencesStore.getState().values[PREF_KEYS.ambientKaraoke]).toBe("1");
+  });
+});
+
+describe("ambient karaoke sweep preference", () => {
+  it("reads on when absent and off only for an explicit 0", () => {
+    expect(normalizeKaraokeSweep(undefined)).toBe(true);
+    expect(normalizeKaraokeSweep("1")).toBe(true);
+    expect(normalizeKaraokeSweep("0")).toBe(false);
   });
 });
 

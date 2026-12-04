@@ -12,6 +12,7 @@ import { AmbientTransport } from "./AmbientTransport";
 import { CornerTile } from "./CornerTile";
 import { IconButton } from "../../common/IconButton";
 import { KaraokeToggle } from "./KaraokeToggle";
+import { SweepToggle } from "./SweepToggle";
 import { LegibilityScrim } from "../LegibilityScrim";
 import { SeekBar } from "../SeekBar";
 import { Tooltip } from "../../common/Tooltip";
@@ -232,6 +233,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
         <div className={styles.chrome} data-faded={fade}>
           <div ref={seekRef} className={styles.seek}>
             <SeekBar
+              trackKey={trackId}
               position={status.position_secs}
               duration={status.duration_secs}
               onSeek={actions.seek}
@@ -244,6 +246,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
             <AmbientTransport />
             <div className={styles.right}>
               <KaraokeToggle trackId={trackId} />
+              <SweepToggle trackId={trackId} />
               {visualizerButton}
               <Volume volume={status.volume} />
             </div>

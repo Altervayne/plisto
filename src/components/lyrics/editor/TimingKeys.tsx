@@ -38,6 +38,10 @@ export function TimingKeys({ lead }: { lead?: ReactNode }) {
         <Kbd>{`${alt}+${t((d) => d.lyricsEditor.keyUp)}`}</Kbd> <Kbd>{`${alt}+${t((d) => d.lyricsEditor.keyDown)}`}</Kbd>
         {t((d) => d.lyricsEditor.keyNudge)}
       </span>
+      <span>
+        <Kbd>{t((d) => d.lyricsEditor.keyLeft)}</Kbd> <Kbd>{t((d) => d.lyricsEditor.keyRight)}</Kbd>
+        {t((d) => d.lyricsEditor.keySeek)}
+      </span>
     </div>
   );
 }

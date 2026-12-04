@@ -1829,6 +1829,8 @@ export const fr: Dict = {
     karaoke: {
       toggle: "Karaoké",
       needsSynced: "Le karaoké demande des paroles synchronisées",
+      sweepToggle: "Balayage des mots",
+      sweepNeedsKaraoke: "Activez le karaoké pour balayer les mots",
     },
     lyrics: {
       tab: "Paroles",
@@ -2181,6 +2183,7 @@ export const fr: Dict = {
     keyBack: "revient d'une ligne",
     keyPlay: "lance ou arrête",
     keyNudge: "décalent la ligne de 0,1 s",
+    keySeek: "avancent ou reculent de 5 s",
     offsetLabel: "Décalage, tout le morceau",
     offsetHint: "Enregistré comme [offset:] dans le fichier",
     offsetEarlier: "-0,1 s",

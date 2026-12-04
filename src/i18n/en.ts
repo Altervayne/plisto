@@ -1813,6 +1813,8 @@ export const en = {
     karaoke: {
       toggle: "Karaoke",
       needsSynced: "Karaoke needs synced lyrics",
+      sweepToggle: "Word sweep",
+      sweepNeedsKaraoke: "Turn on karaoke to sweep the words",
     },
     lyrics: {
       tab: "Lyrics",
@@ -2149,6 +2151,7 @@ export const en = {
     keyBack: "steps back",
     keyPlay: "plays or stops",
     keyNudge: "nudge the line by 0.1 s",
+    keySeek: "seek 5 s",
     offsetLabel: "Offset, whole song",
     offsetHint: "Saved as [offset:] in the file",
     offsetEarlier: "-0.1 s",

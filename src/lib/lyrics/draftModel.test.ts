@@ -6,6 +6,7 @@ import {
   deleteRows,
   draftOf,
   editText,
+  insertGap,
   isDirty,
   isSynced,
   joinUp,
@@ -17,6 +18,7 @@ import {
   seedLines,
   splitRow,
   stampLabel,
+  timedSlot,
   toDoc,
   undo,
   unstampedCount,
@@ -336,5 +338,65 @@ describe("a split and a join against word stamps", () => {
     const m = joinUp(splitRow(draftOf(base), 0, 8), 1);
     expect(toDoc(m).lines[0]).toBe(base.lines[0]);
     expect(isDirty(m)).toBe(false);
+  });
+});
+
+describe("a gap placed by time", () => {
+  const FILE = () => draftOf(doc([lyric("a", [1250]), lyric("b", [3000]), lyric("c", [5000]), lyric("loose")]));
+
+  it("lands after the line it follows in time, not at the highlighted row", () => {
+    const m = FILE();
+    const next = insertGap(m, 0, 2840);
+    expect(texts(next)).toEqual(["a", "", "b", "c", "loose"]);
+    expect(stamps(next)[1]).toEqual([2840]);
+  });
+
+  it("keeps the caret on the highlighted line, shifted down when the gap lands above it", () => {
+    const m = FILE();
+    expect(insertGap(m, 2, 2840).caret?.row).toBe(3);
+    expect(insertGap(m, 0, 4000).caret?.row).toBe(0);
+    expect(insertGap(m, 1, 1250 + 10).caret?.row).toBe(2);
+  });
+
+  it("goes after the last timed line, before the untimed ones, when the highlight is an untimed line", () => {
+    const m = FILE();
+    const next = insertGap(m, 3, 9000);
+    expect(texts(next)).toEqual(["a", "b", "c", "", "loose"]);
+    expect(next.caret?.row).toBe(4);
+  });
+
+  it("goes before the first timed line when nothing is at or before it", () => {
+    const next = insertGap(FILE(), 1, 500);
+    expect(texts(next)).toEqual(["", "a", "b", "c", "loose"]);
+  });
+
+  it("falls back to the highlighted row in a file with no timed line", () => {
+    const m = draftOf(doc([lyric("x"), lyric("y")]));
+    expect(timedSlot(m, 4000, 1)).toBe(1);
+    const next = insertGap(m, 1, 4000);
+    expect(texts(next)).toEqual(["x", "", "y"]);
+    expect(next.caret?.row).toBe(2);
+  });
+
+  it("places a tie after the later line in file order", () => {
+    const m = draftOf(doc([lyric("a", [2000]), lyric("b", [2000]), lyric("c", [3000])]));
+    expect(timedSlot(m, 2000, 0)).toBe(2);
+  });
+
+  it("places by the greatest stamp at or before the time in an out-of-order file", () => {
+    const m = draftOf(doc([lyric("late", [9000]), lyric("early", [1000]), lyric("mid", [5000])]));
+    expect(timedSlot(m, 6000, 0)).toBe(3);
+    expect(timedSlot(m, 1500, 0)).toBe(2);
+  });
+
+  it("is one undo step that restores the draft, and leaves untouched lines their origin objects", () => {
+    const m = FILE();
+    const next = insertGap(m, 0, 2840);
+    expect(next.past).toHaveLength(1);
+    expect(next.past[0].caret.row).toBe(0);
+    rowLines(next)
+      .filter((l) => l.text !== "")
+      .forEach((l, i) => expect(l).toBe(m.base.lines[i]));
+    expect(rowLines(undo(next))).toEqual(rowLines(m));
   });
 });

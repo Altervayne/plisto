@@ -74,7 +74,7 @@ export function stampLine(model: DraftModel, rows: readonly TimingRow[], at: num
   return stampRow(model, rows[at].row, fileStamp(playMs, model.offsetMs), rowAfter(model, rows, at));
 }
 
-/** Shift+Enter: an empty line stamped at the play head before the highlighted line, which stays highlighted. */
+/** Shift+Enter: an empty line stamped at the play head, placed at its time; the highlighted line stays highlighted. */
 export function stampGap(model: DraftModel, rows: readonly TimingRow[], at: number, playMs: number): DraftModel {
   const row = at < rows.length ? rows[at].row : rowLines(model).length;
   return insertGap(model, row, fileStamp(playMs, model.offsetMs));

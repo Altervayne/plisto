@@ -125,12 +125,25 @@ export function resolveRatingKey(e: Pick<ShortcutKey, "key" | "code" | "shiftKey
 }
 
 /** A key the Lyrics timing list acts on. */
-export type TimingKey = "stamp" | "gap" | "back" | "toggle" | "earlier" | "later" | "up" | "down" | "undo" | "redo";
+export type TimingKey =
+  | "stamp"
+  | "gap"
+  | "back"
+  | "toggle"
+  | "earlier"
+  | "later"
+  | "up"
+  | "down"
+  | "seekBack"
+  | "seekForward"
+  | "undo"
+  | "redo";
 
 /**
  * Resolves a key on the Lyrics timing list. Enter stamps, Shift+Enter stamps a gap, Backspace steps
  * back, Space plays or stops, Alt+Up and Alt+Down nudge the line earlier or later, Up and Down move the
- * highlight, and Ctrl+Z / Ctrl+Y step the draft's history. Ctrl+arrow and Shift+arrow stay the shell's.
+ * highlight, Left and Right seek, and Ctrl+Z / Ctrl+Y step the draft's history. Ctrl+arrow and
+ * Shift+arrow stay the shell's.
  */
 export function resolveTimingKey(e: ShortcutKey): TimingKey | null {
   const mod = e.ctrlKey || e.metaKey;
@@ -150,6 +163,8 @@ export function resolveTimingKey(e: ShortcutKey): TimingKey | null {
   if (key === "Backspace") return "back";
   if (key === " ") return "toggle";
   if (key === "ArrowUp") return "up";
+  if (key === "ArrowLeft") return "seekBack";
+  if (key === "ArrowRight") return "seekForward";
   return key === "ArrowDown" ? "down" : null;
 }
 

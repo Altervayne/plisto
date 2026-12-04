@@ -180,6 +180,7 @@ function WidgetBody({ trackId }: { trackId: number }) {
           />
         </div>
         <SeekBar
+              trackKey={trackId}
           position={status.position_secs}
           duration={status.duration_secs}
           onSeek={actions.seek}

@@ -162,6 +162,15 @@ describe("Shift+Enter", () => {
   });
 });
 
+describe("Shift+Enter on a timed file", () => {
+  it("lands the gap at its time, whichever line is highlighted", () => {
+    const m = draftOf(doc([lyric("a", [1250]), lyric("b", [3000]), lyric("c", [5000])]));
+    const next = stampGap(m, timingRows(m), 0, 2840);
+    expect(timingRows(next).map((r) => r.line.stamps[0])).toEqual([1250, 2840, 3000, 5000]);
+    expect(highlightAfter(next)).toBe(0);
+  });
+});
+
 describe("Backspace", () => {
   it("moves the highlight up a line, never above the first", () => {
     expect(stepBack(3)).toBe(2);

@@ -246,6 +246,8 @@ describe("resolveTimingKey", () => {
     expect(resolveTimingKey(press("ArrowDown", { altKey: true }))).toBe("later");
     expect(resolveTimingKey(press("ArrowUp"))).toBe("up");
     expect(resolveTimingKey(press("ArrowDown"))).toBe("down");
+    expect(resolveTimingKey(press("ArrowLeft"))).toBe("seekBack");
+    expect(resolveTimingKey(press("ArrowRight"))).toBe("seekForward");
     expect(resolveTimingKey(press("z", ctrl))).toBe("undo");
     expect(resolveTimingKey(press("Z", { ctrlKey: true, shiftKey: true }))).toBe("redo");
     expect(resolveTimingKey(press("y", meta))).toBe("redo");
@@ -257,6 +259,8 @@ describe("resolveTimingKey", () => {
       press("ArrowDown", ctrl),
       press("ArrowLeft", shift),
       press("ArrowRight", shift),
+      press("ArrowLeft", ctrl),
+      press("ArrowRight", { altKey: true }),
       press("ArrowUp", shift),
       press("ArrowUp", { ctrlKey: true, altKey: true }),
       press("Backspace", shift),

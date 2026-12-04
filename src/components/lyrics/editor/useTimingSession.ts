@@ -4,6 +4,9 @@ import type { KeyboardEvent } from "react";
 
 // -- Utils Imports --
 import { redo, stampLabel, undo } from "../../../lib/lyrics/draftModel";
+import { SEEK_STEP } from "../../../state/player/nudge";
+import { stepTarget } from "./seekStep";
+import type { SeekHold } from "../../player/seekHold";
 import { resolveTimingKey } from "../../shell/resolveShortcut";
 import {
   NUDGE_MS,
@@ -63,6 +66,8 @@ export function useTimingSession({
   const [at, setAt] = useState(() => firstUntimed(rows));
   const caretSeq = model?.caretSeq ?? 0;
   const seenSeq = useRef(caretSeq);
+  // The last Left or Right target, so a held key compounds before the position reports.
+  const seekPending = useRef<SeekHold | null>(null);
 
   useEffect(() => {
     if (caretSeq === seenSeq.current) return;
@@ -117,6 +122,21 @@ export function useTimingSession({
       case "toggle":
         transport.toggle();
         break;
+      case "seekBack":
+      case "seekForward":
+      {
+        const delta = (action === "seekBack" ? -SEEK_STEP : SEEK_STEP) * 1000;
+        const step = stepTarget(
+          seekPending.current,
+          transport.positionMs(),
+          delta,
+          transport.durationSecs * 1000,
+          performance.now(),
+        );
+        seekPending.current = step.hold;
+        transport.seekTo(step.targetMs);
+        break;
+      }
       // Up is earlier in the list, so Alt+Up moves a line earlier in the song.
       case "earlier":
       case "later": {

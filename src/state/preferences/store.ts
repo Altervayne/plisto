@@ -70,6 +70,8 @@ export const PREF_KEYS = {
   playerColumn: "player_column",
   // "1" when the ambient lyric box is in karaoke mode; absent reads off.
   ambientKaraoke: "ambient_karaoke",
+  // "0" when the karaoke line shows whole words instead of the sweep; absent reads on.
+  ambientKaraokeSweep: "ambient_karaoke_sweep",
   // "1" when the Lyrics workspace's track list is collapsed; absent reads open.
   lyricsListCollapsed: "lyrics_list_collapsed",
   // The resume-on-launch blob: the library queue, current track, position, volume and repeat.
@@ -344,6 +346,18 @@ export const useAmbientKaraoke = (): boolean => usePreference(PREF_KEYS.ambientK
 export const useSetAmbientKaraoke = (): ((on: boolean) => void) => {
   const setPreference = useSetPreference();
   return (on) => setPreference(PREF_KEYS.ambientKaraoke, on ? "1" : "0");
+};
+
+/** Whether the stored value turns the karaoke sweep on. On by default: only an explicit "0" turns it off. */
+export const normalizeKaraokeSweep = (raw: string | undefined): boolean => raw !== "0";
+
+/** Whether the karaoke line sweeps. */
+export const useAmbientKaraokeSweep = (): boolean => normalizeKaraokeSweep(usePreference(PREF_KEYS.ambientKaraokeSweep));
+
+/** Persists the karaoke sweep. Best-effort like every other pref. */
+export const useSetAmbientKaraokeSweep = (): ((on: boolean) => void) => {
+  const setPreference = useSetPreference();
+  return (on) => setPreference(PREF_KEYS.ambientKaraokeSweep, on ? "1" : "0");
 };
 
 /** Whether the Lyrics workspace's track list is collapsed. Open by default: only an explicit "1" collapses it. */

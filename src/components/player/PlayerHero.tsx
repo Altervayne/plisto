@@ -177,6 +177,7 @@ export function PlayerHero({
         <div ref={controlsRef} className={styles.controls}>
           <div ref={seekRef} className={styles.seekWrap}>
             <SeekBar
+              trackKey={trackId}
               position={status.position_secs}
               duration={status.duration_secs}
               onSeek={actions.seek}

@@ -372,13 +372,41 @@ export function stampRow(model: DraftModel, row: number, ms: number, next: numbe
   return commit(model, entries, { row, at: 0 }, { row: next, at: 0 });
 }
 
-/** Inserts an empty line stamped at `ms` before row `row`: an instrumental gap. The caret follows that row. */
+/**
+ * The entry index a line stamped `ms` goes before: directly after the lyric line with the greatest first
+ * stamp at or before `ms` (a tie goes to the later line), else before the first timed line. With no timed
+ * line at all it is the highlighted row `row`, the first pass over an untimed file.
+ */
+export function timedSlot(model: DraftModel, ms: number, row: number): number {
+  let after = -1;
+  let afterStamp = Number.NEGATIVE_INFINITY;
+  let firstTimed = -1;
+  model.entries.forEach((e, i) => {
+    if (e.line.tag != null || e.line.stamps.length === 0) return;
+    if (firstTimed < 0) firstTimed = i;
+    const stamp = e.line.stamps[0];
+    if (stamp <= ms && stamp >= afterStamp) {
+      after = i;
+      afterStamp = stamp;
+    }
+  });
+  if (after >= 0) return after + 1;
+  if (firstTimed >= 0) return firstTimed;
+  const rows = lyricRows(model);
+  return row < rows.length ? rows[row] : model.entries.length;
+}
+
+/**
+ * Inserts an empty line stamped at `ms`, an instrumental gap, at its time (see `timedSlot`). `row` is the
+ * highlighted row: the caret stays on it, one further down when the gap lands above it.
+ */
 export function insertGap(model: DraftModel, row: number, ms: number): DraftModel {
   const rows = lyricRows(model);
-  const index = row < rows.length ? rows[row] : model.entries.length;
+  const highlighted = row < rows.length ? rows[row] : model.entries.length;
+  const slot = timedSlot(model, ms, row);
   const entries = [...model.entries];
-  entries.splice(index, 0, { line: addedLine("", [ms]), origin: null });
-  return commit(model, entries, { row, at: 0 }, { row: row + 1, at: 0 });
+  entries.splice(slot, 0, { line: addedLine("", [ms]), origin: null });
+  return commit(model, entries, { row, at: 0 }, { row: slot <= highlighted ? row + 1 : row, at: 0 });
 }
 
 /**
