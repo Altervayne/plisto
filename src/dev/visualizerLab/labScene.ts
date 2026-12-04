@@ -15,14 +15,27 @@ import { restSignal } from "../../state/player/visualSignal";
 import { paletteFloats } from "../../components/player/visualizers/visualizerPalette";
 
 export type LabTheme = "light" | "dark";
-export type LabLayoutId = "player" | "ambient" | "ambient-side" | "ambient-corner" | "ambient-anchor";
+export type LabLayoutId =
+  | "player"
+  | "player-corner"
+  | "ambient"
+  | "ambient-side"
+  | "ambient-corner"
+  | "ambient-anchor";
 
 /** Every layout id, in the order a run lists them. */
-export const LAB_LAYOUT_IDS: readonly LabLayoutId[] = ["player", "ambient", "ambient-side", "ambient-corner", "ambient-anchor"];
+export const LAB_LAYOUT_IDS: readonly LabLayoutId[] = [
+  "player",
+  "player-corner",
+  "ambient",
+  "ambient-side",
+  "ambient-corner",
+  "ambient-anchor",
+];
 
 /** Whether a layout is an ambient stage, which sits on the base ground and draws the visualizer full-bleed. */
 export function isAmbientLayout(id: LabLayoutId): boolean {
-  return id !== "player";
+  return id !== "player" && id !== "player-corner";
 }
 
 /** The stage size of a layout, in CSS pixels. */
@@ -90,6 +103,30 @@ const PLAYER: LabLayout = {
   hush: [
     [300, 450, 400, 28],
     [320, 484, 360, 20],
+  ],
+};
+
+/*
+ * The Player with the cover in the corner: the 96 px tile at the hero column's top left (inside its 24 px
+ * padding), the source line and the title block beside it after a 14 px gap, and an invisible anchor at the
+ * centered cover's 320 px cap in the middle of the space left above the controls. The radius is the tile's
+ * and the anchor's 12 px. Approximation: the words are sized for a one-line title.
+ */
+const PLAYER_CORNER_TILE: Rect = [184, 48, 96, 96];
+const PLAYER_CORNER: LabLayout = {
+  id: "player-corner",
+  width: 1000,
+  height: 680,
+  cover: [340, 180, 320, 320],
+  radius: 12,
+  coverShown: false,
+  place: "corner",
+  tile: PLAYER_CORNER_TILE,
+  mask: [160, 40, 680, 480],
+  floor: 600,
+  hush: [
+    [294, 62, 220, 16],
+    [294, 82, 300, 52],
   ],
 };
 
@@ -180,6 +217,7 @@ const AMBIENT_ANCHOR: LabLayout = {
 /** Where a layout's visible cover tile sits: its cover rect, or the corner tile when the cover rect is an anchor. */
 export function tileOf(id: LabLayoutId): { rect: Rect; radius: number } {
   if (id === "ambient-anchor") return { rect: CORNER_TILE, radius: CORNER_RADIUS };
+  if (id === "player-corner") return { rect: PLAYER_CORNER_TILE, radius: PLAYER_CORNER.radius };
   const { cover, radius } = LAB_LAYOUTS[id];
   return { rect: cover, radius };
 }
@@ -210,6 +248,7 @@ export const THUMB_LAYOUT: LabLayout = {
 
 export const LAB_LAYOUTS: Record<LabLayoutId, LabLayout> = {
   player: PLAYER,
+  "player-corner": PLAYER_CORNER,
   ambient: AMBIENT,
   "ambient-side": AMBIENT_SIDE,
   "ambient-corner": AMBIENT_CORNER,

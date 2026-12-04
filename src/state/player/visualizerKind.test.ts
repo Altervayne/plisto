@@ -346,8 +346,9 @@ describe("coverTileMode", () => {
 
   it("reads a built-in's declaration per place, and show for one that declares none", () => {
     expect(coverTileMode("liquid", "center", true)).toBe("drawn");
-    expect(coverTileMode("liquid", "corner", true)).toBe("show");
+    expect(coverTileMode("liquid", "corner", true)).toBe("drawn");
     expect(coverTileMode("dot-cover", "center", true)).toBe("drawn");
+    expect(coverTileMode("dot-cover", "corner", true)).toBe("drawn");
     expect(coverTileMode("nebula", "center", true)).toBe("show");
     expect(coverTileMode("nebula", "corner", true)).toBe("show");
   });

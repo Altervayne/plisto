@@ -5,7 +5,21 @@ const MATRIX_AMBIENT = 46;
 const MATRIX_PLAYER = 40;
 const ECHO_PITCH_AMBIENT = 26;
 const ECHO_PITCH_PLAYER = 20;
-const VS = `${DOT_PRELUDE}
+const CORNER_DOT_PX = 6;
+const CORNER_MATRIX_MIN = 10;
+const CORNER_MATRIX_MAX = 40;
+const CORNER_TILE_RADIUS = 12;
+const ECHO_CORNER_GAIN = 0.6;
+const ECHO_CORNER_FALL = 1.6;
+function dotMatrixSize(tileCss) {
+    return Math.min(CORNER_MATRIX_MAX, Math.max(CORNER_MATRIX_MIN, Math.round(tileCss / CORNER_DOT_PX)));
+}
+const ECHO_LIFT_SIZE = `
+  float lift = 1.0 + ${ECHO_CORNER_GAIN.toFixed(3)} * exp(-d * ${ECHO_CORNER_FALL.toFixed(3)});
+  s *= lift;`;
+const ECHO_LIFT_FADE = `
+  fade *= lift;`;
+const dotCoverVs = (corner) => `${DOT_PRELUDE}
 uniform sampler2D uCoverTex;
 uniform int uMode;
 uniform int uN;
@@ -49,9 +63,9 @@ void main() {
   c += normalize(rel + 1e-4) * w * uPitch * 0.35;
   float near = exp(-d * 0.9);
   float s = 0.1 + 0.12 * (uLight > 0.5 ? 1.0 - luma : sqrt(luma));
-  s += 0.1 * uEnvB * near + 0.16 * w;
+  s += 0.1 * uEnvB * near + 0.16 * w;${corner ? ECHO_LIFT_SIZE : ""}
   s = clamp(s * mix(1.0, 0.45, hushAt(c)), 0.04, 0.45);
-  float fade = 0.35 + 0.65 * exp(-d * 0.45);
+  float fade = 0.35 + 0.65 * exp(-d * 0.45);${corner ? ECHO_LIFT_FADE : ""}
   if (uLight > 0.5) emit(c, s * uPitch, col, 0.42 * fade, 0.0);
   else emit(c, s * uPitch, col * (0.75 + 0.3 * uRms) * 0.8 * fade, 0.6 * fade, 0.0);
 }`;
@@ -68,9 +82,14 @@ void main() {
   float a = clamp(0.5 - sd, 0.0, 1.0);
   outColor = vec4(uColor * a, a);
 }`;
-const DOT_COVER_PROGRAM = { name: "dotCover", vs: VS, fs: DOT_FS };
+const DOT_COVER_PROGRAM = { name: "dotCover", vs: dotCoverVs(false), fs: DOT_FS };
+const DOT_COVER_CORNER_PROGRAM = { name: "dotCoverCorner", vs: dotCoverVs(true), fs: DOT_FS };
 const DOT_COVER_BACKING_PROGRAM = { name: "dotCoverBacking", vs: FS_VS, fs: BACKING_FS };
-const DOT_COVER_PROGRAMS = [DOT_COVER_PROGRAM, DOT_COVER_BACKING_PROGRAM];
+const DOT_COVER_PROGRAMS = [
+    DOT_COVER_PROGRAM,
+    DOT_COVER_CORNER_PROGRAM,
+    DOT_COVER_BACKING_PROGRAM,
+];
 function createDotCover(kit) {
     const { gl } = kit;
     const dots = createDots(kit);
@@ -88,6 +107,9 @@ function createDotCover(kit) {
             art.sync(f.cover);
             const { w: W, h: H, dpr } = kit.size;
             const { mask, cover } = kit.geo;
+            const tile = kit.geo.place === "corner" && kit.geo.tile && kit.geo.tile[2] > 0 ? kit.geo.tile : null;
+            const matrixAt = tile ?? cover;
+            const matrixRadius = tile ? CORNER_TILE_RADIUS * dpr : kit.geo.radius;
             const pitch = (f.ambient ? ECHO_PITCH_AMBIENT : ECHO_PITCH_PLAYER) * dpr;
             const rowH = pitch * 0.8660254;
             const x0 = mask ? mask[0] : 0;
@@ -97,7 +119,7 @@ function createDotCover(kit) {
             const ox = cx - pitch * Math.ceil((cx - x0) / pitch + 1);
             const cols = Math.ceil((x1 - ox) / pitch) + 1;
             const rows = Math.max(0, Math.ceil((H - y0) / rowH) + 1);
-            const p = kit.program(DOT_COVER_PROGRAM);
+            const p = tile ? kit.program(DOT_COVER_CORNER_PROGRAM) : kit.program(DOT_COVER_PROGRAM);
             dots.begin(p, f);
             kit.bindTex(p, "uCoverTex", 0, art.tex);
             kit.seti(p, "uMode", 1);
@@ -108,16 +130,20 @@ function createDotCover(kit) {
             dots.draw(cols * rows, false);
             const b = kit.program(DOT_COVER_BACKING_PROGRAM);
             gl.useProgram(b.handle);
-            kit.set4(b, "uCover", cover);
-            kit.set1(b, "uRadius", kit.geo.radius);
+            kit.set4(b, "uCover", matrixAt);
+            kit.set1(b, "uRadius", matrixRadius);
             gl.uniform3f(kit.uniform(b, "uColor"), f.backing[0], f.backing[1], f.backing[2]);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             kit.drawQuad();
             gl.disable(gl.BLEND);
-            const n = f.ambient ? MATRIX_AMBIENT : MATRIX_PLAYER;
+            const n = tile ? dotMatrixSize(tile[2] / dpr) : f.ambient ? MATRIX_AMBIENT : MATRIX_PLAYER;
             gl.useProgram(p.handle);
             kit.seti(p, "uMode", 0);
+            if (tile) {
+                kit.set4(p, "uCover", tile);
+                kit.set1(p, "uRadius", matrixRadius);
+            }
             kit.seti(p, "uN", n);
             dots.draw(n * n, false);
         },

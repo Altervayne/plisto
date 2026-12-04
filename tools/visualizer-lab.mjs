@@ -17,8 +17,8 @@
 //   node tools/visualizer-lab.mjs calm   --kind K [--theme T] [--layout L]
 //   node tools/visualizer-lab.mjs view [--kind K] [--theme T] [--layout L]    Prints the URL to open.
 // Measures take --scene ID (a scene module the registry does not hold; --dark marks it dark-only, --fine says it
-// draws from the 128-band spectrum) in place of --kind. Layouts are player, ambient, ambient-side, ambient-corner and
-// ambient-anchor; the measures default to player and ambient-side.
+// draws from the 128-band spectrum) in place of --kind. Layouts are player, player-corner, ambient, ambient-side,
+// ambient-corner and ambient-anchor; the measures default to player and ambient-side.
 // --from and --for set the song seconds a steps or flash run reads (default: the drop from 34 s, for 10 s).
 // --track N plays the dumped real track .ai/lab-tracks/N.json in place of the song (from and for then read
 // track seconds, default 0 s for 10 s).

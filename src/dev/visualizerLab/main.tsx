@@ -3,8 +3,9 @@
  * fixed scene. Query params: mode=view|hash|port|examples|port-nets|thumb|still|bench|flash|steps|level|calm,
  * kind (one GL kind; absent means all of them, except view, which takes glass), scene=<id> (a scene module
  * the registry does not hold, drawn in place of kind; dark=1 marks it dark-only), theme=light|dark and
- * layout=player|ambient|ambient-side|ambient-corner|ambient-anchor (absent means player and ambient for
- * hash, and player and ambient-side for the measures; view takes player). ambient-side is the app's ambient
+ * layout=player|player-corner|ambient|ambient-side|ambient-corner|ambient-anchor (absent means player and
+ * ambient for hash, and player and ambient-side for the measures; view takes player). player-corner is the
+ * Player with a corner tile and the scenes framed on an anchor in the middle. ambient-side is the app's ambient
  * stage with the cover left and the words right; ambient-corner and ambient-anchor put a small tile and the
  * words top-left, with the scenes framed on the tile or on an invisible anchor at the side layout's cover
  * size. Still mode returns one composed rest still per kind and layout (absent: ambient-side, ambient-corner
@@ -41,6 +42,7 @@ import {
   reseed,
   sceneTheme,
   setDpr,
+  tileOf,
   withSeededRandom,
   type LabLayoutId,
   type LabTheme,
@@ -149,8 +151,9 @@ async function runView() {
   const { canvas, renderer } = open(layoutId);
   canvas.style.cssText = `position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:${blendOf(scene, kind, frame.light)}`;
   const tile = paintCover(512);
-  const [cx, cy, cw, ch] = layout.cover;
-  tile.style.cssText = `position:absolute;left:${cx}px;top:${cy}px;width:${cw}px;height:${ch}px;border-radius:${layout.radius}px`;
+  const { rect, radius } = tileOf(layoutId);
+  const [cx, cy, cw, ch] = rect;
+  tile.style.cssText = `position:absolute;left:${cx}px;top:${cy}px;width:${cw}px;height:${ch}px;border-radius:${radius}px`;
   stage.append(canvas, tile);
   document.body.appendChild(stage);
 

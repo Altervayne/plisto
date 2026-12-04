@@ -5,6 +5,10 @@
  * each beat pushes a ring ripple through the dots. The ripple carries on through an echo: a coarse field
  * of the cover's blurred colors across the stage above the seek bar, hushed behind the words.
  *
+ * With the cover in a corner the backing and the matrix move into the corner tile, at a dot count that
+ * follows the tile's width, and the echo stays centred on the anchor, raised near it so the middle of the
+ * stage still carries the scene.
+ *
  * Paints real color in both themes, so it composites straight with no bloom.
  */
 
@@ -14,7 +18,7 @@ import { createDots, DOT_FS, DOT_PRELUDE } from "./dots";
 import { FS_VS } from "./shaders";
 
 // -- Type Imports --
-import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
+import type { Candidate, Frame, Kit, ProgramSource, Rect } from "./kit";
 
 // Matrix size across the cover, in ambient and in the Player.
 const MATRIX_AMBIENT = 46;
@@ -23,8 +27,32 @@ const MATRIX_PLAYER = 40;
 const ECHO_PITCH_AMBIENT = 26;
 const ECHO_PITCH_PLAYER = 20;
 
-// Mode 0 draws the cover itself as an N x N matrix; mode 1 draws the echo field.
-const VS = `${DOT_PRELUDE}
+// -- Tunables: the cover in a corner --
+// The matrix's dot pitch in the corner tile, in CSS pixels, and the dot counts it is held between.
+const CORNER_DOT_PX = 6;
+const CORNER_MATRIX_MIN = 10;
+const CORNER_MATRIX_MAX = 40;
+// The corner tile's radius in CSS pixels; the layout carries the anchor's radius only.
+const CORNER_TILE_RADIUS = 12;
+// How much the echo's dots grow and strengthen at the anchor, and how fast that falls off in anchor widths.
+const ECHO_CORNER_GAIN = 0.6;
+const ECHO_CORNER_FALL = 1.6;
+
+/** The matrix size across a corner tile `tileCss` CSS pixels wide. */
+export function dotMatrixSize(tileCss: number): number {
+  return Math.min(CORNER_MATRIX_MAX, Math.max(CORNER_MATRIX_MIN, Math.round(tileCss / CORNER_DOT_PX)));
+}
+
+// The echo's lift around the anchor, spliced in only when the cover sits in a corner.
+const ECHO_LIFT_SIZE = `
+  float lift = 1.0 + ${ECHO_CORNER_GAIN.toFixed(3)} * exp(-d * ${ECHO_CORNER_FALL.toFixed(3)});
+  s *= lift;`;
+const ECHO_LIFT_FADE = `
+  fade *= lift;`;
+
+// Mode 0 draws the cover itself as an N x N matrix; mode 1 draws the echo field. The corner variant lifts
+// the echo around the anchor; the matrix reads its rect from uCover either way.
+const dotCoverVs = (corner: boolean) => `${DOT_PRELUDE}
 uniform sampler2D uCoverTex;
 uniform int uMode;
 uniform int uN;
@@ -68,9 +96,9 @@ void main() {
   c += normalize(rel + 1e-4) * w * uPitch * 0.35;
   float near = exp(-d * 0.9);
   float s = 0.1 + 0.12 * (uLight > 0.5 ? 1.0 - luma : sqrt(luma));
-  s += 0.1 * uEnvB * near + 0.16 * w;
+  s += 0.1 * uEnvB * near + 0.16 * w;${corner ? ECHO_LIFT_SIZE : ""}
   s = clamp(s * mix(1.0, 0.45, hushAt(c)), 0.04, 0.45);
-  float fade = 0.35 + 0.65 * exp(-d * 0.45);
+  float fade = 0.35 + 0.65 * exp(-d * 0.45);${corner ? ECHO_LIFT_FADE : ""}
   if (uLight > 0.5) emit(c, s * uPitch, col, 0.42 * fade, 0.0);
   else emit(c, s * uPitch, col * (0.75 + 0.3 * uRms) * 0.8 * fade, 0.6 * fade, 0.0);
 }`;
@@ -90,10 +118,15 @@ void main() {
   outColor = vec4(uColor * a, a);
 }`;
 
-const DOT_COVER_PROGRAM: ProgramSource = { name: "dotCover", vs: VS, fs: DOT_FS };
+const DOT_COVER_PROGRAM: ProgramSource = { name: "dotCover", vs: dotCoverVs(false), fs: DOT_FS };
+const DOT_COVER_CORNER_PROGRAM: ProgramSource = { name: "dotCoverCorner", vs: dotCoverVs(true), fs: DOT_FS };
 const DOT_COVER_BACKING_PROGRAM: ProgramSource = { name: "dotCoverBacking", vs: FS_VS, fs: BACKING_FS };
 /** The programs dotCover compiles, for warming the shader cache ahead of the stage. */
-export const DOT_COVER_PROGRAMS: readonly ProgramSource[] = [DOT_COVER_PROGRAM, DOT_COVER_BACKING_PROGRAM];
+export const DOT_COVER_PROGRAMS: readonly ProgramSource[] = [
+  DOT_COVER_PROGRAM,
+  DOT_COVER_CORNER_PROGRAM,
+  DOT_COVER_BACKING_PROGRAM,
+];
 
 export function createDotCover(kit: Kit): Candidate {
   const { gl } = kit;
@@ -112,6 +145,10 @@ export function createDotCover(kit: Kit): Candidate {
       art.sync(f.cover);
       const { w: W, h: H, dpr } = kit.size;
       const { mask, cover } = kit.geo;
+      // In a corner the backing and the matrix sit on the tile; the echo keeps the anchor.
+      const tile = kit.geo.place === "corner" && kit.geo.tile && kit.geo.tile[2] > 0 ? kit.geo.tile : null;
+      const matrixAt: Rect = tile ?? cover;
+      const matrixRadius = tile ? CORNER_TILE_RADIUS * dpr : kit.geo.radius;
       // The echo first, then the backing over it, then the cover's own dots.
       const pitch = (f.ambient ? ECHO_PITCH_AMBIENT : ECHO_PITCH_PLAYER) * dpr;
       const rowH = pitch * 0.8660254;
@@ -122,7 +159,7 @@ export function createDotCover(kit: Kit): Candidate {
       const ox = cx - pitch * Math.ceil((cx - x0) / pitch + 1);
       const cols = Math.ceil((x1 - ox) / pitch) + 1;
       const rows = Math.max(0, Math.ceil((H - y0) / rowH) + 1);
-      const p = kit.program(DOT_COVER_PROGRAM);
+      const p = tile ? kit.program(DOT_COVER_CORNER_PROGRAM) : kit.program(DOT_COVER_PROGRAM);
       dots.begin(p, f);
       kit.bindTex(p, "uCoverTex", 0, art.tex);
       kit.seti(p, "uMode", 1);
@@ -134,17 +171,21 @@ export function createDotCover(kit: Kit): Candidate {
 
       const b = kit.program(DOT_COVER_BACKING_PROGRAM);
       gl.useProgram(b.handle);
-      kit.set4(b, "uCover", cover);
-      kit.set1(b, "uRadius", kit.geo.radius);
+      kit.set4(b, "uCover", matrixAt);
+      kit.set1(b, "uRadius", matrixRadius);
       gl.uniform3f(kit.uniform(b, "uColor"), f.backing[0], f.backing[1], f.backing[2]);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       kit.drawQuad();
       gl.disable(gl.BLEND);
 
-      const n = f.ambient ? MATRIX_AMBIENT : MATRIX_PLAYER;
+      const n = tile ? dotMatrixSize(tile[2] / dpr) : f.ambient ? MATRIX_AMBIENT : MATRIX_PLAYER;
       gl.useProgram(p.handle);
       kit.seti(p, "uMode", 0);
+      if (tile) {
+        kit.set4(p, "uCover", tile);
+        kit.set1(p, "uRadius", matrixRadius);
+      }
       kit.seti(p, "uN", n);
       dots.draw(n * n, false);
     },

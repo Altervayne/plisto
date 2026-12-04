@@ -173,7 +173,7 @@ export const VISUALIZER_DESCRIPTORS = [
     fillsStage: false,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
-    coverTile: { center: "drawn", corner: "show" },
+    coverTile: { center: "drawn", corner: "drawn" },
   },
   {
     id: "liquid",
@@ -183,7 +183,7 @@ export const VISUALIZER_DESCRIPTORS = [
     fillsStage: true,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
-    coverTile: { center: "drawn", corner: "show", edge: "gloss" },
+    coverTile: { center: "drawn", corner: "drawn", edge: "gloss" },
   },
   {
     id: "ink",

@@ -7,6 +7,10 @@
  * The motion channel rides on top: the bass envelope punches the depth and the lens, each beat drops one
  * smooth ring from the centre, the mids speed the flow and the highs add a fine shimmer to the refraction
  * only, never the lighting. No channel split. Under Calm every one of these terms is zero.
+ *
+ * With the cover in a corner the crisp art moves into the corner tile under the flowing surface alone, and
+ * the swell, the lens and the rings stay on the anchor: a pool there refracts a soft copy of the cover, so
+ * the middle of the stage still ripples with the music.
  */
 
 // -- Local Imports --
@@ -34,7 +38,21 @@ const RIPPLE_WIDTH = 0.06;
 const RIPPLE_RISE = 0.08;
 const RIPPLE_HEIGHT = 0.2;
 
-const FS = `${PRELUDE}
+// -- Tunables: the cover in a corner --
+// The corner tile's radius in CSS pixels; the layout carries the anchor's radius only.
+const CORNER_TILE_RADIUS = 12;
+// The tile's surface depth: the flow at rest, with the bass punch on top.
+const TILE_DEPTH = 0.35;
+// The pool on the anchor: its edge and the start of its feather in anchor widths from the centre, its
+// opacity at the centre, how blurred the cover is in it, and how far its surface bends the art.
+const POOL_EDGE = 0.62;
+const POOL_CORE = 0.2;
+const POOL_ALPHA = 0.9;
+const POOL_LOD = 2;
+const POOL_REFRACT = 0.006;
+
+// What both layouts share: the uniforms, the surface height and the rounded-rect distance.
+const FS_HEAD = `${PRELUDE}
 uniform sampler2D uCoverTex;
 uniform float uLight;
 uniform float uEdge;
@@ -57,7 +75,9 @@ float heightAt(vec2 q) {
   return h;
 }
 float sdRound(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
-void main() {
+`;
+
+const FS = `${FS_HEAD}void main() {
   vec2 fc = gl_FragCoord.xy;
   vec2 lp = (fc - uCover.xy) / uCover.zw;
   vec2 q = lp - 0.5;
@@ -88,9 +108,54 @@ void main() {
   outColor = vec4(mix(bd, col, a), 1.0);
 }`;
 
+// The cover in a corner: the pool on the anchor, the crisp art on uTile, the same drifting backdrop.
+const FS_CORNER = `${FS_HEAD}uniform vec4 uTile;
+uniform float uTileRadius;
+float flowAt(vec2 q) {
+  float h = (vnoise(q * 2.6 + vec2(uFlow * 0.5, -uFlow * 0.35)) - 0.5);
+  h += (vnoise(q * 5.0 + vec2(-uFlow * 0.3, uFlow * 0.45) + 7.3) - 0.5) * 0.4;
+  return h * (${TILE_DEPTH.toFixed(3)} + uPunchDepth);
+}
+float specOf(vec2 grad) {
+  vec3 n = normalize(vec3(-grad * 0.35, 1.0));
+  vec3 l = normalize(vec3(-0.45, 0.6, 0.66));
+  return pow(max(dot(reflect(-l, n), vec3(0.0, 0.0, 1.0)), 0.0), 24.0);
+}
+void main() {
+  vec2 fc = gl_FragCoord.xy;
+  float e = 0.004;
+  vec2 q = (fc - uCover.xy) / uCover.zw - 0.5;
+  float h0 = heightAt(q);
+  vec2 grad = vec2(heightAt(q + vec2(e, 0.0)) - h0, heightAt(q + vec2(0.0, e)) - h0) / e;
+  vec2 lens = -q * (0.012 + uSwell * 0.05 + uPunchLens) * (1.0 - smoothstep(0.0, 0.75, length(q)));
+  vec2 pu = clamp(q + 0.5 + grad * ${POOL_REFRACT.toFixed(4)} + lens, 0.001, 0.999);
+  vec3 pool = textureLod(uCoverTex, pu, ${POOL_LOD.toFixed(2)}).rgb + specOf(grad) * 0.12;
+  float pa = ${POOL_ALPHA.toFixed(3)} * smoothstep(${POOL_EDGE.toFixed(3)}, ${POOL_CORE.toFixed(3)}, length(q));
+  vec2 tp = (fc - uTile.xy) / uTile.zw;
+  vec2 tq = tp - 0.5;
+  float t0 = flowAt(tq);
+  vec2 tgrad = vec2(flowAt(tq + vec2(e, 0.0)) - t0, flowAt(tq + vec2(0.0, e)) - t0) / e;
+  vec2 sq = tq * ${SHIMMER_SCALE.toFixed(1)} + uFlow * 2.0;
+  vec2 shimmer = (vec2(vnoise(sq), vnoise(sq + 17.1)) - 0.5) * uShimmer;
+  vec3 col = texture(uCoverTex, clamp(tp + tgrad * 0.0035 + shimmer, 0.001, 0.999)).rgb + specOf(tgrad) * 0.12;
+  float sd = sdRound(fc - (uTile.xy + uTile.zw * 0.5), uTile.zw * 0.5, uTileRadius);
+  float a = clamp(0.5 - sd, 0.0, 1.0);
+  vec2 su = fc / uRes;
+  vec2 aspect = vec2(uRes.x / uRes.y, 1.0);
+  vec2 bq = (su - 0.5) * aspect / 1.35 + 0.5;
+  vec2 w = vec2(vnoise(bq * 2.0 + uFlow * 0.08), vnoise(bq * 2.0 + 5.2 - uFlow * 0.07)) - 0.5;
+  w += (vec2(vnoise(bq * 4.0 - uFlow * 0.12), vnoise(bq * 4.0 + 9.1 + uFlow * 0.1)) - 0.5) * 0.4;
+  bq += w * (0.38 + uSwell * 0.25);
+  vec3 bd = textureLod(uCoverTex, fract(bq), 4.6).rgb;
+  float v = mix(1.0, smoothstep(1.15, 0.2, length((su - 0.5) * vec2(1.1, 1.0))), uEdge);
+  bd = uLight > 0.5 ? mix(vec3(1.0), bd, 0.46 * v + 0.1) : bd * (0.2 + 0.42 * v) * (0.92 + uRms * 0.2);
+  outColor = vec4(mix(mix(bd, pool, pa), col, a), 1.0);
+}`;
+
 const LIQUID_PROGRAM: ProgramSource = { name: "liquid", vs: FS_VS, fs: FS };
+const LIQUID_CORNER_PROGRAM: ProgramSource = { name: "liquidCorner", vs: FS_VS, fs: FS_CORNER };
 /** The programs liquid compiles, for warming the shader cache ahead of the stage. */
-export const LIQUID_PROGRAMS: readonly ProgramSource[] = [LIQUID_PROGRAM];
+export const LIQUID_PROGRAMS: readonly ProgramSource[] = [LIQUID_PROGRAM, LIQUID_CORNER_PROGRAM];
 
 export function createLiquid(kit: Kit): Candidate {
   const { gl } = kit;
@@ -131,8 +196,14 @@ export function createLiquid(kit: Kit): Candidate {
       // Flow speed rides the eased level, so the surface drifts a little faster in loud passages.
       flow += f.dt * (0.1 + s.level * 0.14 + s.midMotion * FLOW_MID);
       stepRings(f.dt, s.beat);
-      const p = kit.program(LIQUID_PROGRAM);
+      // In a corner the art sits on the tile and the pool on the anchor.
+      const tile = kit.geo.place === "corner" && kit.geo.tile && kit.geo.tile[2] > 0 ? kit.geo.tile : null;
+      const p = tile ? kit.program(LIQUID_CORNER_PROGRAM) : kit.program(LIQUID_PROGRAM);
       kit.setCommon(p, f);
+      if (tile) {
+        kit.set4(p, "uTile", tile);
+        kit.set1(p, "uTileRadius", CORNER_TILE_RADIUS * kit.size.dpr);
+      }
       kit.bindTex(p, "uCoverTex", 0, cover.tex);
       kit.set1(p, "uLight", f.light ? 1 : 0);
       kit.set1(p, "uEdge", f.ambient ? 1 : 0);
