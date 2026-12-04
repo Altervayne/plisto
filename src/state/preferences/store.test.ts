@@ -16,6 +16,7 @@ import {
   PREF_KEYS,
   normalizeCoverPosition,
   normalizeAmbientCoverPosition,
+  normalizeBrowseRecordSlide,
   normalizeKaraokeSweep,
   normalizeLyricsLineEnd,
   normalizePlayerColumn,
@@ -293,6 +294,20 @@ describe("ambient karaoke sweep preference", () => {
     expect(normalizeKaraokeSweep(undefined)).toBe(true);
     expect(normalizeKaraokeSweep("1")).toBe(true);
     expect(normalizeKaraokeSweep("0")).toBe(false);
+  });
+});
+
+describe("browse listening preferences", () => {
+  it("reads the slide on when absent and off only for an explicit 0", () => {
+    expect(normalizeBrowseRecordSlide(undefined)).toBe(true);
+    expect(normalizeBrowseRecordSlide("1")).toBe(true);
+    expect(normalizeBrowseRecordSlide("0")).toBe(false);
+  });
+
+  it("keeps its keys distinct so turning the slide off leaves the snippet choice alone", () => {
+    expect(PREF_KEYS.browseRecordSlide).toBe("browse_record_slide");
+    expect(PREF_KEYS.browseSnippet).toBe("browse_snippet");
+    expect(PREF_KEYS.browseListenAsked).toBe("browse_listen_asked");
   });
 });
 

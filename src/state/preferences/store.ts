@@ -96,6 +96,12 @@ export const PREF_KEYS = {
   collectionBrowseGroup: "collection_browse_group",
   // The album id Browse last rested on.
   collectionBrowseFocus: "collection_browse_focus",
+  // "0" when Browse's record no longer slides out on a linger; absent reads on.
+  browseRecordSlide: "browse_record_slide",
+  // "1" when lingering on a Browse record plays a snippet; absent reads off. Kept while the slide is off.
+  browseSnippet: "browse_snippet",
+  // "1" once the one-time snippet card is answered either way.
+  browseListenAsked: "browse_listen_asked",
   // The Export screen's remembered setups: the last one plus one per destination, a JSON blob.
   exportSetups: "export_setups",
   // "1" once the trim-bar drag hint is retired by the first drag.
@@ -399,6 +405,37 @@ export const useAmbientKaraokeSweep = (): boolean => normalizeKaraokeSweep(usePr
 export const useSetAmbientKaraokeSweep = (): ((on: boolean) => void) => {
   const setPreference = useSetPreference();
   return (on) => setPreference(PREF_KEYS.ambientKaraokeSweep, on ? "1" : "0");
+};
+
+/** Whether the stored value turns the Browse record slide on. On by default: only an explicit "0" turns it off. */
+export const normalizeBrowseRecordSlide = (raw: string | undefined): boolean => raw !== "0";
+
+/** Whether a linger slides the Browse record out. */
+export const useBrowseRecordSlide = (): boolean =>
+  normalizeBrowseRecordSlide(usePreference(PREF_KEYS.browseRecordSlide));
+
+/** Persists the record slide. Best-effort like every other pref. */
+export const useSetBrowseRecordSlide = (): ((on: boolean) => void) => {
+  const setPreference = useSetPreference();
+  return (on) => setPreference(PREF_KEYS.browseRecordSlide, on ? "1" : "0");
+};
+
+/** Whether a linger plays a snippet. Off by default: only an explicit "1" turns it on. */
+export const useBrowseSnippet = (): boolean => usePreference(PREF_KEYS.browseSnippet) === "1";
+
+/** Persists the snippet choice. Best-effort like every other pref. */
+export const useSetBrowseSnippet = (): ((on: boolean) => void) => {
+  const setPreference = useSetPreference();
+  return (on) => setPreference(PREF_KEYS.browseSnippet, on ? "1" : "0");
+};
+
+/** Whether the one-time snippet card has been answered. */
+export const useBrowseListenAsked = (): boolean => usePreference(PREF_KEYS.browseListenAsked) === "1";
+
+/** Marks the snippet card answered. Best-effort like every other pref. */
+export const useSetBrowseListenAsked = (): (() => void) => {
+  const setPreference = useSetPreference();
+  return () => setPreference(PREF_KEYS.browseListenAsked, "1");
 };
 
 /** Whether the Lyrics workspace's track list is collapsed. Open by default: only an explicit "1" collapses it. */

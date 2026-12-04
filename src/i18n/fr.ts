@@ -551,6 +551,15 @@ export const fr: Dict = {
     },
     browseFiledTie: ", à égalité avec {names}, donc le premier dans l'ordre alphabétique",
     browseFiledAlso: "Aussi {list}.",
+    browseListenFrom: "à partir de {time}",
+    browseListening: "Aperçu : {track}",
+    browseListenTitle: "Entendre un album avant de le lancer ?",
+    browseListenBody:
+      "Quand vous vous arrêtez sur un album dans Parcourir, un court extrait d'une piste peut se lancer, un peu moins fort que d'habitude. Il ne se lance que si rien d'autre ne joue.",
+    browseListenNote: "Vous pouvez le modifier à tout moment dans Paramètres, sous Lecture.",
+    browseListenOn: "Activer",
+    browseListenNo: "Non merci",
+    browseListenThanks: "Les aperçus sont activés. Arrêtez-vous sur un album pour écouter.",
   },
 
   unsorted: {
@@ -1231,6 +1240,11 @@ export const fr: Dict = {
     playHistoryConfirmAction: "Réinitialiser l'historique",
     playHistoryDone: "Historique de lecture effacé.",
     playHistoryFailed: "Impossible de réinitialiser l'historique de lecture",
+    browseRecordSlide: "Sortir le disque quand vous vous arrêtez sur un album",
+    browseRecordSlideHelper: "Dans Parcourir, arrêtez-vous sur un album : son disque sort à moitié.",
+    browseSnippet: "Lancer un extrait quand vous vous attardez",
+    browseSnippetHelper:
+      "Quand vous vous êtes attardé sur un album, quelques secondes d'une piste se lancent, un peu moins fort que d'habitude. Seulement quand rien n'est chargé dans le lecteur (en lecture ou en pause) et que l'éditeur de paroles est fermé.",
     theme: "Thème",
     themeSystem: "Système",
     themeLight: "Clair",
@@ -1362,6 +1376,8 @@ export const fr: Dict = {
     coverPosition: ["disposition", "pochette", "coin", "centre", "titre", "visualiseur"],
     ambientCoverPosition: ["ambiance", "plein écran", "coin", "centre", "karaoké", "pochette"],
     playHistory: ["réinitialiser", "écoutes", "effacer"],
+    browseRecordSlide: ["parcourir", "disque", "vinyle", "sortir", "attarder", "animation", "étagère"],
+    browseSnippet: ["parcourir", "aperçu", "extrait", "échantillon", "attarder", "écouter", "survol", "son"],
     equalizer: ["eq", "basses", "aigus"],
     preset: ["neutre", "basses", "voix"],
     preamp: ["gain", "amplification", "marge"],

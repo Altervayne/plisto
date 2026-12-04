@@ -27,6 +27,8 @@ export type SettingId =
   | "coverPosition"
   | "ambientCoverPosition"
   | "playHistory"
+  | "browseRecordSlide"
+  | "browseSnippet"
   | "equalizer"
   | "preset"
   | "preamp"
@@ -165,6 +167,20 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     label: (d) => d.settings.playHistory,
     sublabel: (d) => d.settings.playHistoryHelper,
     synonyms: (d) => d.settingsIndex.playHistory,
+  },
+  {
+    id: "browseRecordSlide",
+    section: "playback",
+    label: (d) => d.settings.browseRecordSlide,
+    sublabel: (d) => d.settings.browseRecordSlideHelper,
+    synonyms: (d) => d.settingsIndex.browseRecordSlide,
+  },
+  {
+    id: "browseSnippet",
+    section: "playback",
+    label: (d) => d.settings.browseSnippet,
+    sublabel: (d) => d.settings.browseSnippetHelper,
+    synonyms: (d) => d.settingsIndex.browseSnippet,
   },
   {
     id: "equalizer",

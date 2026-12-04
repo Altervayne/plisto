@@ -547,6 +547,15 @@ export const en = {
     },
     browseFiledTie: ", tied with {names}, so the first alphabetically",
     browseFiledAlso: "Also {list}.",
+    browseListenFrom: "from {time}",
+    browseListening: "Previewing {track}",
+    browseListenTitle: "Hear an album before you play it?",
+    browseListenBody:
+      "When you stop on an album in Browse, a short snippet of one track can play, a bit quieter than normal. It only plays when nothing else is playing.",
+    browseListenNote: "You can change this any time in Settings, under Playback.",
+    browseListenOn: "Turn on",
+    browseListenNo: "No thanks",
+    browseListenThanks: "Previews are on. Stop on an album to listen.",
   },
 
   unsorted: {
@@ -1220,6 +1229,11 @@ export const en = {
     playHistoryConfirmAction: "Reset history",
     playHistoryDone: "Play history cleared.",
     playHistoryFailed: "Couldn't reset play history",
+    browseRecordSlide: "Slide the record out when you stop on an album",
+    browseRecordSlideHelper: "In Browse, stop on an album and its record slides partly out.",
+    browseSnippet: "Play a snippet when you linger",
+    browseSnippetHelper:
+      "After you have lingered on an album, a few seconds of one track play, a bit quieter than normal. Only when nothing is loaded in the Player (playing or paused) and the lyrics editor is closed.",
     theme: "Theme",
     themeSystem: "System",
     themeLight: "Light",
@@ -1346,6 +1360,8 @@ export const en = {
     coverPosition: ["layout", "album art", "corner", "center", "title", "visualizer"],
     ambientCoverPosition: ["ambient", "fullscreen", "corner", "center", "karaoke", "album art"],
     playHistory: ["reset", "listening", "clear"],
+    browseRecordSlide: ["browse", "record", "vinyl", "slide", "linger", "animation", "shelf"],
+    browseSnippet: ["browse", "preview", "snippet", "sample", "linger", "listen", "hover", "sound"],
     equalizer: ["eq", "bass", "treble"],
     preset: ["flat", "bass", "vocal"],
     preamp: ["gain", "headroom", "boost"],
