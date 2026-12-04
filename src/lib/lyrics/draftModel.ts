@@ -60,6 +60,20 @@ export interface DraftModel {
 
 const UNDO_DEPTH = 200;
 
+/** One undo step, as an edit pushed it: the token a gesture names to fold its later edits into it. */
+export type UndoStep = Snapshot;
+
+/** The undo step an edit from `before` to `after` pushed, or null when it pushed none. */
+export function pushedStep(before: DraftModel, after: DraftModel): UndoStep | null {
+  const top = after.past[after.past.length - 1];
+  return top != null && !before.past.includes(top) ? top : null;
+}
+
+// Whether an edit may fold into the step `merge`: only while that step is still the last one, so a
+// gesture never joins a step another edit pushed, and an undo or any other edit ends the gesture.
+const joins = (model: DraftModel, merge: UndoStep | null) =>
+  merge != null && model.past[model.past.length - 1] === merge;
+
 /** An empty document for a lyrics file that does not exist yet: UTF-8, LF, no BOM. */
 export function newDoc(): LyricsDoc {
   return {
@@ -359,9 +373,17 @@ function withStamps(entry: DraftEntry, stamps: number[], shiftMs: number): Draft
 /**
  * Sets a row's first stamp to `ms` in one step, and moves the caret to row `next`. A line with several
  * stamps keeps the others. An unchanged stamp is no step, only the caret move. A start at or past the
- * row's end drops the end in the same step.
+ * row's end drops the end in the same step. With `merge`, a step the same gesture pushed (see
+ * `pushedStep`), the edit folds into it while it is still the last step, so a drag or a burst of nudges
+ * undoes as one; otherwise it takes its own.
  */
-export function stampRow(model: DraftModel, row: number, ms: number, next: number): DraftModel {
+export function stampRow(
+  model: DraftModel,
+  row: number,
+  ms: number,
+  next: number,
+  merge: UndoStep | null = null,
+): DraftModel {
   const rows = lyricRows(model);
   if (row < 0 || row >= rows.length) return model;
   const index = rows[row];
@@ -379,6 +401,9 @@ export function stampRow(model: DraftModel, row: number, ms: number, next: numbe
     entries.splice(end, 1);
     // The end was row + 1, so the rows after it move up one.
     caretRow = shiftedRow(next, row + 1, -1);
+  }
+  if (joins(model, merge)) {
+    return { ...model, entries, future: [], typing: null, caret: { row: caretRow, at: 0 }, caretSeq: model.caretSeq + 1 };
   }
   return commit(model, entries, { row, at: 0 }, { row: caretRow, at: 0 });
 }
@@ -429,10 +454,17 @@ function shiftedRow(caretRow: number, row: number, by: 1 | -1): number {
 
 /**
  * Ends a row at `ms`: moves its end, else inserts a gap right after it. Refused outside `endRange`. The
- * caret stays on the highlighted row `caretRow`. With `merge` the edit joins the last undo step, so the
- * stamp that started the line and its end undo together.
+ * caret stays on the highlighted row `caretRow`. With `merge`, a step the same gesture pushed, the edit
+ * folds into it while it is still the last step (as in `stampRow`), so the stamp that started the line
+ * and its end, or a whole drag, undo together.
  */
-export function stampEnd(model: DraftModel, row: number, ms: number, caretRow = row, merge = false): DraftModel {
+export function stampEnd(
+  model: DraftModel,
+  row: number,
+  ms: number,
+  caretRow = row,
+  merge: UndoStep | null = null,
+): DraftModel {
   const range = endRange(model, row);
   if (!range || ms <= range.from || (range.to != null && ms >= range.to)) return model;
   const rows = lyricRows(model);
@@ -446,7 +478,7 @@ export function stampEnd(model: DraftModel, row: number, ms: number, caretRow = 
     entries.splice(rows[row] + 1, 0, { line: addedLine("", [ms]), origin: null });
     after = shiftedRow(caretRow, row, 1);
   }
-  if (merge && model.past.length > 0) {
+  if (joins(model, merge)) {
     return { ...model, entries, future: [], typing: null, caret: { row: after, at: 0 }, caretSeq: model.caretSeq + 1 };
   }
   return commit(model, entries, { row: caretRow, at: 0 }, { row: after, at: 0 });

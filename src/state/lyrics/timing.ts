@@ -21,7 +21,7 @@ import {
 } from "../../lib/lyrics/draftModel";
 
 // -- Type Imports --
-import type { DraftModel } from "../../lib/lyrics/draftModel";
+import type { DraftModel, UndoStep } from "../../lib/lyrics/draftModel";
 import type { LyricsLine } from "../../types";
 
 /** How far Alt+Up and Alt+Down move a line, and Alt+Shift+Up and Alt+Shift+Down its end. */
@@ -123,8 +123,8 @@ export function holdEnds(startPlayMs: number, endPlayMs: number): boolean {
 }
 
 /**
- * A held Enter let go: ends draft row `row`, the line its press stamped, at `playMs`. With `merge` the end
- * joins the stamp's undo step. The highlight stays where it is.
+ * A held Enter let go: ends draft row `row`, the line its press stamped, at `playMs`. `merge` is the undo
+ * step the press pushed: the end joins it while it is still the last step. The highlight stays where it is.
  */
 export function stampLineEnd(
   model: DraftModel,
@@ -132,7 +132,7 @@ export function stampLineEnd(
   at: number,
   row: number,
   playMs: number,
-  merge: boolean,
+  merge: UndoStep | null,
 ): DraftModel {
   return stampEnd(model, row, fileStamp(playMs, model.offsetMs), highlightedRow(model, rows, at), merge);
 }

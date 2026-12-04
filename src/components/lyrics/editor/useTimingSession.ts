@@ -2,6 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
+// -- State Imports --
+import { useLyricsTunerFolded, useSetLyricsTunerFolded } from "../../../state/preferences/store";
+
 // -- Utils Imports --
 import { endTarget, isGapLine, redo, stampLabel, undo } from "../../../lib/lyrics/draftModel";
 import { SEEK_STEP } from "../../../state/player/nudge";
@@ -68,6 +71,7 @@ export interface TimingSession {
  * edit it follows the caret the draft model left, so an undo puts it back on the line it restored. Each
  * stamp, nudge and offset step is announced through `announce`, with the line's number and its time.
  * With `lineEnd` "hold", an Enter held for `HOLD_MIN_MS` of play time also ends its line when let go.
+ * T folds and unfolds the line tuner.
  */
 export function useTimingSession({
   model,
@@ -97,6 +101,8 @@ export function useTimingSession({
   // The last Left or Right target, so a held key compounds before the position reports.
   const seekPending = useRef<SeekHold | null>(null);
   const hold = useRef<Hold | null>(null);
+  const tunerFolded = useLyricsTunerFolded();
+  const setTunerFolded = useSetLyricsTunerFolded();
 
   useEffect(() => {
     if (caretSeq === seenSeq.current) return;
@@ -146,9 +152,8 @@ export function useTimingSession({
     if (action == null) return false;
     event.preventDefault();
     // A held key stamps once: its repeats would stamp the lines after it at the same moment.
-    if (event.repeat && (action === "stamp" || action === "end" || action === "back" || action === "clearEnd")) {
-      return true;
-    }
+    const once = action === "stamp" || action === "end" || action === "back" || action === "clearEnd";
+    if (event.repeat && (once || action === "tune")) return true;
     switch (action) {
       case "stamp": {
         const ms = transport.positionMs();
@@ -240,6 +245,9 @@ export function useTimingSession({
       case "redo":
         patch(redo);
         break;
+      case "tune":
+        setTunerFolded(!tunerFolded);
+        break;
     }
     return true;
   };
@@ -258,8 +266,7 @@ export function useTimingSession({
       (m) => {
         // An edit since the press means the row it stamped may no longer be that line.
         if (m.entries !== held.entries) return m;
-        const merge = held.step != null && m.past[m.past.length - 1] === held.step;
-        return stampLineEnd(m, rows, at, held.row, ms, merge);
+        return stampLineEnd(m, rows, at, held.row, ms, held.step);
       },
       (next) => announceEnd(next, held.row),
     );

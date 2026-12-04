@@ -21,7 +21,7 @@ import {
   stepBack,
   timingRows,
 } from "./timing";
-import { draftOf, isDirty, newDoc, redo, rowLines, toDoc, undo } from "../../lib/lyrics/draftModel";
+import { draftOf, isDirty, newDoc, pushedStep, redo, rowLines, toDoc, undo } from "../../lib/lyrics/draftModel";
 
 // -- Type Imports --
 import type { DraftModel } from "../../lib/lyrics/draftModel";
@@ -282,7 +282,7 @@ describe("a held Enter", () => {
     const m = draftOf(doc([lyric("a"), lyric("b")]));
     const stamped = stampLine(m, timingRows(m), 0, 1000);
     expect(highlightAfter(stamped)).toBe(1);
-    const ended = stampLineEnd(stamped, timingRows(stamped), 1, 0, 1800, true);
+    const ended = stampLineEnd(stamped, timingRows(stamped), 1, 0, 1800, pushedStep(m, stamped));
     expect(timingRows(ended)[0].end?.ms).toBe(1800);
     expect(highlightAfter(ended)).toBe(1);
     const undone = undo(ended);
@@ -292,7 +292,7 @@ describe("a held Enter", () => {
 
   it("takes its own step when the press stamped nothing new", () => {
     const m = draftOf(doc([lyric("a", [1000]), lyric("b")]));
-    const ended = stampLineEnd(m, timingRows(m), 1, 0, 1800, false);
+    const ended = stampLineEnd(m, timingRows(m), 1, 0, 1800, null);
     expect(ended.past).toHaveLength(1);
     expect(stampsOf(undo(ended))).toEqual([[1000], []]);
   });

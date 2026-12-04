@@ -16,6 +16,7 @@ import {
   joinUp,
   newDoc,
   pasteText,
+  pushedStep,
   redo,
   replaceRows,
   rowLines,
@@ -483,15 +484,46 @@ describe("a line end", () => {
     expect(endRange(m, 2)).toEqual({ from: 4000, to: null });
   });
 
-  it("joins the last undo step with merge, and takes its own without", () => {
+  it("joins the step it names with merge, and takes its own without", () => {
     const m = draftOf(doc([lyric("a"), lyric("b")]));
     const started = stampRow(m, 0, 1000, 1);
-    const merged = stampEnd(started, 0, 1800, 1, true);
+    const merged = stampEnd(started, 0, 1800, 1, pushedStep(m, started));
     expect(merged.past).toHaveLength(1);
     expect(rowLines(undo(merged))).toEqual(rowLines(m));
     const own = stampEnd(started, 0, 1800, 1);
     expect(own.past).toHaveLength(2);
     expect(rowLines(undo(own))).toEqual(rowLines(started));
+  });
+
+  it("lets a moved start join the step it names with merge", () => {
+    const m = ENDED();
+    const first = stampRow(m, 0, 1200, 0);
+    const step = pushedStep(m, first);
+    expect(step).toBe(first.past[0]);
+    const merged = stampRow(first, 0, 1400, 0, step);
+    expect(pushedStep(first, merged)).toBeNull();
+    expect(merged.past).toHaveLength(1);
+    expect(merged.caret).toEqual({ row: 0, at: 0 });
+    expect(rowLines(undo(merged))).toEqual(rowLines(m));
+    expect(stampRow(first, 0, 1400, 0).past).toHaveLength(2);
+    // Merged back to the file's time, the line is the file's own object again.
+    const back = stampRow(merged, 0, 1000, 0, step);
+    expect(back.entries[0].line).toBe(m.base.lines[0]);
+    expect(isDirty(back)).toBe(false);
+  });
+
+  it("never folds into a step another edit pushed, or one an undo took back", () => {
+    const m = ENDED();
+    const first = stampRow(m, 0, 1200, 0);
+    const step = pushedStep(m, first);
+    // Another edit came between: the gesture's step is no longer the last.
+    const other = stampRow(first, 2, 4500, 2);
+    expect(stampRow(other, 0, 1400, 0, step).past).toHaveLength(3);
+    expect(stampEnd(other, 0, 2500, 0, step).past).toHaveLength(3);
+    // A step an undo took back is gone, and so is a step the gesture never pushed.
+    expect(stampRow(undo(first), 0, 1400, 0, step).past).toHaveLength(1);
+    expect(stampRow(other, 0, 1400, 0, null).past).toHaveLength(3);
+    expect(pushedStep(first, undo(first))).toBeNull();
   });
 
   it("is cleared in one step, and on a gap row the gap goes", () => {
