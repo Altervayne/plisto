@@ -72,6 +72,7 @@ export function PlayerHero({
   trackId,
   onNavigate,
   coverRef,
+  tileRef,
   heroRef,
   seekRef,
   sourceRef,
@@ -87,6 +88,8 @@ export function PlayerHero({
   onNavigate: (source: PlaybackSource) => void;
   // Handed up to the aurora and the visualizer so they center on the art.
   coverRef?: RefObject<HTMLSpanElement | null>;
+  // Handed up to the visualizer: the visible cover tile, in both layouts.
+  tileRef?: RefObject<HTMLSpanElement | null>;
   // The column's box, which the visualizer feathers off outside so the queue stays clear.
   heroRef?: RefObject<HTMLDivElement | null>;
   // The seek bar's wrapper, which the visualizer rests on.
@@ -121,7 +124,7 @@ export function PlayerHero({
   // of any other.
   const note = wait ? waitWord(t, wait) : null;
   const [controlsRef, folded] = useFoldedRow();
-  const flip = useCoverFlip(corner, coverRef, sourceRef);
+  const flip = useCoverFlip(corner, coverRef, sourceRef, tileRef);
   const slots = {
     sound: (
       <div key="sound" className={styles.soundSlot}>

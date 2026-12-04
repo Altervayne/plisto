@@ -739,7 +739,16 @@ ${settings}
     const floatOk = gl.getExtension("EXT_color_buffer_float") != null;
     const programs = /* @__PURE__ */ new Map();
     const size = { w: 1, h: 1, dpr: 1 };
-    const geo = { cover: [0, 0, 1, 1], radius: 16, coverShown: true, mask: null, floor: null, hush: [] };
+    const geo = {
+      cover: [0, 0, 1, 1],
+      radius: 16,
+      coverShown: true,
+      place: "center",
+      tile: null,
+      mask: null,
+      floor: null,
+      hush: []
+    };
     const hush = new Float32Array(HUSH_SLOTS * 4);
     const quad = gl.createVertexArray();
     const quadVbo = gl.createBuffer();
@@ -1700,6 +1709,8 @@ ${settings}
     geo.cover = toGl(layout.cover);
     geo.radius = layout.radius * dpr;
     geo.coverShown = layout.coverShown;
+    geo.place = layout.place;
+    geo.tile = layout.tile ? toGl(layout.tile) : null;
     geo.mask = layout.mask ? toGl(layout.mask) : null;
     geo.floor = layout.floor != null ? h - layout.floor * dpr : null;
     geo.hush = layout.hush.map(toGl);

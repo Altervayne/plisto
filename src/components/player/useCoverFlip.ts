@@ -32,12 +32,14 @@ function tokenMs(raw: string): number {
  * the artist sit, and the next `corner` change plays each from that box to its new one. Without a capture
  * (a first mount, a change made from Settings) the layout just switches; under reduced motion capture is
  * a no-op. The tile ref hands the tile to `coverRef` only while centered, so the frame consumers follow the
- * anchor in the corner while `coverRef` keeps one identity.
+ * anchor in the corner while `coverRef` keeps one identity. `stageTileRef` always holds the tile, in both
+ * layouts, so the visualizers know where the visible cover sits.
  */
 export function useCoverFlip(
   corner: boolean,
   coverRef?: RefObject<HTMLSpanElement | null>,
   sourceRef?: RefObject<HTMLDivElement | null>,
+  stageTileRef?: RefObject<HTMLSpanElement | null>,
 ) {
   const reduced = usePrefersReducedMotion();
   const tile = useRef<HTMLSpanElement | null>(null);
@@ -49,9 +51,10 @@ export function useCoverFlip(
   const tileRef = useCallback(
     (el: HTMLSpanElement | null) => {
       tile.current = el;
+      if (stageTileRef) stageTileRef.current = el;
       if (!corner && coverRef) coverRef.current = el;
     },
-    [corner, coverRef],
+    [corner, coverRef, stageTileRef],
   );
 
   const capture = useCallback(() => {

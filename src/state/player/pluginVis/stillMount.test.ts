@@ -27,7 +27,7 @@ vi.mock("../../../lib/ipc", async (orig) => ({
 const KIND = "com.example.rings/aurora-rings";
 
 const context = (): VisContext => ({
-  layout: { width: 680, height: 424, cover: [0, 0, 1, 1], radius: 0, coverShown: true, mask: null, floor: null, hush: [] },
+  layout: { width: 680, height: 424, cover: [0, 0, 1, 1], radius: 0, coverShown: true, place: "center", tile: null, mask: null, floor: null, hush: [] },
   palette: new Float32Array(9),
   cover: null,
   colors: { ground: [0, 0, 0], backing: [0, 0, 0], ink: [1, 1, 1] },

@@ -26,6 +26,8 @@ export const LAYOUTS = {
       cover: [330, 90, 340, 340],
       radius: 16,
       coverShown: true,
+      place: "center",
+      tile: [330, 90, 340, 340],
       mask: [160, 40, 680, 480],
       floor: 600,
       hush: [
@@ -43,6 +45,8 @@ export const LAYOUTS = {
       cover: [330, 90, 340, 340],
       radius: 16,
       coverShown: true,
+      place: "center",
+      tile: [330, 90, 340, 340],
       mask: null,
       floor: null,
       hush: [],
@@ -59,6 +63,9 @@ export const LAYOUTS = {
       cover: [330, 95, 340, 340],
       radius: 20,
       coverShown: false,
+      place: "corner",
+      // The small tile in the top-left corner.
+      tile: [38, 38, 88, 88],
       mask: null,
       floor: 537,
       hush: [[144, 38, 240, 88]],
@@ -73,6 +80,8 @@ export const LAYOUTS = {
       cover: [220, 40, 200, 200],
       radius: 12,
       coverShown: true,
+      place: "center",
+      tile: [220, 40, 200, 200],
       mask: [100, 10, 440, 300],
       floor: 360,
       hush: [[180, 260, 280, 24]],
@@ -87,6 +96,8 @@ export const LAYOUTS = {
       cover: [40, 60, 340, 340],
       radius: 16,
       coverShown: true,
+      place: "center",
+      tile: [40, 60, 340, 340],
       mask: [10, 20, 400, 460],
       floor: 640,
       hush: [
@@ -121,6 +132,7 @@ export function buildContext(decl, controls, cover) {
     layout: {
       ...layout,
       cover: [...layout.cover],
+      tile: cloneRect(layout.tile),
       mask: cloneRect(layout.mask),
       hush: layout.hush.map(cloneRect),
     },
@@ -171,8 +183,10 @@ function layoutEq(a, b) {
     a.height === b.height &&
     a.radius === b.radius &&
     a.coverShown === b.coverShown &&
+    a.place === b.place &&
     a.floor === b.floor &&
     rectEq(a.cover, b.cover) &&
+    rectEq(a.tile, b.tile) &&
     rectEq(a.mask, b.mask) &&
     a.hush.length === b.hush.length &&
     a.hush.every((rect, i) => rectEq(rect, b.hush[i]))
@@ -193,6 +207,7 @@ export function createContextTracker(initial) {
     layout: {
       ...c.layout,
       cover: [...c.layout.cover],
+      tile: cloneRect(c.layout.tile),
       mask: cloneRect(c.layout.mask),
       hush: c.layout.hush.map(cloneRect),
     },

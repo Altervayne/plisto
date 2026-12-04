@@ -17,8 +17,10 @@ function layoutEq(a: VisLayout, b: VisLayout): boolean {
     a.height === b.height &&
     a.radius === b.radius &&
     a.coverShown === b.coverShown &&
+    a.place === b.place &&
     a.floor === b.floor &&
     rectEq(a.cover, b.cover) &&
+    rectEq(a.tile, b.tile) &&
     rectEq(a.mask, b.mask) &&
     a.hush.length === b.hush.length &&
     a.hush.every((rect, i) => rectEq(rect, b.hush[i]))
@@ -40,6 +42,7 @@ function snapshot(context: VisContext): VisContext {
     layout: {
       ...layout,
       cover: [...layout.cover],
+      tile: layout.tile ? [...layout.tile] : null,
       mask: layout.mask ? [...layout.mask] : null,
       hush: layout.hush.map((rect) => [...rect] as VisRect),
     },

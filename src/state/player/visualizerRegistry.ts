@@ -56,6 +56,18 @@ export type BlendMode = "screen" | "multiply" | "normal" | "soft-light";
 /** The blends the GL renderer can composite. */
 export type GlBlendMode = Exclude<BlendMode, "soft-light">;
 
+/**
+ * What the stage does with the cover art while a kind draws: `show` leaves it, `drawn` hands it to the kind,
+ * which paints the art into the tile, and `none` hides it.
+ */
+export type CoverTileMode = "show" | "drawn" | "none";
+
+/** A kind's tile mode with the cover centered and with the cover in the corner. */
+export interface CoverTile {
+  center: CoverTileMode;
+  corner: CoverTileMode;
+}
+
 /** A pref a kind reads beyond the shared reactivity. */
 export type VisualizerPref = "spectrumLayout";
 
@@ -75,6 +87,8 @@ export interface VisualizerDescriptor {
   darkOnly: boolean;
   blend: { light: BlendMode; dark: BlendMode };
   prefs?: readonly VisualizerPref[];
+  // Absent, the kind leaves the cover art shown in both places.
+  coverTile?: CoverTile;
 }
 
 /** Every kind but Off, in picker and cycle order. */
@@ -152,6 +166,7 @@ export const VISUALIZER_DESCRIPTORS = [
     fillsStage: false,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
+    coverTile: { center: "drawn", corner: "show" },
   },
   {
     id: "liquid",
@@ -161,6 +176,7 @@ export const VISUALIZER_DESCRIPTORS = [
     fillsStage: true,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
+    coverTile: { center: "drawn", corner: "show" },
   },
   {
     id: "ink",

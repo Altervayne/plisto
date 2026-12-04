@@ -11,13 +11,17 @@ import {
   VISUALIZER_DESCRIPTORS,
   descriptorOf,
   isVisualizerKind,
+  type CoverTileMode,
   type GlVisualizerId,
   type VisualizerDescriptor,
   type VisualizerGroupId,
   type VisualizerId,
 } from "./visualizerRegistry";
 
-export type { VisualizerGroupId };
+// -- Type Imports --
+import type { VisCoverPlace } from "../../visRuntime/protocol";
+
+export type { CoverTileMode, VisualizerGroupId };
 
 /**
  * The picker's labelled sections, in order. This is the one source of the visualizer order: the picker
@@ -65,7 +69,7 @@ export function isGlKind(kind: VisualizerKind): kind is GlKind {
   return kind !== "off" && isVisualizerKind(kind) && descriptorOf(kind).engine === "gl";
 }
 
-type Traits = Pick<VisualizerDescriptor, "needs" | "fillsStage" | "darkOnly">;
+type Traits = Pick<VisualizerDescriptor, "needs" | "fillsStage" | "darkOnly" | "coverTile">;
 
 /** The registry's traits for a built-in, the plugin table's for an installed plugin kind, else null. */
 function traitsOf(kind: VisualizerKind): Traits | null {
@@ -81,6 +85,15 @@ export function needsFineSpectrum(kind: VisualizerKind): boolean {
 /** Whether a kind draws the cover's own pixels, so it needs them on hand as a texture. */
 export function needsCoverPixels(kind: VisualizerKind): boolean {
   return traitsOf(kind)?.needs.cover ?? false;
+}
+
+/**
+ * What the stage does with the cover art at `place` while `kind` is shown. A kind that is not `drawing` yet,
+ * such as a plugin frame still loading, leaves the art shown.
+ */
+export function coverTileMode(kind: VisualizerKind, place: VisCoverPlace, drawing: boolean): CoverTileMode {
+  if (!drawing) return "show";
+  return traitsOf(kind)?.coverTile?.[place] ?? "show";
 }
 
 /** Whether a kind paints an opaque image across the whole stage, so the Player's queue needs a backing. */

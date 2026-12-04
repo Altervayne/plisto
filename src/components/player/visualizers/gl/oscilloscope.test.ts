@@ -106,7 +106,7 @@ describe("fitGlass", () => {
   it("fills the stage inside the frame: the sides, the top strip and the control row above the floor", () => {
     const out = new Float32Array(4);
     // An 800 x 500 (css) stage, the floor 60 css px up.
-    fitGlass({ cover: [600, 300, 400, 400], radius: 16, coverShown: true, mask: null, floor: 120, hush: [] }, size, out);
+    fitGlass({ cover: [600, 300, 400, 400], radius: 16, coverShown: true, place: "center", tile: null, mask: null, floor: 120, hush: [] }, size, out);
     expect(out[0]).toBeCloseTo(400, 3);
     expect(out[0] - out[2] - SCOPE.BEZEL).toBeCloseTo(SCOPE.EDGE, 3);
     expect(out[0] + out[2] + SCOPE.BEZEL).toBeCloseTo(800 - SCOPE.EDGE, 3);
@@ -117,8 +117,8 @@ describe("fitGlass", () => {
   it("keeps the glass on the stage wherever the cover sits", () => {
     const a = new Float32Array(4);
     const b = new Float32Array(4);
-    fitGlass({ cover: [100, 300, 400, 400], radius: 16, coverShown: true, mask: null, floor: null, hush: [] }, size, a);
-    fitGlass({ cover: [900, 100, 300, 300], radius: 16, coverShown: true, mask: null, floor: null, hush: [] }, size, b);
+    fitGlass({ cover: [100, 300, 400, 400], radius: 16, coverShown: true, place: "center", tile: null, mask: null, floor: null, hush: [] }, size, a);
+    fitGlass({ cover: [900, 100, 300, 300], radius: 16, coverShown: true, place: "center", tile: null, mask: null, floor: null, hush: [] }, size, b);
     expect(Array.from(a)).toEqual(Array.from(b));
     expect(a[1] - a[3] - SCOPE.BEZEL).toBeCloseTo(SCOPE.FLOOR_ROOM, 3);
   });
@@ -126,7 +126,7 @@ describe("fitGlass", () => {
   it("gives the glass at least two thirds of the Player and the ambient stage", () => {
     const share = (w: number, h: number, floor: number, cover: [number, number, number, number]) => {
       const out = new Float32Array(4);
-      fitGlass({ cover, radius: 16, coverShown: true, mask: null, floor, hush: [] }, { w, h, dpr: 1 }, out);
+      fitGlass({ cover, radius: 16, coverShown: true, place: "center", tile: null, mask: null, floor, hush: [] }, { w, h, dpr: 1 }, out);
       return (4 * out[2] * out[3]) / (w * h);
     };
     // The Player: 1000 x 680 with a 340 px cover and the floor 80 px up; ambient: 1280 x 800, a 400 px cover on the left, the floor 143 px up.

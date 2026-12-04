@@ -11,6 +11,9 @@ declare namespace plistoVis {
   type Rect = [number, number, number, number];
   /** A rect in CSS pixels with a top-left origin: left, top, width, height. */
   type VisRect = [number, number, number, number];
+
+  /** Where the Player shows the cover: as the stage's centrepiece, or as a small tile in a corner. */
+  type VisCoverPlace = "center" | "corner";
   /** An sRGB color in 0..1. */
   type VisRgb = [number, number, number];
   type VisSettingValue = boolean | number | string;
@@ -91,10 +94,14 @@ declare namespace plistoVis {
   interface VisLayout {
     width: number;
     height: number;
+    // The rect the scene frames on: the visible cover when centered, an invisible anchor otherwise.
     cover: VisRect;
     radius: number;
-    // Whether a real cover tile sits on the cover rect; false for an invisible anchor that only frames the scene.
+    // Whether the real cover art sits on the cover rect: false on an anchor, and when the kind draws or hides the art.
     coverShown: boolean;
+    place: VisCoverPlace;
+    // The visible cover tile: equal to cover when centered, the corner tile otherwise, null on a stage with no tile.
+    tile: VisRect | null;
     // The rect the layer feathers off outside; null draws the whole stage.
     mask: VisRect | null;
     // The top edge of the element the layer rests on, or null for none.
@@ -152,6 +159,9 @@ declare namespace plistoVis {
     cover: Rect;
     radius: number;
     coverShown: boolean;
+    place: VisCoverPlace;
+    // The visible cover tile, in GL pixels, or null with no tile.
+    tile: Rect | null;
     mask: Rect | null;
     floor: number | null;
     hush: Rect[];

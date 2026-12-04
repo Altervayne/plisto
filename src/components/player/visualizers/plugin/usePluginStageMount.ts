@@ -20,16 +20,18 @@ import { meterWanted } from "../../../../state/player/pluginVis/netPolicy";
 import { mountSlowMark, noteSlowStart } from "../../../../state/player/pluginVis/slowStart";
 import { kindValues } from "../../../../state/player/pluginVis/kindSettings";
 import { usePlayerVisualizerSettings } from "../../../../state/preferences/store";
+import { createTileFollow } from "../../../../state/player/tileFollow";
 import type { PluginVisualizerDescriptor } from "../../../../state/player/pluginVisualizers";
 
 // -- IPC Imports --
 import { pluginVisUrl } from "../../../../lib/ipc";
 
 // -- Local Imports --
-import { readStageContext, type StageInputs } from "./stageContext";
+import { readStageContext, tileElement, type StageInputs } from "./stageContext";
+import { tileMoving, watchStage } from "./stageWatch";
 
 // -- Type Imports --
-import type { VisContext, VisPointer } from "../../../../visRuntime/protocol";
+import type { VisContext, VisPointer, VisRect } from "../../../../visRuntime/protocol";
 
 // Layout, theme and colors are re-read on this frame interval rather than every frame.
 const SYNC_EVERY = 30;
@@ -41,6 +43,8 @@ export interface PluginStageProps extends StageInputs {
   shown: boolean;
   // Whether another kind draws on the stage, which a mount with a known slow start holds past the slow mark.
   holdsOutgoing?: boolean;
+  // Changes whenever the stage moves the tile, so the frame follows the move frame by frame.
+  frameKey?: string;
   // The frame reported an error or lost its context.
   onFail: () => void;
 }
@@ -60,6 +64,7 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
  * registers it with the host as a visualizer before its first load, sends init with the port on that
  * load, and ticks it from the page's frame loop from then on, including while it compiles under the dip.
  * Its time to `ready` is recorded, so a later mount of the kind holds the outgoing kind while it compiles.
+ * A new `frameKey` syncs the context every frame until the tile holds still.
  * A second load, a closed runtime or a refused URL gives the mount up. Nothing here touches frame health,
  * so a hung or crashed visualizer never raises a page's overlay or crash card.
  */
@@ -80,9 +85,13 @@ export function usePluginStageMount(props: PluginStageProps, mountKey: string): 
 
   useEffect(() => {
     const pointerAt: { current: VisPointer | null } = { current: null };
+    // The tile of the context last read, which the follow window watches settle.
+    let tileRead: VisRect | null = null;
     const context = (): VisContext => {
       const settings = kindValues(descriptor, rawRef.current);
-      return readStageContext(slotRef.current, live.current, descriptor, settings, reducedMotion());
+      const read = readStageContext(slotRef.current, live.current, descriptor, settings, reducedMotion());
+      tileRead = read.layout.tile;
+      return read;
     };
     const startedAt = performance.now();
     const mount = createStageMount({
@@ -116,11 +125,25 @@ export function usePluginStageMount(props: PluginStageProps, mountKey: string): 
       end: mount.end,
     });
 
+    const follow = createTileFollow();
+    // A resize of the stage or of the tile can move the tile, so it is followed like a layout change.
+    const watch = slotRef.current
+      ? watchStage(slotRef.current, () => tileElement(live.current), () => follow.start(performance.now()))
+      : null;
+    let keySeen = live.current.frameKey;
     let raf = 0;
     let frames = 0;
     const loop = (now: number) => {
       mount.step(now);
-      if (++frames % SYNC_EVERY === 0) mount.sync();
+      watch?.retarget();
+      if (live.current.frameKey !== keySeen) {
+        keySeen = live.current.frameKey;
+        follow.start(now);
+      }
+      if (follow.due(now)) {
+        mount.sync();
+        follow.settle(now, tileRead, tileMoving(tileElement(live.current)));
+      } else if (++frames % SYNC_EVERY === 0) mount.sync();
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -148,6 +171,7 @@ export function usePluginStageMount(props: PluginStageProps, mountKey: string): 
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisibility);
       observer.disconnect();
+      watch?.disconnect();
       window.removeEventListener("pointermove", onPointer);
       unregister();
       mount.dispose();

@@ -20,6 +20,7 @@ import type {
   PluginVisualizerPreset,
   PluginVisualizerSetting,
 } from "../plugins/visualizerDecl";
+import type { CoverTile } from "./visualizerRegistry";
 
 /** A plugin kind id: `<plugin id>/<kind id>`. */
 export type PluginKindId = `${string}/${string}`;
@@ -40,6 +41,7 @@ export interface PluginVisualizerDescriptor {
   needs: PluginVisualizerNeeds;
   fillsStage: boolean;
   darkOnly: boolean;
+  coverTile: CoverTile;
   settings: readonly PluginVisualizerSetting[];
   presets: readonly PluginVisualizerPreset[];
   // Former kind ids inside the same plugin, as full ids.
@@ -92,6 +94,7 @@ function descriptorsOf(row: PluginRow): PluginVisualizerDescriptor[] {
     needs: decl.needs,
     fillsStage: decl.fills_stage,
     darkOnly: decl.dark_only,
+    coverTile: { center: "show", corner: "show" },
     settings: decl.settings,
     presets: decl.presets,
     aliases: decl.aliases.map((alias): PluginKindId => `${row.id}/${alias}`),

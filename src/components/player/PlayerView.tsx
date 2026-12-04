@@ -151,6 +151,8 @@ function PlayerStage({
   const coverSrc = cover?.src ?? null;
   // Shared with the aurora and the visualizer so they center on the art.
   const coverRef = useRef<HTMLSpanElement | null>(null);
+  // The visible cover tile in either layout, which the visualizer reports to the scenes.
+  const tileRef = useRef<HTMLSpanElement | null>(null);
   // The hero column, which the visualizer feathers off outside so the queue rows stay clear.
   const heroRef = useRef<HTMLDivElement | null>(null);
   // The seek bar, which the visualizer can rest on.
@@ -203,6 +205,9 @@ function PlayerStage({
             choice={choice}
             trackId={trackId}
             coverRef={coverRef}
+            tileRef={tileRef}
+            place={corner ? "corner" : "center"}
+            frameKey={coverPosition}
             maskRef={heroRef}
             floorRef={seekRef}
             hushRefs={hushRefs}
@@ -214,6 +219,7 @@ function PlayerStage({
             trackId={trackId}
             onNavigate={onNavigate}
             coverRef={coverRef}
+            tileRef={tileRef}
             heroRef={heroRef}
             seekRef={seekRef}
             sourceRef={sourceRef}

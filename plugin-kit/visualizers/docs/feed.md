@@ -115,9 +115,11 @@ Where the stage and the cover sit. All values are CSS pixels relative to the fra
 | --- | --- | --- |
 | `width` | `number` | The stage width. |
 | `height` | `number` | The stage height. |
-| `cover` | `VisRect` | The cover's rect: left, top, width, height. |
+| `cover` | `VisRect` | The rect the scene frames on: left, top, width, height. The visible cover when it is centered, an invisible anchor in the middle when it sits in a corner. |
 | `radius` | `number` | The cover's corner radius. |
-| `coverShown` | `boolean` | True when a real cover tile sits on the cover rect. False when the rect is an invisible anchor that only frames the scene: nothing hides what is drawn there. |
+| `coverShown` | `boolean` | True when the real cover art sits on the cover rect. False when the rect is an invisible anchor, or when the kind draws or hides the art: nothing hides what is drawn there. |
+| `place` | `VisCoverPlace` | Where the Player shows the cover: "center" or "corner". |
+| `tile` | `VisRect \| null` | The visible cover tile: equal to cover when centered, the corner tile otherwise, or null on a stage with no tile. |
 | `mask` | `VisRect \| null` | The rect the layer feathers off outside, or null to draw the whole stage. |
 | `floor` | `number \| null` | The top edge of the element the layer rests on, or null for none. |
 | `hush` | `VisRect[]` | Rects of text blocks the layer may soften behind, so labels stay readable. |

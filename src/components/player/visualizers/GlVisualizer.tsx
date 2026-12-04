@@ -6,7 +6,8 @@ import type { RefObject } from "react";
 import { createRenderer, type Renderer } from "./gl/renderer";
 import { blendModeFor, registryScene } from "./gl/registryScene";
 import { clamp01 } from "./gl/cozy";
-import { hushSignature, measureLayout } from "./plugin/stageContext";
+import { layoutSignature, measureLayout, tileElement } from "./plugin/stageContext";
+import { tileMoving, watchStage } from "./plugin/stageWatch";
 import type { Frame } from "./gl/kit";
 
 // -- State Imports --
@@ -19,7 +20,9 @@ import {
   smoothBands,
 } from "../../../state/player/spectrum";
 import { createSignalFollower, restSignal } from "../../../state/player/visualSignal";
+import { createTileFollow } from "../../../state/player/tileFollow";
 import {
+  coverTileMode,
   needsFineSpectrum,
   sceneChanged,
   sceneLight,
@@ -29,6 +32,9 @@ import {
 
 // -- Utils Imports --
 import { isDarkTheme } from "../../../theme";
+
+// -- Type Imports --
+import type { VisCoverPlace } from "../../../visRuntime/protocol";
 
 // -- Style Imports --
 import styles from "./GlVisualizer.module.css";
@@ -52,12 +58,15 @@ function tokenRgb(el: HTMLElement, token: string): [number, number, number] {
  * every mount gets a fresh context. The signal and the draw loop stay off React; props reach the loop
  * through a ref, so a kind change swaps candidates on the same context. A missing context, a lost one or
  * a shader error calls `onFail` once. Under a reduced-motion preference it draws one still frame and runs
- * no loop.
+ * no loop. A new `frameKey` opens a follow window that measures every frame until the tile holds still.
  */
 export function GlVisualizer({
   kind,
   ambient,
   coverRef,
+  tileRef,
+  place,
+  frameKey,
   maskRef,
   floorRef,
   hushRefs,
@@ -71,6 +80,11 @@ export function GlVisualizer({
   kind: GlKind;
   ambient: boolean;
   coverRef: RefObject<HTMLElement | null>;
+  // The visible cover tile; absent, a real cover on `coverRef` is the tile.
+  tileRef?: RefObject<HTMLElement | null>;
+  place: VisCoverPlace;
+  // Changes whenever the stage's layout moves the tile without resizing the stage.
+  frameKey?: string;
   // The element the layer feathers off outside; absent, the whole stage draws.
   maskRef?: RefObject<HTMLElement | null>;
   // The element whose top edge the layer rests on, such as the seek bar.
@@ -88,8 +102,8 @@ export function GlVisualizer({
   onFail: () => void;
 }) {
   const slotRef = useRef<HTMLDivElement>(null);
-  const live = useRef({ kind, palette, reactivity, pixels, mirrored, onFail });
-  live.current = { kind, palette, reactivity, pixels, mirrored, onFail };
+  const live = useRef({ kind, place, frameKey, palette, reactivity, pixels, mirrored, onFail });
+  live.current = { kind, place, frameKey, palette, reactivity, pixels, mirrored, onFail };
   // Reduced motion has no loop; this holds its repaint so a prop change can trigger one.
   const repaintRef = useRef<(() => void) | null>(null);
 
@@ -132,13 +146,20 @@ export function GlVisualizer({
     };
     canvas.addEventListener("webglcontextlost", onLost);
 
-    let hushSeen = "";
+    const refs = { coverRef, tileRef, maskRef, floorRef, hushRefs, hushBoxRefs };
+    // A built-in kind draws from its first frame, so its own tile mode always applies.
+    const layoutNow = () => {
+      const { kind: shown, place: at } = live.current;
+      return measureLayout(canvas, refs, at, coverTileMode(shown, at, true));
+    };
+    let layoutSeen = "";
     const measure = () => {
-      const layout = measureLayout(canvas, { coverRef, maskRef, floorRef, hushRefs, hushBoxRefs });
-      hushSeen = hushSignature(layout);
+      const layout = layoutNow();
+      layoutSeen = layoutSignature(layout);
       r.fit(layout);
       backing = tokenRgb(slot, light ? "--surface-2" : "--sunken");
       ground = tokenRgb(slot, ambient ? "--bg" : "--surface");
+      return layout;
     };
 
     // The kind the measurements below were taken for, and whether the app's theme is light. `light` is
@@ -206,33 +227,36 @@ export function GlVisualizer({
       repaintRef.current = still;
       still();
 
-      const ro = new ResizeObserver(still);
-      ro.observe(canvas);
+      const watch = watchStage(canvas, () => tileElement(refs), still);
       const themeObs = new MutationObserver(still);
       themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
       const media = window.matchMedia("(prefers-color-scheme: dark)");
       media.addEventListener("change", still);
-      // A hush box can appear or leave with no resize, so the still repaints when the hush changes.
-      const hushPoll = window.setInterval(() => {
-        const now = measureLayout(canvas, { coverRef, maskRef, floorRef, hushRefs, hushBoxRefs });
-        if (hushSignature(now) !== hushSeen) still();
+      // A hush box or the tile can move with no resize, so the still repaints when either changes.
+      const layoutPoll = window.setInterval(() => {
+        watch.retarget();
+        if (layoutSignature(layoutNow()) !== layoutSeen) still();
       }, 500);
 
       return () => {
         repaintRef.current = null;
-        window.clearInterval(hushPoll);
-        ro.disconnect();
+        window.clearInterval(layoutPoll);
+        watch.disconnect();
         themeObs.disconnect();
         media.removeEventListener("change", still);
         teardown();
       };
     }
 
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(canvas);
-
     const follower = createSignalFollower();
+    const follow = createTileFollow();
+    measure();
+    // A resize of the stage or of the tile can move the tile, so it is followed like a layout change.
+    const watch = watchStage(canvas, () => tileElement(refs), () => {
+      measure();
+      follow.start(performance.now());
+    });
+    let keySeen = live.current.frameKey;
     let fine: number[] | null = null;
     let tick = 0;
     let last = 0;
@@ -244,11 +268,19 @@ export function GlVisualizer({
       // The cover can move without the stage resizing, and the theme can flip, so both are polled. A new
       // kind or scene light is measured at once, so a dark-only scene never draws against the old ground.
       const shown = live.current.kind;
-      if (tick++ % REMEASURE_EVERY === 0 || sceneChanged(measuredKind, light, shown, rootLight)) {
+      watch.retarget();
+      if (live.current.frameKey !== keySeen) {
+        keySeen = live.current.frameKey;
+        follow.start(now);
+      }
+      const following = follow.due(now);
+      const periodic = tick++ % REMEASURE_EVERY === 0;
+      if (following || periodic || sceneChanged(measuredKind, light, shown, rootLight)) {
         measuredKind = shown;
         rootLight = !isDarkTheme();
         light = sceneLight(shown, rootLight);
-        measure();
+        const layout = measure();
+        if (following) follow.settle(now, layout.tile, tileMoving(tileElement(refs)));
       }
       const playing = usePlayerStore.getState().status.playing;
       const sig = follower.step(dt, {
@@ -267,16 +299,16 @@ export function GlVisualizer({
 
     return () => {
       cancelAnimationFrame(raf);
-      ro.disconnect();
+      watch.disconnect();
       teardown();
     };
-  }, [ambient, coverRef, maskRef, floorRef, hushRefs, hushBoxRefs]);
+  }, [ambient, coverRef, tileRef, maskRef, floorRef, hushRefs, hushBoxRefs]);
 
   // Reduced motion repaints its still frame when the kind, palette, cover or layout changes; a no-op while
   // animating.
   useEffect(() => {
     repaintRef.current?.();
-  }, [kind, palette, pixels, mirrored]);
+  }, [kind, place, frameKey, palette, pixels, mirrored]);
 
   return <div ref={slotRef} className={styles.slot} aria-hidden="true" />;
 }

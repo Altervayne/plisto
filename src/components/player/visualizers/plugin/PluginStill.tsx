@@ -40,7 +40,7 @@ export function PluginStill({ mountKey, ...props }: PluginStageProps & { mountKe
     canvasRef,
     context: () =>
       readStageContext(slotRef.current, live.current.props, descriptor, live.current.values, true),
-    inputs: [props.palette, props.pixels, valuesKey],
+    inputs: [props.palette, props.pixels, valuesKey, props.place, props.frameKey],
     onFail: () => live.current.props.onFail(),
   });
   const rootDark = useSyncExternalStore(subscribeTheme, isDarkTheme);

@@ -82,6 +82,8 @@ const PLAYER: LabLayout = {
   cover: [330, 90, 340, 340],
   radius: 16,
   coverShown: true,
+  place: "center",
+  tile: [330, 90, 340, 340],
   // The hero column the visualizer feathers off outside.
   mask: [160, 40, 680, 480],
   floor: 600,
@@ -98,6 +100,8 @@ const AMBIENT: LabLayout = {
   cover: [470, 180, 340, 340],
   radius: 16,
   coverShown: true,
+  place: "center",
+  tile: [470, 180, 340, 340],
   mask: null,
   floor: 730,
   hush: [
@@ -124,6 +128,8 @@ const AMBIENT_SIDE: LabLayout = {
   cover: [170, 125, 400, 400],
   radius: 20,
   coverShown: true,
+  place: "center",
+  tile: [170, 125, 400, 400],
   mask: null,
   floor: 657,
   hush: [[650, 239, 440, 171]],
@@ -150,6 +156,8 @@ const AMBIENT_CORNER: LabLayout = {
   cover: CORNER_TILE,
   radius: CORNER_RADIUS,
   coverShown: true,
+  place: "center",
+  tile: CORNER_TILE,
   mask: null,
   floor: 657,
   hush: [CORNER_HUSH],
@@ -162,6 +170,8 @@ const AMBIENT_ANCHOR: LabLayout = {
   cover: [440, 125, 400, 400],
   radius: 20,
   coverShown: false,
+  place: "corner",
+  tile: CORNER_TILE,
   mask: null,
   floor: 657,
   hush: [CORNER_HUSH],
@@ -178,18 +188,21 @@ export function tileOf(id: LabLayoutId): { rect: Rect; radius: number } {
 // shrunk to 30% of the height around the ambient cover's centre, so the visualizer carries the picture.
 const THUMB_SCALE = 680 / 1280;
 const THUMB_COVER = 128;
+const THUMB_COVER_RECT: Rect = [
+  Math.round((AMBIENT.cover[0] + AMBIENT.cover[2] / 2) * THUMB_SCALE - THUMB_COVER / 2),
+  Math.round((AMBIENT.cover[1] + AMBIENT.cover[3] / 2) * THUMB_SCALE - THUMB_COVER / 2),
+  THUMB_COVER,
+  THUMB_COVER,
+];
 export const THUMB_LAYOUT: LabLayout = {
   id: "ambient",
   width: 680,
   height: 424,
-  cover: [
-    Math.round((AMBIENT.cover[0] + AMBIENT.cover[2] / 2) * THUMB_SCALE - THUMB_COVER / 2),
-    Math.round((AMBIENT.cover[1] + AMBIENT.cover[3] / 2) * THUMB_SCALE - THUMB_COVER / 2),
-    THUMB_COVER,
-    THUMB_COVER,
-  ],
+  cover: THUMB_COVER_RECT,
   radius: 10,
   coverShown: true,
+  place: "center",
+  tile: THUMB_COVER_RECT,
   mask: null,
   floor: AMBIENT.floor === null ? null : Math.round(AMBIENT.floor * THUMB_SCALE),
   hush: AMBIENT.hush.map(([x, y, w, h]): LabLayout["cover"] => [x * THUMB_SCALE, y * THUMB_SCALE, w * THUMB_SCALE, h * THUMB_SCALE]),

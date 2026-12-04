@@ -13,7 +13,7 @@ import { defaultValues } from "./kindSettings";
 import { sceneLight } from "../visualizerKind";
 
 // -- Type Imports --
-import type { VisColors, VisContext, VisLayout, VisRgb } from "../../../visRuntime/protocol";
+import type { VisColors, VisContext, VisLayout, VisRect, VisRgb } from "../../../visRuntime/protocol";
 import type { PluginVisualizerDescriptor } from "../pluginVisualizers";
 import type { ThumbTheme } from "./thumbs";
 
@@ -27,12 +27,16 @@ const COVER = 128;
 // The most the backend stores for one still.
 const MAX_BYTES = 1024 * 1024;
 
+const COVER_RECT: VisRect = [(STAGE_W - COVER) / 2, (STAGE_H - COVER) / 2 - 24, COVER, COVER];
+
 const LAYOUT: VisLayout = {
   width: STAGE_W,
   height: STAGE_H,
-  cover: [(STAGE_W - COVER) / 2, (STAGE_H - COVER) / 2 - 24, COVER, COVER],
+  cover: COVER_RECT,
   radius: 10,
   coverShown: true,
+  place: "center",
+  tile: COVER_RECT,
   mask: null,
   floor: null,
   hush: [],

@@ -21,6 +21,9 @@ import { isGlKind } from "../../../state/player/visualizerKind";
 import { pluginVisualizer } from "../../../state/player/pluginVisualizers";
 import { isFrameWanted, usePluginFrames } from "../../../state/player/pluginVis/frameCache";
 
+// -- Type Imports --
+import type { VisCoverPlace } from "../../../visRuntime/protocol";
+
 /**
  * The visualizer layer of a stage, by shown kind: today's Canvas 2D ridge, the WebGL surface for every
  * other built-in kind, or nothing for Off. Every WebGL kind renders the same surface at the same spot, so
@@ -33,6 +36,9 @@ export function Visualizer({
   trackId,
   ambient = false,
   coverRef,
+  tileRef,
+  place,
+  frameKey,
   maskRef,
   floorRef,
   hushRefs,
@@ -42,6 +48,11 @@ export function Visualizer({
   trackId: number;
   ambient?: boolean;
   coverRef: RefObject<HTMLElement | null>;
+  // The visible cover tile; absent, a real cover on `coverRef` is the tile.
+  tileRef?: RefObject<HTMLElement | null>;
+  place: VisCoverPlace;
+  // Changes whenever the stage moves the tile, so the layer follows the move frame by frame.
+  frameKey?: string;
   maskRef?: RefObject<HTMLElement | null>;
   floorRef?: RefObject<HTMLElement | null>;
   hushRefs?: readonly RefObject<HTMLElement | null>[];
@@ -65,6 +76,9 @@ export function Visualizer({
         kind={shown}
         ambient={ambient}
         coverRef={coverRef}
+        tileRef={tileRef}
+        place={place}
+        frameKey={frameKey}
         maskRef={maskRef}
         floorRef={floorRef}
         hushRefs={hushRefs}
@@ -93,6 +107,9 @@ export function Visualizer({
             holdsOutgoing={shown !== kind && shown !== "off"}
             ambient={ambient}
             coverRef={coverRef}
+            tileRef={tileRef}
+            place={place}
+            frameKey={frameKey}
             maskRef={maskRef}
             floorRef={floorRef}
             hushRefs={hushRefs}

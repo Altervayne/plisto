@@ -92,6 +92,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
   const karaoke = useKaraoke(trackId).active;
   const t = useT();
   const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const tileRef = useRef<HTMLSpanElement | null>(null);
   // The seek bar the visualizer rests on, and the words it quiets itself behind.
   const seekRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
@@ -189,6 +190,9 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
           trackId={trackId}
           ambient
           coverRef={anchorRef}
+          tileRef={tileRef}
+          place="corner"
+          frameKey={karaoke ? "karaoke" : ""}
           floorRef={seekRef}
           hushRefs={hushRefs}
           hushBoxRefs={hushBoxRefs}
@@ -198,7 +202,14 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
         <div className={styles.body} data-lifted={sheetOpen ? "" : undefined}>
           <span ref={anchorRef} className={styles.anchor} data-cover-anchor="" aria-hidden="true" />
         </div>
-        <CornerTile trackId={trackId} coverSrc={coverSrc} faded={faded} karaoke={karaoke} textRef={textRef} />
+        <CornerTile
+          trackId={trackId}
+          coverSrc={coverSrc}
+          faded={faded}
+          karaoke={karaoke}
+          textRef={textRef}
+          tileRef={tileRef}
+        />
         <AmbientLyricBox trackId={trackId} boxRef={lyricBoxRef} />
 
         <div className={styles.pill} data-gone={hint ? undefined : ""} aria-hidden={!hint}>

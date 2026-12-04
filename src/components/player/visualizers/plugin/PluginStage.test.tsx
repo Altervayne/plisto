@@ -98,6 +98,7 @@ function props(over: Partial<PluginStageProps> = {}): PluginStageProps {
     surface: "player",
     shown: false,
     ambient: false,
+    place: "center",
     coverRef: { current: null },
     palette: new Float32Array(9),
     pixels: null,
@@ -175,6 +176,14 @@ beforeEach(() => {
         observed = cb;
       }
       observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
       disconnect() {}
     },
   );

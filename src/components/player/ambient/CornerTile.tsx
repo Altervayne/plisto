@@ -22,16 +22,19 @@ export function CornerTile({
   faded,
   karaoke,
   textRef,
+  tileRef,
 }: {
   trackId: number;
   coverSrc: string | null;
   faded: boolean;
   karaoke: boolean;
   textRef: RefObject<HTMLDivElement | null>;
+  // The visible tile, which the visualizers are told about without framing on it.
+  tileRef: RefObject<HTMLSpanElement | null>;
 }) {
   return (
     <div className={styles.corner} data-karaoke={karaoke ? "" : undefined}>
-      <span className={styles.tile}>
+      <span ref={tileRef} className={styles.tile}>
         {coverSrc ? (
           <Cover src={coverSrc} alt="" />
         ) : (

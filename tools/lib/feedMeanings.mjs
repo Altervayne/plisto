@@ -88,9 +88,11 @@ export const MEANINGS = {
 
   "VisLayout.width": "The stage width.",
   "VisLayout.height": "The stage height.",
-  "VisLayout.cover": "The cover's rect: left, top, width, height.",
+  "VisLayout.cover": "The rect the scene frames on: left, top, width, height. The visible cover when it is centered, an invisible anchor in the middle when it sits in a corner.",
   "VisLayout.radius": "The cover's corner radius.",
-  "VisLayout.coverShown": "True when a real cover tile sits on the cover rect. False when the rect is an invisible anchor that only frames the scene: nothing hides what is drawn there.",
+  "VisLayout.coverShown": "True when the real cover art sits on the cover rect. False when the rect is an invisible anchor, or when the kind draws or hides the art: nothing hides what is drawn there.",
+  "VisLayout.place": "Where the Player shows the cover: \"center\" or \"corner\".",
+  "VisLayout.tile": "The visible cover tile: equal to cover when centered, the corner tile otherwise, or null on a stage with no tile.",
   "VisLayout.mask": "The rect the layer feathers off outside, or null to draw the whole stage.",
   "VisLayout.floor": "The top edge of the element the layer rests on, or null for none.",
   "VisLayout.hush": "Rects of text blocks the layer may soften behind, so labels stay readable.",

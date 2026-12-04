@@ -23,6 +23,7 @@ import { syncCompile, type Compile } from "./compile";
 // -- State Imports --
 import type { GlBlendMode } from "../../../../state/player/visualizerRegistry";
 import type { GlKind } from "../../../../state/player/visualizerKind";
+import type { VisCoverPlace } from "../../../../visRuntime/protocol";
 
 /** How the shared pass maps a scene onto the stage: screen-blended light, multiplied ink, or a straight image. */
 export type Composite = "light" | "ink" | "image";
@@ -49,8 +50,11 @@ export interface Layout {
   height: number;
   cover: Rect;
   radius: number;
-  // Whether a real cover tile sits on the cover rect; false for an invisible anchor that only frames the scenes.
+  // Whether the real cover art sits on the cover rect; false on an anchor or when the kind draws or hides the art.
   coverShown: boolean;
+  place: VisCoverPlace;
+  // The visible cover tile, or null on a stage with no tile.
+  tile: Rect | null;
   mask: Rect | null;
   // The top edge of the element the layer rests on, or null for none.
   floor: number | null;
@@ -92,6 +96,8 @@ export function fitGeometry(geo: Geometry, layout: Layout, h: number, dpr: numbe
   geo.cover = toGl(layout.cover);
   geo.radius = layout.radius * dpr;
   geo.coverShown = layout.coverShown;
+  geo.place = layout.place;
+  geo.tile = layout.tile ? toGl(layout.tile) : null;
   geo.mask = layout.mask ? toGl(layout.mask) : null;
   geo.floor = layout.floor != null ? h - layout.floor * dpr : null;
   geo.hush = layout.hush.map(toGl);

@@ -1,10 +1,11 @@
 // -- Test Imports --
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // -- Unit Imports --
 import {
   VISUALIZER_GROUPS,
   VISUALIZER_KINDS,
+  coverTileMode,
   effectiveVisualizerKind,
   fillsStage,
   isDarkOnly,
@@ -22,6 +23,23 @@ import {
 } from "./visualizerKind";
 import { ALL_OFFERED, nextOfferedKind } from "./visualizerCatalog";
 import { VISUALIZER_DESCRIPTORS, type BlendMode, type VisualizerDescriptor } from "./visualizerRegistry";
+import {
+  applyPluginRows,
+  pluginVisualizer,
+  type PluginKindId,
+  type PluginVisualizerDescriptor,
+} from "./pluginVisualizers";
+import { visualizerDecl as decl, visualizerRow as visRow } from "../plugins/fixtures";
+
+// A copy of an installed plugin kind that the table answers with in its place, so a test can give it a declaration.
+const stand = vi.hoisted(() => ({ in: null as PluginVisualizerDescriptor | null }));
+vi.mock("./pluginVisualizers", async (orig) => {
+  const real = await orig<typeof import("./pluginVisualizers")>();
+  return {
+    ...real,
+    pluginVisualizer: (id: string) => (stand.in?.id === id ? stand.in : real.pluginVisualizer(id)),
+  };
+});
 
 describe("visualizer descriptors", () => {
   // kind, group, engine, needs.fine, needs.cover, fillsStage, blend light, blend dark, darkOnly
@@ -314,5 +332,39 @@ describe("normalizeSpectrumLayout", () => {
     expect(normalizeSpectrumLayout(undefined)).toBe("bass-left");
     expect(normalizeSpectrumLayout(null)).toBe("bass-left");
     expect(normalizeSpectrumLayout("linear")).toBe("bass-left");
+  });
+});
+
+describe("coverTileMode", () => {
+  const RINGS = "com.example.rings/aurora-rings" as PluginKindId;
+
+  afterEach(() => {
+    stand.in = null;
+    applyPluginRows([]);
+  });
+
+  it("reads a built-in's declaration per place, and show for one that declares none", () => {
+    expect(coverTileMode("liquid", "center", true)).toBe("drawn");
+    expect(coverTileMode("liquid", "corner", true)).toBe("show");
+    expect(coverTileMode("dot-cover", "center", true)).toBe("drawn");
+    expect(coverTileMode("nebula", "center", true)).toBe("show");
+    expect(coverTileMode("nebula", "corner", true)).toBe("show");
+  });
+
+  it("reads a plugin kind's declaration only while its frame draws", () => {
+    applyPluginRows([visRow("com.example.rings", "Rings", [decl()])]);
+    expect(coverTileMode(RINGS, "center", true)).toBe("show");
+    const installed = pluginVisualizer(RINGS);
+    if (!installed) throw new Error("kind not installed");
+    stand.in = { ...installed, coverTile: { center: "none", corner: "drawn" } };
+    expect(coverTileMode(RINGS, "center", true)).toBe("none");
+    expect(coverTileMode(RINGS, "corner", true)).toBe("drawn");
+    expect(coverTileMode(RINGS, "center", false)).toBe("show");
+    expect(coverTileMode(RINGS, "corner", false)).toBe("show");
+  });
+
+  it("shows the cover for Off and for a kind that is not installed", () => {
+    expect(coverTileMode("off", "center", true)).toBe("show");
+    expect(coverTileMode("com.example.gone/rings" as PluginKindId, "corner", true)).toBe("show");
   });
 });

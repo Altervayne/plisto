@@ -57,14 +57,21 @@ export type VisRgb = [number, number, number];
 /** How the runtime maps a scene onto the stage. */
 export type VisComposite = "light" | "ink" | "image";
 
+/** Where the Player shows the cover: as the stage's centrepiece, or as a small tile in a corner. */
+export type VisCoverPlace = "center" | "corner";
+
 /** Where the stage and the cover sit, in CSS pixels relative to the frame's viewport. */
 export interface VisLayout {
   width: number;
   height: number;
+  // The rect the scene frames on: the visible cover when centered, an invisible anchor otherwise.
   cover: VisRect;
   radius: number;
-  // Whether a real cover tile sits on the cover rect; false for an invisible anchor that only frames the scene.
+  // Whether the real cover art sits on the cover rect: false on an anchor, and when the kind draws or hides the art.
   coverShown: boolean;
+  place: VisCoverPlace;
+  // The visible cover tile: equal to cover when centered, the corner tile otherwise, null on a stage with no tile.
+  tile: VisRect | null;
   // The rect the layer feathers off outside; null draws the whole stage.
   mask: VisRect | null;
   // The top edge of the element the layer rests on, or null for none.

@@ -17,6 +17,8 @@ const LAYOUT = {
   cover: [330, 90, 340, 340],
   radius: 16,
   coverShown: true,
+  place: "center",
+  tile: [330, 90, 340, 340],
   mask: [160, 40, 680, 480],
   floor: 600,
   hush: [

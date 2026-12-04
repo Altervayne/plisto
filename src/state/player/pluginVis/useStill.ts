@@ -45,7 +45,8 @@ export interface StillOptions {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   // The context as of now; read when a render starts.
   context: () => VisContext;
-  // Values whose change repaints the still: the palette, the cover and the kind's resolved settings.
+  // Values whose change repaints the still: the palette, the cover, the kind's resolved settings, and the
+  // cover place and layout key that move the tile.
   inputs: readonly unknown[];
   // A mount failed before the first still, as a live frame's error does.
   onFail: () => void;
@@ -121,7 +122,7 @@ export function useStill(options: StillOptions): StillPhase {
     else if (gate === "blocked") session.current?.block();
   }, [gate, mountKey]);
 
-  // A changed palette, cover or setting repaints; comparing with the inputs seen last keeps a repeated
+  // A changed input repaints; comparing with the inputs seen last keeps a repeated
   // effect run from repainting.
   const seen = useRef(options.inputs);
   useEffect(() => {

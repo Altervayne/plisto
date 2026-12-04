@@ -10,6 +10,8 @@ function context(over: Partial<VisContext> = {}): VisContext {
       cover: [10, 20, 100, 100],
       radius: 8,
       coverShown: true,
+      place: "center",
+      tile: [10, 20, 100, 100],
       mask: null,
       floor: 500,
       hush: [[1, 2, 3, 4]],
@@ -60,6 +62,15 @@ describe("createContextTracker", () => {
     expect(keys(tracker.diff({ ...base, colors: { ...base.colors, ink: [0, 0, 0] } }))).toEqual(["colors"]);
     expect(keys(tracker.diff({ ...base, settings: { speed: 2 } }))).toEqual(["settings"]);
     expect(keys(tracker.diff({ ...base, settings: { speed: 2, mode: "a" } }))).toEqual(["settings"]);
+  });
+
+  it("sees a moved tile and a changed place, and not an equal tile", () => {
+    const base = context();
+    const tracker = { diff: (next: VisContext) => createContextTracker(base).diff(next) };
+    expect(keys(tracker.diff({ ...base, layout: { ...base.layout, tile: [48, 45, 104, 104] } }))).toEqual(["layout"]);
+    expect(keys(tracker.diff({ ...base, layout: { ...base.layout, tile: null } }))).toEqual(["layout"]);
+    expect(keys(tracker.diff({ ...base, layout: { ...base.layout, place: "corner" } }))).toEqual(["layout"]);
+    expect(tracker.diff({ ...base, layout: { ...base.layout, tile: [10, 20, 100, 100] } })).toBeNull();
   });
 
   it("compares the cover by identity", () => {

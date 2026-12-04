@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // -- Unit Imports --
-import { hushSignature, measureLayout } from "./stageContext";
+import { layoutSignature, measureLayout } from "./stageContext";
 
 /** A stand-in element with a fixed box, optionally marked as the cover anchor. */
 function box(left: number, top: number, width: number, height: number, anchor = false): HTMLElement {
@@ -22,7 +22,7 @@ describe("measureLayout", () => {
   it("hands the scenes the anchor as their cover, marked as not shown", () => {
     vi.stubGlobal("getComputedStyle", () => ({ borderTopLeftRadius: "20px" }));
     const anchor = box(440, 125, 400, 400, true);
-    const layout = measureLayout(stage, { coverRef: { current: anchor } });
+    const layout = measureLayout(stage, { coverRef: { current: anchor } }, "corner", "show");
     expect(layout.cover).toEqual([440, 125, 400, 400]);
     expect(layout.radius).toBe(20);
     expect(layout.coverShown).toBe(false);
@@ -30,13 +30,13 @@ describe("measureLayout", () => {
 
   it("reads a real cover tile as shown", () => {
     vi.stubGlobal("getComputedStyle", () => ({ borderTopLeftRadius: "12px" }));
-    const layout = measureLayout(stage, { coverRef: { current: box(48, 45, 104, 104) } });
+    const layout = measureLayout(stage, { coverRef: { current: box(48, 45, 104, 104) } }, "center", "show");
     expect(layout.cover).toEqual([48, 45, 104, 104]);
     expect(layout.coverShown).toBe(true);
   });
 
   it("reads no cover element as no cover shown, on a point at the centre", () => {
-    const layout = measureLayout(stage, { coverRef: { current: null } });
+    const layout = measureLayout(stage, { coverRef: { current: null } }, "center", "show");
     expect(layout.cover).toEqual([640, 400, 1, 1]);
     expect(layout.coverShown).toBe(false);
   });
@@ -46,19 +46,63 @@ describe("measureLayout", () => {
     const layout = measureLayout(stage, {
       coverRef: { current: null },
       hushBoxRefs: [{ current: wide }, { current: null }],
-    });
+    }, "center", "show");
     expect(layout.hush).toEqual([[300, 500, 820, 160]]);
   });
 
   it("drops the hush rect once the box is gone, and the signature follows", () => {
     const ref: { current: HTMLElement | null } = { current: box(300, 500, 820, 160) };
     const refs = { coverRef: { current: null }, hushBoxRefs: [ref] };
-    const shown = hushSignature(measureLayout(stage, refs));
+    const shown = layoutSignature(measureLayout(stage, refs, "center", "show"));
     expect(shown).not.toBe("");
-    expect(hushSignature(measureLayout(stage, refs))).toBe(shown);
+    expect(layoutSignature(measureLayout(stage, refs, "center", "show"))).toBe(shown);
     ref.current = null;
-    const gone = measureLayout(stage, refs);
+    const gone = measureLayout(stage, refs, "center", "show");
     expect(gone.hush).toEqual([]);
-    expect(hushSignature(gone)).not.toBe(shown);
+    expect(layoutSignature(gone)).not.toBe(shown);
+  });
+
+  it("reports a centered cover as its own tile", () => {
+    vi.stubGlobal("getComputedStyle", () => ({ borderTopLeftRadius: "16px" }));
+    const cover = box(440, 125, 400, 400);
+    const layout = measureLayout(stage, { coverRef: { current: cover }, tileRef: { current: cover } }, "center", "show");
+    expect(layout.place).toBe("center");
+    expect(layout.tile).toEqual(layout.cover);
+  });
+
+  it("reports the corner tile beside the anchor the scenes frame on", () => {
+    vi.stubGlobal("getComputedStyle", () => ({ borderTopLeftRadius: "20px" }));
+    const refs = { coverRef: { current: box(440, 125, 400, 400, true) }, tileRef: { current: box(48, 45, 96, 96) } };
+    const layout = measureLayout(stage, refs, "corner", "show");
+    expect(layout.place).toBe("corner");
+    expect(layout.cover).toEqual([440, 125, 400, 400]);
+    expect(layout.tile).toEqual([48, 45, 96, 96]);
+  });
+
+  it("takes a real cover as the tile when no tile ref is given, and an anchor as no tile", () => {
+    vi.stubGlobal("getComputedStyle", () => ({ borderTopLeftRadius: "12px" }));
+    expect(measureLayout(stage, { coverRef: { current: box(48, 45, 104, 104) } }, "center", "show").tile).toEqual([
+      48, 45, 104, 104,
+    ]);
+    expect(measureLayout(stage, { coverRef: { current: box(440, 125, 400, 400, true) } }, "corner", "show").tile).toBeNull();
+  });
+
+  it("reads the art as shown on a real tile only when the kind leaves it be", () => {
+    vi.stubGlobal("getComputedStyle", () => ({ borderTopLeftRadius: "16px" }));
+    const cover = box(440, 125, 400, 400);
+    const refs = { coverRef: { current: cover }, tileRef: { current: cover } };
+    expect(measureLayout(stage, refs, "center", "show").coverShown).toBe(true);
+    expect(measureLayout(stage, refs, "center", "drawn").coverShown).toBe(false);
+    expect(measureLayout(stage, refs, "center", "none").coverShown).toBe(false);
+  });
+
+  it("changes the signature when the tile moves or the place changes", () => {
+    vi.stubGlobal("getComputedStyle", () => ({ borderTopLeftRadius: "12px" }));
+    const tile: { current: HTMLElement | null } = { current: box(48, 45, 104, 104) };
+    const refs = { coverRef: { current: box(440, 125, 400, 400, true) }, tileRef: tile };
+    const before = layoutSignature(measureLayout(stage, refs, "corner", "show"));
+    expect(layoutSignature(measureLayout(stage, refs, "center", "show"))).not.toBe(before);
+    tile.current = box(48, 160, 104, 104);
+    expect(layoutSignature(measureLayout(stage, refs, "corner", "show"))).not.toBe(before);
   });
 });
