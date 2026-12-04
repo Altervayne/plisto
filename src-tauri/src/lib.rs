@@ -363,6 +363,7 @@ pub fn run() {
                 file_write_yield: AtomicBool::new(false),
                 unsaved_lyrics: AtomicBool::new(false),
                 unsaved_edit: AtomicU8::new(0),
+                lyrics_peaks_gen: std::sync::atomic::AtomicU64::new(0),
                 write_recovery: Mutex::new(None),
                 write_reported: Mutex::new(std::collections::HashSet::new()),
                 export_status: Arc::new(Mutex::new(ExportStatus {
@@ -623,6 +624,7 @@ pub fn run() {
             commands::restore::restore_from_point,
             commands::loudness::loudness_coverage,
             commands::lyrics::lyrics_for_track,
+            commands::lyrics_peaks::lyrics_peaks,
             commands::lyrics::lyrics_sources,
             #[cfg(windows)]
             commands::lyrics_write::lyrics_save,

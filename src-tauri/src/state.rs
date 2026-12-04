@@ -76,6 +76,8 @@ pub struct AppState {
     /// Set by the front end while the Track Editor holds an unsaved edit, so a quit asks first. One of
     /// the `UNSAVED_EDIT_*` codes in `commands::window`.
     pub unsaved_edit: AtomicU8,
+    /// Bumped by every lyrics peaks request; a decode whose number is no longer current stops.
+    pub lyrics_peaks_gen: AtomicU64,
     /// What recovery settled since the front end last asked: the boot run and every scan-time run
     /// merged, taken and cleared by `take_file_write_recovery`.
     pub write_recovery: Mutex<Option<WriteRecovery>>,
@@ -169,6 +171,7 @@ impl AppState {
             file_write_yield: AtomicBool::new(false),
             unsaved_lyrics: AtomicBool::new(false),
             unsaved_edit: AtomicU8::new(0),
+            lyrics_peaks_gen: AtomicU64::new(0),
             write_recovery: Mutex::new(None),
             write_reported: Mutex::new(HashSet::new()),
             export_status: Arc::new(Mutex::new(ExportStatus {

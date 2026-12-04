@@ -263,6 +263,14 @@ export function lyricsForTrack(trackId: number, encoding?: string, source?: numb
   return invoke<LyricsView>("lyrics_for_track", { trackId, encoding: encoding ?? null, source: source ?? null });
 }
 
+/**
+ * A track's waveform for the lyrics tuner as raw bytes (see `readPeaks`). Empty when a newer request
+ * superseded this one; rejects when the file cannot be read.
+ */
+export function lyricsPeaks(trackId: number): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>("lyrics_peaks", { trackId });
+}
+
 /** Every lyrics source of a library track in precedence order, the first being what the Player shows. */
 export function lyricsSources(trackId: number): Promise<LyricsSourceInfo[]> {
   return invoke<LyricsSourceInfo[]>("lyrics_sources", { trackId });

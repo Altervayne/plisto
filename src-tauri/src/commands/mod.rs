@@ -26,6 +26,7 @@ mod list_query;
 pub mod locate_folder;
 pub mod loudness;
 pub mod lyrics;
+pub mod lyrics_peaks;
 #[cfg(windows)]
 pub mod lyrics_write;
 pub mod missing;
