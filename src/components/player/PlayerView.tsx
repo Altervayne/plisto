@@ -31,7 +31,8 @@ import {
   usePlayerVisualizerReactivity,
 } from "../../state/preferences/store";
 import { useCurrentTrackId, useIsStream, useStreamArtRev } from "../../state/player/store";
-import { isDarkOnly } from "../../state/player/visualizerKind";
+import { coverTileEdge, coverTileMode, isDarkOnly } from "../../state/player/visualizerKind";
+import { usePluginDrawing } from "../../state/player/pluginVis/frameCache";
 import { useVisualizersAllowed } from "../../state/player/visualizerWarning";
 
 // -- Local Imports --
@@ -168,11 +169,10 @@ function PlayerStage({
   const easedAurora = auroraEased(useVisualizersAllowed(), usePlayerVisualizer(), usePlayerVisualizerReactivity());
   const coverPosition = usePlayerCoverPosition();
   const corner = coverPosition === "corner";
-  // Liquid and Dot cover draw the art themselves, under a clear tile over the cover. In the corner they draw
-  // it at the anchor in the middle, and the corner tile keeps the real cover.
-  let drawnArt: "liquid" | "dots" | null = null;
-  if (!ambient && !corner && shown === "liquid") drawnArt = "liquid";
-  else if (!ambient && !corner && shown === "dot-cover") drawnArt = "dots";
+  const place = corner ? "corner" : "center";
+  // A plugin kind takes the art over only once its frame draws; under ambient this stage draws nothing.
+  const drawing = usePluginDrawing("player", shown);
+  const tile = ambient ? "show" : coverTileMode(shown, place, drawing);
   // Any drawn visualizer sits behind the labels, so they take the legible treatment while one runs.
   const legible = !ambient && shown !== "off";
   // A dark-only kind makes the panel a dark island in either theme.
@@ -206,7 +206,7 @@ function PlayerStage({
             trackId={trackId}
             coverRef={coverRef}
             tileRef={tileRef}
-            place={corner ? "corner" : "center"}
+            place={place}
             frameKey={coverPosition}
             maskRef={heroRef}
             floorRef={seekRef}
@@ -224,7 +224,8 @@ function PlayerStage({
             seekRef={seekRef}
             sourceRef={sourceRef}
             textRef={textRef}
-            drawnArt={drawnArt}
+            tile={tile}
+            edge={coverTileEdge(shown)}
             legible={legible}
             onEnterAmbient={onEnterAmbient}
             ambientRef={entryRef}

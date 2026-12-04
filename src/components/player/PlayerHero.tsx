@@ -40,6 +40,7 @@ import { waitWord } from "./streamWords";
 // -- Type Imports --
 import type { Ref, RefObject } from "react";
 import type { PlaybackSource, StreamNow } from "../../types";
+import type { CoverTileEdge, CoverTileMode } from "../../state/player/visualizerKind";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -54,9 +55,9 @@ import styles from "./PlayerHero.module.css";
  * controls width the row folds to two lines, the cluster over the leading and trailing groups, and the
  * DOM order follows the lines so Tab does too. Mounts only with a real track id, so its id-typed hooks
  * never run empty. The seek fill is the one lit accent
- * of the view; every other control reads by weight and material. Under the Liquid and Dot cover
- * visualizers the art is drawn by the visualizer beneath a clear tile that keeps the cover's shadow, and
- * the real cover crossfades with it through the stage's dip.
+ * of the view; every other control reads by weight and material. A visualizer that draws the art itself
+ * paints it beneath a clear tile that keeps the cover's shadow and the kind's edge; one that hides the cover
+ * leaves the box empty. Either way the real cover crossfades back through the stage's dip, and the words stay.
  *
  * In the corner layout the cover shrinks to a tile at the column's top left with the words beside it, and an
  * invisible anchor at the centered cover's size takes `coverRef`, so the aurora and the visualizer keep
@@ -77,7 +78,8 @@ export function PlayerHero({
   seekRef,
   sourceRef,
   textRef,
-  drawnArt = null,
+  tile = "show",
+  edge = "ring",
   legible = false,
   onEnterAmbient,
   ambientRef,
@@ -97,8 +99,9 @@ export function PlayerHero({
   // The source line and the title block, which the visualizer quiets itself behind.
   sourceRef?: RefObject<HTMLDivElement | null>;
   textRef?: RefObject<HTMLDivElement | null>;
-  // Which visualizer draws the art itself, if any.
-  drawnArt?: "liquid" | "dots" | null;
+  // What the shown visualizer does with the art here, and the edge of its drawn tile.
+  tile?: CoverTileMode;
+  edge?: CoverTileEdge;
   // A visualizer runs behind the column: the secondary lines and glyphs take full ink and a denser halo.
   legible?: boolean;
   onEnterAmbient?: () => void;
@@ -167,12 +170,10 @@ export function PlayerHero({
           )}
 
           <span ref={flip.tileRef} className={styles.cover}>
-            <span className={styles.coverArt} data-drawn={drawnArt ? "" : undefined}>
+            <span className={styles.coverArt} data-tile={tile === "show" ? undefined : tile}>
               <Cover src={coverSrc} alt="" tint={coverless ? coverTint(trackId) : undefined} />
             </span>
-            {drawnArt ? (
-              <span className={drawnArt === "dots" ? styles.dotTile : styles.liquidTile} aria-hidden="true" />
-            ) : null}
+            {tile === "drawn" ? <span className={styles.drawnTile} data-edge={edge} aria-hidden="true" /> : null}
           </span>
 
           <div ref={textRef} className={styles.text}>

@@ -37,9 +37,11 @@ interface FrameCacheState {
   wants: Readonly<Record<string, number>>;
   // By `surface|kind`.
   phases: Readonly<Record<string, StagePhase>>;
+  // By `surface|kind`: a reduced-motion still that is ready with nothing painted.
+  blanks: Readonly<Record<string, true>>;
 }
 
-export const useFrameCache = create<FrameCacheState>(() => ({ wants: {}, phases: {} }));
+export const useFrameCache = create<FrameCacheState>(() => ({ wants: {}, phases: {}, blanks: {} }));
 
 const phaseKey = (surface: StageSurface, kind: PluginKindId) => `${surface}|${kind}`;
 const ended = (phase: StagePhase | undefined) => phase === "dropped" || phase === "failed";
@@ -78,9 +80,20 @@ export function reportPhase(surface: StageSurface, kind: PluginKindId, phase: St
   useFrameCache.setState((s) => ({ phases: { ...s.phases, [key]: phase } }));
 }
 
+/** Marks whether a kind's still on a surface stands empty, the kind having given no still. */
+export function reportBlank(surface: StageSurface, kind: PluginKindId, blank: boolean): void {
+  const key = phaseKey(surface, kind);
+  if ((useFrameCache.getState().blanks[key] ?? false) === blank) return;
+  useFrameCache.setState((s) => {
+    const { [key]: _was, ...rest } = s.blanks;
+    return { blanks: blank ? { ...rest, [key]: true } : rest };
+  });
+}
+
 /** A stage leaving: forgets its phase, unless it gave up or failed, which holds the fallback. */
 export function leavePhase(surface: StageSurface, kind: PluginKindId): void {
   const key = phaseKey(surface, kind);
+  reportBlank(surface, kind, false);
   const phase = useFrameCache.getState().phases[key];
   if (phase === undefined || ended(phase)) return;
   useFrameCache.setState((s) => {
@@ -125,6 +138,21 @@ export function stageAim(
 export function usePluginPhase(surface: StageSurface, kind: VisualizerKind | null): StagePhase | undefined {
   const key = kind != null && isPluginKindId(kind) ? phaseKey(surface, kind) : null;
   return useFrameCache((s) => (key == null ? undefined : s.phases[key]));
+}
+
+/**
+ * Whether a kind draws on a surface, so it may take the cover art over: a built-in always, a plugin kind
+ * once its frame is ready, unless that is a still standing empty.
+ */
+export function drawingIn(state: FrameCacheState, surface: StageSurface, kind: VisualizerKind): boolean {
+  if (!isPluginKindId(kind)) return true;
+  const key = phaseKey(surface, kind);
+  return state.phases[key] === "ready" && !state.blanks[key];
+}
+
+/** `drawingIn` the live cache, following it. */
+export function usePluginDrawing(surface: StageSurface, kind: VisualizerKind): boolean {
+  return useFrameCache((s) => drawingIn(s, surface, kind));
 }
 
 /** Whether an installed plugin kind's frame is still on its way to its first frame, slow included. */

@@ -11,6 +11,7 @@ import {
   VISUALIZER_DESCRIPTORS,
   descriptorOf,
   isVisualizerKind,
+  type CoverTileEdge,
   type CoverTileMode,
   type GlVisualizerId,
   type VisualizerDescriptor,
@@ -21,7 +22,7 @@ import {
 // -- Type Imports --
 import type { VisCoverPlace } from "../../visRuntime/protocol";
 
-export type { CoverTileMode, VisualizerGroupId };
+export type { CoverTileEdge, CoverTileMode, VisualizerGroupId };
 
 /**
  * The picker's labelled sections, in order. This is the one source of the visualizer order: the picker
@@ -94,6 +95,11 @@ export function needsCoverPixels(kind: VisualizerKind): boolean {
 export function coverTileMode(kind: VisualizerKind, place: VisCoverPlace, drawing: boolean): CoverTileMode {
   if (!drawing) return "show";
   return traitsOf(kind)?.coverTile?.[place] ?? "show";
+}
+
+/** The edge a kind's drawn tile keeps around its art. */
+export function coverTileEdge(kind: VisualizerKind): CoverTileEdge {
+  return traitsOf(kind)?.coverTile?.edge ?? "ring";
 }
 
 /** Whether a kind paints an opaque image across the whole stage, so the Player's queue needs a backing. */

@@ -37,7 +37,8 @@ import { useVisualizerCatalog } from "../../../state/preferences/store";
 import { usePlayerActions, usePlayerStatus, useSeatedStream } from "../../../state/player/store";
 import { useKaraoke } from "../../../state/player/useKaraoke";
 import { showsScrubber, waitingPhase } from "../../../state/player/streamView";
-import { isDarkOnly, type VisualizerKind } from "../../../state/player/visualizerKind";
+import { coverTileEdge, coverTileMode, isDarkOnly, type VisualizerKind } from "../../../state/player/visualizerKind";
+import { usePluginDrawing } from "../../../state/player/pluginVis/frameCache";
 import { useVisualizerSheet, useVisualizerSheetOpen } from "../../../state/player/visualizerSheet";
 import { useVisualizersAllowed } from "../../../state/player/visualizerWarning";
 
@@ -90,6 +91,8 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
   const allowed = useVisualizersAllowed();
   const { faded, wake } = useAmbientIdle(sheetOpen);
   const karaoke = useKaraoke(trackId).active;
+  // A plugin kind takes the corner art over only once its frame draws.
+  const tile = coverTileMode(shown, "corner", usePluginDrawing("ambient", shown));
   const t = useT();
   const anchorRef = useRef<HTMLSpanElement | null>(null);
   const tileRef = useRef<HTMLSpanElement | null>(null);
@@ -209,6 +212,8 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
           karaoke={karaoke}
           textRef={textRef}
           tileRef={tileRef}
+          tile={tile}
+          edge={coverTileEdge(shown)}
         />
         <AmbientLyricBox trackId={trackId} boxRef={lyricBoxRef} />
 

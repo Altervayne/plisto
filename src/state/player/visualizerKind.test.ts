@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   VISUALIZER_GROUPS,
   VISUALIZER_KINDS,
+  coverTileEdge,
   coverTileMode,
   effectiveVisualizerKind,
   fillsStage,
@@ -366,5 +367,14 @@ describe("coverTileMode", () => {
   it("shows the cover for Off and for a kind that is not installed", () => {
     expect(coverTileMode("off", "center", true)).toBe("show");
     expect(coverTileMode("com.example.gone/rings" as PluginKindId, "corner", true)).toBe("show");
+  });
+});
+
+describe("coverTileEdge", () => {
+  it("reads a declared edge, and ring for a kind that declares none", () => {
+    expect(coverTileEdge("liquid")).toBe("gloss");
+    expect(coverTileEdge("dot-cover")).toBe("ring");
+    expect(coverTileEdge("nebula")).toBe("ring");
+    expect(coverTileEdge("off")).toBe("ring");
   });
 });

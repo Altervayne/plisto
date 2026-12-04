@@ -5,6 +5,7 @@ import {
   FRAME_KEEP_MS,
   PLUGIN_PREVIEW_DWELL_MS,
   STAGE_FALLBACK,
+  drawingIn,
   isFrameWanted,
   keepStep,
   keptFrames,
@@ -13,6 +14,7 @@ import {
   phaseOf,
   pluginLoading,
   previewDwellMs,
+  reportBlank,
   reportPhase,
   stageAim,
   useFrameCache,
@@ -25,7 +27,7 @@ const WAVES = "com.example.waves/aurora-rings" as PluginKindId;
 const never = () => false;
 
 beforeEach(() => {
-  useFrameCache.setState({ wants: {}, phases: {} });
+  useFrameCache.setState({ wants: {}, phases: {}, blanks: {} });
   applyPluginRows([visRow("com.example.rings", "Rings", [decl()])]);
 });
 
@@ -141,5 +143,31 @@ describe("previewDwellMs", () => {
     expect(previewDwellMs("nebula", 120)).toBe(120);
     expect(previewDwellMs(null, 120)).toBe(120);
     expect(previewDwellMs(RINGS, 120)).toBe(PLUGIN_PREVIEW_DWELL_MS);
+  });
+});
+
+describe("drawingIn", () => {
+  const drawing = (kind: PluginKindId | "nebula", surface: "player" | "ambient" = "player") =>
+    drawingIn(useFrameCache.getState(), surface, kind);
+
+  it("counts a built-in as drawing, and a plugin kind only once its frame is ready", () => {
+    expect(drawing("nebula")).toBe(true);
+    expect(drawing(RINGS)).toBe(false);
+    reportPhase("player", RINGS, "slow");
+    expect(drawing(RINGS)).toBe(false);
+    reportPhase("player", RINGS, "ready");
+    expect(drawing(RINGS)).toBe(true);
+    expect(drawing(RINGS, "ambient")).toBe(false);
+  });
+
+  it("does not count a ready still standing empty, and forgets the mark when the stage leaves", () => {
+    reportPhase("player", RINGS, "ready");
+    reportBlank("player", RINGS, true);
+    expect(drawing(RINGS)).toBe(false);
+    reportBlank("player", RINGS, false);
+    expect(drawing(RINGS)).toBe(true);
+    reportBlank("player", RINGS, true);
+    leavePhase("player", RINGS);
+    expect(useFrameCache.getState().blanks).toEqual({});
   });
 });

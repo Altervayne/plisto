@@ -62,10 +62,17 @@ export type GlBlendMode = Exclude<BlendMode, "soft-light">;
  */
 export type CoverTileMode = "show" | "drawn" | "none";
 
-/** A kind's tile mode with the cover centered and with the cover in the corner. */
+/** The edge a drawn tile keeps around the kind's art: a plain hairline ring, or a glossy rim. */
+export type CoverTileEdge = "ring" | "gloss";
+
+/**
+ * A kind's tile mode with the cover centered and with the cover in the corner, and the edge of a drawn
+ * tile (ring when absent).
+ */
 export interface CoverTile {
   center: CoverTileMode;
   corner: CoverTileMode;
+  edge?: CoverTileEdge;
 }
 
 /** A pref a kind reads beyond the shared reactivity. */
@@ -176,7 +183,7 @@ export const VISUALIZER_DESCRIPTORS = [
     fillsStage: true,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
-    coverTile: { center: "drawn", corner: "show" },
+    coverTile: { center: "drawn", corner: "show", edge: "gloss" },
   },
   {
     id: "ink",

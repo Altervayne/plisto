@@ -127,49 +127,38 @@
   }
 }
 
-/* Under a drawn-art tile the real cover stays beneath at the inverse of the dip, so the art never blinks
- * out while the visualizer drawing it fades. The tile carries the shadow meanwhile. */
-.coverArt[data-drawn] {
+/* While the visualizer draws or hides the art, the real cover stays beneath at the inverse of the dip, so
+ * the art never blinks out while the visualizer fades. It drops its shadow; a drawn tile carries it. */
+.coverArt[data-tile] {
   opacity: calc(1 - var(--viz-dip, 1));
   --cover-shadow: none;
 }
 
-/* Under Liquid the visualizer draws the art below this clear tile, which keeps the cover's shadow and
- * edge ring. The edge fades with the dip, handing over to the cover's own. */
-.liquidTile {
+/* The clear tile over art the visualizer draws: the cover's shadow and the kind's edge. The edge fades
+ * with the dip, handing over to the cover's own. Shared with the ambient tile. */
+.drawnTile {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   box-shadow: var(--cover-shadow);
 }
 
-.liquidTile::after {
+.drawnTile::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  opacity: var(--viz-dip, 1);
+}
+
+.drawnTile[data-edge="ring"]::after {
+  box-shadow: inset 0 0 0 1px var(--veil);
+}
+
+.drawnTile[data-edge="gloss"]::after {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.05),
     inset 0 -46px 60px -34px rgba(0, 0, 0, 0.34);
-  opacity: var(--viz-dip, 1);
-}
-
-/* Under Dot cover the visualizer draws the matrix on its own backing below this clear tile, which keeps the
- * cover's shadow and a faint edge. */
-.dotTile {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: var(--cover-shadow);
-}
-
-.dotTile::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--veil);
-  opacity: var(--viz-dip, 1);
 }
 
 .text {

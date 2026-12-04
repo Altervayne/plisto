@@ -6,12 +6,13 @@
  * Until the first meaningful outcome the session reports the stage phase: a still or none enters ready, a
  * failure, a still that does not paint included, ends the session and fails the stage as a live frame
  * does. After it, a new still replaces the painted one and anything else leaves the canvas and the phase
- * as they are. A render that ended only because the gate closed settles nothing and runs again when the
+ * as they are. An empty canvas is reported apart from a painted one, so the stage never hides the cover
+ * over nothing. A render that ended only because the gate closed settles nothing and runs again when the
  * gate opens.
  */
 
 // -- Local Imports --
-import { reportPhase, type StageSurface } from "./frameCache";
+import { reportBlank, reportPhase, type StageSurface } from "./frameCache";
 import { isKindStopped, useNetPolicy } from "./netPolicy";
 import { renderPluginStill, type StillOutcome, type StillRender } from "./stillMount";
 
@@ -133,6 +134,7 @@ export function createStillSession(options: StillSessionOptions): StillSession {
     } else if (outcome.type === "none" && !painted) {
       outcome = paint(null) ?? outcome;
     }
+    if (outcome.type !== "failed") reportBlank(surface, kind, !painted);
     if (firstSettled) return;
     firstSettled = true;
     if (outcome.type === "failed") {

@@ -71,7 +71,7 @@ async function painted() {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  useFrameCache.setState({ wants: {}, phases: {} });
+  useFrameCache.setState({ wants: {}, phases: {}, blanks: {} });
   usePluginsStore.setState({ rows: [visRow("com.example.rings", "Rings", [decl()])] });
 });
 
@@ -224,6 +224,30 @@ describe("still session repaints", () => {
     expect(s.render).toHaveBeenCalledTimes(1);
     await quiet();
     expect(s.render).toHaveBeenCalledTimes(2);
+  });
+
+  it("marks a ready still blank when it gives none, and clears the mark once a still paints", async () => {
+    const s = setup();
+    s.session.open();
+    await flush();
+    s.pending[0].settle({ type: "none" });
+    await flush();
+    expect(phaseOf("player", KIND)).toBe("ready");
+    expect(useFrameCache.getState().blanks).toEqual({ [`player|${KIND}`]: true });
+    s.session.trigger();
+    await quiet();
+    s.pending[1].settle({ type: "still", bitmap: bitmap() });
+    await flush();
+    expect(useFrameCache.getState().blanks).toEqual({});
+  });
+
+  it("never marks a painted still blank, even when a repaint gives none", async () => {
+    const s = await painted();
+    s.session.trigger();
+    await quiet();
+    s.pending[1].settle({ type: "none" });
+    await flush();
+    expect(useFrameCache.getState().blanks).toEqual({});
   });
 
   it("replaces the painted still with a new one", async () => {

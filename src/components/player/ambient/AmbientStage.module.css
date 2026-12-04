@@ -53,11 +53,27 @@
 }
 
 .tile {
+  position: relative;
   display: block;
   flex: none;
   width: clamp(96px, 13vh, 160px);
   border-radius: var(--r-md);
   --cover-shadow: var(--shadow-pop);
+}
+
+.tileArt {
+  display: block;
+  border-radius: inherit;
+}
+
+/* The art under a visualizer that draws or hides it: the Player's crossfade with the dip. */
+.tileArt[data-tile] {
+  opacity: calc(1 - var(--viz-dip, 1));
+  --cover-shadow: none;
+}
+
+.drawnTile {
+  composes: drawnTile from "../PlayerHero.module.css";
 }
 
 /* No art: the quiet recess the empty Player uses, with a music glyph. */
@@ -68,7 +84,7 @@
   border-radius: inherit;
   background: var(--sunken);
   color: var(--ink-3);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--cover-shadow);
 }
 
 /* Karaoke: the cover and the title shrink to a small tag, and the source and album lines drop out. */

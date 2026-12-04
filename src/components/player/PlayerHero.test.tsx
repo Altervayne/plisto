@@ -377,3 +377,46 @@ describe("PlayerHero cover position", () => {
     expect(html).toContain('data-cover="corner"');
   });
 });
+
+describe("PlayerHero cover tile mode", () => {
+  type Mode = "show" | "drawn" | "none";
+  const renderMode = (tile: Mode, corner = false, edge: "ring" | "gloss" = "ring") =>
+    renderToStaticMarkup(<PlayerHero trackId={7} onNavigate={() => {}} corner={corner} tile={tile} edge={edge} />);
+
+  beforeEach(() => {
+    h.seated = false;
+    h.now = null;
+    h.track = { id: 7, missing_at: null };
+  });
+
+  it("leaves the art alone and draws no tile for show", () => {
+    const html = renderMode("show");
+    expect(html).not.toContain("data-tile");
+    expect(html).not.toContain("data-edge");
+  });
+
+  it("fades the art and lays one drawn tile with the kind's edge for drawn", () => {
+    const html = renderMode("drawn");
+    expect(html).toContain('data-tile="drawn"');
+    expect(html.match(/data-edge="ring"/g)).toHaveLength(1);
+    expect(renderMode("drawn", false, "gloss")).toContain('data-edge="gloss"');
+  });
+
+  it("fades the art and draws no tile for none", () => {
+    const html = renderMode("none");
+    expect(html).toContain('data-tile="none"');
+    expect(html).not.toContain("data-edge");
+  });
+
+  it.each(["show", "drawn", "none"] as const)("keeps the source, title, heart and artist in order in the corner (%s)", (tile) => {
+    const html = renderMode(tile, true);
+    const order = [
+      html.indexOf("Salt Flats at Dusk"),
+      html.indexOf("Harbor Lights"),
+      html.indexOf('aria-label="Favourite"'),
+      html.indexOf("Ines Varga"),
+    ];
+    expect(order.every((at) => at > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+});
