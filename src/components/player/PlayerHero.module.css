@@ -228,6 +228,9 @@
 .column[data-cover="corner"] .identity {
   flex: none;
   align-self: stretch;
+  /* The tile sits as far from the panel's left edge as from its top: the view's 18px top inset, against
+   * its 30px side inset plus this column's 24px. */
+  margin-left: -36px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto auto;
