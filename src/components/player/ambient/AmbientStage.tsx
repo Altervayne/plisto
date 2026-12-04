@@ -235,7 +235,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
         <LegibilityScrim active={shown !== "off"} floorRef={seekRef} ambient faded={faded} />
 
         {centered ? null : (
-          <div className={styles.body} data-lifted={sheetOpen ? "" : undefined}>
+          <div className={styles.body}>
             <span ref={coverRef} className={styles.anchor} data-cover-anchor="" aria-hidden="true" />
           </div>
         )}

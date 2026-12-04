@@ -24,12 +24,6 @@
   display: grid;
   place-items: center;
   pointer-events: none;
-  transition: bottom 0.28s var(--ease-cover);
-}
-
-/* The open sheet takes the space above the chrome, so the anchor and the scenes framed on it rise clear. */
-.body[data-lifted] {
-  bottom: 372px;
 }
 
 /* The visualizers' cover: never drawn, at the size and radius a full cover would have, so the scenes framed
