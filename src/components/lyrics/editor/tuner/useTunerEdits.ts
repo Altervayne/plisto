@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MutableRefObject } from "react";
 
 // -- Utils Imports --
-import { clearEnd, redo, stampLabel, stampRow, undo } from "../../../../lib/lyrics/draftModel";
+import { clearEnd, dropStep, redo, stampLabel, stampRow, undo } from "../../../../lib/lyrics/draftModel";
 import { fileStamp } from "../../../../state/lyrics/timing";
 import {
   burstStep,
@@ -23,27 +23,16 @@ import {
 } from "../../../../state/lyrics/lineTune";
 import { frameLatest } from "./frameLatest";
 import { arrowStep, signedSeconds } from "./fieldModel";
+import { STOP_WHY } from "./stopWhy";
 
 // -- Type Imports --
 import type { DraftModel, UndoStep } from "../../../../lib/lyrics/draftModel";
-import type { Bound, Burst, StopWhy, Tuned } from "../../../../state/lyrics/lineTune";
-import type { Dict } from "../../../../i18n/en";
+import type { Bound, Burst, Tuned } from "../../../../state/lyrics/lineTune";
 import type { LyricsTransport } from "../useLyricsTransport";
 import type { Edge } from "./fieldModel";
 
 // -- i18n Imports --
 import { useLocale, useT } from "../../../../i18n";
-
-/** What each stop says in the message row. */
-const WHY: Record<StopWhy, (d: Dict) => string> = {
-  prevEnd: (d) => d.lyricsEditor.whyPrevEnd,
-  prevStart: (d) => d.lyricsEditor.whyPrevStart,
-  songStart: (d) => d.lyricsEditor.whySongStart,
-  nextStart: (d) => d.lyricsEditor.whyNextStart,
-  ownEnd: (d) => d.lyricsEditor.whyOwnEnd,
-  ownStart: (d) => d.lyricsEditor.whyOwnStart,
-  songEnd: (d) => d.lyricsEditor.whySongEnd,
-};
 
 /** The message row: a calm note, a warn when a request was held, an error for text that is not a time. */
 export interface TunerMsg {
@@ -127,7 +116,8 @@ export function useTunerEdits({
   const [stop, setStop] = useState<TunerStop | null>(null);
   const [focusAsk, setFocusAsk] = useState<FocusAsk | null>(null);
   const burst = useRef<Burst | null>(null);
-  const gesture = useRef<{ edge: Edge; step: UndoStep | null } | null>(null);
+  // The running drag: its edge, the step its first edit pushed, and the edge's value before it began.
+  const gesture = useRef<{ edge: Edge; step: UndoStep | null; from?: number | null } | null>(null);
 
   const tuneOf = (edge: Edge) => (edge === "start" ? tuneStart : tuneEnd);
 
@@ -150,7 +140,7 @@ export function useTunerEdits({
     const value = valueOf(after, edge);
     const time = value == null ? "" : stampLabel(value - off);
     if (held) {
-      const why = t(WHY[held.why]).toLocaleLowerCase(locale);
+      const why = t(STOP_WHY[held.why]).toLocaleLowerCase(locale);
       setMsg({ tone: "warn", text: t((d) => d.lyricsEditor.tuneHeld, { time, why }), undoable: false });
     } else if (note.dropped) {
       setMsg({ tone: "ok", text: t((d) => d.lyricsEditor.tuneEndRemoved), undoable: true });
@@ -168,6 +158,7 @@ export function useTunerEdits({
     patch((m) => {
       const g = gesture.current;
       if (!g) return m;
+      if (g.from === undefined) g.from = valueOf(m, edge);
       const r = tuneOf(edge)(m, row, Math.round(playMs + m.offsetMs), { durationMs, merge: g.step, held: carried });
       if (r.step) g.step = r.step;
       report(edge, r.model, r.stop);
@@ -286,7 +277,19 @@ export function useTunerEdits({
     drag: (edge, ms) => frame.push({ edge, ms }),
     dragEnd: () => {
       frame.flush();
+      const g = gesture.current;
       gesture.current = null;
+      if (!g?.step) return;
+      // Let go where it began: the drag leaves no step.
+      let back = false;
+      patch((m) => {
+        back = valueOf(m, g.edge) === g.from;
+        return back ? dropStep(m, g.step) : m;
+      });
+      if (back) {
+        setStop(null);
+        setMsg(null);
+      }
     },
     commit,
     nudge,

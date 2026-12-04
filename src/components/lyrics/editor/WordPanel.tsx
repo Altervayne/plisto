@@ -51,10 +51,11 @@ function offsetAt(event: MouseEvent, unit: WordUnit): number | null {
 }
 
 /**
- * The open line's word panel: the line tuner inline, its strip carrying a block per timed unit and the
- * highlighted boundary; under the strip the units with their stamps, or the karaoke sweep while Preview
- * line plays; and the loop's span with "Keep seeds" and "Preview line". Time runs in reading direction, so
- * a right-to-left line runs right to left. The sweep is painted each frame, outside React.
+ * The open line's word panel: the line tuner inline, its strip carrying a block per timed unit, the
+ * highlighted boundary and a drag grip on each word's start; under the strip the units with their stamps,
+ * or the karaoke sweep while Preview line plays; and the loop's span with "Keep seeds" and "Preview line".
+ * Time runs in reading direction, so a right-to-left line runs right to left. The sweep is painted each
+ * frame, outside React.
  */
 export function WordPanel({
   session,
@@ -159,7 +160,7 @@ export function WordPanel({
     </span>,
   );
 
-  const lane = wordLane({
+  const laneView = wordLane({
     units,
     seeds,
     stale,
@@ -169,6 +170,7 @@ export function WordPanel({
     offsetMs,
     endLabel: t((d) => d.lyricsEditor.endOfLine),
   });
+  const lane = session.drag ? { ...laneView, drag: session.drag } : laneView;
 
   const done = units.filter((_, j) => startOf(j) != null).length;
   const seededCount = seeds.filter((s) => s != null).length;

@@ -5,6 +5,7 @@ import type { KeyboardEvent } from "react";
 // -- Component Imports --
 import { StripHandle } from "./StripHandle";
 import { StripMarks } from "./StripMarks";
+import { StripWordGrips } from "./StripWordGrips";
 import { StripWordLane } from "./StripWordLane";
 
 // -- Hook Imports --
@@ -84,9 +85,9 @@ export interface TunerStripProps {
 /**
  * The tuner's waveform strip around the bound line: a ruler, the peaks on a canvas, the line's span with
  * its lead-in and breath, the stamps around it, the two handles and the play head; in the Words pass, the
- * line's word blocks over the waveform. The play head and a
- * ghost start handle riding it are painted each frame outside React, so playback renders nothing. The
- * wheel zooms at the cursor. A right-to-left line runs time right to left; the ruler's labels still read
+ * line's word blocks over the waveform, their boundaries draggable under the line handles. The play head
+ * and a ghost start handle riding it are painted each frame outside React, so playback renders nothing.
+ * The wheel zooms at the cursor. A right-to-left line runs time right to left; the ruler's labels still read
  * left to right.
  */
 export function TunerStrip(p: TunerStripProps) {
@@ -105,7 +106,7 @@ export function TunerStrip(p: TunerStripProps) {
   const inView = (ms: number) => ms >= win.startMs && ms <= win.startMs + win.lenMs;
   const spanEnd = endMs ?? p.runEndMs;
 
-  const pointer = useStripPointer({ ...p, width, durationMs });
+  const pointer = useStripPointer({ ...p, words: p.words?.drag, width, durationMs });
 
   const paint = useCallback(() => {
     const root = rootRef.current;
@@ -184,7 +185,7 @@ export function TunerStrip(p: TunerStripProps) {
     const ghost = edge === "start" ? p.ghostStart : p.ghostEnd && endMs == null;
     const onHead = ghost && edge === "start";
     const ms = edge === "start" ? startMs : ghost ? p.runEndMs : endMs;
-    const dragged = pointer.drag?.edge === edge;
+    const dragged = pointer.drag?.grip === edge;
     // A dragged handle stays mounted out of view, so its pointer capture survives a zoom mid-drag.
     if (!onHead && (ms == null || (!inView(ms) && !dragged))) return null;
     const handlers = pointer.handle(edge, ghost);
@@ -245,6 +246,9 @@ export function TunerStrip(p: TunerStripProps) {
       </div>
       <div className={styles.lay}>
         {p.words && startMs != null && width > 0 ? <StripWordLane words={p.words} x={x} width={width} /> : null}
+        {p.words?.drag && startMs != null && width > 0 ? (
+          <StripWordGrips drag={p.words.drag} x={x} inView={inView} dragging={pointer.drag} grab={pointer.word} />
+        ) : null}
         <div className={styles.wave}>
           <canvas className={styles.canvas} ref={canvasRef} />
         </div>
@@ -271,7 +275,16 @@ export function TunerStrip(p: TunerStripProps) {
           </div>
         ) : null}
         {width > 0 ? (
-          <StripMarks win={win} width={width} rtl={rtl} x={x} marks={p.marks} bounds={p.bounds} stop={p.stop} wasMs={p.wasMs} />
+          <StripMarks
+            win={win}
+            width={width}
+            rtl={rtl}
+            x={x}
+            marks={p.marks}
+            bounds={p.bounds}
+            stop={p.words?.drag?.stop ?? p.stop}
+            wasMs={p.wasMs}
+          />
         ) : null}
         {width > 0 ? handleFor("start") : null}
         {width > 0 ? handleFor("end") : null}

@@ -67,6 +67,7 @@ function session(lines: LyricsLine[], at: number, cur: number): WordSession {
     splitAt: null,
     status: null,
     loop: loopOf(row, units),
+    drag: null,
     onKey: () => false,
     pickLine: () => {},
     pickUnit: () => {},

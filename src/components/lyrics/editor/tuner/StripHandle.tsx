@@ -20,7 +20,7 @@ import type { StripEdge } from "./TunerStrip";
 import styles from "./TunerStrip.module.css";
 
 /** Signed seconds to the hundredth, as the drag chip shows a shift: `+0.14 s`. */
-function shiftLabel(ms: number): string {
+export function shiftLabel(ms: number): string {
   return `${ms < 0 ? "-" : "+"}${(Math.abs(ms) / 1000).toFixed(2)} s`;
 }
 

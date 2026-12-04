@@ -47,8 +47,19 @@ const ADD_END_ROOM_MS = 200;
 /** The song end while its length is not known: 99:59.99, the last stamp with a two-digit minute. */
 const MAX_STAMP_MS = 5999990;
 
-/** What stops a start or an end. */
-export type StopWhy = "prevEnd" | "prevStart" | "songStart" | "nextStart" | "ownEnd" | "ownStart" | "songEnd";
+/** What stops a start or an end, or a dragged word boundary (the word before or after it). */
+export type StopWhy =
+  | "prevEnd"
+  | "prevStart"
+  | "songStart"
+  | "nextStart"
+  | "ownEnd"
+  | "ownStart"
+  | "songEnd"
+  | "prevWordStart"
+  | "prevWordEnd"
+  | "nextWord"
+  | "ownWordEnd";
 
 /** One bound: the furthest a time may go (`ms`), the stamp that sets it (`at`), and what that stamp is. */
 export interface Bound {

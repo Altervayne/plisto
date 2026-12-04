@@ -1,6 +1,9 @@
 // -- Utils Imports --
 import { stampLabel } from "../../../../lib/lyrics/draftModel";
 
+// -- Type Imports --
+import type { Bound } from "../../../../state/lyrics/lineTune";
+
 // -- Style Imports --
 import styles from "./TunerStrip.module.css";
 
@@ -20,11 +23,32 @@ export interface StripWord {
   pending: boolean;
 }
 
+/** A word boundary the strip can drag: unit `b`'s start and the range it moves in, in play-time ms. */
+export interface StripWordGrip {
+  b: number;
+  ms: number;
+  text: string;
+  min: number;
+  max: number;
+}
+
+/** The word boundaries a drag can move, and where the moves go. Times are play time. */
+export interface StripWordDrag {
+  grips: readonly StripWordGrip[];
+  /** The bound the running drag is held at, null while it moves freely. */
+  stop: Bound | null;
+  onDragStart: (b: number) => void;
+  /** A raw, unsnapped running time. */
+  onDrag: (b: number, ms: number) => void;
+  onDragEnd: (b: number) => void;
+}
+
 /** The Words pass lane: the open line's word blocks and the boundary its keys act on. */
 export interface StripWords {
   blocks: readonly StripWord[];
   /** The highlighted boundary, null while it has no time. */
   focus: { ms: number; text: string } | null;
+  drag?: StripWordDrag;
 }
 
 /**

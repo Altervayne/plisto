@@ -13,7 +13,7 @@ import {
   tuneStart,
   typeStart,
 } from "./lineTune";
-import { draftOf, isDirty, newDoc, rowLines, stampRow, toDoc, undo } from "../../lib/lyrics/draftModel";
+import { draftOf, dropStep, isDirty, newDoc, rowLines, stampRow, toDoc, undo } from "../../lib/lyrics/draftModel";
 
 // -- Type Imports --
 import type { DraftModel } from "../../lib/lyrics/draftModel";
@@ -179,6 +179,16 @@ describe("tuning a start", () => {
     const back = tuneStart(there.model, 2, 4000, { ...opts, merge: there.step }).model;
     expect(back.entries[2].line).toBe(m.base.lines[2]);
     expect(isDirty(back)).toBe(false);
+  });
+
+  it("leaves no undo step for a drag let go where it began", () => {
+    const m = SONG();
+    const there = tuneStart(m, 2, 4500, opts);
+    const back = tuneStart(there.model, 2, 4000, { ...opts, merge: there.step }).model;
+    const settled = dropStep(back, there.step);
+    expect(settled.past).toHaveLength(m.past.length);
+    expect(settled.future).toHaveLength(0);
+    expect(settled.entries[2].line).toBe(m.base.lines[2]);
   });
 
   it("stamps an unstamped line anywhere in the song", () => {

@@ -3,13 +3,13 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 // -- Utils Imports --
 import { stampLabel } from "../../../../lib/lyrics/draftModel";
+import { STOP_WHY } from "./stopWhy";
 
 // -- i18n Imports --
 import { useT } from "../../../../i18n";
 
 // -- Type Imports --
-import type { Dict } from "../../../../i18n/en";
-import type { Bound, LineSpan, StopWhy } from "../../../../state/lyrics/lineTune";
+import type { Bound, LineSpan } from "../../../../state/lyrics/lineTune";
 import type { StripWindow } from "./stripModel";
 
 // -- Style Imports --
@@ -17,17 +17,6 @@ import styles from "./TunerStrip.module.css";
 
 /** A tag this close to a strip edge hangs inward, so it is never cut off. */
 const TAG_ROOM_PX = 120;
-
-/** What each stop says on its marker. */
-const WHY: Record<StopWhy, (d: Dict) => string> = {
-  prevEnd: (d) => d.lyricsEditor.whyPrevEnd,
-  prevStart: (d) => d.lyricsEditor.whyPrevStart,
-  songStart: (d) => d.lyricsEditor.whySongStart,
-  nextStart: (d) => d.lyricsEditor.whyNextStart,
-  ownEnd: (d) => d.lyricsEditor.whyOwnEnd,
-  ownStart: (d) => d.lyricsEditor.whyOwnStart,
-  songEnd: (d) => d.lyricsEditor.whySongEnd,
-};
 
 /** One marker to draw: a plain tick, a tagged bound, or the stop a drag ran into. */
 interface Mark {
@@ -86,7 +75,7 @@ export function StripMarks({
     const prior = byMs.get(stop.at);
     byMs.set(stop.at, {
       ms: stop.at,
-      tag: t(WHY[stop.why]),
+      tag: t(STOP_WHY[stop.why]),
       bound: prior?.bound ?? false,
       stop: true,
     });

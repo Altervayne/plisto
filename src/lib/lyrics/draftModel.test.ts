@@ -6,6 +6,7 @@ import {
   clearEnd,
   deleteRows,
   draftOf,
+  dropStep,
   editText,
   endOf,
   endRange,
@@ -570,5 +571,26 @@ describe("a line end", () => {
   it("keeps an untouched file with blank timed lines byte for byte", () => {
     const m = ENDED();
     toDoc(m).lines.forEach((l, i) => expect(l).toBe(m.base.lines[i]));
+  });
+});
+
+describe("dropping a gesture's step", () => {
+  it("restores the draft before it while it is the last step, and nothing to redo", () => {
+    const m = ENDED();
+    const moved = stampRow(m, 0, 1200, 0);
+    const step = pushedStep(m, moved);
+    const dropped = dropStep(moved, step);
+    expect(dropped.past).toHaveLength(0);
+    expect(dropped.future).toHaveLength(0);
+    expect(stamps(dropped)).toEqual(stamps(m));
+  });
+
+  it("leaves the draft alone once another step came after it", () => {
+    const m = ENDED();
+    const moved = stampRow(m, 0, 1200, 0);
+    const step = pushedStep(m, moved);
+    const later = stampRow(moved, 2, 4200, 2);
+    expect(dropStep(later, step)).toBe(later);
+    expect(dropStep(later, null)).toBe(later);
   });
 });

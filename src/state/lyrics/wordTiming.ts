@@ -14,7 +14,7 @@ import { LAST_LINE_MS } from "../player/karaokeSweep";
 import { fileStamp, timingRows } from "./timing";
 
 // -- Type Imports --
-import type { DraftModel } from "../../lib/lyrics/draftModel";
+import type { DraftModel, UndoStep } from "../../lib/lyrics/draftModel";
 import type { WordUnit } from "../../lib/lyrics/wordMarks";
 import type { LyricsLine } from "../../types";
 
@@ -101,9 +101,15 @@ export function fits(
   return true;
 }
 
-// The unit at `from` starts at `ms`, or loses its stamp; one undo step.
-function setStart(model: DraftModel, row: WordRow, from: number, ms: number | null): DraftModel {
-  return setRowWords(model, row.row, withStart(row.line, from, ms));
+// The unit at `from` starts at `ms`, or loses its stamp; one undo step, or folded into `merge`.
+function setStart(
+  model: DraftModel,
+  row: WordRow,
+  from: number,
+  ms: number | null,
+  merge: UndoStep | null = null,
+): DraftModel {
+  return setRowWords(model, row.row, withStart(row.line, from, ms), merge);
 }
 
 // The unit ending at `to` ends at `ms`, or loses its end; null when the end cannot be written there.
@@ -124,9 +130,40 @@ export interface PendingEnd {
 }
 
 /**
+ * Why a pending end can no longer be written: it lies outside the line, or its word now starts less than
+ * a step before it. Null while it still fits.
+ */
+export function pendingMisfit(
+  row: WordRow,
+  units: readonly WordUnit[],
+  pending: PendingEnd,
+): "outside" | "beforeStart" | null {
+  if (!inLine(row, pending.ms)) return "outside";
+  const start = units[pending.unit]?.startMs;
+  return start != null && pending.ms < start + WORD_MIN_MS ? "beforeStart" : null;
+}
+
+/**
+ * The pause ends that hold unit `b`'s start besides its neighbours' stamps: its own end, written or
+ * pending, stays a step after it (`hi` is that end), and a pending end of the unit before stays at or
+ * before it (`lo`).
+ */
+export function pauseHold(
+  units: readonly WordUnit[],
+  b: number,
+  pending: PendingEnd | null,
+): { lo: number | null; hi: number | null } {
+  const ends = [units[b]?.endMs, pending?.unit === b ? pending.ms : null].filter((e): e is number => e != null);
+  return {
+    lo: pending?.unit === b - 1 ? pending.ms : null,
+    hi: ends.length > 0 ? Math.min(...ends) : null,
+  };
+}
+
+/**
  * Enter: stamps unit `j` at the play head. A pending end of the unit before it is written with it, in
- * the same undo step, when the stamp comes at or after that end and the end lies within the line; any
- * other is dropped. Null when the stamp is out of order.
+ * the same undo step, when the stamp comes at or after that end and the end still fits (`pendingMisfit`);
+ * any other is dropped. Null when the stamp is out of order.
  */
 export function stampWord(
   model: DraftModel,
@@ -141,7 +178,7 @@ export function stampWord(
   if (j < 0 || j >= units.length || !fits(row, units, j, ms, stale)) return null;
   const u = units[j];
   let words = withStart(row.line, u.from, ms);
-  if (pending && pending.unit === j - 1 && ms >= pending.ms && inLine(row, pending.ms)) {
+  if (pending && pending.unit === j - 1 && ms >= pending.ms && pendingMisfit(row, units, pending) == null) {
     words = withEnd({ ...row.line, words }, units[j - 1].to, pending.ms) ?? words;
   }
   // An end the new stamp passed no longer holds.
@@ -270,7 +307,9 @@ export function boundaryAt(
 /**
  * Moves boundary `b` to `ms`, held between its neighbours: a unit's stamp after the one before and before
  * the one after, the line's end after its last stamp and no later than the next line. Returns the draft
- * and whether `ms` was reached without holding.
+ * and whether `ms` was reached without holding. A unit's stamp also stays a step before its own pause end
+ * and at or after a `pending` end of the unit before (`pauseHold`). With `merge`, a unit's stamp folds
+ * into that undo step.
  */
 export function setBoundary(
   model: DraftModel,
@@ -279,6 +318,8 @@ export function setBoundary(
   seeds: readonly (number | null)[],
   b: number,
   ms: number,
+  merge: UndoStep | null = null,
+  pending: PendingEnd | null = null,
 ): { model: DraftModel; exact: boolean } {
   const n = units.length;
   const at = (k: number) => boundaryAt(row, units, seeds, k);
@@ -297,7 +338,7 @@ export function setBoundary(
     const next = setEnd(model, row, units[n - 1].to, cutAtNext(row, v));
     return { model: next ?? model, exact: next != null && v === ms };
   }
-  const lo = prev(b) ?? fromMs;
+  let lo = prev(b) ?? fromMs;
   let hi = lineEndMs(row, units) - WORD_MIN_MS;
   for (let k = b + 1; k < n; k++) {
     const s = at(k);
@@ -306,8 +347,11 @@ export function setBoundary(
       break;
     }
   }
+  const pause = pauseHold(units, b, pending);
+  if (pause.lo != null) lo = Math.max(lo, pause.lo);
+  if (pause.hi != null) hi = Math.min(hi, pause.hi - WORD_MIN_MS);
   const v = Math.max(lo, Math.min(hi, ms));
-  return { model: setStart(model, row, units[b].from, v), exact: v === ms };
+  return { model: setStart(model, row, units[b].from, v, merge), exact: v === ms };
 }
 
 /**

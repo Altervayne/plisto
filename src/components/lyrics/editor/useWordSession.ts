@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
 // -- Utils Imports --
-import { redo, stampLabel, undo } from "../../../lib/lyrics/draftModel";
+import { dropStep, redo, stampLabel, undo } from "../../../lib/lyrics/draftModel";
 import { isRtl, unitsOf } from "../../../lib/lyrics/wordMarks";
 import { resolveWordKey } from "../../shell/resolveShortcut";
 import { fileStamp, playTimeOf } from "../../../state/lyrics/timing";
@@ -14,7 +14,7 @@ import {
   boundaryAt,
   dropSplitStamp,
   heldSplitsOf,
-  inLine,
+  pendingMisfit,
   endWordBefore,
   pendingEndBefore,
   keepSeeds,
@@ -25,15 +25,20 @@ import {
   stampWord,
   wordRows,
 } from "../../../state/lyrics/wordTiming";
+import { dragBoundary, wordGrips } from "../../../state/lyrics/wordDrag";
+import { frameLatest } from "./tuner/frameLatest";
+import { STOP_WHY } from "./tuner/stopWhy";
 
 // -- Type Imports --
-import type { DraftModel } from "../../../lib/lyrics/draftModel";
+import type { DraftModel, UndoStep } from "../../../lib/lyrics/draftModel";
+import type { Bound } from "../../../state/lyrics/lineTune";
 import type { WordUnit } from "../../../lib/lyrics/wordMarks";
 import type { HeldSplits, PendingEnd, WordRow } from "../../../state/lyrics/wordTiming";
 import type { LyricsTransport } from "./useLyricsTransport";
+import type { StripWordDrag } from "./tuner/StripWordLane";
 
 // -- i18n Imports --
-import { useT } from "../../../i18n";
+import { useLocale, useT } from "../../../i18n";
 
 /** The status line under the keys, with a sequence so a repeated sentence is read again. */
 export interface WordStatus {
@@ -69,6 +74,8 @@ export interface WordSession {
   status: WordStatus | null;
   /** The span the line loops over, in play time. */
   loop: { fromMs: number; toMs: number } | null;
+  /** The open line's word boundaries the strip can drag, null with no open line. */
+  drag: StripWordDrag | null;
   /** Handles a key on the list or the editor ground; true when it acted. */
   onKey: (event: KeyboardEvent) => boolean;
   pickLine: (index: number) => void;
@@ -114,7 +121,8 @@ function wordAround(units: readonly WordUnit[], j: number): { from: number; to: 
 /**
  * The Words pass session over the draft. Opening a line highlights its first unit with no stamp; a line
  * with no word stamps at all is seeded from the interpolated sweep. Enter stamps at the play head and
- * moves on, so the line is tapped along; Tab and the Alt arrows correct one boundary at a time. The loop
+ * moves on, so the line is tapped along; Tab and the Alt arrows correct one boundary at a time, and a
+ * word's start drags on the tuner strip within the same bounds, one undo step per drag. The loop
  * plays the open line through the editor's transport and restarts at its end. Every result is said on
  * the status line. Seeds and splits without a stamp live here only, until the user keeps or stamps them;
  * a split is held against its line's text, so an edit that moves or changes the line lets it go. Seeds
@@ -133,6 +141,7 @@ export function useWordSession({
   patch: (edit: (model: DraftModel) => DraftModel) => void;
 }): WordSession {
   const t = useT();
+  const locale = useLocale();
   const rows = useMemo(() => (model ? wordRows(model) : []), [model]);
   const [openRow, setOpenRow] = useState<number | null>(null);
   const [cur, setCur] = useState(0);
@@ -150,6 +159,15 @@ export function useWordSession({
   // Shift+Enter before an unstamped word: written with that word's stamp, dropped on leaving the line.
   // `lineMs` is the line's start when it was set, so the end follows a moved start.
   const [pending, setPending] = useState<(PendingEnd & { row: number; word: string; lineMs: number }) | null>(null);
+  // The bound a running boundary drag is held at, in file time.
+  const [dragStop, setDragStop] = useState<Bound | null>(null);
+  const gesture = useRef<{
+    b: number;
+    from: number | null;
+    step: UndoStep | null;
+    ms: number | null;
+    stop: Bound | null;
+  } | null>(null);
 
   useEffect(() => {
     setOpenRow(null);
@@ -395,7 +413,7 @@ export function useWordSession({
     const base = boundaryAt(row, units, seeds, cur) ?? fileStamp(transport.positionMs(), offsetMs);
     // Visual: the boundary moves the way the arrow points, so in a right-to-left line Left is later.
     const ms = base + direction * (rtl ? -1 : 1) * step;
-    const done = edit((m) => setBoundary(m, row, units, seeds, cur, ms).model);
+    const done = edit((m) => setBoundary(m, row, units, seeds, cur, ms, null, pendingHere).model);
     if (!done) return;
     if (cur < n) {
       const left = new Map(seedMap);
@@ -432,14 +450,72 @@ export function useWordSession({
     const stamped = t((d) => d.lyricsEditor.wordStamped, { word: units[cur].text, time: stampLabel(pos) });
     if (waiting) {
       setPending(null);
-      const outside = !inLine(row, waiting.ms);
+      const misfit = pendingMisfit(row, units, waiting);
       const dropped = fileStamp(pos, offsetMs) < waiting.ms;
-      if (outside) say(`${stamped}. ${t((d) => d.lyricsEditor.wordEndOutside, { word: waiting.word })}`);
-      else say(dropped ? `${stamped}. ${t((d) => d.lyricsEditor.wordEndDropped, { word: waiting.word, next: units[cur].text })}` : stamped);
+      const word = waiting.word;
+      const note =
+        misfit === "outside"
+          ? t((d) => d.lyricsEditor.wordEndOutside, { word })
+          : misfit
+            ? t((d) => d.lyricsEditor.wordEndBeforeStart, { word })
+            : dropped
+              ? t((d) => d.lyricsEditor.wordEndDropped, { word, next: units[cur].text })
+              : null;
+      say(note ? `${stamped}. ${note}` : stamped);
     } else {
       say(stamped);
     }
     setCur(cur + 1);
+  };
+
+  // One move of a boundary drag, to play time `playMs`; every move after the first folds into its step.
+  const dragTo = (b: number, playMs: number) => {
+    const g = gesture.current;
+    if (!row || !g || g.b !== b) return;
+    patch((m) => {
+      const r = dragBoundary(m, row, units, seeds, b, fileStamp(playMs, m.offsetMs), g.step, pendingHere);
+      if (r.step) g.step = r.step;
+      g.stop = r.stop;
+      g.ms = r.stop?.ms ?? fileStamp(playMs, m.offsetMs);
+      return r.model;
+    });
+    setDragStop(g.stop);
+  };
+  const dragRef = useRef(dragTo);
+  dragRef.current = dragTo;
+  const [frame] = useState(() => frameLatest<{ b: number; ms: number }>((v) => dragRef.current(v.b, v.ms)));
+  useEffect(() => frame.cancel, [frame]);
+
+  // The drag's boundary takes the highlight, so the Alt arrows go on from where it was let go.
+  const dragStart = (b: number) => {
+    gesture.current = { b, from: row ? boundaryAt(row, units, seeds, b) : null, step: null, ms: null, stop: null };
+    setCur(b);
+    setSplitAt(null);
+    setSweep(false);
+  };
+
+  const dragEnd = (b: number) => {
+    frame.flush();
+    const g = gesture.current;
+    gesture.current = null;
+    setDragStop(null);
+    if (!g || g.ms == null || b >= n) return;
+    // Let go where it began: no step, and a seed stays a seed.
+    if (g.ms === g.from) {
+      patch((m) => dropStep(m, g.step));
+      return;
+    }
+    const left = new Map(seedMap);
+    left.delete(units[b].from);
+    setSeedMap(left);
+    unstale(b);
+    const time = shown(g.ms);
+    const held = g.stop;
+    say(
+      held
+        ? t((d) => d.lyricsEditor.tuneHeld, { time, why: t(STOP_WHY[held.why]).toLocaleLowerCase(locale) })
+        : t((d) => d.lyricsEditor.wordAt, { word: units[b].text, time }),
+    );
   };
 
   const onKey = (event: KeyboardEvent): boolean => {
@@ -579,6 +655,23 @@ export function useWordSession({
     splitAt,
     status,
     loop,
+    drag: row
+      ? {
+          grips: wordGrips(row, units, seeds, pendingHere).map((g) => ({
+            b: g.b,
+            ms: playTimeOf(g.ms, offsetMs),
+            text: units[g.b].text,
+            min: playTimeOf(g.min.ms, offsetMs),
+            max: playTimeOf(g.max.ms, offsetMs),
+          })),
+          stop: dragStop
+            ? { ...dragStop, ms: playTimeOf(dragStop.ms, offsetMs), at: playTimeOf(dragStop.at, offsetMs) }
+            : null,
+          onDragStart: dragStart,
+          onDrag: (b, ms) => frame.push({ b, ms }),
+          onDragEnd: dragEnd,
+        }
+      : null,
     onKey,
     pickLine,
     pickUnit,

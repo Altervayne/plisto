@@ -176,6 +176,46 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A draggable word boundary: a hit zone through the word lane, under the line handles. Its line shows on
+ * hover and while dragged, warn when a bound holds it. */
+.wordGrip {
+  position: absolute;
+  top: 0;
+  height: 26px;
+  width: 10px;
+  margin-left: -5px;
+  z-index: 2;
+  cursor: grab;
+}
+
+.wordGrip::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0;
+}
+
+.wordGrip:hover::before,
+.wordGrip[data-drag]::before {
+  opacity: 1;
+}
+
+.wordGrip[data-drag] {
+  cursor: grabbing;
+}
+
+.wordGrip[data-stopped]::before {
+  background: var(--warn);
+}
+
+.wordGrip:focus-visible {
+  outline: none;
+}
+
 /* -- Bands: the line's span, the lead-in before it and the breath after it -- */
 .reg,
 .pre,

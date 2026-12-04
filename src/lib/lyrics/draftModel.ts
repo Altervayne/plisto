@@ -74,6 +74,15 @@ export function pushedStep(before: DraftModel, after: DraftModel): UndoStep | nu
 const joins = (model: DraftModel, merge: UndoStep | null) =>
   merge != null && model.past[model.past.length - 1] === merge;
 
+/**
+ * Takes back `step` while it is still the last one, restoring the draft from before it with nothing to
+ * redo, so a gesture that ended where it began leaves no step. Otherwise the draft is unchanged.
+ */
+export function dropStep(model: DraftModel, step: UndoStep | null): DraftModel {
+  if (step == null || !joins(model, step)) return model;
+  return { ...model, entries: step.entries, offsetMs: step.offsetMs, past: model.past.slice(0, -1), typing: null };
+}
+
 /** An empty document for a lyrics file that does not exist yet: UTF-8, LF, no BOM. */
 export function newDoc(): LyricsDoc {
   return {
@@ -561,9 +570,15 @@ export function insertGap(model: DraftModel, row: number, ms: number): DraftMode
 
 /**
  * Sets a row's word stamps in one step, leaving the caret on the row. Word timing writes through here; the
- * text and the line stamps stay. Unchanged words are no step.
+ * text and the line stamps stay. Unchanged words are no step. With `merge`, the edit folds into that step
+ * while it is still the last one, as in `stampRow`.
  */
-export function setRowWords(model: DraftModel, row: number, words: LyricsWord[]): DraftModel {
+export function setRowWords(
+  model: DraftModel,
+  row: number,
+  words: LyricsWord[],
+  merge: UndoStep | null = null,
+): DraftModel {
   const rows = lyricRows(model);
   if (row < 0 || row >= rows.length) return model;
   const index = rows[row];
@@ -571,6 +586,9 @@ export function setRowWords(model: DraftModel, row: number, words: LyricsWord[])
   if (sameWords(entry.line.words, words)) return model;
   const entries = [...model.entries];
   entries[index] = settle({ line: { ...entry.line, words, edited: true }, origin: entry.origin });
+  if (joins(model, merge)) {
+    return { ...model, entries, future: [], typing: null, caret: { row, at: 0 }, caretSeq: model.caretSeq + 1 };
+  }
   return commit(model, entries, { row, at: 0 }, { row, at: 0 });
 }
 
