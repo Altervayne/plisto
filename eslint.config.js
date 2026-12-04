@@ -68,6 +68,7 @@ export default tseslint.config(
       "src/components/home/spin/**/*.{ts,tsx}",
       "src/components/home/spotlight/**/*.{ts,tsx}",
       "src/components/lyrics/editor/tuner/**/*.{ts,tsx}",
+      "src/components/collection/browse/linger/**/*.{ts,tsx}",
     ],
     rules: {
       "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],
