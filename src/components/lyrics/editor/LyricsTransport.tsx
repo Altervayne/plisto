@@ -35,7 +35,12 @@ export function LyricsTransport({ transport, onPointerSeek }: { transport: Trans
   }
   return (
     <span className={styles.transport}>
-      <QuietButton data-sounding={sounding ? "" : undefined} onClick={transport.toggle}>
+      {/* A click leaves focus where it was, so Enter still stamps the line; Tab still reaches it. */}
+      <QuietButton
+        data-sounding={sounding ? "" : undefined}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={transport.toggle}
+      >
         {icon}
         <span>{label}</span>
       </QuietButton>

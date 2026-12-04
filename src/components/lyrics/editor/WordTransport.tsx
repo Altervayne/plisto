@@ -62,7 +62,12 @@ export function WordTransport({
 
   return (
     <span className={styles.transport}>
-      <QuietButton data-sounding={sounding ? "" : undefined} onClick={onToggle}>
+      {/* A click leaves focus where it was, so Enter still stamps the line; Tab still reaches it. */}
+      <QuietButton
+        data-sounding={sounding ? "" : undefined}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onToggle}
+      >
         {icon}
         <span>{label}</span>
       </QuietButton>
