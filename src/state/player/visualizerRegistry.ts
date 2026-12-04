@@ -330,6 +330,8 @@ export const VISUALIZER_DESCRIPTORS = [
     fillsStage: true,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
+    // The label is its own cover, stuck on the glass; in a corner the glass has none and the tile shows.
+    coverTile: { center: "drawn", corner: "show" },
   },
   {
     id: "hologram",

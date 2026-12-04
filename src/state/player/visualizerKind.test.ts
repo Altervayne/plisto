@@ -349,6 +349,8 @@ describe("coverTileMode", () => {
     expect(coverTileMode("liquid", "corner", true)).toBe("drawn");
     expect(coverTileMode("dot-cover", "center", true)).toBe("drawn");
     expect(coverTileMode("dot-cover", "corner", true)).toBe("drawn");
+    expect(coverTileMode("oscilloscope", "center", true)).toBe("drawn");
+    expect(coverTileMode("oscilloscope", "corner", true)).toBe("show");
     expect(coverTileMode("nebula", "center", true)).toBe("show");
     expect(coverTileMode("nebula", "corner", true)).toBe("show");
   });
