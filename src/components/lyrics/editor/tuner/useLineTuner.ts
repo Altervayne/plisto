@@ -14,6 +14,7 @@ import { useLyricsTunerFolded, useSetLyricsTunerFolded } from "../../../../state
 // -- Utils Imports --
 import { isRtl } from "../../../../lib/lyrics/wordMarks";
 import { fitSpanOf, tunerView } from "./tunerView";
+import { useLineLoop } from "./useLineLoop";
 import { useTunerEdits } from "./useTunerEdits";
 import { FIT_WINDOW_MS, MAX_WINDOW_MS, MIN_WINDOW_MS, fitWindow, zoomFactor, zoomWindow } from "./stripModel";
 
@@ -24,6 +25,7 @@ import type { LyricsTransport } from "../useLyricsTransport";
 import type { ZoomState } from "../../../splice/WaveformLane";
 import type { StripWindow } from "./stripModel";
 import type { TunerStripProps } from "./TunerStrip";
+import type { LineLoop } from "./useLineLoop";
 import type { TunerEdits } from "./useTunerEdits";
 import type { TunerView } from "./tunerView";
 
@@ -52,6 +54,7 @@ export interface TunerSession {
   canUndo: boolean;
   canRedo: boolean;
   edits: TunerEdits;
+  loop: LineLoop;
   zoom: ZoomState;
   zoomIn: () => void;
   zoomOut: () => void;
@@ -74,13 +77,16 @@ export function useLineTuner({
   transport,
   patch,
   refocus,
+  announce,
 }: {
   on: boolean;
   model: DraftModel | null;
-  timing: Pick<TimingSession, "rows" | "at">;
+  timing: Pick<TimingSession, "rows" | "at" | "restamp" | "selection">;
   transport: LyricsTransport;
   patch: (edit: (model: DraftModel) => DraftModel) => void;
   refocus: () => void;
+  /** The editor's status line and screen reader path. */
+  announce: (text: string) => void;
 }): TunerSession {
   const folded = useLyricsTunerFolded();
   const setFolded = useSetLyricsTunerFolded();
@@ -143,6 +149,19 @@ export function useLineTuner({
     if (model !== live.current.owned.current) live.current.reset();
   }, [model]);
 
+  const n = Math.min(timing.at, rows.length - 1) + 1;
+  const loop = useLineLoop({
+    on: on && !folded,
+    n,
+    startMs: view?.startMs ?? null,
+    endMs: view?.endMs ?? view?.runEndMs ?? null,
+    selection: timing.selection,
+    durationMs,
+    transport,
+    say: announce,
+  });
+  const restamp = timing.restamp;
+
   const fit = () => setWin(fitNow());
   const zoomBy = (dir: 1 | -1) => {
     const head = transport.positionMs();
@@ -169,9 +188,9 @@ export function useLineTuner({
     marks: view?.marks ?? [],
     bounds: { prev: view?.prev ?? null, nextMs: view?.nextMs ?? null },
     stop: edits.stop?.bound ?? null,
-    leadMs: 0,
-    breath: false,
-    wasMs: null,
+    leadMs: loop.stripLeadMs,
+    breath: loop.loop,
+    wasMs: restamp != null && restamp.row === row ? restamp.wasMs : null,
     rtl,
     durationMs,
     positionMs: transport.positionMs,
@@ -194,12 +213,13 @@ export function useLineTuner({
   return {
     folded,
     toggleFold: () => setFolded(!folded),
-    line: current ? { n: Math.min(timing.at, rows.length - 1) + 1, text, gap: view?.gap ?? false, rtl } : null,
+    line: current ? { n, text, gap: view?.gap ?? false, rtl } : null,
     view,
     offsetMs: model?.offsetMs ?? 0,
     canUndo: (model?.past.length ?? 0) > 0,
     canRedo: (model?.future.length ?? 0) > 0,
     edits,
+    loop,
     zoom,
     zoomIn: () => zoomBy(1),
     zoomOut: () => zoomBy(-1),

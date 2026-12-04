@@ -2,6 +2,7 @@
 import type { MouseEvent } from "react";
 
 // -- Component Imports --
+import { LoopControls } from "./LoopControls";
 import { TunerFields } from "./TunerFields";
 import { TunerHead } from "./TunerHead";
 import { TunerMessage } from "./TunerMessage";
@@ -41,6 +42,7 @@ export function LineTuner({ tuner, track }: { tuner: TunerSession; track: TrackR
             <TunerStrip {...tuner.strip} peaks={peaks} />
             <div className={styles.controls}>
               <TunerFields tuner={tuner} />
+              <LoopControls loop={tuner.loop} />
             </div>
             <TunerMessage tuner={tuner} />
           </>

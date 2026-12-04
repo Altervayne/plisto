@@ -42,6 +42,7 @@ export function SegmentedControl<T extends string>({
   label,
   expandActive = false,
   small = false,
+  tabIndex,
 }: {
   segments: Segment<T>[];
   value: T;
@@ -49,6 +50,8 @@ export function SegmentedControl<T extends string>({
   label: string;
   expandActive?: boolean;
   small?: boolean;
+  /** Passed to every chip, as -1 for a control that must not take focus from the keyboard. */
+  tabIndex?: number;
 }) {
   return (
     <div
@@ -69,6 +72,7 @@ export function SegmentedControl<T extends string>({
               isActive ? styles.active : ""
             } ${withLabel ? styles.labelled : ""} ${segment.dimmed ? styles.dimmed : ""}`}
             aria-pressed={isActive}
+            tabIndex={tabIndex}
             aria-disabled={segment.disabled ? true : undefined}
             aria-label={segment.icon && !withLabel ? segment.label : undefined}
             onClick={() => {

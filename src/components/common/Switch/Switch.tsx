@@ -14,6 +14,7 @@ export function Switch({
   disabled = false,
   pending = false,
   describedBy,
+  tabIndex,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
@@ -22,6 +23,7 @@ export function Switch({
   pending?: boolean;
   /** The id of the element that describes the switch. */
   describedBy?: string;
+  tabIndex?: number;
 }) {
   return (
     <button
@@ -30,6 +32,7 @@ export function Switch({
       aria-checked={checked}
       aria-label={label}
       aria-describedby={describedBy}
+      tabIndex={tabIndex}
       disabled={disabled}
       aria-busy={pending ? "true" : undefined}
       className={pending ? `${styles.switch} ${styles.pending}` : styles.switch}

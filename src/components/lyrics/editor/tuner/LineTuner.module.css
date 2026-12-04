@@ -80,6 +80,36 @@
   gap: 8px;
 }
 
+/* Play line, the lead-in and the Loop switch, pushed to the end of the row. */
+.loop {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+/* A sounding Play line holds a soft fill, as the transport's Stop does. */
+.loop [data-sounding] {
+  color: var(--ink);
+  background: var(--veil);
+}
+
+.lead,
+.loopSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.lead {
+  color: var(--ink-3);
+}
+
+.loopSwitch {
+  color: var(--ink-2);
+}
+
 .name {
   min-width: 30px;
   font-size: 11.5px;

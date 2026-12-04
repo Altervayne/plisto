@@ -24,6 +24,13 @@
   color: var(--ink-2);
 }
 
+/* The old time of a restamp, inside the status line. */
+.was {
+  font-family: var(--font-mono);
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
 /* Folded: one line of hints, the rest clipped, until "All keys" unfolds them. */
 .folded {
   flex-wrap: nowrap;

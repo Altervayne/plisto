@@ -12,6 +12,7 @@ import { useStripPointer } from "./useStripPointer";
 
 // -- Utils Imports --
 import { subscribeTheme } from "../../../../theme";
+import { BREATH_MS } from "./loopModel";
 import { paintWave } from "./stripPaint";
 import { rulerTicks, xOf, zoomFactor, zoomWindow } from "./stripModel";
 
@@ -36,9 +37,6 @@ export interface StripWord {
   endMs: number;
   seed: boolean;
 }
-
-/** The pause after the line before a loop wraps, drawn as the breath band. */
-const BREATH_MS = 300;
 
 /** A breath narrower than this many pixels is not drawn. */
 const BREATH_MIN_PX = 3;

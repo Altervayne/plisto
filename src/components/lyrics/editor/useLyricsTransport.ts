@@ -12,10 +12,12 @@ import { playerPreview } from "../../../lib/ipc";
 
 // -- Utils Imports --
 import { headFrom, onMove, onStart, onStatus, onStop, startOf } from "./previewHead";
+import { rangeCancels } from "./rangeCancel";
 import { seekTransport } from "./transportSeek";
 
 // -- Type Imports --
 import type { PreviewHead } from "./previewHead";
+import type { RangeRequest } from "./rangeCancel";
 
 /** Where the editor's audio comes from: the main player on its current track, or a preview. */
 export type TransportSource = "main" | "preview";
@@ -35,8 +37,16 @@ export interface LyricsTransport {
   moveTo: (ms: number) => void;
   /** Seeks to `ms`: the main player, a sounding preview from there, or a stopped preview's start. */
   seekTo: (ms: number) => void;
-  /** Plays `fromMs` to `toMs`: a seek and play on the main player, a preview of that span otherwise. */
-  playRange: (fromMs: number, toMs: number) => void;
+  /**
+   * Plays `fromMs` to `toMs`: a seek and play on the main player, a preview of that span otherwise. Returns
+   * a token for `cancelRange`.
+   */
+  playRange: (fromMs: number, toMs: number) => number;
+  /**
+   * Takes back the `playRange` that returned `token` while its start is still on its way: the stop or pause
+   * queues behind it, so it never plays. Anything newer, from the editor or the user, is left alone.
+   */
+  cancelRange: (token: number) => void;
   /** Stops what sounds: Stop on a preview, Pause on the main player. */
   halt: () => void;
   /** Whether audio sounds now, read at call time. */
@@ -69,6 +79,9 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
   const [headMs, setHeadMs] = useState(0);
   const live = useRef({ source, sounding, fileMs });
   const seeks = useRef(0);
+  // Every play, seek or move, so a range cancelled late leaves a newer one alone.
+  const requests = useRef(0);
+  const range = useRef<RangeRequest | null>(null);
   live.current = { source, sounding, fileMs };
 
   const update = useCallback((next: PreviewHead) => {
@@ -112,6 +125,7 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
       togglePlayer();
       return;
     }
+    requests.current += 1;
     if (stopPreview() || !path || !head.current) return;
     // The hold's pause reaches the engine before the preview, so it never pauses the preview instead.
     useLyricsHold.getState().take();
@@ -123,6 +137,7 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
   const moveTo = useCallback(
     (ms: number) => {
       seeks.current += 1;
+      requests.current += 1;
       if (live.current.source === "main") {
         seek(Math.max(0, ms) / 1000);
         return;
@@ -136,6 +151,7 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
   const seekTo = useCallback(
     (ms: number) => {
       seeks.current += 1;
+      requests.current += 1;
       if (!head.current) return;
       const { source: from, sounding: on, fileMs: length } = live.current;
       const next = seekTransport({ source: from, sounding: on, head: head.current, fileMs: length }, ms, {
@@ -153,18 +169,52 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
   const playRange = useCallback(
     (fromMs: number, toMs: number) => {
       seeks.current += 1;
+      requests.current += 1;
+      const token = requests.current;
+      const engine = usePlayerStore.getState().status;
+      const main = live.current.source === "main";
+      range.current = {
+        token,
+        startSeq: engine.start_seq,
+        seekSeq: engine.seek_seq,
+        trackId: engine.track_id,
+        ownSeeks: main ? 1 : 0,
+      };
       const from = Math.max(0, fromMs);
-      if (live.current.source === "main") {
+      if (main) {
         seek(from / 1000);
         if (!live.current.sounding) togglePlayer();
-        return;
+        return token;
       }
-      if (!path || !head.current) return;
+      if (!path || !head.current) return token;
       useLyricsHold.getState().take();
       update(onStart(onMove(head.current, from)));
       void playerPreview(path, from / 1000, Math.max(from, toMs) / 1000).catch(() => {});
+      return token;
     },
     [seek, togglePlayer, update, path],
+  );
+
+  const cancelRange = useCallback(
+    (token: number) => {
+      const engine = usePlayerStore.getState().status;
+      const now = {
+        latest: requests.current,
+        startSeq: engine.start_seq,
+        seekSeq: engine.seek_seq,
+        trackId: engine.track_id,
+        dropped: useLyricsHold.getState().held?.kind === "dropped",
+      };
+      if (!rangeCancels(range.current, token, now)) return;
+      requests.current += 1;
+      if (live.current.source === "main") {
+        pause();
+        return;
+      }
+      if (head.current) update(onMove(head.current, head.current.headMs));
+      stopPlayer();
+    },
+    [pause, stopPlayer, update],
   );
 
   const halt = useCallback(() => {
@@ -194,6 +244,7 @@ export function useLyricsTransport(trackId: number, path: string | null, fileSec
     moveTo,
     seekTo,
     playRange,
+    cancelRange,
     halt,
     isSounding,
     seekMark,

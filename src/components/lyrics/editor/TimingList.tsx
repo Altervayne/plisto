@@ -11,6 +11,7 @@ import { isGapLine, stampLabel } from "../../../lib/lyrics/draftModel";
 
 // -- Type Imports --
 import type { TimingRow } from "../../../state/lyrics/timing";
+import type { Restamp } from "./restamp";
 
 // -- i18n Imports --
 import { useT } from "../../../i18n";
@@ -30,6 +31,7 @@ export function TimingList({
   offsetMs,
   listRef,
   scrollRef,
+  restamp,
   onPick,
 }: {
   rows: readonly TimingRow[];
@@ -38,6 +40,8 @@ export function TimingList({
   listRef: Ref<HTMLDivElement>;
   /** The scroll viewport the list sits in, the only element its active option scrolls. */
   scrollRef: RefObject<HTMLDivElement | null>;
+  /** The last restamp: its row shows the old time struck through and flashes its stamp. */
+  restamp?: Pick<Restamp, "row" | "wasMs" | "seq"> | null;
   onPick: (index: number) => void;
 }) {
   const t = useT();
@@ -58,8 +62,9 @@ export function TimingList({
       aria-label={t((d) => d.lyricsEditor.timingListLabel)}
       aria-activedescendant={at < rows.length ? optionId(at) : undefined}
     >
-      {rows.map(({ line, breakBefore, end }, i) => {
+      {rows.map(({ row, line, breakBefore, end }, i) => {
         const next = i === at;
+        const redone = restamp != null && restamp.row === row && line.stamps[0] != null ? restamp : null;
         const stamp = line.stamps[0];
         const gap = isGapLine(line);
         const cls = [
@@ -77,7 +82,7 @@ export function TimingList({
             aria-selected={next}
             onClick={() => onPick(i)}
           >
-            <span className={styles.stamp}>
+            <span key={redone?.seq} className={redone ? `${styles.stamp} ${styles.flash}` : styles.stamp}>
               {stamp == null ? (
                 <>
                   <span aria-hidden="true">--:--.--</span>
@@ -86,6 +91,7 @@ export function TimingList({
               ) : (
                 `[${stampLabel(stamp - offsetMs)}]`
               )}
+              {redone ? <s className={styles.was}>{stampLabel(redone.wasMs)}</s> : null}
             </span>
             <span className={styles.text} dir="auto">
               {gap ? t((d) => d.lyricsEditor.gap) : line.text}

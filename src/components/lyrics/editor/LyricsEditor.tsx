@@ -47,7 +47,7 @@ import {
 } from "../../../state/lyrics/draft";
 
 // -- Utils Imports --
-import { isSynced, rowLines, unstampedCount } from "../../../lib/lyrics/draftModel";
+import { isSynced, rowLines, stampLabel, unstampedCount } from "../../../lib/lyrics/draftModel";
 import { unitsOf } from "../../../lib/lyrics/wordMarks";
 import { untimedWords } from "../../../state/lyrics/wordTiming";
 import { inLyricsTiming } from "../../../lib/keyScope";
@@ -168,12 +168,18 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     lineEnd,
     labels: {
       line: (n, time) => t((d) => d.lyricsEditor.stampedLine, { n, time }),
+      lineWas: (n, time, was) => t((d) => d.lyricsEditor.tuneStampedWas, { n, time, was }),
+      endDropped: t((d) => d.lyricsEditor.tuneEndDropped),
       gap: (time) => t((d) => d.lyricsEditor.stampedGap, { time }),
       end: (n, time) => t((d) => d.lyricsEditor.stampedEnd, { n, time }),
       endCleared: (n) => t((d) => d.lyricsEditor.endCleared, { n }),
       offset: (ms) => t((d) => d.lyricsEditor.offsetNow, { value: offsetText(ms, locale) }),
     },
   });
+
+  // A restamp belongs to its track.
+  const { clearRestamp } = timing;
+  useEffect(() => clearRestamp(), [entry.id, clearRestamp]);
 
   const words = useWordSession({
     entryId: entry.id,
@@ -204,6 +210,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
   // The Words pass opens on the line the Lines pass highlights, or on `row` and `unit` when given.
   const enterPass = (next: TimingPassName, row?: number, unit?: number) => {
     timing.cancelHold();
+    timing.clearRestamp();
     if (next === "lines") leaveWords();
     setPass(next);
     if (next === "words") words.open(row ?? timing.rows[timing.at]?.row ?? -1, unit);
@@ -236,7 +243,8 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     // The Words pass reads Escape first: it closes a split caret before it stops the loop.
     const inScope = timingOn && inLyricsTiming(event.target as Element);
     if (wordsOn && inScope && words.onKey(event)) return;
-    if (event.key === "Escape" && !dialog && transport.stopPreview()) {
+    // Escape stops a line loop on either source; any other preview stops as before.
+    if (event.key === "Escape" && !dialog && ((!wordsOn && tuner.loop.stop()) || transport.stopPreview())) {
       event.preventDefault();
       return;
     }
@@ -264,6 +272,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     transport,
     patch: editable && !needsReload ? draft.patch : ignoreEdit,
     refocus: refocusList,
+    announce,
   });
 
   const keepEditing = () => {
@@ -299,6 +308,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         offsetMs={model.offsetMs}
         listRef={listRef}
         scrollRef={scrollRef}
+        restamp={timing.restamp}
         onPick={timing.pick}
       />
     );
@@ -346,6 +356,7 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
       <EditorBar
         mode={timingOn ? "timing" : "text"}
         onMode={enterMode}
+        loopMark={tuner.loop.mark}
         canTime={phase === "ready" && reach == null && timing.rows.length > 0}
         dirty={dirty}
         transport={transport}
@@ -369,7 +380,14 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
         }
       />
       {wordsOn ? <WordKeys lead={passSwitch} status={words.status} /> : null}
-      {timingOn && !wordsOn ? <TimingKeys lead={passSwitch} lineEnd={lineEnd} /> : null}
+      {timingOn && !wordsOn ? (
+        <TimingKeys
+          lead={passSwitch}
+          lineEnd={lineEnd}
+          status={announcement}
+          was={timing.restamp ? stampLabel(timing.restamp.wasMs) : null}
+        />
+      ) : null}
       <EditorLines
         outcome={outcome}
         name={name}

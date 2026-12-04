@@ -20,8 +20,17 @@ const ICON = { size: 15, strokeWidth: 1.8, "aria-hidden": true } as const;
  * The editor's transport: Play and Pause on the main player, Preview and Stop on a preview, and the seek
  * bar with the play head and the length. The button and the bar keep their own keys, so they never stamp.
  * `onPointerSeek` runs once a pointer press on the button or the bar ends, so the timing list takes focus back.
+ * `mark` shades a span of the song on the bar, in play time ms, as a looping line does.
  */
-export function LyricsTransport({ transport, onPointerSeek }: { transport: Transport; onPointerSeek?: () => void }) {
+export function LyricsTransport({
+  transport,
+  onPointerSeek,
+  mark = null,
+}: {
+  transport: Transport;
+  onPointerSeek?: () => void;
+  mark?: { fromMs: number; toMs: number } | null;
+}) {
   const t = useT();
   const { source, sounding } = transport;
   let label: string;
@@ -49,6 +58,7 @@ export function LyricsTransport({ transport, onPointerSeek }: { transport: Trans
           position={transport.shownSecs}
           duration={transport.durationSecs}
           onSeek={(secs) => transport.seekTo(secs * 1000)}
+          mark={mark ? { from: mark.fromMs / 1000, to: mark.toMs / 1000 } : null}
         />
       </span>
     </span>

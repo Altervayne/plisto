@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
 // -- State Imports --
@@ -9,6 +9,10 @@ import { useLyricsTunerFolded, useSetLyricsTunerFolded } from "../../../state/pr
 import { endTarget, isGapLine, redo, stampLabel, undo } from "../../../lib/lyrics/draftModel";
 import { SEEK_STEP } from "../../../state/player/nudge";
 import { stepTarget } from "./seekStep";
+import { liveRestamp } from "./restamp";
+import { moveSelection } from "./selection";
+import type { Selection, SelectionKind } from "./selection";
+import type { Restamp } from "./restamp";
 import type { SeekHold } from "../../player/seekHold";
 import { resolveTimingKey, resolveTimingKeyUp } from "../../shell/resolveShortcut";
 import {
@@ -49,10 +53,16 @@ interface Hold {
   step: DraftModel["past"][number] | null;
 }
 
+export type { Restamp } from "./restamp";
+
 /** The lines a timing session lists, the highlighted one, and what its keys and clicks do. */
 export interface TimingSession {
   rows: TimingRow[];
   at: number;
+  /** The last restamp, while its row still holds the stamp it wrote; null after anything else. */
+  restamp: Restamp | null;
+  /** Forgets the restamp, on a track or pass change. */
+  clearRestamp: () => void;
   /** Handles a key on the list or the editor ground; true when it acted. */
   onKey: (event: KeyboardEvent) => boolean;
   /** Handles a key-up on the list or the editor ground: a held Enter let go ends its line. */
@@ -64,6 +74,8 @@ export interface TimingSession {
   stepOffset: (direction: -1 | 1) => void;
   /** Puts the highlight back on the first line with no time, as on entering Timing. */
   restart: () => void;
+  /** Grows only when the highlight moves to another line, with why: a pick, or a stamp advancing it. */
+  selection: Selection;
 }
 
 /**
@@ -88,6 +100,8 @@ export function useTimingSession({
   lineEnd: LyricsLineEnd;
   labels: {
     line: (n: number, time: string) => string;
+    lineWas: (n: number, time: string, was: string) => string;
+    endDropped: string;
     gap: (time: string) => string;
     end: (n: number, time: string) => string;
     endCleared: (n: number) => string;
@@ -101,13 +115,20 @@ export function useTimingSession({
   // The last Left or Right target, so a held key compounds before the position reports.
   const seekPending = useRef<SeekHold | null>(null);
   const hold = useRef<Hold | null>(null);
+  const [selection, setSelection] = useState<Selection>({ seq: 0, kind: "pick" });
+  // Why the next caret move happens: a stamp that changed the draft advances, anything else (undo, redo) is a pick.
+  const caretCause = useRef<SelectionKind>("pick");
+  const [restamp, setRestamp] = useState<Restamp | null>(null);
+  const restampSeq = useRef(0);
   const tunerFolded = useLyricsTunerFolded();
   const setTunerFolded = useSetLyricsTunerFolded();
 
   useEffect(() => {
     if (caretSeq === seenSeq.current) return;
     seenSeq.current = caretSeq;
-    if (model?.caret) setAt(indexOfRow(rows, model.caret.row));
+    const cause = caretCause.current;
+    caretCause.current = "pick";
+    if (model?.caret) select(indexOfRow(rows, model.caret.row), cause);
   }, [caretSeq]);
 
   // A key-up the window never sees, as when it loses focus mid-hold, must not end a line later.
@@ -118,6 +139,12 @@ export function useTimingSession({
     window.addEventListener("blur", drop);
     return () => window.removeEventListener("blur", drop);
   }, []);
+
+  // Moves the highlight; the selection signal grows only when it lands on another line.
+  const select = (to: number, kind: SelectionKind) => {
+    setAt(to);
+    setSelection((s) => moveSelection(s, at, to, kind));
+  };
 
   const shown = (stampMs: number, offsetMs: number) => stampLabel(playTimeOf(stampMs, offsetMs));
 
@@ -137,6 +164,24 @@ export function useTimingSession({
     if (end) announce(labels.end(index + 1, shown(end.ms, next.offsetMs)));
   };
 
+  // The stamp of the line at `index` once the edit lands, with the restamp and a dropped end it left.
+  const announceStamp = (next: DraftModel, prev: DraftModel, index: number) => {
+    const before = timingRows(prev)[index];
+    const after = timingRows(next)[index];
+    const was = before?.line.stamps[0];
+    const now = after?.line.stamps[0];
+    if (was == null || now == null || was === now || before.row !== after.row) {
+      setRestamp(null);
+      announceLine(next, index);
+      return;
+    }
+    const wasMs = playTimeOf(was, prev.offsetMs);
+    restampSeq.current += 1;
+    setRestamp({ row: after.row, wasMs, stampMs: now, seq: restampSeq.current });
+    const said = labels.lineWas(index + 1, shown(now, next.offsetMs), stampLabel(wasMs));
+    announce(before.end && !after.end ? `${said} ${labels.endDropped}` : said);
+  };
+
   const apply = (edit: (m: DraftModel) => DraftModel, after: (next: DraftModel, prev: DraftModel) => void) => {
     patch((m) => {
       const next = edit(m);
@@ -154,6 +199,11 @@ export function useTimingSession({
     // A held key stamps once: its repeats would stamp the lines after it at the same moment.
     const once = action === "stamp" || action === "end" || action === "back" || action === "clearEnd";
     if (event.repeat && (once || action === "tune")) return true;
+    caretCause.current = "pick";
+    // Playing and seeking leave a restamp on show; any other key moves on from it.
+    if (action !== "stamp" && action !== "toggle" && action !== "seekBack" && action !== "seekForward") {
+      setRestamp(null);
+    }
     switch (action) {
       case "stamp": {
         const ms = transport.positionMs();
@@ -162,7 +212,8 @@ export function useTimingSession({
         apply(
           (m) => stampLine(m, rows, at, ms),
           (next, prev) => {
-            announceLine(next, at);
+            caretCause.current = "advance";
+            announceStamp(next, prev, at);
             if (lineEnd !== "hold" || row == null) return;
             const step = next.past !== prev.past ? next.past[next.past.length - 1] : null;
             hold.current = { row, playMs: ms, seekMark: mark, entries: next.entries, step };
@@ -175,6 +226,7 @@ export function useTimingSession({
         apply(
           (m) => stampGap(m, rows, at, ms),
           (next, prev) => {
+            caretCause.current = "advance";
             const stamp = fileStamp(ms, prev.offsetMs);
             const ended = endTarget(prev, stamp);
             if (ended != null) announceEnd(next, ended);
@@ -194,13 +246,13 @@ export function useTimingSession({
         break;
       }
       case "back":
-        setAt(stepBack(at));
+        select(stepBack(at), "pick");
         break;
       case "up":
-        setAt(Math.max(0, at - 1));
+        select(Math.max(0, at - 1), "pick");
         break;
       case "down":
-        if (at < rows.length - 1) setAt(at + 1);
+        if (at < rows.length - 1) select(at + 1, "pick");
         break;
       case "toggle":
         transport.toggle();
@@ -268,7 +320,10 @@ export function useTimingSession({
         if (m.entries !== held.entries) return m;
         return stampLineEnd(m, rows, at, held.row, ms, held.step);
       },
-      (next) => announceEnd(next, held.row),
+      (next) => {
+        caretCause.current = "advance";
+        announceEnd(next, held.row);
+      },
     );
   };
 
@@ -277,7 +332,8 @@ export function useTimingSession({
   };
 
   const pick = (index: number) => {
-    setAt(index);
+    select(index, "pick");
+    setRestamp(null);
     const stamp = rows[index]?.line.stamps[0];
     if (stamp != null && model) transport.moveTo(playTimeOf(stamp, model.offsetMs));
   };
@@ -289,7 +345,12 @@ export function useTimingSession({
     );
   };
 
-  const restart = () => setAt(firstUntimed(rows));
+  const restart = () => {
+    setRestamp(null);
+    select(firstUntimed(rows), "pick");
+  };
 
-  return { rows, at, onKey, onKeyUp, cancelHold, pick, stepOffset, restart };
+  const clearRestamp = useCallback(() => setRestamp(null), []);
+
+  return { rows, at, restamp: liveRestamp(restamp, rows), clearRestamp, onKey, onKeyUp, cancelHold, pick, stepOffset, restart, selection };
 }

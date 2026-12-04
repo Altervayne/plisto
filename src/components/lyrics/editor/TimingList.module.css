@@ -23,6 +23,15 @@
   grid-template-columns: 88px minmax(0, 1fr) auto auto;
 }
 
+/* The struck time makes the stamp column grow on that row rather than run into the text. */
+.row:has(.was) {
+  grid-template-columns: minmax(88px, auto) minmax(0, 1fr) auto;
+}
+
+.row:has(.was):has(.end) {
+  grid-template-columns: minmax(88px, auto) minmax(0, 1fr) auto auto;
+}
+
 .row:hover {
   background: var(--veil);
 }
@@ -33,6 +42,33 @@
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* A restamped line's stamp lights on the accent's weak fill, then settles. */
+.flash {
+  border-radius: 4px;
+  animation: stampFlash 1.2s ease-out;
+}
+
+@keyframes stampFlash {
+  from {
+    background: var(--accent-weak);
+    color: var(--accent-text);
+  }
+}
+
+/* The time the line had before the restamp. */
+.was {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    animation: none;
+  }
 }
 
 .text {
