@@ -42,16 +42,28 @@
   transform: translateY(-1px) scale(0.99);
 }
 
-/* An album reads as a sleeve with its record set behind it, a darker edge peeking past the cover. */
+/* An album reads as a sleeve with its record set behind it: a whole disc a touch smaller than the sleeve,
+ * peeking past its right edge by a share of the cover, capped so it never reaches the text beside it, with
+ * faint grooves, a rim and two glints of sheen. */
 .frame[data-record]::before {
   content: "";
   position: absolute;
-  top: 3px;
-  right: -5px;
-  bottom: 3px;
-  width: 20px;
-  border-radius: 0 50% 50% 0 / 0 50% 50% 0;
-  background: radial-gradient(circle at 0 50%, var(--record) 0 60%, var(--record-rim) 61%);
+  top: 3%;
+  right: clamp(-12px, -9%, -5px);
+  bottom: 3%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    conic-gradient(
+      from 20deg,
+      transparent 0 18%,
+      rgb(255 255 255 / 0.07) 24%,
+      transparent 30% 68%,
+      rgb(255 255 255 / 0.05) 74%,
+      transparent 80%
+    ),
+    repeating-radial-gradient(circle, transparent 0 2px, rgb(255 255 255 / 0.03) 2px 3px),
+    radial-gradient(circle closest-side, var(--record) 0 93%, var(--record-rim) 97%);
   box-shadow: var(--shadow-soft);
 }
 
