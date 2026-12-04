@@ -7,6 +7,7 @@
 import type { RefObject } from "react";
 
 // -- State Imports --
+import { coverGlideAt } from "../../../../state/player/coverGlide";
 import { sceneLight, type CoverTileMode, type Reactivity } from "../../../../state/player/visualizerKind";
 import type { KindValues } from "../../../../state/player/pluginVis/kindSettings";
 import type { PluginVisualizerDescriptor } from "../../../../state/player/pluginVisualizers";
@@ -89,6 +90,8 @@ export function measureLayout(
   const rel = (el: HTMLElement): VisRect => toStage(el.getBoundingClientRect());
   const cover = refs.coverRef.current;
   const tile = tileElement(refs);
+  // A cover-position move glides the frame between its resting rects; the tile is always read as drawn.
+  const glide = coverGlideAt(refs.coverRef, performance.now());
   const mask = refs.maskRef?.current ?? null;
   const floor = refs.floorRef?.current ?? null;
   // A text block's box can span its column, so the hush takes the extent of the words inside it.
@@ -111,7 +114,11 @@ export function measureLayout(
   return {
     width: stage.width,
     height: stage.height,
-    cover: cover ? rel(cover) : [stage.width / 2, stage.height / 2, 1, 1],
+    cover: glide
+      ? [glide[0] - stage.left, glide[1] - stage.top, glide[2], glide[3]]
+      : cover
+        ? rel(cover)
+        : [stage.width / 2, stage.height / 2, 1, 1],
     radius: cover ? parseFloat(getComputedStyle(cover).borderTopLeftRadius) || 0 : 0,
     coverShown: isCoverShown(cover) && mode === "show",
     place,

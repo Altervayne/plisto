@@ -1,6 +1,9 @@
 // -- Framework Imports --
 import { useCallback, useLayoutEffect, useRef } from "react";
 
+// -- State Imports --
+import { coverGlideAt, easeOf, startCoverGlide } from "../../state/player/coverGlide";
+
 // -- Hook Imports --
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 
@@ -9,6 +12,7 @@ import { flipFrom } from "./coverFlip";
 
 // -- Type Imports --
 import type { RefObject } from "react";
+import type { VisRect } from "../../visRuntime/protocol";
 
 const FALLBACK_MS = 280;
 const FALLBACK_EASE = "cubic-bezier(0.2, 0.7, 0.3, 1)";
@@ -18,6 +22,8 @@ interface Captured {
   box: DOMRect;
   scale: boolean;
 }
+
+const rectOf = (box: DOMRect): VisRect => [box.left, box.top, box.width, box.height];
 
 /** A CSS time token ("0.28s" or "280ms") in milliseconds, or the fallback when it does not parse. */
 function tokenMs(raw: string): number {
@@ -33,7 +39,8 @@ function tokenMs(raw: string): number {
  * Without a capture (a first mount, a change made from Settings) the layout just switches; under reduced
  * motion capture is a no-op. The tile ref hands the tile to `coverRef` only while centered, so the frame
  * consumers follow the anchor in the corner while `coverRef` keeps one identity. `stageTileRef` always
- * holds the tile, in both layouts, so the visualizers know where the visible cover sits.
+ * holds the tile, in both layouts, so the visualizers know where the visible cover sits. The frame itself
+ * glides from its old resting rect to its new one rather than following the tile from where it was.
  */
 export function useCoverFlip(
   corner: boolean,
@@ -48,6 +55,7 @@ export function useCoverFlip(
     partsRef.current = parts;
   });
   const pending = useRef<Captured[] | null>(null);
+  const frameFrom = useRef<VisRect | null>(null);
   const running = useRef(new WeakMap<Element, Animation>());
 
   const tileRef = useCallback(
@@ -65,13 +73,19 @@ export function useCoverFlip(
       [tile.current, true],
       ...partsRef.current.map((ref): [Element | null, boolean] => [ref?.current ?? null, false]),
     ];
+    // A frame mid-glide starts the next glide where it is drawn.
+    const frame = coverRef?.current;
+    frameFrom.current =
+      coverRef && frame ? (coverGlideAt(coverRef, performance.now()) ?? rectOf(frame.getBoundingClientRect())) : null;
     // Boxes mid-move are read as drawn, so a second press reverses from where the parts are.
     pending.current = all.flatMap(([el, scale]) => (el ? [{ el, box: el.getBoundingClientRect(), scale }] : []));
-  }, [reduced]);
+  }, [reduced, coverRef]);
 
   useLayoutEffect(() => {
     const captured = pending.current;
+    const from = frameFrom.current;
     pending.current = null;
+    frameFrom.current = null;
     if (!captured || captured.length === 0) return;
     const live = captured.filter((part) => part.el.isConnected);
     // Stop any move still running first, so the new boxes are the settled layout.
@@ -80,6 +94,18 @@ export function useCoverFlip(
     const style = getComputedStyle(live[0]?.el ?? document.documentElement);
     const duration = tokenMs(style.getPropertyValue("--dur-slow")) || FALLBACK_MS;
     const easing = style.getPropertyValue("--ease-cover").trim() || FALLBACK_EASE;
+    // Read before the moves start, so a tile taking the frame reports its resting rect.
+    const frame = coverRef?.current;
+    if (coverRef && from && frame?.isConnected) {
+      const to = rectOf(frame.getBoundingClientRect());
+      startCoverGlide(coverRef, {
+        from,
+        to,
+        start: performance.now(),
+        duration,
+        ease: easeOf(easing, FALLBACK_EASE),
+      });
+    }
     live.forEach(({ el, box, scale }, i) => {
       const delta = flipFrom(box, lasts[i], { scale });
       if (!delta) return;
@@ -93,7 +119,7 @@ export function useCoverFlip(
       );
       running.current.set(el, animation);
     });
-  }, [corner]);
+  }, [corner, coverRef]);
 
   return { capture, tileRef };
 }

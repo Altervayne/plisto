@@ -1,6 +1,9 @@
 // -- Test Imports --
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// -- State Imports --
+import { startCoverGlide } from "../../../../state/player/coverGlide";
+
 // -- Unit Imports --
 import { layoutSignature, measureLayout } from "./stageContext";
 
@@ -77,6 +80,27 @@ describe("measureLayout", () => {
     expect(layout.place).toBe("corner");
     expect(layout.cover).toEqual([440, 125, 400, 400]);
     expect(layout.tile).toEqual([48, 45, 96, 96]);
+  });
+
+  it("glides the cover frame during a move while the tile stays where it is drawn", () => {
+    vi.stubGlobal("getComputedStyle", () => ({ borderTopLeftRadius: "16px" }));
+    vi.spyOn(performance, "now").mockReturnValue(1050);
+    const slot = box(10, 20, 1280, 800);
+    const tile = box(48, 45, 96, 96);
+    const refs = { coverRef: { current: tile }, tileRef: { current: tile } };
+    startCoverGlide(refs.coverRef, {
+      from: [440, 125, 400, 400],
+      to: [440, 225, 400, 400],
+      start: 1000,
+      duration: 100,
+      ease: (t) => t,
+    });
+    const gliding = measureLayout(slot, refs, "center", "show");
+    expect(gliding.cover).toEqual([430, 155, 400, 400]);
+    expect(gliding.tile).toEqual([38, 25, 96, 96]);
+    vi.spyOn(performance, "now").mockReturnValue(1100);
+    expect(measureLayout(slot, refs, "center", "show").cover).toEqual([38, 25, 96, 96]);
+    vi.restoreAllMocks();
   });
 
   it("takes a real cover as the tile when no tile ref is given, and an anchor as no tile", () => {

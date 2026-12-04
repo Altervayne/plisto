@@ -6,6 +6,7 @@ import type { RefObject } from "react";
 import { useStreamArtRev } from "../../state/player/store";
 import { getLatestLevel, getLatestSpectrum, smoothBands, foldToThirds } from "../../state/player/spectrum";
 import { LEVEL_TAU, easeEnvelope } from "../../state/player/visualSignal";
+import { coverGlideAt } from "../../state/player/coverGlide";
 
 // -- Utils Imports --
 import { isDarkTheme } from "../../theme";
@@ -167,7 +168,7 @@ export function Aurora({
 
   // Center the feather mask on the cover, re-measured whenever a resize moves it, its own or a neighbour's.
   // Independent of the paint loop, so it holds under reduced motion too. Without a cover ref the CSS default
-  // (panel center) stands.
+  // (panel center) stands. During a cover-position move the mask follows the frame glide, measured every frame.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -175,7 +176,10 @@ export function Aurora({
       const cover = coverRef?.current;
       if (!cover) return;
       const cv = canvas.getBoundingClientRect();
-      const cr = cover.getBoundingClientRect();
+      const glide = coverRef ? coverGlideAt(coverRef, performance.now()) : null;
+      const cr = glide
+        ? { left: glide[0], top: glide[1], width: glide[2], height: glide[3] }
+        : cover.getBoundingClientRect();
       if (cr.width === 0) return;
       const r = cr.width * AURORA_MASK_SPAN;
       canvas.style.setProperty("--aurora-mx", `${cr.left - cv.left + cr.width / 2}px`);
@@ -184,6 +188,12 @@ export function Aurora({
       canvas.style.setProperty("--aurora-ry", `${r}px`);
     };
     layout();
+    let raf = 0;
+    const glideFrame = () => {
+      layout();
+      raf = coverRef && coverGlideAt(coverRef, performance.now()) ? requestAnimationFrame(glideFrame) : 0;
+    };
+    if (coverRef && coverGlideAt(coverRef, performance.now())) raf = requestAnimationFrame(glideFrame);
     const ro = new ResizeObserver(layout);
     ro.observe(canvas);
     const frame = coverRef?.current ?? null;
@@ -205,6 +215,7 @@ export function Aurora({
     }
     return () => {
       live = false;
+      cancelAnimationFrame(raf);
       ro.disconnect();
     };
   }, [coverRef, frameKey]);
