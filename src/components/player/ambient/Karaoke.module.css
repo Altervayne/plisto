@@ -1,3 +1,25 @@
+/* The ink of the words not sung yet, registered so it can ease from one color to another. */
+@property --unsung {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+.line {
+  --unsung: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+/* A line just risen from the next-up lines: its unsung words start in their ink, then dim. */
+.arriving {
+  animation: unsungIn 0.42s var(--ease-standard);
+}
+
+@keyframes unsungIn {
+  from {
+    --unsung: var(--ink-2);
+  }
+}
+
 /* One word of the karaoke line: ink up to --p of its width, a dim ink after. The sweep writes --p from
  * script; under reduced motion the word is whole and script does not write. */
 .word {
@@ -5,7 +27,7 @@
   background: linear-gradient(
     90deg,
     var(--ink) calc(var(--p) * 100%),
-    color-mix(in srgb, var(--ink) 30%, transparent) calc(var(--p) * 100%)
+    var(--unsung) calc(var(--p) * 100%)
   );
   -webkit-background-clip: text;
   background-clip: text;
@@ -56,6 +78,7 @@
     --p: 1 !important;
   }
 
+  .arriving,
   .gapDots i {
     animation: none;
   }

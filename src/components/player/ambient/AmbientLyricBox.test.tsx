@@ -136,52 +136,64 @@ describe("AmbientLyricBox", () => {
     expect(render()).toBe("");
   });
 
-  it("keeps one structure across a short and a long line in karaoke", () => {
+  it("keeps the karaoke box's rect in the stylesheet at every line", () => {
     h.karaoke = true;
-    h.row = 0;
-    const short = render();
-    h.row = 1;
-    const long = render();
-    expect(short).not.toMatch(/style=/);
-    // The word spans differ with the words; the box around them does not.
-    const bare = (html: string) => shape(html.replace(/<\/?span[^>]*>/g, ""));
-    expect(bare(short)).toBe(bare(long));
+    for (const row of [-1, 0, 1, 2]) {
+      h.row = row;
+      const html = render();
+      expect(html).not.toMatch(/style=/);
+      expect(html).toMatch(/^<div class="[^"]*karaoke[^"]*" aria-hidden="true">/);
+    }
   });
 
   describe("karaoke box rows", () => {
-    const FOUR = [line("one", [1000]), line("two", [2000]), line("three", [3000]), line("four", [4000]), line("five", [5000])];
-    const count = (html: string, cls: string) => (html.match(new RegExp(`class="[^"]*${cls}`, "g")) ?? []).length;
+    const FIVE = [line("one", [1000]), line("two", [2000]), line("three", [3000]), line("four", [4000]), line("five", [5000])];
+    const roles = (html: string) => [...html.matchAll(/data-role="([^"]+)"/g)].map((m) => m[1]);
 
-    it("shows the previous line and three next-up lines", () => {
+    it("shows the previous line, the current one and three next-up lines", () => {
       h.karaoke = true;
-      h.load = load("synced", FOUR);
+      h.load = load("synced", FIVE);
       h.row = 1;
       const html = render();
-      expect(html).toContain("one");
-      for (const text of ["three", "four", "five"]) expect(html).toContain(text);
-      expect(count(html, "next")).toBe(3);
-      expect(count(html, "prev")).toBe(1);
+      for (const text of ["one", "three", "four", "five"]) expect(html).toContain(text);
+      expect(roles(html)).toEqual(["prev", "current", "next1", "next2", "next3"]);
     });
 
-    it("keeps three next-up slots and one previous slot near the ends of the song", () => {
+    it("sweeps only the current line and shows the others as plain text", () => {
       h.karaoke = true;
-      h.load = load("synced", FOUR);
-      h.row = 4;
-      const last = render();
+      h.load = load("synced", FIVE);
+      h.row = 1;
+      const html = render();
+      expect(html).toContain('data-role="prev" dir="auto">one</div>');
+      expect(html).toContain('data-role="next1" dir="auto">three</div>');
+      expect(html).toMatch(/data-role="current" dir="auto"><span/);
+    });
+
+    it("holds the unseen rows either side of the window", () => {
+      h.karaoke = true;
+      h.load = load("synced", [...FIVE, line("six", [6000]), line("seven", [7000])]);
+      h.row = 2;
+      expect(roles(render())).toEqual(["gone", "prev", "current", "next1", "next2", "next3", "coming"]);
+    });
+
+    it("lists the opening lines as next-up before the song reaches them", () => {
+      h.karaoke = true;
+      h.load = load("synced", FIVE);
       h.row = -1;
-      const first = render();
-      for (const html of [last, first]) {
-        expect(count(html, "next")).toBe(3);
-        expect(count(html, "prev")).toBe(1);
-      }
+      expect(roles(render())).toEqual(["next1", "next2", "next3", "coming"]);
+    });
+
+    it("starts still, with no glide on its first line", () => {
+      h.karaoke = true;
+      expect(render()).toMatch(/^<div class="[^"]*still/);
     });
 
     it("keeps the non-karaoke box to the current and next line", () => {
-      h.load = load("synced", FOUR);
+      h.load = load("synced", FIVE);
       h.row = 1;
       const html = render();
-      expect(count(html, "next")).toBe(1);
-      expect(count(html, "prev")).toBe(0);
+      expect((html.match(/class="[^"]*next/g) ?? []).length).toBe(1);
+      expect(html).not.toContain("data-role");
       expect(html).not.toContain("one");
     });
   });

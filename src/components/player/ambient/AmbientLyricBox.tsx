@@ -1,10 +1,10 @@
 // -- Framework Imports --
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { RefObject } from "react";
 
 // -- State Imports --
 import { useAmbientKaraoke, useAmbientKaraokeSweep, usePlayerColumn } from "../../../state/preferences/store";
-import { boxRows, NEXT_COUNT } from "../../../state/player/lyricBoxRows";
+import { boxSlots } from "../../../state/player/lyricBoxRows";
 import { buildTimeline } from "../../../state/player/lyricsTimeline";
 import { lyricBoxShows } from "./lyricBoxShows";
 import { useLyrics } from "../../../state/player/useLyrics";
@@ -83,22 +83,7 @@ function LyricBoxLines({
   const row = useLyricsLine(timeline);
   const { rows } = timeline;
   if (karaoke) {
-    const { prev, next } = boxRows(timeline, row);
-    return (
-      <div ref={boxRef} className={`${styles.box} ${styles.karaoke}`} aria-hidden="true">
-        <div key={`p${row}`} className={styles.prev} dir="auto">
-          {prev?.text}
-        </div>
-        <div key={`c${row}`} className={styles.current} dir="auto">
-          <KaraokeLine doc={doc} timeline={timeline} row={row} sweep={sweep} />
-        </div>
-        {Array.from({ length: NEXT_COUNT }, (_, i) => (
-          <div key={`n${row}:${i}`} className={styles.next} dir="auto">
-            {next[i]?.text}
-          </div>
-        ))}
-      </div>
-    );
+    return <KaraokeRows doc={doc} timeline={timeline} row={row} boxRef={boxRef} sweep={sweep} />;
   }
   // Before the first line the box holds the opening line as the next one.
   const current = row >= 0 ? rows[row] : null;
@@ -113,4 +98,51 @@ function LyricBoxLines({
       </div>
     </div>
   );
+}
+
+/**
+ * The karaoke box's rows, each keyed by its row so it glides to its new role on a line change. Only a
+ * one-step advance moves; any other change of line snaps in place.
+ */
+function KaraokeRows({
+  doc,
+  timeline,
+  row,
+  boxRef,
+  sweep,
+}: {
+  doc: LyricsDoc;
+  timeline: LyricsTimeline;
+  row: number;
+  boxRef: RefObject<HTMLDivElement | null>;
+  sweep: boolean;
+}) {
+  const stepped = useStepped(row);
+  const { rows } = timeline;
+  return (
+    <div
+      ref={boxRef}
+      className={`${styles.box} ${styles.karaoke}${stepped ? "" : ` ${styles.still}`}`}
+      aria-hidden="true"
+    >
+      {boxSlots(timeline, row).map((slot) => (
+        <div key={slot.row} className={styles.slot} data-role={slot.role} dir="auto">
+          {slot.role === "current" || rows[slot.row].gap ? (
+            <KaraokeLine doc={doc} timeline={timeline} row={slot.row} sweep={sweep} arriving={stepped} />
+          ) : (
+            rows[slot.row].text
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Whether `row` came one step after the row before it. It holds until the row changes again. */
+function useStepped(row: number): boolean {
+  const [seen, setSeen] = useState({ row, stepped: false });
+  if (seen.row === row) return seen.stepped;
+  const stepped = row === seen.row + 1;
+  setSeen({ row, stepped });
+  return stepped;
 }

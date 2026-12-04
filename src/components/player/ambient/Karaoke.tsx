@@ -20,18 +20,21 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
  * The current line of karaoke mode: one span per word, each filled left to right by its `--p`. The fill is
  * written straight onto the spans each animation frame from the lyrics clock, so a sweep renders nothing in
  * React; the frames run only while the song plays. Under reduced motion no frame runs and the stylesheet
- * shows every word whole, as does a line with the sweep off. An instrumental gap shows three dots.
+ * shows every word whole, as does a line with the sweep off. An instrumental gap shows three dots. An
+ * `arriving` line eases its unsung words in from the next-up ink.
  */
 export function KaraokeLine({
   doc,
   timeline,
   row,
   sweep,
+  arriving = false,
 }: {
   doc: LyricsDoc;
   timeline: LyricsTimeline;
   row: number;
   sweep: boolean;
+  arriving?: boolean;
 }) {
   const words = useMemo(() => sweepOfRow(doc, timeline, row), [doc, timeline, row]);
   const lineRef = useRef<HTMLSpanElement | null>(null);
@@ -88,7 +91,10 @@ export function KaraokeLine({
     );
   }
   return (
-    <span ref={lineRef} className={sweep ? undefined : styles.whole}>
+    <span
+      ref={lineRef}
+      className={`${styles.line}${sweep ? "" : ` ${styles.whole}`}${arriving ? ` ${styles.arriving}` : ""}`}
+    >
       {words.length > 0
         ? words.map((w, i) => (
             <span key={i} className={styles.word}>
