@@ -29,7 +29,7 @@ const ICON = { size: 15, strokeWidth: 1.8, "aria-hidden": true } as const;
  * The Words pass transport: "Loop the line", then Pause on the main player or Stop on a preview as the
  * Lines pass names them, the play head to the hundredth, as the stamps show it, and the seek bar over the
  * whole song with the looped line's span shaded. The button and the bar keep their own keys, so they never
- * stamp. `onPointerSeek` runs once a pointer seek ends, so the list can take focus back.
+ * stamp. `onPointerSeek` runs once a pointer press on the button or the bar ends, so the list takes focus back.
  */
 export function WordTransport({
   transport,
@@ -61,8 +61,8 @@ export function WordTransport({
   });
 
   return (
-    <span className={styles.transport}>
-      {/* A click leaves focus where it was, so Enter still stamps the line; Tab still reaches it. */}
+    <span className={styles.transport} onPointerUp={onPointerSeek}>
+      {/* A click never focuses the button, and the pointer-up hands focus to the list; Tab still reaches it. */}
       <QuietButton
         data-sounding={sounding ? "" : undefined}
         onMouseDown={(e) => e.preventDefault()}
@@ -72,7 +72,7 @@ export function WordTransport({
         <span>{label}</span>
       </QuietButton>
       <span ref={headRef} className={`${styles.elapsed} tabular`} />
-      <span className={styles.seek} onPointerUp={onPointerSeek}>
+      <span className={styles.seek}>
         <SeekBar
           position={transport.shownSecs}
           duration={transport.durationSecs}

@@ -19,7 +19,7 @@ const ICON = { size: 15, strokeWidth: 1.8, "aria-hidden": true } as const;
 /**
  * The editor's transport: Play and Pause on the main player, Preview and Stop on a preview, and the seek
  * bar with the play head and the length. The button and the bar keep their own keys, so they never stamp.
- * `onPointerSeek` runs once a pointer seek ends, so the timing list can take focus back.
+ * `onPointerSeek` runs once a pointer press on the button or the bar ends, so the timing list takes focus back.
  */
 export function LyricsTransport({ transport, onPointerSeek }: { transport: Transport; onPointerSeek?: () => void }) {
   const t = useT();
@@ -34,8 +34,8 @@ export function LyricsTransport({ transport, onPointerSeek }: { transport: Trans
     icon = sounding ? <Square {...ICON} /> : <Play {...ICON} />;
   }
   return (
-    <span className={styles.transport}>
-      {/* A click leaves focus where it was, so Enter still stamps the line; Tab still reaches it. */}
+    <span className={styles.transport} onPointerUp={onPointerSeek}>
+      {/* A click never focuses the button, and the pointer-up hands focus to the list; Tab still reaches it. */}
       <QuietButton
         data-sounding={sounding ? "" : undefined}
         onMouseDown={(e) => e.preventDefault()}
@@ -44,7 +44,7 @@ export function LyricsTransport({ transport, onPointerSeek }: { transport: Trans
         {icon}
         <span>{label}</span>
       </QuietButton>
-      <span className={styles.seek} onPointerUp={onPointerSeek}>
+      <span className={styles.seek}>
         <SeekBar
           position={transport.shownSecs}
           duration={transport.durationSecs}
