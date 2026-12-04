@@ -14,6 +14,7 @@ import { SpinSleeve } from "./SpinSleeve";
 import {
   REACH,
   SPIN,
+  liftPose,
   recordPose,
   shelfStretch,
   sleevePose,
@@ -46,6 +47,7 @@ function drawShelf(
   const lo = Math.floor(m.p) - REACH;
   const hi = Math.ceil(m.p) + REACH;
   const blur = m.blur > 0.05 ? `blur(${m.blur.toFixed(2)}px)` : "";
+  const lift = liftPose(m.lift);
   for (const [i, parts] of sleeves) {
     const { root, record, vinyl, veil } = parts;
     if (i < lo || i > hi) {
@@ -56,20 +58,22 @@ function drawShelf(
       continue;
     }
     const pose = sleevePose(i, m.p, m.target, m.f, size, m.drop, stretch);
+    const pick = i === m.target;
     root.style.visibility = "";
     root.style.transform =
       `translate3d(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px, ${pose.z.toFixed(2)}px) ` +
-      `rotateY(${pose.rotation.toFixed(2)}deg)`;
-    root.style.opacity = pose.opacity.toFixed(3);
+      `rotateY(${pose.rotation.toFixed(2)}deg)` +
+      (pick && m.lift > 0 ? ` scale(${lift.scale.toFixed(4)})` : "");
+    root.style.opacity = (pick ? pose.opacity : pose.opacity * lift.others).toFixed(3);
     root.style.filter = blur;
     veil.style.opacity = pose.veil.toFixed(3);
     if (pose.front) root.dataset.front = "";
     else delete root.dataset.front;
-    const out = i === m.target ? m.slide : 0;
+    const out = pick ? m.slide + lift.slide : 0;
     const { dx, turn } = recordPose(out, size);
     record.style.transform = `translateX(${dx.toFixed(2)}px)`;
     record.style.visibility = out > 0.001 ? "visible" : "hidden";
-    vinyl.style.transform = `rotate(${turn.toFixed(2)}deg)`;
+    vinyl.style.transform = `rotate(${(turn + (pick ? lift.turn : 0)).toFixed(2)}deg)`;
   }
 }
 

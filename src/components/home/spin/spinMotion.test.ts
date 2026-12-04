@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   SPIN,
   coast,
+  liftPose,
   recordPose,
   settleDrop,
   shelfStretch,
@@ -132,5 +133,19 @@ describe("spinPlan", () => {
       "slide",
     ]);
     expect(spinPlan(false, false)[0]).toBe("windup");
+  });
+});
+
+describe("liftPose", () => {
+  it("rests untouched at 0", () => {
+    expect(liftPose(0)).toEqual({ scale: 1, slide: 0, turn: 0, others: 1 });
+  });
+
+  it("grows the pick, slides and turns its record, and clears the neighbours at 1", () => {
+    const up = liftPose(1);
+    expect(up.scale).toBeCloseTo(1 + SPIN.liftGrow, 10);
+    expect(up.slide).toBeCloseTo(SPIN.liftSlide, 10);
+    expect(up.turn).toBeCloseTo(SPIN.liftTurn, 10);
+    expect(up.others).toBe(0);
   });
 });

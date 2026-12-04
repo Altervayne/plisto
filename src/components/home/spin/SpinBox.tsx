@@ -13,6 +13,7 @@ import { SPIN } from "./spinMotion";
 import { buildDeck, pickSpin } from "./spinPick";
 import { SPIN_KINDS, kindsWhere, spinKinds, toggledConfig } from "./spinKinds";
 import { spinCaption } from "./spinCaption";
+import { leaveForPlayer } from "./leaveForPlayer";
 
 // -- Hook Imports --
 import { usePrefersReducedMotion } from "../../../hooks/usePrefersReducedMotion";
@@ -28,6 +29,7 @@ import { mayDraw, nextHeld, useSpinPick, useSpinSession } from "../../../state/h
 // -- Type Imports --
 import type { HomeBoxProps } from "../boxRegistry";
 import type { HomeItem } from "../items/homeItem";
+import type { LeaveHandle } from "./leaveForPlayer";
 import type { SpinKind } from "./spinKinds";
 import type { SpinItem } from "./spinPool";
 
@@ -48,7 +50,8 @@ function asHomeItem(item: SpinItem): HomeItem {
 
 /**
  * Spin an album: one album, single or playlist held for the session, drawn on the shelf with its record
- * out. Spin draws another and runs the shelf to it; Play plays the pick, skipping a run in flight. The
+ * out. Spin draws another and runs the shelf to it; Play plays the pick, skipping a run in flight, and with
+ * the player on hands over to the Player: the pick lifts and its cover flies to the Player's. The
  * head's toggles choose the kinds that take part and are saved with the box. The pick is drawn in an
  * effect, never in render, so a return to Home shows the same one. The picker's preview holds its pick
  * locally and never writes the session, so a box added after it draws its own.
@@ -117,12 +120,27 @@ export function SpinBox({ box, configure, onNavigate, preview = false }: HomeBox
     run.spin(deck, reduced);
   };
 
+  const leaving = useRef<LeaveHandle | null>(null);
   const play = () => {
+    if (leaving.current) {
+      leaving.current.hurry();
+      return;
+    }
     run.skip();
     if (!held) return;
     if (held.kind !== "playlist") actions.activate(asHomeItem(held));
     else if (actions.plays) playlist.play();
     else onNavigate({ playlist: held.id });
+    // The Player takes over only when something started playing.
+    const started = held.kind === "playlist" ? playlist.playable : held.trackIds.length > 0;
+    if (preview || !actions.plays || !started) return;
+    leaving.current = leaveForPlayer({
+      reduced,
+      stage: run.stageRef.current,
+      lift: run.lift,
+      skipLift: run.skip,
+      navigate: () => onNavigate("player"),
+    });
   };
 
   const toggle = (kind: SpinKind) => {

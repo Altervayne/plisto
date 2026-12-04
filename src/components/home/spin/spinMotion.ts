@@ -2,7 +2,8 @@
  * The Spin box's motion, as pure math: the tunables of every timing and distance, the coast and slide
  * curves, and where each sleeve sits for a shelf position. Sleeves ride a 3D shelf; a spin flicks it,
  * lets it coast under friction, overshoots the pick a touch and settles back. The neighbours then step
- * aside and the record slides partly out of the chosen sleeve, rolling as it goes.
+ * aside and the record slides partly out of the chosen sleeve, rolling as it goes. Play lifts the pick:
+ * the neighbours fade, the sleeve grows and its record spins further out.
  */
 
 // -- Tunables: every timing and distance of the animation --
@@ -36,6 +37,10 @@ export const SPIN = {
   settleDropPx: 2, // the sleeve sinks a touch when the record comes to rest
   returnMs: 300, // the record slipping back in before a new spin
   fadeMs: 260, // reduced motion: the crossfade
+  liftMs: 300, // Play: the neighbours fade and the pick lifts
+  liftGrow: 0.07, // the pick grows by this share
+  liftSlide: 0.32, // the record slides this much further out, in slide units
+  liftTurn: 220, // deg, the record's extra turn as it goes
   speed: 1, // every duration divides by this: 0.25 plays a run at quarter speed to judge the curve
 };
 
@@ -172,6 +177,17 @@ export function recordPose(
   const diameter = size * RECORD_SCALE;
   const dx = out * SPIN.slideOut * diameter;
   return { dx, turn: (dx / (Math.PI * diameter)) * 360 * SPIN.roll };
+}
+
+/** The landed pick lifted for a play, `t` 0 to 1: its scale, its record's extra slide and turn, and the neighbours' opacity. */
+export function liftPose(t: number): { scale: number; slide: number; turn: number; others: number } {
+  const e = easeOutCubic(t);
+  return {
+    scale: 1 + SPIN.liftGrow * e,
+    slide: SPIN.liftSlide * e,
+    turn: SPIN.liftTurn * e,
+    others: 1 - easeOutQuad(t),
+  };
 }
 
 /** One step of a run. */

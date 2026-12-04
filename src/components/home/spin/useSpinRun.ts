@@ -3,7 +3,8 @@
  * spin played frame by frame. The motion lives in a ref and every frame calls the stage's draw, so a run
  * never renders React per frame; React state changes only when a run starts, when the caption returns,
  * and when it ends. A click on the shelf, Escape or Play skips the rest: each remaining phase completes
- * on its next frame. Reduced motion crossfades the stage to the pick instead.
+ * on its next frame. Reduced motion crossfades the stage to the pick instead. Play's lift runs once the
+ * run has landed.
  */
 
 // -- Framework Imports --
@@ -28,7 +29,7 @@ import {
 // -- Type Imports --
 import type { SpinPhase } from "./spinMotion";
 
-/** Where the shelf stands: its position, the pick's index, the aside and slide progress, blur and drop. */
+/** Where the shelf stands: its position, the pick's index, the aside, slide and lift progress, blur and drop. */
 export interface SpinMotionState {
   p: number;
   target: number;
@@ -36,10 +37,11 @@ export interface SpinMotionState {
   slide: number;
   blur: number;
   drop: number;
+  lift: number;
 }
 
 /** The landed frame for a deck whose pick sits at `REACH`. */
-const restingMotion = (): SpinMotionState => ({ p: REACH, target: REACH, f: 1, slide: 1, blur: 0, drop: 0 });
+const restingMotion = (): SpinMotionState => ({ p: REACH, target: REACH, f: 1, slide: 1, blur: 0, drop: 0, lift: 0 });
 
 export interface SpinRun<T> {
   deck: (T | null)[];
@@ -54,6 +56,11 @@ export interface SpinRun<T> {
   rest: (deck: (T | null)[]) => void;
   /** Runs to a deck: a spin deck whose start window is the one on screen, or with reduced motion a rest deck. */
   spin: (deck: (T | null)[], reduced: boolean) => void;
+  /**
+   * Lifts the landed pick for a play, after any run in flight has landed. The run stays busy after: the
+   * box is on its way out. False when the box went away.
+   */
+  lift: () => Promise<boolean>;
   /** The sleeves around the shelf position, the lead for the next spin deck. */
   window: () => (T | null)[];
   skip: () => void;
@@ -75,6 +82,8 @@ export function useSpinRun<T>(): SpinRun<T> {
   const timer = useRef<number | null>(null);
   // Ends the wait in flight at once; null when none is running.
   const endWait = useRef<(() => void) | null>(null);
+  // Settles when the run in flight has played out or stopped.
+  const settled = useRef<Promise<void>>(Promise.resolve());
 
   // A run in flight stops with the box: its frame and timer are cancelled and it never resumes.
   useEffect(() => {
@@ -214,7 +223,7 @@ export function useSpinRun<T>(): SpinRun<T> {
       place(next);
     }
     const run = phases(next.length - 1 - REACH, next);
-    void (async () => {
+    settled.current = (async () => {
       for (const phase of spinPlan(reduced, recordOut)) {
         if (!(await run[phase]())) return;
       }
@@ -222,6 +231,19 @@ export function useSpinRun<T>(): SpinRun<T> {
       skipping.current = false;
       setBusy(false);
     })();
+  };
+
+  const lift = async () => {
+    skip();
+    await settled.current;
+    if (!alive.current) return false;
+    busyRef.current = true;
+    skipping.current = false;
+    setBusy(true);
+    const m = motion.current;
+    return tween(SPIN.liftMs, (t) => {
+      m.lift = t;
+    });
   };
 
   const rest = (next: (T | null)[]) => {
@@ -263,6 +285,7 @@ export function useSpinRun<T>(): SpinRun<T> {
     stageRef,
     rest,
     spin,
+    lift,
     window: windowAround,
     skip,
     isBusy: () => busyRef.current,
