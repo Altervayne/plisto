@@ -110,14 +110,16 @@
   transition: opacity 0.6s var(--ease-standard);
 }
 
+/* The vertical rhythm: 24px between settings, 8px inside one (title row, helper), 12px before a notice
+ * or a nested group. The micro-label and the block that follows it stay closer, at 16px. */
 .section {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
 }
 
 .label {
-  margin: 0;
+  margin: 0 0 -8px;
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -141,7 +143,16 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 2px;
+}
+
+/* The actions belong to the list above them, so they sit at the label rhythm rather than a setting gap. */
+.list + .foot {
+  margin-top: -8px;
+}
+
+/* A status or progress line trailing a setting stays with it. */
+.section > .helper {
+  margin-top: -8px;
 }
 
 /* A running quiet scan under the folder actions: the progress pill, then its Cancel. */
@@ -168,12 +179,7 @@
 .pref {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-/* Sits after the scan status, whatever that line shows, spaced so it reads as a setting of its own. */
-.keepPref {
-  margin-top: 8px;
+  gap: 8px;
 }
 
 /* A preference row: its label leading, the control trailing. A control that no longer fits wraps to its

@@ -144,7 +144,8 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
           ) : null}
           {stampOn && differ === undefined ? (
             <StatLine action={null} onAction={() => {}}>
-              {t((d) => d.fileWrites.settings.differLabel)} {t((d) => d.fileWrites.settings.differChecking)}
+              {t((d) => d.fileWrites.settings.differLabel)}{" "}
+              {t((d) => d.fileWrites.settings.differChecking)}
             </StatLine>
           ) : null}
           {showLast ? (
@@ -194,20 +195,20 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
                 />
               </div>
               <p className={pageStyles.helper}>{t((d) => d.fileWrites.settings.keepHelper)}</p>
+              {kept !== null && kept !== undefined ? (
+                <StatLine action={t((d) => d.fileWrites.settings.manage)} onAction={openKeptBackups}>
+                  {t((d) => d.fileWrites.settings.keptLabel)}{" "}
+                  <b>
+                    {kept.length === 0
+                      ? t((d) => d.fileWrites.settings.keptNone)
+                      : t((d) => d.fileWrites.settings.keptLine, {
+                          n: kept.length,
+                          size: formatBytes(keptSize),
+                        })}
+                  </b>
+                </StatLine>
+              ) : null}
             </div>
-            {kept !== null && kept !== undefined ? (
-              <StatLine action={t((d) => d.fileWrites.settings.manage)} onAction={openKeptBackups}>
-                {t((d) => d.fileWrites.settings.keptLabel)}{" "}
-                <b>
-                  {kept.length === 0
-                    ? t((d) => d.fileWrites.settings.keptNone)
-                    : t((d) => d.fileWrites.settings.keptLine, {
-                        n: kept.length,
-                        size: formatBytes(keptSize),
-                      })}
-                </b>
-              </StatLine>
-            ) : null}
           </>
         ) : null}
       </SettingRow>

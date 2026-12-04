@@ -243,7 +243,7 @@ export function SettingsView({
                   ) : null}
                 </>
               )}
-              <SettingRow id="keepUpToDate" className={`${styles.pref} ${styles.keepPref}`}>
+              <SettingRow id="keepUpToDate" className={styles.pref}>
                 <div className={styles.row}>
                   <span className={styles.rowLabel}>{t((d) => d.settings.keepUpToDate)}</span>
                   <span className={styles.control}>
