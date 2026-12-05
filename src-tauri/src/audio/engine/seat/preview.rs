@@ -7,24 +7,26 @@
  * with no stream involved do the command's values reach the library.
  */
 
-// -- Library Imports --
-use std::path::PathBuf;
-
 // -- Local Imports --
 use super::{AfterItem, Engine, Parked};
 use crate::audio::feed::FeedCause;
-use crate::audio::{Envelope, PlayerCmd, StreamPhase};
+use crate::audio::{PlayerCmd, StreamPhase};
 
 impl Engine {
-    /// Starts a preview. The library, or the seated item's source, leaves the sink and the item is
-    /// held paused under the preview. A file that does not open changes nothing.
-    pub(super) fn stream_preview(
-        &mut self,
-        path: PathBuf,
-        start_secs: f64,
-        end_secs: f64,
-        envelope: Option<Envelope>,
-    ) {
+    /// Starts the preview a `Preview` command asks for. The library, or the seated item's source,
+    /// leaves the sink and the item is held paused under the preview. A file that does not open
+    /// changes nothing.
+    pub(super) fn stream_preview(&mut self, cmd: PlayerCmd) {
+        let PlayerCmd::Preview {
+            path,
+            start_secs,
+            end_secs,
+            envelope,
+            ..
+        } = cmd
+        else {
+            return;
+        };
         let position = self
             .seating
             .seat

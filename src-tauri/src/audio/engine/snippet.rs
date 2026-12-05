@@ -30,6 +30,21 @@ impl Engine {
         self.stop_at_frame.is_some() && self.snippet.is_some()
     }
 
+    /// Drops a snippet command that lost a race with a start: a preview asked for against a start
+    /// count that has moved since, or a snippet stop with no snippet sounding under that count.
+    pub(super) fn snippet_guard(&self, cmd: PlayerCmd) -> Option<PlayerCmd> {
+        match cmd {
+            PlayerCmd::Preview {
+                expect_seq: Some(seq),
+                ..
+            } if seq != self.start_seq => None,
+            PlayerCmd::PreviewStop { expect_seq } => {
+                (expect_seq == self.start_seq && self.snippet_sounding()).then_some(PlayerCmd::Stop)
+            }
+            other => Some(other),
+        }
+    }
+
     /// A play, pause or resume becomes a Stop while a snippet sounds.
     pub(super) fn snippet_transport(&self, cmd: PlayerCmd) -> PlayerCmd {
         match cmd {

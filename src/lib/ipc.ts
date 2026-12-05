@@ -1255,15 +1255,22 @@ export interface SnippetEnvelope {
  * Auditions `path` between `startSecs` and `endSecs` on the resident engine, stopping at the out-point.
  * A transient preview: it leaves the library queue and cursor untouched, so playback restores after.
  * With `envelope` it is a snippet, shaped under the user's volume and stopped, never paused, by a play
- * or pause from anywhere.
+ * or pause from anywhere. With `expectSeq` the engine drops it when its start count moved since the
+ * caller read it, so a start that raced it wins.
  */
 export function playerPreview(
   path: string,
   startSecs: number,
   endSecs: number,
   envelope?: SnippetEnvelope,
+  expectSeq?: number,
 ): Promise<void> {
-  return invoke("player_preview", { path, startSecs, endSecs, ...envelope });
+  return invoke("player_preview", { path, startSecs, endSecs, ...envelope, expectSeq });
+}
+
+/** Stops a sounding snippet while the engine's start count is still `expectSeq`; anything else plays on. */
+export function playerPreviewStop(expectSeq: number): Promise<void> {
+  return invoke("player_preview_stop", { expectSeq });
 }
 
 /** Fades a sounding snippet to silence over `ms`, then stops it. Anything else playing is left alone. */

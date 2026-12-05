@@ -650,6 +650,7 @@ pub fn run() {
             commands::player::get_startup_error,
             commands::player::player_preview,
             commands::player::player_preview_fade,
+            commands::player::player_preview_stop,
             commands::player::player_restore_library,
             commands::player::player_toggle,
             commands::player::player_pause,

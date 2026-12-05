@@ -267,13 +267,8 @@ impl Engine {
             self.seating.after_item = None;
         }
         match cmd {
-            PlayerCmd::Preview {
-                path,
-                start_secs,
-                end_secs,
-                envelope,
-            } => {
-                self.stream_preview(path, start_secs, end_secs, envelope);
+            preview @ PlayerCmd::Preview { .. } => {
+                self.stream_preview(preview);
                 return None;
             }
             PlayerCmd::RestoreLibrary { secs, playing } => {

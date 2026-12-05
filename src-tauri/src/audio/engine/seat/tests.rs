@@ -997,6 +997,7 @@ impl Rig {
             start_secs: 0.0,
             end_secs: 0.5,
             envelope: None,
+            expect_seq: None,
         });
     }
 

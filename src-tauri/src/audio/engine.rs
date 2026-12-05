@@ -974,6 +974,9 @@ impl Engine {
         // A boundary crossed since the last tick is promoted first, so the command acts on the track
         // actually playing.
         self.promote();
+        let Some(cmd) = self.snippet_guard(cmd) else {
+            return;
+        };
         let cmd = self.snippet_transport(cmd);
         // Read before anything below can replace the snippet.
         let snippet_gain = self.snippet_gain();
@@ -1197,7 +1200,10 @@ impl Engine {
                 start_secs,
                 end_secs,
                 envelope,
+                ..
             } => self.preview(path, start_secs, end_secs, envelope),
+            // Turned into a Stop or dropped by the guard above.
+            PlayerCmd::PreviewStop { .. } => {}
             PlayerCmd::PreviewFade { ms } => self.preview_fade(ms),
             PlayerCmd::RestoreLibrary { secs, playing } => self.restore_library(secs, playing),
             PlayerCmd::SetSound(settings) => self.dsp.store(&DspParams::from(&settings)),

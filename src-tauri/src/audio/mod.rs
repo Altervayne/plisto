@@ -177,12 +177,19 @@ pub enum PlayerCmd {
     // A transient audition of `path` between two seconds, stopped at the out-point. It plays on the
     // resident sink but leaves the queue and cursor untouched, so library playback restores after.
     // With an envelope it is a snippet: shaped under the user's volume, and stopped rather than
-    // paused by a play, pause or resume.
+    // paused by a play, pause or resume. With `expect_seq` it is dropped when the start count has
+    // moved since the caller last saw it: a start that raced it wins.
     Preview {
         path: PathBuf,
         start_secs: f64,
         end_secs: f64,
         envelope: Option<Envelope>,
+        expect_seq: Option<u64>,
+    },
+    // Stops a sounding snippet as Stop does, only while the start count is still `expect_seq`.
+    // Anything else, a library track or a preview without an envelope included, is left alone.
+    PreviewStop {
+        expect_seq: u64,
     },
     // Fades a sounding snippet to silence over `ms`, then stops it as Stop does. Anything else,
     // a preview without an envelope included, is left alone.

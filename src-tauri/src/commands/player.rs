@@ -517,9 +517,11 @@ pub fn player_remove_queue_item(index: usize, state: State<'_, AppState>) -> Res
 /// Auditions the file at `path` between `start_secs` and `end_secs` on the resident engine, stopping
 /// at the out-point. A transient preview: it leaves the library queue and cursor untouched, so
 /// playback restores after. With `level` it is a snippet at that share of the user's volume, rising
-/// over `fade_in_ms` and falling to silence over the last `tail_ms`. Fire-and-forget like the other
-/// transport commands.
+/// over `fade_in_ms` and falling to silence over the last `tail_ms`. With `expect_seq` it is dropped
+/// when the start count moved since the caller read it. Fire-and-forget like the other transport
+/// commands.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub fn player_preview(
     path: String,
     start_secs: f64,
@@ -527,6 +529,7 @@ pub fn player_preview(
     level: Option<f32>,
     fade_in_ms: Option<u32>,
     tail_ms: Option<u32>,
+    expect_seq: Option<u64>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let envelope =
@@ -536,7 +539,16 @@ pub fn player_preview(
         start_secs,
         end_secs,
         envelope,
+        expect_seq,
     });
+    Ok(())
+}
+
+/// Stops a sounding snippet while the start count is still `expect_seq`, so a stop that raced a
+/// newer start never cuts it. Fire-and-forget like the other transport commands.
+#[tauri::command]
+pub fn player_preview_stop(expect_seq: u64, state: State<'_, AppState>) -> Result<(), String> {
+    let _ = state.player.send(PlayerCmd::PreviewStop { expect_seq });
     Ok(())
 }
 

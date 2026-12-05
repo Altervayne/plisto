@@ -22,6 +22,7 @@ impl Rig {
             start_secs: 1.0,
             end_secs: 3.0,
             envelope,
+            expect_seq: None,
         });
     }
 
@@ -286,4 +287,57 @@ fn a_volume_change_during_a_snippet_keeps_its_envelope_under_the_new_volume() {
     assert!(r.sounding());
     assert_eq!(r.status().volume, 0.5);
     assert!(r.engine.snippet.is_some());
+}
+
+#[test]
+fn a_preview_asked_against_a_stale_start_count_is_dropped() {
+    let mut r = rig();
+    let queue = r.library(2);
+    r.handle(PlayerCmd::Play { queue, index: 0 });
+    let path = r.track(9).path;
+    let stale = start_seq(&r) - 1;
+    r.handle(PlayerCmd::Preview {
+        path: path.clone(),
+        start_secs: 1.0,
+        end_secs: 3.0,
+        envelope: Some(Envelope::new(0.35, 0, 0)),
+        expect_seq: Some(stale),
+    });
+    assert_eq!(r.status().track_id, Some(1));
+    assert!(r.engine.snippet.is_none());
+
+    r.handle(PlayerCmd::Stop);
+    let seq = start_seq(&r);
+    r.handle(PlayerCmd::Preview {
+        path,
+        start_secs: 1.0,
+        end_secs: 3.0,
+        envelope: Some(Envelope::new(0.35, 0, 0)),
+        expect_seq: Some(seq),
+    });
+    assert!(r.sounding());
+    assert!(r.engine.snippet.is_some());
+}
+
+#[test]
+fn a_snippet_stop_acts_only_on_a_snippet_under_its_start_count() {
+    let mut r = rig();
+    r.flat_snippet(0.35);
+    let seq = start_seq(&r);
+    r.handle(PlayerCmd::PreviewStop {
+        expect_seq: seq + 1,
+    });
+    assert!(r.sounding(), "a stale stop leaves the snippet alone");
+    r.handle(PlayerCmd::PreviewStop { expect_seq: seq });
+    assert!(!r.status().playing);
+    assert!(r.engine.stop_at_frame.is_none());
+
+    let queue = r.library(2);
+    r.handle(PlayerCmd::Play { queue, index: 0 });
+    r.handle(PlayerCmd::PreviewStop {
+        expect_seq: start_seq(&r),
+    });
+    let status = r.status();
+    assert!(status.playing, "a library track is never stopped by it");
+    assert_eq!(status.track_id, Some(1));
 }
