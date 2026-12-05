@@ -11,6 +11,7 @@ import { StaffSpinner } from "../../scan/StaffSpinner";
 
 // -- Hook Imports --
 import { useAlbumCover } from "../../albums/useAlbumCover";
+import { useAlbumPalette } from "../../covers/useAlbumPalette";
 
 // -- Utils Imports --
 import { recordId } from "./browseRecord";
@@ -48,6 +49,34 @@ function DetailArt({ albumId }: { albumId: number }) {
   );
 }
 
+/** The hue of an RGB colour, in degrees. */
+function hueOf([r, g, b]: [number, number, number]): number {
+  const max = Math.max(r, g, b);
+  const span = max - Math.min(r, g, b);
+  if (span === 0) return 0;
+  let h = max === r ? (g - b) / span : max === g ? (b - r) / span + 2 : (r - g) / span + 4;
+  h *= 60;
+  return h < 0 ? h + 360 : h;
+}
+
+/**
+ * The vinyl behind a cover. Out, it slides partly clear of the sleeve and turns; a single's 7-inch is
+ * smaller and slides further. Only the focused record's label takes the cover's hue; the others stay
+ * neutral, hidden behind their sleeves.
+ */
+function Disc({ albumId, out, tinted }: { albumId: number; out: boolean; tinted: boolean }) {
+  const palette = useAlbumPalette(tinted ? albumId : null);
+  const tint = tinted ? palette?.[0] : undefined;
+  const style = tint ? ({ "--label-hue": hueOf(tint).toFixed(0) } as CSSProperties) : undefined;
+  return (
+    <span className={styles.disc} data-out={out ? "" : undefined} data-tinted={tint ? "" : undefined} style={style} aria-hidden="true">
+      <span className={styles.grooves}>
+        <span className={styles.label} />
+      </span>
+    </span>
+  );
+}
+
 /**
  * One record on the shelf: a listbox option holding the album's cover at the grid tier, the focused
  * one also loading the detail tier over it. A record still loading shows the staff spinner on the recess;
@@ -65,6 +94,8 @@ export const BrowseCover = memo(function BrowseCover({
   zIndex,
   focused,
   near,
+  record,
+  out,
 }: {
   album: AlbumRow;
   index: number;
@@ -78,6 +109,10 @@ export const BrowseCover = memo(function BrowseCover({
   focused: boolean;
   /** Close to the focus, where the record moves most: it gets its own compositor layer. */
   near: boolean;
+  /** Carries its record behind the cover. */
+  record: boolean;
+  /** Its record is out. */
+  out: boolean;
 }) {
   const { src, loading } = useAlbumCover(album.id, "grid");
   const style = {
@@ -97,8 +132,10 @@ export const BrowseCover = memo(function BrowseCover({
       aria-setsize={total}
       data-index={index}
       className={focused ? `${styles.record} ${styles.focused}` : styles.record}
+      data-single={album.kind === "single" ? "" : undefined}
       style={style}
     >
+      {record ? <Disc albumId={album.id} out={out} tinted={focused} /> : null}
       <div className={styles.face}>
         <Cover src={src} interactive />
         {src == null && loading ? (

@@ -108,6 +108,8 @@ export interface ShelfKeysOptions {
   /** Moves the focus; `jump` asks for the cut fade rather than a slide. */
   onFocus: (index: number, jump: boolean) => void;
   onActivate: () => void;
+  /** Every wheel event and moving key, the ones that go nowhere included. */
+  onStir?: () => void;
   /** Opens the focused record's menu at a viewport point; absent, the menu keys are left alone. */
   onMenu?: (x: number, y: number) => void;
 }
@@ -133,7 +135,8 @@ export function useShelfKeys(options: ShelfKeysOptions): (event: KeyboardEvent<H
     // Not passive: the wheel scrubs the shelf, so the page must not scroll under it.
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      const { shape } = ref.current;
+      const { shape, onStir } = ref.current;
+      onStir?.();
       if (shape.count < 2) return;
       if (idle !== null) clearTimeout(idle);
       idle = setTimeout(() => {
@@ -153,7 +156,7 @@ export function useShelfKeys(options: ShelfKeysOptions): (event: KeyboardEvent<H
   return (event) => {
     const intent = shelfIntent(event);
     if (!intent) return;
-    const { shape, onActivate, onMenu, stageRef } = ref.current;
+    const { shape, onActivate, onStir, onMenu, stageRef } = ref.current;
     const move = moveRef.current;
     if (intent.kind === "menu") {
       const record = stageRef.current?.querySelector("[aria-selected='true']");
@@ -164,10 +167,14 @@ export function useShelfKeys(options: ShelfKeysOptions): (event: KeyboardEvent<H
       return;
     }
     event.preventDefault();
-    // One record has nowhere to go: every move is inert, and only activation acts.
-    if (intent.kind === "activate") onActivate();
-    else if (shape.count < 2) return;
-    else if (intent.kind === "step") move(stepFocus(shape, live.current, intent.by), false);
+    if (intent.kind === "activate") {
+      onActivate();
+      return;
+    }
+    onStir?.();
+    // One record has nowhere to go: every move is inert.
+    if (shape.count < 2) return;
+    if (intent.kind === "step") move(stepFocus(shape, live.current, intent.by), false);
     else if (intent.kind === "page") move(jumpGroup(shape, live.current, intent.dir), true);
     else if (intent.kind === "home") move(0, true);
     else move(shape.count - 1, true);

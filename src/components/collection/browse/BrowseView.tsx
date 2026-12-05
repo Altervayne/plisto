@@ -12,6 +12,7 @@ import { EmptyState } from "../../common/EmptyState";
 
 // -- Hook Imports --
 import { useRecordActions } from "./useRecordActions";
+import { useLinger } from "./linger/useLinger";
 
 // -- State Imports --
 import {
@@ -25,6 +26,7 @@ import {
 } from "../../../state/collection/store";
 import { useGenres, useMembership } from "../../../state/organize/store";
 import { useOrganizeEnabled, usePlayerEnabled } from "../../../state/player/store";
+import { useBrowseRecordSlide, useBrowseSnippet } from "../../../state/preferences/store";
 
 // -- Utils Imports --
 import { browseOrder } from "./browseOrder";
@@ -32,6 +34,7 @@ import { isFarJump } from "./shelfLayout";
 import { resolveFocus } from "./browseFocus";
 import { groupLabelText } from "./groupLabelText";
 import { recordLabel } from "./browseRecord";
+import { slideMay } from "./linger/silencePolicy";
 
 // -- Type Imports --
 import type { AlbumRow } from "../../../types";
@@ -60,7 +63,8 @@ const readReducedMotion = (): boolean => window.matchMedia(REDUCED_MOTION).match
  * chips and the grouping. The focus is an album id in the collection store and resolves to an index in
  * the current order on every render, so a regroup or a rename keeps the same record; when it leaves the
  * order the record now at its old index takes the focus. Under the shelf sit the focused record's text, actions and track list; its menu hands it to
- * a wall or the queue. Reduced motion swaps the tilted shelf for a flat strip.
+ * a wall or the queue. Resting on a record slides its record out; any move puts it back and starts over.
+ * Reduced motion swaps the tilted shelf for a flat strip with no record.
  */
 export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: AlbumRow[] }) {
   const t = useT();
@@ -79,6 +83,8 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const player = usePlayerEnabled();
   const organize = useOrganizeEnabled();
+  const slide = useBrowseRecordSlide();
+  const snippet = useBrowseSnippet();
 
   // The chips filter only while both kinds exist; with one kind there is nothing to filter.
   const both = albums.length > 0 && singles.length > 0;
@@ -105,6 +111,8 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
     if (focused && focused.id !== focusId) focusBrowse(focused.id);
   }, [focused, focusId, focusBrowse]);
   const actions = useRecordActions(focused);
+  const linger = useLinger({ front: focused?.id ?? null, slide, sound: snippet, motion: !reduced });
+  const { stir } = linger;
 
   // The menu belongs to the focused record alone: a move closes it.
   const focusedId = focused?.id ?? null;
@@ -120,10 +128,11 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
     (index: number, jump: boolean) => {
       const target = order.items[index];
       if (!target) return;
+      stir();
       if (index !== focus && (jump || isFarJump(focus, index))) setFadeSeq((n) => n + 1);
       focusBrowse(target.id);
     },
-    [order, focus, focusBrowse],
+    [order, focus, focusBrowse, stir],
   );
 
   const onJump = (index: number) => {
@@ -177,8 +186,11 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
             fadeSeq={fadeSeq}
             nowYear={nowYear}
             stageRef={stageRef}
+            record={slideMay({ slide, reduced })}
+            recordOut={linger.out}
             onFocus={moveTo}
             onActivate={actions.activate}
+            onStir={stir}
             onMenu={onMenu}
           />
           {focused ? (

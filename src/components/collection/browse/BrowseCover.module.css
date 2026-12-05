@@ -30,8 +30,100 @@
 [data-reduced] .record,
 [data-reduced] .record::after,
 [data-instant] .record,
-[data-instant] .record::after {
+[data-instant] .record::after,
+[data-instant] .disc {
   transition: none;
+}
+
+/* The record behind the sleeve, the vinyl of a Home album card: a near-black that the secondary ink
+ * lightens enough to read on either theme, with faint grooves, a rim and two glints of sheen. It slides
+ * out on the enter curve and turns once settled, and goes back quicker on the exit curve. */
+.disc {
+  --record: color-mix(in srgb, var(--ink-2) 22%, #18181c);
+  --record-rim: color-mix(in srgb, var(--ink-2) 12%, #101013);
+  --out: 0;
+  position: absolute;
+  top: 3%;
+  left: 3%;
+  height: 94%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translateX(calc(var(--out) * 100%)) rotate(calc(var(--out) * 115deg));
+  transition: transform 0.3s var(--ease-exit);
+  pointer-events: none;
+}
+
+/* A single's 7-inch: smaller, so it slides further to show as much. */
+[data-single] > .disc {
+  top: 14%;
+  left: 14%;
+  height: 72%;
+}
+
+/* The shadow only while out: at rest it would show as a sliver around the sleeve. */
+.disc[data-out] {
+  --out: 0.36;
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.78s var(--ease-cover);
+}
+
+[data-single] > .disc[data-out] {
+  --out: 0.5;
+}
+
+.grooves {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    conic-gradient(
+      from 20deg,
+      transparent 0 18%,
+      rgb(255 255 255 / 0.07) 24%,
+      transparent 30% 68%,
+      rgb(255 255 255 / 0.05) 74%,
+      transparent 80%
+    ),
+    repeating-radial-gradient(circle, transparent 0 2px, rgb(255 255 255 / 0.03) 2px 3px),
+    radial-gradient(circle closest-side, var(--record) 0 93%, var(--record-rim) 97%);
+}
+
+.disc[data-out] .grooves {
+  animation: disc-turn 2.6s linear 0.55s infinite;
+}
+
+@keyframes disc-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The label, with its spindle hole: the cover's hue at a set tone, or neutral for a cover-less or near-gray
+ * album and for every record but the focused one. */
+.label {
+  position: absolute;
+  left: 36%;
+  top: 36%;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background: var(--ink-3);
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.25);
+}
+
+.disc[data-tinted] .label {
+  background: hsl(var(--label-hue) 55% 52%);
+}
+
+.label::after {
+  content: "";
+  position: absolute;
+  left: 44%;
+  top: 44%;
+  width: 12%;
+  height: 12%;
+  border-radius: 50%;
+  background: var(--record);
 }
 
 .face {

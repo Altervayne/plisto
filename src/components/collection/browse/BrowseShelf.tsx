@@ -35,7 +35,8 @@ const NEAR = 2;
  * distance from the focus plus a gap per group boundary, with a floating label over each group's first
  * record, and the focused record's cover-palette glow behind them. Only the window is mounted, so the
  * DOM holds the same few records whatever the library size. The focus itself lives above, as an album
- * id; this reports moves, activations and menu requests.
+ * id; this reports moves, activations and menu requests. With the slide on, the focused record's record
+ * slides out from behind its cover once the shelf lingers on it.
  */
 export function BrowseShelf({
   order,
@@ -44,8 +45,11 @@ export function BrowseShelf({
   fadeSeq,
   nowYear,
   stageRef,
+  record,
+  recordOut,
   onFocus,
   onActivate,
+  onStir,
   onMenu,
 }: {
   order: BrowseOrder;
@@ -55,8 +59,13 @@ export function BrowseShelf({
   fadeSeq: number;
   nowYear: number;
   stageRef: RefObject<HTMLDivElement | null>;
+  /** Records sit behind the covers: the slide is on and motion is not reduced. */
+  record: boolean;
+  /** The focused record's record is out. */
+  recordOut: boolean;
   onFocus: (index: number, jump: boolean) => void;
   onActivate: () => void;
+  onStir?: () => void;
   onMenu?: (x: number, y: number) => void;
 }) {
   const t = useT();
@@ -67,7 +76,7 @@ export function BrowseShelf({
   const count = items.length;
 
   const shape = useMemo(() => ({ count, groups, groupOf }), [count, groups, groupOf]);
-  const onKeyDown = useShelfKeys({ stageRef, shape, focus, onFocus, onActivate, onMenu });
+  const onKeyDown = useShelfKeys({ stageRef, shape, focus, onFocus, onActivate, onStir, onMenu });
 
   const { lo, hi } = windowRange(focus, count);
   const placed: Placement[] = [];
@@ -108,12 +117,13 @@ export function BrowseShelf({
     return record ? Number(record.dataset.index) : null;
   };
 
-  // A neighbour click focuses it; the focus itself does nothing on a click.
+  // A neighbour click focuses it; a click on the focus activates it, once per double-click.
   const onClick = (event: MouseEvent) => {
     const index = indexAt(event);
     if (index === null) return;
     stageRef.current?.focus({ preventScroll: true });
     if (index !== focus) onFocus(index, false);
+    else if (event.detail <= 1) onActivate();
   };
 
   // A right-click on a neighbour focuses it; on the focus it opens the record's menu.
@@ -162,6 +172,8 @@ export function BrowseShelf({
                 zIndex={zIndexOf(i, focus)}
                 focused={i === focus}
                 near={Math.abs(i - focus) <= NEAR}
+                record={record && Math.abs(i - focus) <= NEAR}
+                out={recordOut && i === focus}
               />
             );
           })}
