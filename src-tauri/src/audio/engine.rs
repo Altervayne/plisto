@@ -19,6 +19,7 @@ use tauri::Emitter;
 
 // -- Local Imports --
 use super::dsp::{DspParams, DspShared};
+use super::envelope::{Envelope, Shape, ShapeCtl};
 use super::feed::{self, DeviceReport, FeedCause, FeedHub, FeedSource, FeedState, Transport};
 use super::levelling::{album_context, Level};
 use super::queue::{
@@ -42,10 +43,12 @@ use crate::scan::progress::ProgressThrottle;
 mod events;
 mod opened;
 mod seat;
+mod snippet;
 mod wave;
 
 use events::AppEvents;
 use opened::OpenedSource;
+use snippet::{append_shaped, Opening};
 use wave::{Waveform, WAVE_LEN};
 
 // The engine's tick period while audible, the cadence of the spectrum and level frames.
@@ -164,6 +167,9 @@ struct Engine {
     // preview when the play head reaches it. None for ordinary library playback, which runs to the
     // track's natural end and advances the queue.
     stop_at_frame: Option<u64>,
+    // The shape control of the preview playing when it has an envelope. Only read while
+    // `stop_at_frame` is set.
+    snippet: Option<Arc<ShapeCtl>>,
     status: Arc<Mutex<PlayerStatus>>,
     // The ordered queue track ids and block spans, written only when the queue changes, never on the
     // tick. Mirrors `status` but stays off the frequent snapshot since the id list can run long.
@@ -380,6 +386,12 @@ impl Engine {
     /// reached by the queue. An opened file that ends before any audio, or that faulted earlier and
     /// is reached by the queue, is passed over silently and counts as no failure.
     fn play_at(&mut self, start: usize, arrival: Arrival) {
+        self.play_from(start, arrival, None);
+    }
+
+    /// `play_at`, with `start` opened at `opening` when one is given. A later slot opens from its
+    /// top at unity.
+    fn play_from(&mut self, start: usize, arrival: Arrival, opening: Option<Opening>) {
         // Set when a skipped track was an opened file (an ad-hoc id), so a partial multi-open still
         // reports the dead one once another plays. A skipped library track leaves it false.
         let mut skipped_opened_file = false;
@@ -401,9 +413,18 @@ impl Engine {
             let tap = Some(self.tap.cold());
             let arrival = if i == start { arrival } else { Arrival::Queue };
             let ctx = album_context(&self.queue, i);
-            match self.open_entry(&self.queue[i], ctx, None, tap, arrival) {
+            let opening = opening.filter(|_| i == start);
+            let secs = opening.map(|o| o.secs).filter(|&secs| secs > 0.0);
+            let mut entry = self.open_entry(&self.queue[i], ctx, secs, tap, arrival);
+            // A continued track whose seek fails still plays, from its top.
+            if secs.is_some() && matches!(entry, Entry::Failed) {
+                let tap = Some(self.tap.cold());
+                entry = self.open_entry(&self.queue[i], ctx, None, tap, arrival);
+            }
+            match entry {
                 Entry::Ready(src) => {
-                    self.start_source(i, *src, ctx);
+                    let ramp = opening.map(|o| (o.from, o.ramp_ms));
+                    self.start_source(i, *src, ctx, ramp);
                     self.feed(FeedCause::Start);
                     self.emit(true);
                     // A dead opened file was skipped before this one played: report it once so the
@@ -425,15 +446,24 @@ impl Engine {
 
     /// Reseats engine state onto `src` and hands it to the sink. Reads the source's handles before it
     /// is moved into the sink; with no device the state still updates so the snapshot is coherent,
-    /// only the append is skipped.
-    fn start_source(&mut self, i: usize, src: TrackSource, album_ctx: bool) {
+    /// only the append is skipped. `ramp` takes the source from a gain to unity over its ms.
+    fn start_source(
+        &mut self,
+        i: usize,
+        src: TrackSource,
+        album_ctx: bool,
+        ramp: Option<(f32, u32)>,
+    ) {
         let cut = self.outgoing();
         self.clear_pending();
         self.begin_listen(i, self.queue[i].id, album_ctx);
+        let shape = ramp
+            .filter(|&(_, ms)| ms > 0)
+            .map(|(from, ms)| (Shape::ramp(from, ms, src.spec.sample_rate), Arc::default()));
         self.seat(SourceHandles::of(&src));
         if let Some(sink) = &self.sink {
             sink.clear();
-            source::append_cold(sink, src, cut.as_ref());
+            append_shaped(sink, src, cut.as_ref(), shape);
             sink.set_volume(self.output_volume());
             sink.play();
         }
@@ -451,6 +481,7 @@ impl Engine {
         self.cur_album_ctx = album_ctx;
         self.cur_block = self.queue.get(i).and_then(|t| t.block);
         self.stop_at_frame = None;
+        self.snippet = None;
         self.played_half = false;
         self.listen_recorded = false;
     }
@@ -616,6 +647,7 @@ impl Engine {
         self.cur_duration = 0.0;
         self.cur_track_id = None;
         self.stop_at_frame = None;
+        self.snippet = None;
         // Settle the bars to rest on the edge into stopped, so a visualizer needs no self-decay.
         self.emit_spectrum_rest();
         if was_library {
@@ -657,8 +689,15 @@ impl Engine {
     /// seeks to the in-point, and plays until `tick` catches the out-point frame. Leaves `queue` and
     /// `index` untouched, and holds `cur_track_id` at None since a preview is not a library track, so
     /// library playback restores after. Plays at unity gain, since the audition is of the file itself.
-    /// A missing file or a seek failure leaves playback untouched.
-    fn preview(&mut self, path: PathBuf, start_secs: f64, end_secs: f64) {
+    /// A missing file or a seek failure leaves playback untouched. With `envelope` the preview is a
+    /// snippet shaped under the user's volume.
+    fn preview(
+        &mut self,
+        path: PathBuf,
+        start_secs: f64,
+        end_secs: f64,
+        envelope: Option<Envelope>,
+    ) {
         // The factory seeds the counter at the in-point on the primed rate, the same rate the
         // out-point below uses, so the play head and the boundary agree.
         let src = match self.open_source(&path, Some(start_secs.max(0.0)), Level::default(), None) {
@@ -669,6 +708,12 @@ impl Engine {
         let was_library = self.has_library_track();
         let cut = self.outgoing();
         self.clear_pending();
+        let secs = end_secs - start_secs.max(0.0);
+        let shape = envelope.map(|env| {
+            let ctl = Arc::new(ShapeCtl::default());
+            (Shape::snippet(env, secs, rate), ctl)
+        });
+        self.snippet = shape.as_ref().map(|(_, ctl)| Arc::clone(ctl));
         self.seat(SourceHandles::of(&src));
         self.cur_track_id = None;
         self.stop_at_frame = if rate > 0 {
@@ -678,7 +723,7 @@ impl Engine {
         };
         if let Some(sink) = &self.sink {
             sink.clear();
-            source::append_cold(sink, src, cut.as_ref());
+            append_shaped(sink, src, cut.as_ref(), shape);
             sink.set_volume(self.output_volume());
             sink.play();
         }
@@ -708,7 +753,7 @@ impl Engine {
         };
         // start_source reseats the counter, rate, duration and track id, clears any preview boundary,
         // and appends to the sink playing.
-        self.start_source(self.index, src, ctx);
+        self.start_source(self.index, src, ctx, None);
         if !playing {
             if let Some(sink) = &self.sink {
                 sink.pause();
@@ -896,11 +941,30 @@ impl Engine {
         self.index = reseat_index(&self.queue, self.queue_anchor(), self.index);
     }
 
+    /// Replaces the queue for a Play and returns the slot to start at, moved by shuffle when on.
+    fn take_queue(&mut self, queue: Vec<QueueTrack>, index: usize) -> usize {
+        // The outgoing listen ends by hand: count it if it passed half, before the queue is
+        // reassigned out from under cur_track_id.
+        self.record_manual_end();
+        self.queue = queue;
+        let mut start = clamp_index(index, self.queue.len());
+        // Capture the pristine order before any shuffle, so restoring shuffle off returns here
+        // regardless of the order playback runs in.
+        self.original_order = self.queue.clone();
+        if self.shuffle {
+            self.shuffle_queue(start);
+            start = self.index;
+        }
+        self.emit_queue();
+        start
+    }
+
     /// Applies one transport command, then emits a forced status since every command changes state.
     fn handle(&mut self, mut cmd: PlayerCmd) {
         // Tokens are minted here, before a seated stream routes a queue to the parked code, so every
         // intake draws from the one counter.
         if let PlayerCmd::Play { queue, .. }
+        | PlayerCmd::PlayAt { queue, .. }
         | PlayerCmd::Load { queue, .. }
         | PlayerCmd::Enqueue(queue)
         | PlayerCmd::InsertNext(queue) = &mut cmd
@@ -910,26 +974,31 @@ impl Engine {
         // A boundary crossed since the last tick is promoted first, so the command acts on the track
         // actually playing.
         self.promote();
+        let cmd = self.snippet_transport(cmd);
+        // Read before anything below can replace the snippet.
+        let snippet_gain = self.snippet_gain();
         let Some(cmd) = self.seated(cmd) else {
             return;
         };
         match cmd {
             PlayerCmd::Play { queue, index } => {
-                // The outgoing listen ends by hand: count it if it passed half, before the queue is
-                // reassigned out from under cur_track_id.
-                self.record_manual_end();
-                self.queue = queue;
-                let mut start = clamp_index(index, self.queue.len());
-                // Capture the pristine order before any shuffle, so restoring shuffle off returns
-                // here regardless of the order playback runs in.
-                self.original_order = self.queue.clone();
-                if self.shuffle {
-                    self.shuffle_queue(start);
-                    start = self.index;
-                }
-                self.emit_queue();
+                let start = self.take_queue(queue, index);
                 // play_at emits its own forced status on success or exhaustion.
                 self.play_at(start, Arrival::User);
+            }
+            PlayerCmd::PlayAt {
+                queue,
+                index,
+                secs,
+                ramp_ms,
+            } => {
+                let start = self.take_queue(queue, index);
+                let opening = Opening {
+                    secs,
+                    from: snippet_gain,
+                    ramp_ms,
+                };
+                self.play_from(start, Arrival::User, Some(opening));
             }
             PlayerCmd::Load { queue, index, secs } => self.load(queue, index, secs),
             PlayerCmd::TogglePlay => {
@@ -1127,7 +1196,9 @@ impl Engine {
                 path,
                 start_secs,
                 end_secs,
-            } => self.preview(path, start_secs, end_secs),
+                envelope,
+            } => self.preview(path, start_secs, end_secs, envelope),
+            PlayerCmd::PreviewFade { ms } => self.preview_fade(ms),
             PlayerCmd::RestoreLibrary { secs, playing } => self.restore_library(secs, playing),
             PlayerCmd::SetSound(settings) => self.dsp.store(&DspParams::from(&settings)),
             PlayerCmd::SetFineSpectrum(on) => self.fine_spectrum = on,
@@ -1192,10 +1263,8 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|f| f.load(Ordering::Relaxed) >= stop);
             let ended = self.sink.as_ref().is_some_and(|s| s.empty());
-            if self.playing && !self.paused && (reached || ended) {
-                self.stop_playback();
-                self.preview_ended();
-                self.emit(true);
+            if self.playing && !self.paused && (reached || ended || self.snippet_faded()) {
+                self.end_preview();
             }
         } else if self.seating.is_seated() {
             self.stream_tick();
@@ -1335,6 +1404,7 @@ fn run(
         played_half: false,
         listen_recorded: false,
         stop_at_frame: None,
+        snippet: None,
         status,
         queue_mirror,
         app: AppEvents::of(app),

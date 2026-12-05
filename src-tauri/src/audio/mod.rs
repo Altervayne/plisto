@@ -23,6 +23,7 @@ use crate::sound_settings::SoundSettings;
 pub mod decode;
 mod dsp;
 pub mod engine;
+mod envelope;
 pub mod feed;
 pub mod flac_frames;
 pub mod levelling;
@@ -37,6 +38,7 @@ mod tap_map;
 
 // -- Re-exports --
 pub use decode::{DecodeError, Decoder};
+pub use envelope::Envelope;
 pub use dsp::gain::{album_gain_db, track_gain_db, AlbumMember, GainInputs};
 pub use levelling::{AlbumSlot, Level};
 pub use feed::{FeedCause, FeedConsumer, FeedEvent, FeedHub, FeedSource, FeedState, Transport};
@@ -126,6 +128,14 @@ pub struct QueueMirror {
 /// owns all playback state; these are the only way to move it.
 pub enum PlayerCmd {
     Play { queue: Vec<QueueTrack>, index: usize },
+    // A Play whose first track opens at `secs`, its gain ramping over `ramp_ms` from the gain a
+    // sounding snippet has now (silence with none) to unity. Every later track plays at unity.
+    PlayAt {
+        queue: Vec<QueueTrack>,
+        index: usize,
+        secs: f64,
+        ramp_ms: u32,
+    },
     // Seats the queue and cursor on a track at `secs`, paused, without playing or counting a listen.
     // Volume rides its own command. A dead file reports a notice and leaves the engine as it was.
     Load {
@@ -166,10 +176,18 @@ pub enum PlayerCmd {
     SetOutputDevice(Option<String>),
     // A transient audition of `path` between two seconds, stopped at the out-point. It plays on the
     // resident sink but leaves the queue and cursor untouched, so library playback restores after.
+    // With an envelope it is a snippet: shaped under the user's volume, and stopped rather than
+    // paused by a play, pause or resume.
     Preview {
         path: PathBuf,
         start_secs: f64,
         end_secs: f64,
+        envelope: Option<Envelope>,
+    },
+    // Fades a sounding snippet to silence over `ms`, then stops it as Stop does. Anything else,
+    // a preview without an envelope included, is left alone.
+    PreviewFade {
+        ms: u32,
     },
     // Reopens the current queue track at `secs` and reseats it as the library source, setting the
     // paused state from `playing`. A preview clears the sink, so a bare resume would play silence;

@@ -158,6 +158,7 @@ fn rig() -> Rig {
         played_half: false,
         listen_recorded: false,
         stop_at_frame: None,
+        snippet: None,
         status: Arc::default(),
         queue_mirror: Arc::default(),
         app: AppEvents::Log(Arc::clone(&log)),
@@ -995,6 +996,7 @@ impl Rig {
             path,
             start_secs: 0.0,
             end_secs: 0.5,
+            envelope: None,
         });
     }
 
@@ -2485,3 +2487,6 @@ mod opened_files;
 
 // Album levelling context through opens, seeks and queue edits.
 mod levelling;
+
+// Snippets: the enveloped preview, its fade, and the Play that continues it.
+mod snippet;

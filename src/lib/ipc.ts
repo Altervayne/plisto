@@ -1115,6 +1115,21 @@ export function playerPlayTracks(
 }
 
 /**
+ * `playerPlayTracks` with the track at `index` opened at `secs`, its gain ramping over `rampMs` from a
+ * sounding snippet's gain to unity. When that track no longer resolves, the queue plays as
+ * `playerPlayTracks` would.
+ */
+export function playerPlayTracksAt(
+  trackIds: number[],
+  index: number,
+  secs: number,
+  rampMs: number,
+  blocks?: QueueBlock[],
+): Promise<void> {
+  return invoke("player_play_tracks_at", { trackIds, index, secs, rampMs, blocks });
+}
+
+/**
  * Seats the saved queue paused on `currentId` at `secs`, never playing. `index` names the saved row of the
  * current track, which tells apart two copies of it. Resolves false when the current track no longer
  * exists, in which case nothing is loaded.
@@ -1229,12 +1244,31 @@ export function playerSeek(secs: number): Promise<void> {
   return invoke("player_seek", { secs });
 }
 
+/** A snippet's shape: its share of the user's volume (0..1), its rise from silence and its fall to silence at the out-point. */
+export interface SnippetEnvelope {
+  level: number;
+  fadeInMs: number;
+  tailMs: number;
+}
+
 /**
  * Auditions `path` between `startSecs` and `endSecs` on the resident engine, stopping at the out-point.
  * A transient preview: it leaves the library queue and cursor untouched, so playback restores after.
+ * With `envelope` it is a snippet, shaped under the user's volume and stopped, never paused, by a play
+ * or pause from anywhere.
  */
-export function playerPreview(path: string, startSecs: number, endSecs: number): Promise<void> {
-  return invoke("player_preview", { path, startSecs, endSecs });
+export function playerPreview(
+  path: string,
+  startSecs: number,
+  endSecs: number,
+  envelope?: SnippetEnvelope,
+): Promise<void> {
+  return invoke("player_preview", { path, startSecs, endSecs, ...envelope });
+}
+
+/** Fades a sounding snippet to silence over `ms`, then stops it. Anything else playing is left alone. */
+export function playerPreviewFade(ms: number): Promise<void> {
+  return invoke("player_preview_fade", { ms });
 }
 
 /**

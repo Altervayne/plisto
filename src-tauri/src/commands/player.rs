@@ -21,7 +21,7 @@ use crate::adhoc::{next_ad_hoc_id, AdHocCover, AdHocTrack};
 use crate::audio::stream::isolate::bounded::run_within;
 use crate::audio::stream::isolate::inspect::TAG_WALL_MS;
 use crate::audio::{
-    index_of_id, track_gain_db, GainInputs, OutputDeviceInfo, PlayerCmd, PlayerNotice,
+    index_of_id, track_gain_db, Envelope, GainInputs, OutputDeviceInfo, PlayerCmd, PlayerNotice,
     PlayerStatus, QueueMirror, QueueTrack, RepeatMode,
 };
 use crate::commands::covers::cache_ad_hoc_cover;
@@ -135,6 +135,51 @@ pub fn player_play_tracks(
     let index = index.min(queue.len() - 1);
     let _ = state.player.send(PlayerCmd::Play { queue, index });
     Ok(())
+}
+
+/// `player_play_tracks` with the track at `index` opened at `secs`, its gain ramping over `ramp_ms`
+/// from a sounding snippet's gain to unity. When that row no longer resolves, the queue plays from
+/// where `index` landed as `player_play_tracks` would.
+#[tauri::command]
+pub fn player_play_tracks_at(
+    track_ids: Vec<i64>,
+    index: usize,
+    secs: f64,
+    ramp_ms: u32,
+    blocks: Option<Vec<[usize; 2]>>,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    if let Some(cmd) = play_at_command(&track_ids, index, secs, ramp_ms, blocks, &state) {
+        let _ = state.player.send(cmd);
+    }
+    Ok(())
+}
+
+/// The command `player_play_tracks_at` sends, or None when nothing resolves.
+fn play_at_command(
+    track_ids: &[i64],
+    index: usize,
+    secs: f64,
+    ramp_ms: u32,
+    blocks: Option<Vec<[usize; 2]>>,
+    state: &AppState,
+) -> Option<PlayerCmd> {
+    let wanted = track_ids.get(index).copied();
+    let (queue, index) = resolve_with_blocks(track_ids, blocks, index, state);
+    if queue.is_empty() {
+        return None;
+    }
+    let index = index.min(queue.len() - 1);
+    Some(if wanted == Some(queue[index].id) {
+        PlayerCmd::PlayAt {
+            queue,
+            index,
+            secs,
+            ramp_ms,
+        }
+    } else {
+        PlayerCmd::Play { queue, index }
+    })
 }
 
 /// Seats the saved queue paused on `current_id` at `secs`, never playing. `index` names the saved
@@ -470,20 +515,36 @@ pub fn player_remove_queue_item(index: usize, state: State<'_, AppState>) -> Res
 }
 
 /// Auditions the file at `path` between `start_secs` and `end_secs` on the resident engine, stopping
-/// at the out-point. A transient preview for the splicer workbench: it leaves the library queue and
-/// cursor untouched, so playback restores after. Fire-and-forget like the other transport commands.
+/// at the out-point. A transient preview: it leaves the library queue and cursor untouched, so
+/// playback restores after. With `level` it is a snippet at that share of the user's volume, rising
+/// over `fade_in_ms` and falling to silence over the last `tail_ms`. Fire-and-forget like the other
+/// transport commands.
 #[tauri::command]
 pub fn player_preview(
     path: String,
     start_secs: f64,
     end_secs: f64,
+    level: Option<f32>,
+    fade_in_ms: Option<u32>,
+    tail_ms: Option<u32>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
+    let envelope =
+        level.map(|level| Envelope::new(level, fade_in_ms.unwrap_or(0), tail_ms.unwrap_or(0)));
     let _ = state.player.send(PlayerCmd::Preview {
         path: path.into(),
         start_secs,
         end_secs,
+        envelope,
     });
+    Ok(())
+}
+
+/// Fades a sounding snippet to silence over `ms`, then stops it. Leaves anything else playing as it
+/// is. Fire-and-forget like the other transport commands.
+#[tauri::command]
+pub fn player_preview_fade(ms: u32, state: State<'_, AppState>) -> Result<(), String> {
+    let _ = state.player.send(PlayerCmd::PreviewFade { ms });
     Ok(())
 }
 
@@ -874,6 +935,40 @@ mod tests {
         // A saved row holding another track seats the first copy.
         assert_eq!(seated(load(Some(2))).1, 0);
         assert!(load_command(&[999], a, 0.0, None, None, &state).is_none());
+    }
+
+    #[test]
+    fn play_at_falls_back_to_play_when_its_track_no_longer_resolves() {
+        let conn = db::open_in_memory().unwrap();
+        conn.execute(
+            "INSERT INTO tracks (source_path, filename, ext, size_bytes, mtime, has_embedded_cover, scanned_at)
+             VALUES ('/music/a.mp3', 'song.mp3', 'mp3', 10, 20, 0, 30)",
+            [],
+        )
+        .unwrap();
+        let a = conn.last_insert_rowid();
+        let state = AppState::for_test(conn, PathBuf::new());
+        let ids = [999, a];
+        match play_at_command(&ids, 1, 4.0, 800, None, &state) {
+            Some(PlayerCmd::PlayAt {
+                queue,
+                index,
+                secs,
+                ramp_ms,
+            }) => {
+                assert_eq!(copies(&queue), vec![(a, None)]);
+                assert_eq!((index, secs, ramp_ms), (0, 4.0, 800));
+            }
+            _ => panic!("not a play-at"),
+        }
+        match play_at_command(&ids, 0, 4.0, 800, None, &state) {
+            Some(PlayerCmd::Play { queue, index }) => {
+                assert_eq!(copies(&queue), vec![(a, None)]);
+                assert_eq!(index, 0);
+            }
+            _ => panic!("not a play"),
+        }
+        assert!(play_at_command(&[999], 0, 4.0, 800, None, &state).is_none());
     }
 
     #[test]

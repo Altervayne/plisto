@@ -246,13 +246,17 @@ impl Engine {
     pub(super) fn seated(&mut self, cmd: PlayerCmd) -> Option<PlayerCmd> {
         if matches!(
             cmd,
-            PlayerCmd::Play { .. } | PlayerCmd::Jump(_) | PlayerCmd::Load { .. }
+            PlayerCmd::Play { .. }
+                | PlayerCmd::PlayAt { .. }
+                | PlayerCmd::Jump(_)
+                | PlayerCmd::Load { .. }
         ) {
             self.seating.library = None;
         }
         if matches!(
             cmd,
             PlayerCmd::Play { .. }
+                | PlayerCmd::PlayAt { .. }
                 | PlayerCmd::Jump(_)
                 | PlayerCmd::Load { .. }
                 | PlayerCmd::TogglePlay
@@ -267,8 +271,9 @@ impl Engine {
                 path,
                 start_secs,
                 end_secs,
+                envelope,
             } => {
-                self.stream_preview(path, start_secs, end_secs);
+                self.stream_preview(path, start_secs, end_secs, envelope);
                 return None;
             }
             PlayerCmd::RestoreLibrary { secs, playing } => {
@@ -282,7 +287,7 @@ impl Engine {
         let paused = seat.phase == StreamPhase::Paused;
         let previewing = self.previewing();
         match cmd {
-            PlayerCmd::Play { .. } | PlayerCmd::Jump(_) => {
+            PlayerCmd::Play { .. } | PlayerCmd::PlayAt { .. } | PlayerCmd::Jump(_) => {
                 self.end_stream(StreamEndReason::Replaced, true, false);
                 Some(cmd)
             }

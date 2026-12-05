@@ -364,6 +364,19 @@ pub(super) fn append_cold<P: Packets + Send + 'static>(
     src: DecoderSource<P>,
     cut: Option<&Cut>,
 ) {
+    append_cold_with(sink, src, cut, |src| src);
+}
+
+/// `append_cold` with `src` appended through `wrap`, which must yield exactly its samples.
+pub(super) fn append_cold_with<P, S>(
+    sink: &Sink,
+    src: DecoderSource<P>,
+    cut: Option<&Cut>,
+    wrap: impl FnOnce(DecoderSource<P>) -> S,
+) where
+    P: Packets + Send + 'static,
+    S: Source<Item = f32> + Send + 'static,
+{
     let channels = src.spec.channels.max(1) as usize;
     let stale = cut.map_or(0, |c| c.stale_samples(src.spec));
     let lead = stale.max(PRIMER_SAMPLES).div_ceil(channels) * channels;
@@ -373,7 +386,7 @@ pub(super) fn append_cold<P: Packets + Send + 'static>(
         .store(seed * channels as u64 + lead as u64, Ordering::Relaxed);
     let primer = Zero::<f32>::new_samples(src.spec.channels, src.spec.sample_rate, lead);
     sink.append(primer);
-    sink.append(src);
+    sink.append(wrap(src));
 }
 
 impl<P: Packets> Iterator for DecoderSource<P> {
