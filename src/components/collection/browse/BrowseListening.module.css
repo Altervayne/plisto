@@ -1,0 +1,143 @@
+/*
+ * The listening pill over the focused cover. Like the cover badges it sits over art, not a themed
+ * surface, so it keeps the fixed white-on-glass over-art palette in both themes. Its opacity rises from
+ * a quarter over the fade-in and falls back over the end tail, the snippet's envelope; a fade-out takes
+ * it down to a quarter and stops the progress line, and the pill goes once the snippet has stopped.
+ * The fades and the progress are exempt from the reduced-motion shrink: they are opacity and a linear
+ * readout, not motion. Only the bars still.
+ */
+.listening {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity var(--leave) linear;
+}
+
+.listening[data-leaving] {
+  opacity: 0.25;
+}
+
+.listening[data-leaving] .progress {
+  animation-play-state: paused;
+}
+
+.pill {
+  position: absolute;
+  left: 8px;
+  bottom: 9px;
+  max-width: calc(100% - 16px);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px 5px 8px;
+  border-radius: var(--pill);
+  background: rgba(0, 0, 0, 0.42);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 11px;
+  font-weight: 550;
+  /* The tail runs last in the list, so once it starts it wins over the rise. */
+  animation:
+    pill-in var(--in) ease-out backwards,
+    pill-tail var(--tail) linear calc(var(--len) - var(--tail)) forwards;
+}
+
+@keyframes pill-in {
+  from {
+    opacity: 0.25;
+  }
+}
+
+@keyframes pill-tail {
+  to {
+    opacity: 0.25;
+  }
+}
+
+.bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  flex: none;
+}
+
+.bars i {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: #fff;
+  transform-origin: bottom;
+  animation: bar 0.8s ease-in-out infinite alternate;
+}
+
+.bars i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+
+.bars i:nth-child(3) {
+  animation-delay: -0.55s;
+}
+
+.bars i:nth-child(4) {
+  animation-delay: -0.15s;
+}
+
+@keyframes bar {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+[data-reduced] .bars i {
+  animation: none;
+  transform: scaleY(0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bars i {
+    animation: none;
+    transform: scaleY(0.6);
+  }
+}
+
+.text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.no {
+  margin-right: 0.6em;
+  font-variant-numeric: tabular-nums;
+}
+
+.from {
+  margin-left: 0.6em;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.75);
+  transform-origin: left;
+  animation: progress var(--len) linear forwards;
+}
+
+@keyframes progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+

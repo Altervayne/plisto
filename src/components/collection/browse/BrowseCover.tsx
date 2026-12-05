@@ -8,6 +8,7 @@ import { Image as ImageIcon } from "lucide-react";
 // -- Component Imports --
 import { Cover } from "../../common/Cover/Cover";
 import { StaffSpinner } from "../../scan/StaffSpinner";
+import { BrowseListening } from "./BrowseListening";
 
 // -- Hook Imports --
 import { useAlbumCover } from "../../albums/useAlbumCover";
@@ -81,7 +82,8 @@ function Disc({ albumId, out, tinted }: { albumId: number; out: boolean; tinted:
  * One record on the shelf: a listbox option holding the album's cover at the grid tier, the focused
  * one also loading the detail tier over it. A record still loading shows the staff spinner on the recess;
  * one confirmed cover-less shows a placeholder recess with a hairline edge and the title on it, so a
- * tilted run of placeholders still reads as separate records. Placement comes from the shelf as a ready transform.
+ * tilted run of placeholders still reads as separate records. The focused one carries the listening pill
+ * while its snippet sounds. Placement comes from the shelf as a ready transform.
  */
 export const BrowseCover = memo(function BrowseCover({
   album,
@@ -150,6 +152,7 @@ export const BrowseCover = memo(function BrowseCover({
           </div>
         ) : null}
         {focused ? <DetailArt albumId={album.id} /> : null}
+        {focused ? <BrowseListening albumId={album.id} /> : null}
       </div>
     </div>
   );

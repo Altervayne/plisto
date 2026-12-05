@@ -1,0 +1,93 @@
+/* The first-run question: a raised card over the shelf, under the toolbar. Absolute, so the shelf keeps its
+ * place and stays usable around it; no backdrop. */
+.card {
+  position: absolute;
+  z-index: 8;
+  top: 52px;
+  left: 50%;
+  width: min(580px, calc(100% - 44px));
+  padding: 20px 24px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  transform: translateX(-50%);
+  transition: opacity 0.45s var(--ease-standard);
+}
+
+:root[data-theme="dark"] .card {
+  background: var(--surface-2);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .card {
+    background: var(--surface-2);
+  }
+}
+
+.card[data-out] {
+  opacity: 0;
+}
+
+.card[data-reduced] {
+  transition: none;
+}
+
+.title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 660;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.thanks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.thanks svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--good);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Read by screen readers only. */
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

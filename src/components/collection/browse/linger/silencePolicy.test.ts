@@ -10,6 +10,7 @@ const open: SnippetGate = {
   queueLen: 0,
   stream: false,
   holding: false,
+  takeover: false,
   ownSounding: false,
 };
 
@@ -29,6 +30,10 @@ describe("snippetMay", () => {
     expect(snippetMay({ ...open, playerEnabled: false })).toBe(false);
     expect(snippetMay({ ...open, snippet: false })).toBe(false);
     expect(snippetMay({ ...open, slide: false })).toBe(false);
+  });
+
+  it("stays silent during a plugin takeover", () => {
+    expect(snippetMay({ ...open, takeover: true })).toBe(false);
   });
 
   it("our own sounding snippet does not count as a stream, but never overrides a loaded track", () => {

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 // -- Component Imports --
 import { BrowseToolbar } from "./BrowseToolbar";
+import { BrowseListenCard } from "./BrowseListenCard";
 import { BrowseShelf } from "./BrowseShelf";
 import { BrowseRail } from "./BrowseRail";
 import { BrowseInfo } from "./BrowseInfo";
@@ -27,6 +28,7 @@ import {
 import { useGenres, useMembership } from "../../../state/organize/store";
 import { useOrganizeEnabled, usePlayerEnabled } from "../../../state/player/store";
 import { useBrowseRecordSlide, useBrowseSnippet } from "../../../state/preferences/store";
+import { useBrowseSnippetStore } from "../../../state/collection/browseSnippet";
 
 // -- Utils Imports --
 import { browseOrder } from "./browseOrder";
@@ -112,11 +114,21 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
   }, [focused, focusId, focusBrowse]);
   const actions = useRecordActions(focused);
   const linger = useLinger({ front: focused?.id ?? null, slide, sound: snippet, motion: !reduced });
-  const { stir } = linger;
+  const { stir, stop: stopLinger } = linger;
+  // A row's play cuts the snippet first, so a stop never lands on the track it starts.
+  const playRow = (index: number) => {
+    stopLinger();
+    actions.playFrom(index);
+  };
+  // Outside the listbox, so the option's own name never swallows it. It stays through the fade-out,
+  // so a snippet is announced once.
+  const previewing = useBrowseSnippetStore((s) => s.view?.title ?? null);
 
   // The menu belongs to the focused record alone: a move closes it.
   const focusedId = focused?.id ?? null;
   useEffect(() => setMenuAt(null), [focusedId]);
+
+  const focusStage = useCallback(() => stageRef.current?.focus({ preventScroll: true }), []);
 
   const onMenu = useCallback((x: number, y: number) => setMenuAt({ x, y }), []);
   const closeMenu = useCallback(() => {
@@ -169,6 +181,7 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
         onToggleKind={toggleKind}
         onGroupBy={setGroupBy}
       />
+      <BrowseListenCard reduced={reduced} onAnswered={focusStage} />
       {count === 0 ? (
         <div className={styles.empty}>
           <EmptyState
@@ -209,7 +222,7 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
                 key={focused.id}
                 tracks={actions.tracks}
                 reduced={reduced}
-                onPlayFrom={player ? actions.playFrom : undefined}
+                onPlayFrom={player ? playRow : undefined}
               />
               <BrowseRecordMenu
                 album={focused}
@@ -224,6 +237,9 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
           <BrowseRail order={order} focus={focus} nowYear={nowYear} onJump={onJump} />
         </div>
       )}
+      <div className={styles.announcer} aria-live="polite">
+        {previewing != null ? t((d) => d.collection.browseListening, { track: previewing }) : ""}
+      </div>
       <div className={styles.announcer} aria-live="polite">
         {announcement}
       </div>

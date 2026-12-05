@@ -26,6 +26,11 @@ describe("shelfIntent", () => {
     expect(key("F10", { shiftKey: true })).toEqual({ kind: "menu" });
   });
 
+  it("reads Esc, leaving a modified one to the shell", () => {
+    expect(key("Escape")).toEqual({ kind: "escape" });
+    expect(key("Escape", { shiftKey: true })).toBeNull();
+  });
+
   it("leaves modified keys to the app shortcuts", () => {
     expect(key("ArrowRight", { ctrlKey: true })).toBeNull();
     expect(key("ArrowRight", { shiftKey: true })).toBeNull();

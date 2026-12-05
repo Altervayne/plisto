@@ -1,12 +1,16 @@
 /*
  * The shelf's keys and wheel. Keys belong to the listbox alone, so Enter on a record's action button
  * never also plays it; each handled key is consumed, which keeps the window shortcuts off it. The wheel
- * scrubs: one notch is one record, and a trackpad's small deltas add up to a notch.
+ * scrubs: one notch is one record, and a trackpad's small deltas add up to a notch. Esc fades a sounding
+ * snippet and is consumed then, so the shell does not also go back; otherwise it is left to the shell.
  */
 
 // -- Framework Imports --
 import { useEffect, useRef } from "react";
 import type { KeyboardEvent, RefObject } from "react";
+
+// -- State Imports --
+import { browseSnippetSounding, fadeBrowseSnippet } from "../../../state/collection/browseSnippet";
 
 // -- Unit Imports --
 import { jumpGroup, stepFocus } from "./browseNav";
@@ -21,7 +25,8 @@ export type ShelfIntent =
   | { kind: "home" }
   | { kind: "end" }
   | { kind: "activate" }
-  | { kind: "menu" };
+  | { kind: "menu" }
+  | { kind: "escape" };
 
 /** The keydown fields the shelf reads. */
 export interface ShelfKey {
@@ -59,6 +64,8 @@ export function shelfIntent(e: ShelfKey): ShelfIntent | null {
       return { kind: "activate" };
     case "ContextMenu":
       return { kind: "menu" };
+    case "Escape":
+      return { kind: "escape" };
     default:
       return null;
   }
@@ -158,6 +165,12 @@ export function useShelfKeys(options: ShelfKeysOptions): (event: KeyboardEvent<H
     if (!intent) return;
     const { shape, onActivate, onStir, onMenu, stageRef } = ref.current;
     const move = moveRef.current;
+    if (intent.kind === "escape") {
+      if (!browseSnippetSounding()) return;
+      event.preventDefault();
+      fadeBrowseSnippet();
+      return;
+    }
     if (intent.kind === "menu") {
       const record = stageRef.current?.querySelector("[aria-selected='true']");
       if (!onMenu || !record) return;

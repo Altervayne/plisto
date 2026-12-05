@@ -256,4 +256,18 @@ describe("createLibraryHold", () => {
     hold.leave("trackEditor");
     expect(port.restore).toHaveBeenCalledWith(30, true);
   });
+
+  it("reports holding while a surface holds and while a restore waits on the write", async () => {
+    const { port } = player({ playing: true, trackId: 5, positionSecs: 30 });
+    const hold = createLibraryHold(port);
+    const work = write();
+    expect(hold.holding()).toBe(false);
+    hold.enter("lyrics");
+    expect(hold.holding()).toBe(true);
+    hold.hold(work.promise);
+    hold.leave("lyrics");
+    expect(hold.holding()).toBe(true);
+    await work.settle();
+    expect(hold.holding()).toBe(false);
+  });
 });
