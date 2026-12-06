@@ -1,0 +1,1392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plisto - sort the music you keep as files</title>
+<meta name="description" content="Plisto sorts the music you keep as files: it reads the tags, files the albums, finds the covers and exports a clean copy. Then it plays it, with visualizers and synced lyrics. Free and open source, for Windows.">
+<link rel="canonical" href="https://altervayne.github.io/plisto/">
+<link rel="alternate" hreflang="en" href="https://altervayne.github.io/plisto/">
+<link rel="alternate" hreflang="fr" href="https://altervayne.github.io/plisto/fr/">
+<link rel="alternate" hreflang="x-default" href="https://altervayne.github.io/plisto/">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+<link rel="apple-touch-icon" href="assets/icon-256.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Plisto - sort the music you keep as files">
+<meta property="og:description" content="Plisto sorts the music you keep as files: it reads the tags, files the albums, finds the covers and exports a clean copy. Then it plays it, with visualizers and synced lyrics. Free and open source, for Windows.">
+<meta property="og:url" content="https://altervayne.github.io/plisto/">
+<meta property="og:image" content="https://altervayne.github.io/plisto/media/player-dark-readme.png">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  /* -- Tokens, copied from src/styles/tokens.css -- */
+  :root {
+    --bg: #f4f4f8;
+    --surface: #ffffff;
+    --surface-2: #fafafc;
+    --sunken: #eaeaf0;
+    --ink: #17171c;
+    --ink-2: #4c4c57;
+    --ink-3: #62626e;
+    --hairline: #e4e4ec;
+    --accent: #1e9cc0;
+    --accent-solid: #19809d;
+    --on-solid: #ffffff;
+    --accent-text: #1c6d87;
+    --accent-weak: rgba(30, 156, 192, 0.12);
+    --veil: rgba(28, 26, 64, 0.045);
+    --veil-2: rgba(28, 26, 64, 0.085);
+    --raise: rgba(255, 255, 255, 0.55);
+    --shadow-soft: 0 6px 20px -14px rgba(20, 20, 45, 0.3);
+    --shadow-pop: 0 18px 40px -20px rgba(20, 20, 45, 0.35);
+    --ambient:
+      radial-gradient(80% 60% at 6% -6%, rgba(30, 156, 192, 0.12), transparent 55%),
+      radial-gradient(70% 55% at 104% 2%, rgba(74, 142, 190, 0.09), transparent 52%),
+      radial-gradient(74% 66% at 96% 106%, rgba(56, 150, 170, 0.08), transparent 56%),
+      var(--bg);
+    --font-ui: "Segoe UI Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-mono: "Cascadia Code", ui-monospace, "SF Mono", Consolas, monospace;
+    --r-lg: 16px;
+    --r-md: 12px;
+    --r-sm: 9px;
+    --pill: 999px;
+
+    --header: 56px;
+    --gutter: 40px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0c0c10;
+      --surface: #17171d;
+      --surface-2: #1c1c24;
+      --sunken: #101015;
+      --ink: #f1f1f6;
+      --ink-2: #b4b4c2;
+      --ink-3: #9696a3;
+      --hairline: #2a2a34;
+      --accent: #4fb8d4;
+      --accent-text: #4fb8d4;
+      --accent-weak: rgba(79, 184, 212, 0.16);
+      --veil: rgba(255, 255, 255, 0.05);
+      --veil-2: rgba(255, 255, 255, 0.09);
+      --raise: rgba(255, 255, 255, 0.028);
+      --shadow-soft: 0 8px 22px -14px rgba(0, 0, 0, 0.6);
+      --shadow-pop: 0 22px 46px -22px rgba(0, 0, 0, 0.75);
+      --ambient:
+        radial-gradient(80% 60% at 6% -6%, rgba(79, 184, 212, 0.15), transparent 55%),
+        radial-gradient(70% 55% at 104% 2%, rgba(74, 142, 190, 0.12), transparent 52%),
+        radial-gradient(74% 66% at 96% 106%, rgba(56, 150, 170, 0.11), transparent 56%),
+        var(--bg);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0c0c10;
+    --surface: #17171d;
+    --surface-2: #1c1c24;
+    --sunken: #101015;
+    --ink: #f1f1f6;
+    --ink-2: #b4b4c2;
+    --ink-3: #9696a3;
+    --hairline: #2a2a34;
+    --accent: #4fb8d4;
+    --accent-text: #4fb8d4;
+    --accent-weak: rgba(79, 184, 212, 0.16);
+    --veil: rgba(255, 255, 255, 0.05);
+    --veil-2: rgba(255, 255, 255, 0.09);
+    --raise: rgba(255, 255, 255, 0.028);
+    --shadow-soft: 0 8px 22px -14px rgba(0, 0, 0, 0.6);
+    --shadow-pop: 0 22px 46px -22px rgba(0, 0, 0, 0.75);
+    --ambient:
+      radial-gradient(80% 60% at 6% -6%, rgba(79, 184, 212, 0.15), transparent 55%),
+      radial-gradient(70% 55% at 104% 2%, rgba(74, 142, 190, 0.12), transparent 52%),
+      radial-gradient(74% 66% at 96% 106%, rgba(56, 150, 170, 0.11), transparent 56%),
+      var(--bg);
+    color-scheme: dark;
+  }
+
+  /* -- The logo by ground: platinum on dark, steel on light -- */
+  .on-dark { display: none; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .on-dark { display: inline-block; }
+    :root:not([data-theme="light"]) .on-light { display: none; }
+  }
+  :root[data-theme="dark"] .on-dark { display: inline-block; }
+  :root[data-theme="dark"] .on-light { display: none; }
+
+  /* -- Page -- */
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: calc(var(--header) + 16px); }
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--ink);
+    font: 500 15px/1.55 var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  /* The ambient glow is its own fixed layer so scrolling never repaints a gradient. */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--ambient); pointer-events: none; }
+  a { color: var(--accent-text); text-underline-offset: 3px; }
+  code { font: 0.92em var(--font-mono); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 var(--gutter); }
+  .micro { font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+
+  /* -- Buttons: the solid accent is the Download in the reader's path; the rest dissolve until touched -- */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 42px; padding: 0 18px; border-radius: var(--pill); border: 0; cursor: pointer;
+    font: 600 14px/1 var(--font-ui); text-decoration: none; color: var(--ink);
+    background: var(--veil); transition: background 0.16s ease-out;
+  }
+  .btn:hover { background: var(--veil-2); }
+  .btn.solid { background: var(--accent-solid); color: var(--on-solid); }
+  .btn.solid:hover { background: #166f88; }
+  .btn.tint { background: var(--accent-weak); color: var(--accent-text); }
+  .btn.tint:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+  .btn small { font-weight: 500; font-size: 12px; }
+  .btn svg { width: 16px; height: 16px; flex: none; }
+
+  /* == Header CSS: start ==
+     At rest the header is part of the page's ground: no fill, no line. Once the page scrolls, a glass slab
+     of that same ground sits behind the row: the page colour, translucent and blurred, with a top sheen and
+     an inner hairline. It follows the theme so the logo keeps the ground brand.md gives it (platinum on
+     dark, steel on light); on a graphite slab the P's graphite ribbon disappears.
+     The Download turns solid only while no other solid Download is in view. */
+  :root { --header: 60px; --hdr-ctl: 34px; --hdr-pad: 8px; }
+  .top {
+    --glass: rgba(244, 244, 248, 0.78);
+    --glass-sheen: rgba(255, 255, 255, 0.6);
+    --glass-line: rgba(20, 20, 32, 0.08);
+    --glass-shadow: rgba(20, 20, 40, 0.2);
+    --tile-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+    position: sticky; top: 0; z-index: 20; height: var(--header);
+  }
+  :root[data-theme="dark"] .top {
+    --glass: rgba(12, 12, 16, 0.78); --glass-sheen: rgba(255, 255, 255, 0.05);
+    --glass-line: rgba(255, 255, 255, 0.07); --glass-shadow: rgba(0, 0, 0, 0.6);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .top {
+      --glass: rgba(12, 12, 16, 0.78); --glass-sheen: rgba(255, 255, 255, 0.05);
+      --glass-line: rgba(255, 255, 255, 0.07); --glass-shadow: rgba(0, 0, 0, 0.6);
+    }
+  }
+  .top::before {
+    /* One padding on all four sides: the slab sits --hdr-pad outside the 34 px controls (40 px on a phone). */
+    content: ""; position: absolute;
+    top: calc((var(--header) - var(--hdr-ctl)) / 2 - var(--hdr-pad)); bottom: calc((var(--header) - var(--hdr-ctl)) / 2 - var(--hdr-pad));
+    left: calc(max(0px, 50% - 660px) + var(--gutter) - var(--hdr-pad));
+    right: calc(max(0px, 50% - 660px) + var(--gutter) - var(--hdr-pad));
+    border-radius: 11px;
+    background: linear-gradient(var(--glass-sheen), transparent 60%), var(--glass);
+    box-shadow: inset 0 0 0 1px var(--glass-line), 0 12px 30px -18px var(--glass-shadow);
+    opacity: 0; transform: translateY(-6px) scale(0.99);
+    transition: opacity 0.22s var(--tile-ease), transform 0.22s var(--tile-ease);
+    pointer-events: none;
+  }
+  .top.is-over::before {
+    opacity: 1; transform: none;
+    backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  }
+  .top .wrap { position: relative; height: 100%; display: flex; align-items: center; gap: 24px; }
+  .top .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 660; font-size: 16px; letter-spacing: -0.01em; transition: color 0.22s ease-out; }
+  .top .hdr-mark { position: relative; width: 31px; height: 26px; flex: none; }
+  .top .hdr-mark img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.22s ease-out; }
+  .top .hdr-steel { opacity: 0; }
+  :root[data-theme="light"] .top .hdr-steel { opacity: 1; }
+  :root[data-theme="light"] .top .hdr-plat { opacity: 0; }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) .top .hdr-steel { opacity: 1; }
+    :root:not([data-theme="dark"]) .top .hdr-plat { opacity: 0; }
+  }
+  .top nav { display: flex; gap: 4px; flex: 1; }
+  .top nav a {
+    display: inline-flex; align-items: center; height: 32px; padding: 0 11px; border-radius: var(--pill);
+    color: var(--ink-2); text-decoration: none; font-size: 14px;
+    transition: color 0.22s ease-out, background 0.16s ease-out;
+  }
+  .top nav a:hover { color: var(--ink); background: var(--veil); }
+  .top nav a.is-here { color: var(--accent-text); }
+  .top .actions { display: flex; align-items: center; gap: 8px; }
+  .top .btn { height: 34px; padding: 0 14px; font-size: 13.5px; transition: background 0.22s ease-out, color 0.22s ease-out; }
+  .top.is-solid .hdr-dl { background: var(--accent-solid); color: var(--on-solid); }
+  .top.is-solid .hdr-dl:hover { background: #166f88; }
+  /* The language switch: a soft recess with the current language as a raised chip. */
+  .top .hdr-lang { display: flex; padding: 2px; border-radius: var(--pill); background: var(--veil); }
+  .top .hdr-lang a {
+    display: grid; place-items: center; min-width: 34px; height: 30px; padding: 0 8px; border-radius: var(--pill);
+    font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--ink-2); text-decoration: none;
+    transition: color 0.22s ease-out, background 0.16s ease-out;
+  }
+  .top .hdr-lang a:hover { color: var(--ink); }
+  .top .hdr-lang a[aria-current] { background: var(--veil-2); color: var(--ink); }
+  @media (max-width: 860px) {
+    .top nav { display: none; }
+    .top .wrap { justify-content: space-between; gap: 8px; }
+    .top .actions { gap: 6px; }
+    :root { --hdr-ctl: 40px; }
+    .top .btn { height: 40px; padding: 0 13px; }
+    .top .hdr-lang a { min-width: 40px; height: 36px; }
+  }
+  @media (max-width: 420px) {
+    .top .gh-label { display: none; }
+    .top .btn.gh { width: 40px; padding: 0; justify-content: center; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .top::before, .top * { transition: none !important; }
+    .top::before { transform: none; }
+  }
+  /* == Header CSS: end == */
+
+  /* -- Hero: the visitor's folder beside the real result -- */
+  .hero { padding: 40px 0 24px; }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 490px) minmax(0, 1fr); gap: 48px; align-items: center; }
+  .hero h1 { margin: 0 0 18px; font-size: clamp(40px, 4.3vw, 62px); line-height: 1; font-weight: 700; letter-spacing: -0.035em; text-wrap: balance; }
+  .hero p { margin: 0 0 22px; color: var(--ink-2); font-size: 16px; }
+  .hero .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .hero .fine { margin: 14px 0 0; font-size: 12.5px; color: var(--ink-3); }
+  /* The capture overlaps only the folder window's bottom-right corner, below the last full file row. */
+  .hero-art { position: relative; }
+  .hero-art .win { position: relative; width: 64%; z-index: 1; }
+  .hero-art .after { position: relative; width: 76%; margin: -28px 0 0 auto; z-index: 2; }
+  .hero-art .after figcaption { margin-top: 10px; font-size: 13px; color: var(--ink-2); max-width: 60ch; }
+  .hero-art .after figcaption b { color: var(--ink); font-weight: 650; }
+  /* Short desktop windows: a smaller capture and a one-line caption keep the pair above the fold. */
+  @media (min-width: 1101px) and (max-height: 800px) {
+    .hero { padding-top: 24px; }
+    .hero-art .after { width: 54%; }
+    .hero-art .after .more { display: none; }
+  }
+  .fade { max-height: 264px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+
+  /* -- Drawn file listings: the visitor's folder, not Plisto's UI -- */
+  .win { background: var(--surface); border-radius: var(--r-md); box-shadow: 0 0 0 1px var(--hairline), var(--shadow-soft); padding: 12px 16px 10px; }
+  .win-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .path {
+    flex: 1; min-width: 0; height: 26px; padding: 0 12px; border-radius: var(--pill); background: var(--veil);
+    font: 12.5px/26px var(--font-mono); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .wctl { display: flex; gap: 16px; padding-right: 4px; }
+  .wctl i { display: block; width: 10px; height: 10px; position: relative; }
+  .wctl i:nth-child(1)::after { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 1px; background: var(--ink-3); }
+  .wctl i:nth-child(2) { border: 1px solid var(--ink-3); border-radius: 1px; }
+  .wctl i:nth-child(3)::before, .wctl i:nth-child(3)::after {
+    content: ""; position: absolute; left: -2px; right: -2px; top: 4.5px; height: 1px; background: var(--ink-3); transform: rotate(45deg);
+  }
+  .wctl i:nth-child(3)::after { transform: rotate(-45deg); }
+  .ls { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .ls li { display: grid; grid-template-columns: 20px minmax(0, 1fr) 64px; gap: 6px; align-items: center; min-height: 24px; }
+  .ls .h { color: var(--ink-3); font-size: 11.5px; }
+  .ls .nm { font: 12.5px/1.4 var(--font-mono); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ls .sz { color: var(--ink-3); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+  .ls svg { width: 16px; height: 16px; color: var(--ink-3); }
+  .ls .mini { width: 16px; height: 16px; border-radius: 3px; background-size: cover; }
+  .ls.tree li { grid-template-columns: 20px minmax(0, 1fr); }
+  .ls.tree li.in { padding-left: 26px; }
+  .status { margin-top: 6px; font-size: 11.5px; color: var(--ink-3); }
+
+  /* -- Real captures and clips: the bare app window at its captured size (1920 x 1030), never enlarged -- */
+  .crop { position: relative; overflow: hidden; border-radius: 10px; aspect-ratio: 1920 / 1030; box-shadow: 0 0 0 1px var(--hairline), var(--shadow-pop); background: var(--sunken); }
+  .crop img, .crop video { display: block; width: 100%; height: 100%; margin: 0; object-fit: cover; object-position: top left; }
+  /* Karaoke is the full-screen stage, 1920 x 1080. */
+  .crop.clip.tall { aspect-ratio: 16 / 9; }
+  /* The hero shows the shelf and track list only: its own 708 x 552 cut of the capture, at full resolution. */
+  .crop.shelf { aspect-ratio: 708 / 552; max-width: 708px; }
+  .crop a.zoom { display: block; }
+  .crop a.zoom:focus-visible { outline-offset: -3px; border-radius: 10px; }
+  .open-hint { display: none; margin-top: 8px; font-size: 12.5px; color: var(--ink-3); }
+  /* A capture comes in a dark and a light file; only the one for the theme is shown (and, lazily, loaded). */
+  .crop img.on-dark { display: none; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .crop img.on-dark { display: block; }
+    :root:not([data-theme="light"]) .crop img.on-light { display: none; }
+  }
+  :root[data-theme="dark"] .crop img.on-dark { display: block; }
+  :root[data-theme="dark"] .crop img.on-light { display: none; }
+
+  /* -- Chapters: far more space before a chapter than between its items, and an opener drawn from the
+     logo's staff. Each chapter lights its own bar, and that bar runs on as a hairline across the column. -- */
+  .band {
+    padding: 160px 0 0;
+    --mk: color-mix(in srgb, var(--ink-3) 38%, transparent);
+    --b1: var(--mk); --b2: var(--mk); --b3: var(--mk); --b4: var(--mk); --b5: var(--mk);
+    --rule: var(--hairline); --rule-y: 1px;
+  }
+  #sort { --b1: var(--ink-2); --rule-y: 1px; }
+  #result { --b2: var(--ink-2); --rule-y: 6px; }
+  #lyrics { --b3: var(--ink-2); --rule-y: 11px; }
+  #dev { --b4: var(--ink-2); --rule-y: 16px; }
+  .band > .wrap::before {
+    content: ""; display: block; height: 23px; margin: 0 0 36px;
+    background:
+      linear-gradient(var(--rule), var(--rule)) right 0 top var(--rule-y) / calc(100% - 40px) 1px no-repeat,
+      linear-gradient(var(--b1), var(--b1)) 15px 0 / 13px 3px no-repeat,
+      linear-gradient(var(--b2), var(--b2)) 16px 5px / 12px 3px no-repeat,
+      linear-gradient(var(--b3), var(--b3)) 15px 10px / 13px 3px no-repeat,
+      linear-gradient(var(--b4), var(--b4)) 11px 15px / 17px 3px no-repeat,
+      linear-gradient(var(--b5), var(--b5)) 0 20px / 28px 3px no-repeat;
+  }
+  /* Developers read a different page: the ground rises one step with its top edge drawn, and fades out
+     under the last block instead of ending on a second line. */
+  #dev {
+    margin-top: 112px; padding: 64px 0 120px; --rule: transparent;
+    background: linear-gradient(var(--raise), var(--raise) calc(100% - 120px), transparent);
+    box-shadow: inset 0 1px 0 var(--hairline);
+  }
+
+  /* -- The sort, in page flow -- */
+  .band > .wrap > h2 { text-wrap: balance; margin: 0 0 12px; font-size: clamp(30px, 3.6vw, 46px); line-height: 1.05; letter-spacing: -0.035em; font-weight: 700; }
+  .band > .wrap > .lead { margin: 0 0 44px; color: var(--ink-2); max-width: 60ch; }
+  .band > .wrap > .lead.short { margin-bottom: 32px; }
+  .step { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 36px; margin-bottom: 60px; align-items: start; }
+  .step .n { display: block; font: 500 12px/1 var(--font-mono); color: var(--ink-3); margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
+  .step h3 { margin: 0 0 8px; line-height: 1.2; text-wrap: balance; font-size: 24px; font-weight: 660; letter-spacing: -0.025em; }
+  .step p { margin: 0; color: var(--ink-2); }
+  .step p code, .pair p code { white-space: nowrap; }
+  .band .wrap > .step:last-child, .band .wrap > .feature:last-child, .band .wrap > .pair:last-child { margin-bottom: 0; }
+  .snap { margin: 0; }
+  .snap-box { position: relative; overflow: hidden; }
+  .snap-foot { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
+  .snap-foot:empty, .snap-foot[hidden] { display: none; }
+  /* The loop cue: a line that fills across one cycle, from the folder as found to the finished step. */
+  .after-still { margin: 0; }
+  .covers-row { display: flex; flex-wrap: wrap; gap: 18px; margin: 6px 0 14px; }
+  .covers-row figure { margin: 0; width: 110px; }
+  .covers-row img { width: 110px; height: 110px; border-radius: var(--r-md); box-shadow: var(--shadow-soft); display: block; }
+  .covers-row figcaption { margin-top: 6px; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+  .covers-row b { display: block; color: var(--ink); font-weight: 600; font-size: 13px; }
+
+  /* The drawing: a fixed canvas, scaled to its box and cropped to what the step touches. */
+  .canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .it { position: absolute; left: 0; top: 0; }
+  .it.winbg { background: var(--surface); border-radius: var(--r-md); box-shadow: 0 0 0 1px var(--hairline), var(--shadow-soft); }
+  .it.row { height: 24px; font-size: 14px; color: var(--ink); }
+  .ico { position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; }
+  .ico > * { position: absolute; left: 0; top: 0; width: 16px; height: 16px; }
+  .ico svg { color: var(--ink-3); }
+  .mini { border-radius: 3px; background-size: cover; background-position: center; }
+  .tx { position: absolute; top: 0; left: 26px; right: 0; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
+  .tx.m { font: 400 13.5px/24px var(--font-mono); color: var(--ink-2); }
+  .mt { position: absolute; top: 0; right: 0; line-height: 24px; white-space: nowrap; overflow: hidden; color: var(--ink-3); font-size: 13px; display: flex; }
+  .mt .ty { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .mt .sz { width: 64px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+  .mt.tag { text-overflow: ellipsis; display: block; }
+  .it .cov { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; box-shadow: var(--shadow-soft); }
+  .it .rowl { position: absolute; inset: 0; }
+  .it.slot { background: var(--sunken); box-shadow: inset 0 0 0 1px var(--hairline); border-radius: 10px; display: grid; place-items: center; }
+  .it.slot span { text-align: center; font-size: 12.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+  .it.text > span { position: absolute; left: 0; top: 0; right: 0; white-space: nowrap; }
+  .it.pathl > span { font: 13.5px/26px var(--font-mono); color: var(--ink-2); padding: 0 12px; height: 26px; border-radius: var(--pill); background: var(--veil); overflow: hidden; text-overflow: ellipsis; right: auto; max-width: 100%; }
+  .it.lib > span { font-size: 14px; line-height: 26px; color: var(--ink-2); }
+  .it.lib b { font-size: 12.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin-right: 10px; }
+  .it.colh > span { font-size: 13px; line-height: 20px; color: var(--ink-3); display: flex; }
+  .it.colh .c1 { padding-left: 26px; flex: 1; }
+  .it.colh .c2 { width: 136px; }
+  .it.colh .c3 { width: 64px; text-align: right; }
+  .it.colh .c4 { width: 300px; }
+  .it.colh .c5 { width: 84px; }
+  .it.head .t { font-size: 17px; font-weight: 660; letter-spacing: -0.02em; line-height: 1.25; display: block; }
+  .it.head .a { font-size: 14px; color: var(--ink-2); display: block; margin-top: 2px; }
+  .it.head .y { font-size: 13px; color: var(--ink-3); display: block; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .it.lbl > span { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); line-height: 18px; }
+  .it.lbl em { font-style: normal; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--ink); margin-left: 8px; font-weight: 650; }
+  .it.sart > span { font-size: 13.5px; color: var(--ink-2); line-height: 18px; overflow: hidden; text-overflow: ellipsis; }
+  .it.status > span { font-size: 13px; color: var(--ink-3); line-height: 18px; }
+
+  /* -- Features: the three moving ones take the full width, the rest pair text with a picture -- */
+  .feature { margin-bottom: 64px; }
+  .feature-head { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 36px; margin-bottom: 22px; }
+  .feature-head h3, .pair h3 { margin: 0; line-height: 1.2; font-size: 24px; font-weight: 660; letter-spacing: -0.025em; }
+  .feature-head p, .pair p { margin: 0 0 10px; color: var(--ink-2); max-width: 70ch; }
+  .pair { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 36px; margin-bottom: 64px; align-items: start; }
+  .pair h3 { margin-bottom: 8px; }
+  .shot { margin: 0; }
+  .split-demo { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-soft); padding: 16px 18px; display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); gap: 10px; align-items: center; }
+  .split-demo .arrow { text-align: center; color: var(--ink-3); font: 13px var(--font-mono); }
+  .split-demo .ls li { grid-template-columns: 20px minmax(0, 1fr); }
+
+  /* -- Developers -- */
+  .dev-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 44px; }
+  .dev-grid h3 { margin: 0 0 6px; font-size: 16px; font-weight: 660; letter-spacing: -0.01em; }
+  .dev-grid p { margin: 0 0 8px; color: var(--ink-2); font-size: 14.5px; }
+  pre {
+    margin: 8px 0 0; padding: 12px 14px; border-radius: var(--r-sm); background: var(--veil);
+    font: 12.5px/1.6 var(--font-mono); color: var(--ink); overflow-x: auto;
+  }
+
+  /* == Closing section CSS: start ==
+     The logo at a quiet size beside the closing lines, the pair centred on each other.
+     On a narrow screen the logo leads and the lines follow. */
+  .end { padding: 72px 0 40px; }
+  .end .end-staff { --w: 132px; }
+  .end .end-mark { position: relative; display: block; width: var(--w); aspect-ratio: 334.6 / 282.6; margin: 0 0 28px; }
+  .end .end-mark img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .end .end-steel { display: none; }
+  :root[data-theme="light"] .end .end-steel { display: block; }
+  :root[data-theme="light"] .end .end-plat { display: none; }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) .end .end-steel { display: block; }
+    :root:not([data-theme="dark"]) .end .end-plat { display: none; }
+  }
+  .end h2 { text-wrap: balance; margin: 0 0 12px; font-size: clamp(34px, 4vw, 50px); line-height: 1; letter-spacing: -0.04em; font-weight: 700; }
+  .end p { color: var(--ink-2); max-width: 52ch; margin: 0 0 6px; }
+  .end .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 14px; }
+  .end .l5 { font-size: 12.5px; color: var(--ink-3); }
+  @media (min-width: 861px) {
+    .end { padding-top: 88px; }
+    .end .end-staff { --w: clamp(170px, 14vw, 200px); display: flex; align-items: center; gap: clamp(40px, 5vw, 64px); }
+    .end .end-mark { margin: 0; flex: none; }
+  }
+  /* == Closing section CSS: end == */
+  .foot { padding: 40px 0 36px; color: var(--ink-3); font-size: 12.5px; }
+  .foot a { color: var(--ink-2); }
+
+  @media (max-width: 1100px) {
+    .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+    .hero .copy { max-width: 620px; }
+    .step, .pair, .feature-head { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .step .txt, .pair .txt { max-width: 64ch; }
+  }
+  @media (max-width: 860px) {
+    :root { --gutter: 18px; }
+    .hero { padding-top: 26px; }
+    .hero-art .win, .hero-art .after { width: auto; }
+    .hero-art .after { margin: 16px 0 0; }
+    .fade { max-height: 200px; }
+    .open-hint { display: block; }
+    /* Phone karaoke keeps the full 16:9 stage: a cropped box cut the current lyric line at both edges. */
+    .crop.clip.tall { aspect-ratio: 16 / 9; }
+    .crop.clip.tall video { object-position: 50% 50%; }
+    /* On a phone the editor clip shows its lines and waveform. */
+    .crop.clip.editor { aspect-ratio: 610 / 530; }
+    .crop.clip.editor video { width: 262.3%; height: auto; margin-left: -85.25%; margin-top: -44.26%; aspect-ratio: 1920 / 1030; object-fit: fill; }
+    .hero-art .win .status { display: none; }
+    .dev-grid { grid-template-columns: minmax(0, 1fr); }
+    .split-demo { grid-template-columns: minmax(0, 1fr); }
+    .split-demo .arrow { text-align: left; }
+    .band { padding-top: 112px; }
+    .band > .wrap::before { margin-bottom: 28px; }
+    #dev { margin-top: 80px; padding: 48px 0 88px; background: linear-gradient(var(--raise), var(--raise) calc(100% - 88px), transparent); }
+    .step, .pair { margin-bottom: 44px; }
+    .feature { margin-bottom: 48px; }
+    .end { padding-top: 56px; }
+    .covers-row { gap: 12px; }
+    .covers-row figure, .covers-row img { width: 96px; }
+    .covers-row img { height: 96px; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-note" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="12" r="2"/><circle cx="12" cy="10.5" r="2"/><path d="M6.5 12V3.6L14 2v8.5"/></g></symbol>
+  <symbol id="i-img" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6"/><path d="M2.4 11.6l3.6-3.6 3 3 2-2 2.8 2.8"/><circle cx="10.6" cy="5.8" r="1"/></g></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" d="M1.6 4.2a1 1 0 0 1 1-1h3.6l1.6 1.6h5.6a1 1 0 0 1 1 1v6.6a1 1 0 0 1-1 1H2.6a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" d="M3.6 1.8h5.6l3.2 3.2v9.2H3.6zM9.2 1.8V5h3.2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" d="M2 4h9M2 8h9M2 12h6M12.5 9.5v4.5M10.3 11.8h4.4"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 16 16"><path fill="currentColor" d="M8 .3a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.4.7 0-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.6 7.6 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.6 4 .3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .3z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M8 2v8.5M4.5 7.2L8 10.7l3.5-3.5M2.5 13.8h11"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path fill="currentColor" d="M4.5 3h2.6v10H4.5zM8.9 3h2.6v10H8.9z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><path fill="currentColor" d="M5 3l8 5-8 5z"/></symbol>
+</svg>
+
+<!-- == Header markup: start == -->
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Plisto, back to top">
+      <span class="hdr-mark" aria-hidden="true">
+        <img class="hdr-steel" src="assets/plisto-logo-steel.svg" alt="">
+        <img class="hdr-plat" src="assets/plisto-logo-final.svg" alt="">
+      </span>
+      Plisto
+    </a>
+    <nav aria-label="Sections">
+      <a href="#sort">The sort</a>
+      <a href="#result">In Plisto</a>
+      <a href="#lyrics">Lyrics</a>
+      <a href="#dev">Developers</a>
+    </nav>
+    <div class="actions">
+      <div class="hdr-lang" role="group" aria-label="Language">
+        <a href="./" lang="en" hreflang="en" aria-current="page" aria-label="English">EN</a>
+        <a href="fr/" lang="fr" hreflang="fr" aria-label="Fran&ccedil;ais">FR</a>
+      </div>
+      <a class="btn gh" href="https://github.com/Altervayne/plisto" aria-label="Plisto on GitHub"><svg aria-hidden="true"><use href="#i-gh"/></svg><span class="gh-label">GitHub</span></a>
+      <a class="btn tint hdr-dl" href="https://github.com/Altervayne/plisto/releases/latest"><svg aria-hidden="true"><use href="#i-down"/></svg>Download</a>
+    </div>
+  </div>
+</header>
+<!-- == Header markup: end == -->
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <div class="copy">
+        <h1>There are three albums in this folder.</h1>
+        <p>Plisto is a Windows app for music you keep as files. It turns a folder like this one into a library you can browse and play, and writes a clean copy back out when you want one.</p>
+        <div class="row">
+          <a class="btn solid" href="https://github.com/Altervayne/plisto/releases/latest"><svg aria-hidden="true"><use href="#i-down"/></svg>Download for Windows <small>x64</small></a>
+          <a class="btn" href="https://github.com/Altervayne/plisto"><svg aria-hidden="true"><use href="#i-gh"/></svg>Source on GitHub</a>
+        </div>
+        <p class="fine">Open source. Your library stays on your PC.</p>
+      </div>
+
+      <div class="hero-art">
+        <div class="win" role="img" aria-label="Drawing of a downloads folder: New folder (3), 01 Track 01.flac, cover (2).jpg, desktop.ini, IMG_2211.jpg and other loose music files and images, 20 items in all.">
+          <div class="win-bar"><div class="path">C:\Users\you\Downloads\music from the old laptop</div><div class="wctl" aria-hidden="true"><i></i><i></i><i></i></div></div>
+          <div class="fade">
+            <ul class="ls">
+              <li class="h"><span></span><span>Name</span><span class="sz">Size</span></li>
+              <li><svg><use href="#i-folder"/></svg><span class="nm">New folder (3)</span><span class="sz"></span></li>
+              <li><svg><use href="#i-note"/></svg><span class="nm">01 Track 01.flac</span><span class="sz">38.4 MB</span></li>
+              <li><svg><use href="#i-note"/></svg><span class="nm">02 Paper Satellites.flac</span><span class="sz">29.7 MB</span></li>
+              <li><svg><use href="#i-note"/></svg><span class="nm">03 - Porch Light Static.flac</span><span class="sz">33.0 MB</span></li>
+              <li><svg><use href="#i-note"/></svg><span class="nm">04 - Tail Lights.mp3</span><span class="sz">7.7 MB</span></li>
+              <li><svg><use href="#i-img"/></svg><span class="nm">cover (2).jpg</span><span class="sz">412 KB</span></li>
+              <li><svg><use href="#i-file"/></svg><span class="nm">desktop.ini</span><span class="sz">1 KB</span></li>
+              <li><svg><use href="#i-img"/></svg><span class="nm">folder.jpg</span><span class="sz">96 KB</span></li>
+              <li><svg><use href="#i-note"/></svg><span class="nm">Harbor Taxi at Dusk.mp3</span><span class="sz">9.8 MB</span></li>
+              <li><svg><use href="#i-img"/></svg><span class="nm">IMG_2211.jpg</span><span class="sz">2.3 MB</span></li>
+              <li><svg><use href="#i-note"/></svg><span class="nm">Moonwell.mp3</span><span class="sz">9.1 MB</span></li>
+            </ul>
+          </div>
+          <div class="status">20 items</div>
+        </div>
+        <figure class="after">
+          <div class="crop shelf">
+            <a class="zoom" href="media/site/browse-dark.webp" data-href-light="media/site/browse-light.webp" target="_blank" rel="noopener">
+              <img class="on-dark" loading="lazy" src="media/site/browse-dark-shelf.webp" alt="Plisto's Browse shelf resting on Moonwell by Tomo Kisaragi, its record slid halfway out of the sleeve, the neighbouring albums angled away on both sides and the track list below.">
+              <img class="on-light" loading="lazy" src="media/site/browse-light-shelf.webp" alt="Plisto's Browse shelf resting on Moonwell by Tomo Kisaragi, its record slid halfway out of the sleeve, the neighbouring albums angled away on both sides and the track list below.">
+            </a>
+          </div>
+          <span class="open-hint" aria-hidden="true">Open full size</span>
+          <figcaption><b>Moonwell, sorted, on Plisto's Browse shelf.</b><span class="more"> Flip through your albums with the scroll wheel or the arrow keys; stop on one and its record slides out of the sleeve.</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="sort" aria-labelledby="sort-title">
+    <div class="wrap">
+      <h2 id="sort-title">The same folder, in six steps.</h2>
+      <p class="lead">What Plisto does with those 20 items, one step at a time. The drawings are illustrations, not Plisto's screens.</p>
+
+      <section class="step" aria-labelledby="s1">
+        <div class="txt"><span class="n">1 / 6</span><h3 id="s1">Scan the folder</h3>
+          <p>Point Plisto at a folder and it reads the tags of every music file into its index. Nothing is written to your files.</p></div>
+        <figure class="snap"><div class="snap-box" data-step="1" role="img" aria-label="Drawing: the folder after the scan. Filenames become the titles from the tags, desktop.ini and the empty folder drop out, and 04 - Tail Lights.mp3 stays a filename because it has no tags."></div><div class="snap-foot"></div></figure>
+      </section>
+
+      <section class="step" aria-labelledby="s2">
+        <div class="txt"><span class="n">2 / 6</span><h3 id="s2">Albums from the tags</h3>
+          <p>Tracks that share album tags come back as album proposals for you to confirm. You file the loose ones as singles, or leave them in Unsorted.</p></div>
+        <figure class="snap"><div class="snap-box" data-step="2" role="img" aria-label="Drawing: the tracks grouped into Paper Satellites, Night Transit and Moonwell, still without covers. Static Bloom and Undertow are singles, Tail Lights waits in Unsorted, and four loose images wait beside it."></div><div class="snap-foot"></div></figure>
+      </section>
+
+      <section class="step" aria-labelledby="s3">
+        <div class="txt"><span class="n">3 / 6</span><h3 id="s3">Loose images become covers</h3>
+          <p><code>Static Bloom.jpg</code> pairs with <code>Static Bloom.mp3</code> by name. The Covers workspace shows what still needs art, and the other images go on with a click.</p></div>
+        <figure class="snap"><div class="snap-box" data-step="3" role="img" aria-label="Drawing: the loose images land on the three albums as covers, and Static Bloom.jpg lands on the single Static Bloom."></div><div class="snap-foot"></div></figure>
+      </section>
+
+      <section class="step" aria-labelledby="s4">
+        <div class="txt"><span class="n">4 / 6</span><h3 id="s4">Tags, fixed</h3>
+          <p>Title cleaning strips tails like <code>(128kbit_AAC)</code>. Tail Lights had no tags at all, so its filename fills them in. Your edits sit on top of the files until you export.</p></div>
+        <figure class="snap"><div class="snap-box" data-step="4" role="img" aria-label="Drawing: the (128kbit_AAC) tails leave two titles, and Tail Lights joins Night Transit as track 4."></div><div class="snap-foot"></div></figure>
+      </section>
+
+      <section class="step" aria-labelledby="s5">
+        <div class="txt"><span class="n">5 / 6</span><h3 id="s5">Playlists</h3>
+          <p>Build playlists from the sorted tracks and drag them into order. They export as <code>.m3u</code> or <code>.m3u8</code>.</p></div>
+        <figure class="snap"><div class="snap-box" data-step="5" role="img" aria-label="Drawing: a playlist named Late drive takes five tracks from the sorted albums and singles."></div><div class="snap-foot"></div></figure>
+      </section>
+
+      <section class="step" aria-labelledby="s6">
+        <div class="txt"><span class="n">6 / 6</span><h3 id="s6">Export a clean copy</h3>
+          <p>Export writes a new folder, named the way you set it, with the covers inside the files. The originals stay as they were. A phone plugged in over USB works as a destination too.</p></div>
+        <figure class="snap"><div class="snap-box" data-step="6" role="img" aria-label="Drawing: the exported folder D:\Music, with a folder per artist and album, a Singles folder and a Playlists folder holding Late drive.m3u8."></div><div class="snap-foot"></div>
+          <noscript>
+            <div class="after-still">
+              <div class="covers-row">
+                <figure><img src="assets/covers/paper-satellites.webp" alt="Cover of Paper Satellites by Mara Velling."><figcaption><b>Paper Satellites</b>Mara Velling</figcaption></figure>
+                <figure><img src="assets/covers/night-transit.webp" alt="Cover of Night Transit by Neon Fathom."><figcaption><b>Night Transit</b>Neon Fathom</figcaption></figure>
+                <figure><img src="assets/covers/moonwell.webp" alt="Cover of Moonwell by Tomo Kisaragi."><figcaption><b>Moonwell</b>Tomo Kisaragi</figcaption></figure>
+              </div>
+              <div class="win">
+                <div class="win-bar"><div class="path">D:\Music</div></div>
+                <ul class="ls tree" aria-label="The exported folder">
+                  <li><svg aria-hidden="true"><use href="#i-folder"/></svg><span class="nm">Mara Velling\Paper Satellites (2021)\</span></li>
+                  <li class="in"><span></span><span class="nm">01 - Orbit of Small Things.flac ... 04 - Postcards from the Ceiling.m4a</span></li>
+                  <li><svg aria-hidden="true"><use href="#i-folder"/></svg><span class="nm">Neon Fathom\Night Transit (2023)\</span></li>
+                  <li class="in"><span></span><span class="nm">01 - Midnight Platform.flac ... 04 - Tail Lights.mp3</span></li>
+                  <li><svg aria-hidden="true"><use href="#i-folder"/></svg><span class="nm">Tomo Kisaragi\Moonwell (2021)\</span></li>
+                  <li class="in"><span></span><span class="nm">01 - Harbor Taxi at Dusk.mp3 ... 04 - Rooftop Radio.mp3</span></li>
+                  <li><svg aria-hidden="true"><use href="#i-folder"/></svg><span class="nm">Singles\</span></li>
+                  <li><svg aria-hidden="true"><use href="#i-folder"/></svg><span class="nm">Playlists\Late drive.m3u8</span></li>
+                </ul>
+              </div>
+            </div>
+          </noscript>
+        </figure>
+      </section>
+    </div>
+  </section>
+
+  <section class="band" id="result" aria-labelledby="result-title">
+    <div class="wrap">
+      <h2 id="result-title">Then it plays them.</h2>
+      <p class="lead short">Plisto running on a library of invented albums.</p>
+
+      <div class="feature">
+        <div class="feature-head">
+          <h3>The Player</h3>
+          <div>
+            <p>Playback is native, decoded in Rust, not a browser audio element. A visualizer moves with the music around the cover, and the up-next queue sits beside it: drag to reorder, shuffle, repeat one or all.</p>
+            <p>A pop-out widget stays on top of other windows, and you pick the output device or follow the system default.</p>
+          </div>
+        </div>
+        <div class="crop clip">
+          <video muted loop playsinline autoplay preload="none" data-clip="player"
+                 data-poster-dark="media/site/player-dark.jpg" data-poster-light="media/site/player-light.jpg"
+                 aria-label="The Plisto Player playing Midnight Platform from Night Transit by Neon Fathom: the cover in the middle of a synthwave visualizer, the up-next queue on the right."
+                 data-label-light="The Plisto Player in the light theme playing First Light by Mara Velling: the cover in the middle of a visualizer, the up-next queue on the right.">
+            <source src="media/site/player-dark.mp4" type="video/mp4">
+          </video>
+        </div>
+      </div>
+
+      <div class="pair">
+        <div class="txt">
+          <h3>Home</h3>
+          <p>Home is a set of boxes you arrange: an album to spin, what you played lately and most, old favourites to rediscover. History keeps the full lists.</p>
+          <p>Switch between Player, Organizer and Both modes, and each keeps its own sidebar and Home layout.</p>
+        </div>
+        <figure class="shot">
+          <div class="crop"><a class="zoom" href="media/site/home-dark.webp" data-href-light="media/site/home-light.webp" target="_blank" rel="noopener">
+            <img class="on-dark" loading="lazy" src="media/site/home-dark.webp" alt="Plisto's Home: a Spin an album box with a record sliding out of its sleeve, recently played and most played tracks, an album to play next, albums to rediscover and favourites.">
+            <img class="on-light" loading="lazy" src="media/site/home-light.webp" alt="Plisto's Home: a Spin an album box with a record sliding out of its sleeve, recently played and most played tracks, an album to play next, albums to rediscover and favourites.">
+          </a></div>
+          <span class="open-hint" aria-hidden="true">Open full size</span>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="lyrics" aria-labelledby="lyrics-title">
+    <div class="wrap">
+      <h2 id="lyrics-title">Sing along, or time it yourself.</h2>
+      <p class="lead short">Synced lyrics come from <code>.lrc</code> files next to your music or from the tags.</p>
+
+      <div class="feature">
+        <div class="feature-head">
+          <h3>Karaoke</h3>
+          <div><p>Synced lyrics sit beside the queue, and karaoke takes over the full-screen stage: the current line large, the next one waiting below it.</p></div>
+        </div>
+        <div class="crop clip tall">
+          <video muted loop playsinline autoplay preload="none" data-clip="karaoke"
+                 data-poster-dark="media/site/karaoke-dark.jpg" data-poster-light="media/site/karaoke-light.jpg"
+                 aria-label="Karaoke on the full-screen stage: the sung line large in the middle with the lines before and after it in smaller type, over an animated meadow of drifting sparks, with the Paper Satellites cover and title in the corner.">
+            <source src="media/site/karaoke-dark.mp4" type="video/mp4">
+          </video>
+        </div>
+      </div>
+
+      <div class="feature">
+        <div class="feature-head">
+          <h3>The Lyrics workspace</h3>
+          <div><p>To time your own, tap along to stamp each line as it is sung, then fine-tune its start and end on a zoomable waveform.</p></div>
+        </div>
+        <div class="crop clip editor">
+          <video muted loop playsinline autoplay preload="none" data-clip="lyrics-editor"
+                 data-poster-dark="media/site/lyrics-editor-dark.jpg" data-poster-light="media/site/lyrics-editor-light.jpg"
+                 aria-label="The Lyrics workspace timing Porch Light Static: timestamped lines with one selected, and its start and end handles on a zoomable waveform below.">
+            <source src="media/site/lyrics-editor-dark.mp4" type="video/mp4">
+          </video>
+        </div>
+      </div>
+
+      <div class="pair">
+        <div class="txt">
+          <h3>Track Editor</h3>
+          <p>Split one long file into tracks at cut points you place, at silences, from a <code>.cue</code> sheet or from embedded chapters. Or trim the silence off both ends.</p>
+          <p>The audio is copied as it is, for WAV, FLAC, MP3, m4a/AAC and Opus. No effects, no fades, no re-encoding: Plisto is not a DAW.</p>
+        </div>
+        <div class="split-demo" role="img" aria-label="Drawing: Field Notes (whole album).flac and its .cue sheet become nine track files, 01 - Morning Margin.flac to 09 - Last Page.flac.">
+          <ul class="ls">
+            <li><svg aria-hidden="true"><use href="#i-note"/></svg><span class="nm">Field Notes (whole album).flac</span></li>
+            <li><svg aria-hidden="true"><use href="#i-file"/></svg><span class="nm">Field Notes (whole album).cue</span></li>
+          </ul>
+          <div class="arrow" aria-hidden="true">-&gt;</div>
+          <ul class="ls">
+            <li><span class="mini" data-cover="fn"></span><span class="nm">01 - Morning Margin.flac</span></li>
+            <li><span class="mini" data-cover="fn"></span><span class="nm">02 - Pencil Weather.flac</span></li>
+            <li><span class="mini" data-cover="fn"></span><span class="nm">03 - Rain on the Annex.flac</span></li>
+            <li><span class="mini" data-cover="fn"></span><span class="nm">04 - Folded Map.flac</span></li>
+            <li><span></span><span class="nm" style="color:var(--ink-3)">and five more, to 09 - Last Page.flac</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="band" id="dev" aria-labelledby="dev-title">
+    <div class="wrap">
+      <h2 id="dev-title">For developers</h2>
+      <p class="lead">Plisto is open source under the AGPL-3.0. The code, the issues and the releases live on <a href="https://github.com/Altervayne/plisto">GitHub</a>. The AGPL covers the code, not the Plisto name or logo: a modified version ships under its own name and branding.</p>
+      <div class="dev-grid">
+        <div>
+          <h3>Plugins</h3>
+          <p>A plugin is a folder of web files: a page that runs in a sandboxed frame and talks to Plisto through a small API. It can add entries to the sidebar and keep running in the background. A native plugin can also ship a Windows program that runs beside Plisto.</p>
+          <p>Plisto does not review plugins. Before you turn one on, it shows what the plugin asks for. The <a href="https://github.com/Altervayne/plisto/tree/master/plugin-kit">plugin kit</a> has the guides, the SDK and example plugins.</p>
+        </div>
+        <div>
+          <h3>Visualizer plugins</h3>
+          <p>A visualizer plugin adds its own kinds to the Player's catalog, written as a fragment shader or as an HTML page with a script. Plisto runs each kind in a sandboxed frame and feeds it the music's levels and spectrum and the cover's colors on every frame.</p>
+        </div>
+        <div>
+          <h3>Stack</h3>
+          <p>Tauri 2 with a Rust core: the library index and scan, the audio engine (symphonia into rodio), the lossless cut engine and the exporters. The interface is React 19 and TypeScript on Vite, with Zustand for state.</p>
+          <p>Your library and your edits stay in a SQLite database on your PC.</p>
+        </div>
+        <div>
+          <h3>Build from source</h3>
+          <p>You need Rust (stable), Node.js (LTS), the WebView2 runtime and the MSVC C++ build tools.</p>
+<pre>npm install
+npm run tauri dev     # run in development
+npm run tauri build   # NSIS .exe and WiX .msi installers</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- == Closing section markup: start == -->
+  <section class="end" id="download" aria-labelledby="end-title">
+    <div class="wrap">
+      <div class="end-staff">
+        <span class="end-mark">
+          <img class="end-steel" src="assets/plisto-logo-steel.svg" alt="The Plisto logo">
+          <img class="end-plat" src="assets/plisto-logo-final.svg" alt="The Plisto logo">
+        </span>
+        <div class="end-text">
+          <h2 id="end-title">Plisto for Windows</h2>
+          <p class="l2">For Windows x64. macOS and Linux are not packaged yet.</p>
+          <p class="l3">The installer is on the latest GitHub release.</p>
+          <div class="row">
+            <a class="btn solid" href="https://github.com/Altervayne/plisto/releases/latest"><svg aria-hidden="true"><use href="#i-down"/></svg>Download for Windows <small>x64</small></a>
+            <a class="btn" href="https://github.com/Altervayne/plisto"><svg aria-hidden="true"><use href="#i-gh"/></svg>Source on GitHub</a>
+          </div>
+          <p class="l5">Open source. Your library stays on your PC.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- == Closing section markup: end == -->
+</main>
+
+<footer class="foot">
+  <div class="wrap">The source code is free software under the <a href="https://github.com/Altervayne/plisto/blob/master/LICENSE">AGPL-3.0</a>. The Plisto name and logo are &copy; 2026 Florian Douay, all rights reserved, and are not covered by the AGPL (see <a href="https://github.com/Altervayne/plisto/blob/master/NOTICE">NOTICE</a>). The albums, artists and covers shown here are invented.</div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  function noMotion() { return reducedQuery.matches; }
+  function theme() {
+    var set = root.getAttribute('data-theme');
+    if (set === 'light' || set === 'dark') return set;
+    return darkQuery.matches ? 'dark' : 'light';
+  }
+
+  var COVER_DIR = 'assets/covers/';
+  var COVERS = {
+    ps: COVER_DIR + 'paper-satellites.webp',
+    nt: COVER_DIR + 'night-transit.webp',
+    mw: COVER_DIR + 'moonwell.webp',
+    sb: COVER_DIR + 'static-bloom.webp',
+    ut: COVER_DIR + 'undertow.webp',
+    fn: COVER_DIR + 'field-notes.webp'
+  };
+  var DOT = ' \u00b7 ';
+  document.querySelectorAll('.mini[data-cover]').forEach(function (el) {
+    el.style.backgroundImage = 'url("' + COVERS[el.dataset.cover] + '")';
+  });
+
+  // ---- Captures and clips follow the theme: images are paired in the markup, posters are set here ----
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('a.zoom'));
+  links.forEach(function (a) { a.dataset.hrefDark = a.getAttribute('href'); });
+  var videos = Array.prototype.slice.call(document.querySelectorAll('video[data-clip]'));
+  videos.forEach(function (v) {
+    v.dataset.labelDark = v.getAttribute('aria-label');
+    // Playback is ours to start: only in view, never under reduced motion.
+    v.removeAttribute('autoplay');
+    v.pause();
+  });
+
+  function applyTheme() {
+    var t = theme();
+    links.forEach(function (a) { a.href = t === 'light' ? a.dataset.hrefLight : a.dataset.hrefDark; });
+    videos.forEach(function (v) {
+      v.poster = t === 'light' ? v.dataset.posterLight : v.dataset.posterDark;
+      v.setAttribute('aria-label', t === 'light' && v.dataset.labelLight ? v.dataset.labelLight : v.dataset.labelDark);
+      var src = 'media/site/' + v.dataset.clip + '-' + t + '.mp4';
+      var source = v.querySelector('source');
+      if (source.getAttribute('src') !== src) {
+        source.setAttribute('src', src);
+        v.dataset.loaded = '';
+        if (!v.paused) playClip(v);
+      }
+    });
+  }
+
+  function playClip(v) {
+    if (noMotion()) return;
+    if (!v.dataset.loaded) { v.load(); v.dataset.loaded = '1'; }
+    var started = v.play();
+    // A missing clip rejects here; the poster stays.
+    if (started && started.catch) started.catch(function () {});
+  }
+
+  if ('IntersectionObserver' in window) {
+    var clipWatch = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) playClip(e.target); else e.target.pause(); });
+    }, { threshold: 0.25 });
+    videos.forEach(function (v) { clipWatch.observe(v); });
+  }
+  reducedQuery.addEventListener && reducedQuery.addEventListener('change', function () {
+    if (reducedQuery.matches) videos.forEach(function (v) { v.pause(); });
+  });
+  darkQuery.addEventListener && darkQuery.addEventListener('change', applyTheme);
+  applyTheme();
+
+  // ---- The sort drawings: every file and where it sits once each of the six steps is done ----
+  // State 0 is the folder as found; step k draws the change from state k-1 to state k.
+
+  var ROW = 24;
+  var LIST_Y = 58;
+  var MESS = [
+    'nf', 'nt1', 'ps2', 'ps3', 'nt4', 'img-mw', 'ini', 'img-nt', 'mw1', 'img-ps',
+    'mw2', 'nt2', 'nt3', 'ps1', 'ps4', 'mw4', 'img-sb', 'sb', 'mw3', 'ut'
+  ];
+  var TREE = [
+    'f-ps', 'ps1', 'ps2', 'ps3', 'ps4', 'f-nt', 'nt1', 'nt2', 'nt3', 'nt4',
+    'f-mw', 'mw1', 'mw2', 'mw3', 'mw4', 'f-sg', 'ut', 'sb', 'f-pl', 'm3u'
+  ];
+  var ALBUM_ORDER = ['ps', 'nt', 'mw'];
+  var ALBUMS = {
+    ps: { title: 'Paper Satellites', artist: 'Mara Velling', year: 2021 },
+    nt: { title: 'Night Transit', artist: 'Neon Fathom', year: 2023 },
+    mw: { title: 'Moonwell', artist: 'Tomo Kisaragi', year: 2021 }
+  };
+  var TRACKS = [
+    { id: 'ps1', a: 'ps', n: 1, raw: 'Orbit of Small Things.flac', title: 'Orbit of Small Things', ty: 'FLAC file', sz: '31.5 MB', ext: 'flac' },
+    { id: 'ps2', a: 'ps', n: 2, raw: '02 Paper Satellites.flac', title: 'Paper Satellites', ty: 'FLAC file', sz: '29.7 MB', ext: 'flac' },
+    { id: 'ps3', a: 'ps', n: 3, raw: '03 - Porch Light Static.flac', title: 'Porch Light Static', ty: 'FLAC file', sz: '33.0 MB', ext: 'flac' },
+    { id: 'ps4', a: 'ps', n: 4, raw: 'Postcards from the Ceiling (128kbit_AAC).m4a', scan: 'Postcards from the Ceiling (128kbit_AAC)', title: 'Postcards from the Ceiling', ty: 'M4A file', sz: '3.4 MB', ext: 'm4a' },
+    { id: 'nt1', a: 'nt', n: 1, raw: '01 Track 01.flac', title: 'Midnight Platform', ty: 'FLAC file', sz: '38.4 MB', ext: 'flac' },
+    { id: 'nt2', a: 'nt', n: 2, raw: 'Neon Fathom - Chrome Horizon (128kbit_AAC).m4a', scan: 'Chrome Horizon (128kbit_AAC)', title: 'Chrome Horizon', ty: 'M4A file', sz: '3.6 MB', ext: 'm4a' },
+    { id: 'nt3', a: 'nt', n: 3, raw: 'Night Transit (1).flac', title: 'Last Train to Meridian', ty: 'FLAC file', sz: '40.2 MB', ext: 'flac' },
+    { id: 'nt4', a: 'nt', n: 4, raw: '04 - Tail Lights.mp3', title: 'Tail Lights', ty: 'MP3 file', sz: '7.7 MB', ext: 'mp3', untagged: true },
+    { id: 'mw1', a: 'mw', n: 1, raw: 'Harbor Taxi at Dusk.mp3', title: 'Harbor Taxi at Dusk', ty: 'MP3 file', sz: '9.8 MB', ext: 'mp3' },
+    { id: 'mw2', a: 'mw', n: 2, raw: 'Moonwell.mp3', title: 'Moonwell', ty: 'MP3 file', sz: '9.1 MB', ext: 'mp3' },
+    { id: 'mw3', a: 'mw', n: 3, raw: 'Tomo Kisaragi - Vending Machine Summer.mp3', title: 'Vending Machine Summer', ty: 'MP3 file', sz: '8.6 MB', ext: 'mp3' },
+    { id: 'mw4', a: 'mw', n: 4, raw: 'Rooftop Radio.mp3', title: 'Rooftop Radio', ty: 'MP3 file', sz: '10.1 MB', ext: 'mp3' },
+    { id: 'sb', single: 0, raw: 'Static Bloom.mp3', title: 'Static Bloom', artist: 'Juniper Static', ty: 'MP3 file', sz: '7.4 MB', out: 'Juniper Static - Static Bloom.mp3' },
+    { id: 'ut', single: 1, raw: 'undertow_master.wav', title: 'Undertow', artist: 'Harbor Lights Collective', ty: 'WAV file', sz: '40.1 MB', out: 'Harbor Lights Collective - Undertow.wav', embedded: true }
+  ];
+  var IMAGES = [
+    { id: 'img-ps', raw: 'IMG_2211.jpg', sz: '2.3 MB', to: 'ps' },
+    { id: 'img-nt', raw: 'folder.jpg', sz: '96 KB', to: 'nt' },
+    { id: 'img-mw', raw: 'cover (2).jpg', sz: '412 KB', to: 'mw' },
+    { id: 'img-sb', raw: 'Static Bloom.jpg', sz: '188 KB', to: 'sb' }
+  ];
+  var PLAYLIST = ['nt1', 'mw3', 'ps3', 'nt2', 'sb'];
+  var K = [0, 1, 2, 3, 4, 5, 6];
+
+  function st(box, extra) {
+    var s = { x: box.x, y: box.y, w: box.w, h: box.h, o: 1, t: 'raw', m: 'none', mw: 0, i: 'none', c: 0 };
+    for (var k in extra) s[k] = extra[k];
+    return s;
+  }
+  function fileMeta(ty, sz) { return '<span class="ty">' + ty + '</span><span class="sz">' + sz + '</span>'; }
+
+  // Two drawings of the same story: wide (1000 px canvas) and narrow (384 px canvas, albums stacked).
+  var GEOMETRY = {
+    wide: {
+      canvasW: 1000, canvasH: 640, ox: 30, oy: 30, W: 940, indent: 28, metaFile: 200, metaTag: 300, artistOnly: false,
+      win: { x: -18, y: -14, w: 976, h: 588 }, pathW: 700, ctlX: 870,
+      colh: {
+        a: '<span class="c1">Name</span><span class="c2">Type</span><span class="c3">Size</span>',
+        b: '<span class="c1">Title, as tagged</span><span class="c4">Artist and album, as tagged</span>',
+        c: '<span class="c1">Name</span>'
+      },
+      slot: function (a) { return { x: { ps: 0, nt: 325, mw: 650 }[a], y: 40, w: 88, h: 88 }; },
+      head: function (a) { return { x: { ps: 0, nt: 325, mw: 650 }[a] + 102, y: 46, w: 188, h: 82 }; },
+      albumRow: function (a, n) { return { x: { ps: 0, nt: 325, mw: 650 }[a], y: 142 + (n - 1) * 26, w: 290, h: ROW }; },
+      singlesLabel: { x: 0, y: 300, w: 300, h: 18 },
+      singleSlot: function (i) { return { x: [0, 240][i], y: 326, w: 64, h: 64 }; },
+      singleRow: function (i) { return { x: [0, 240][i] + 76, y: 332, w: 160, h: ROW }; },
+      singleArt: function (i) { return { x: [0, 240][i] + 80, y: 356, w: 150, h: 18 }; },
+      unsortedLabel: { x: 500, y: 300, w: 300, h: 18 },
+      unsortedRow: { x: 500, y: 326, w: 440, h: ROW }, unsortedMeta: 120,
+      looseLabel: { x: 500, y: 368, w: 300, h: 18 },
+      looseRow: function (j) { return { x: 500, y: 394 + j * 26, w: 440, h: ROW }; }, looseMeta: 150,
+      playlistLabel: { x: 500, y: 298, w: 400, h: 18 },
+      playlistRow: function (j) { return { x: 500, y: 326 + j * 26, w: 440, h: ROW }; }, playlistMeta: 170
+    },
+    narrow: {
+      canvasW: 384, canvasH: 1060, ox: 12, oy: 24, W: 360, indent: 24, metaFile: 64, metaTag: 84, artistOnly: true,
+      win: { x: -10, y: -12, w: 380, h: 588 }, pathW: 290, ctlX: 300,
+      colh: {
+        a: '<span class="c1">Name</span><span class="c3">Size</span>',
+        b: '<span class="c1">Title, as tagged</span><span class="c5">Artist</span>',
+        c: '<span class="c1">Name</span>'
+      },
+      slot: function (a) { return { x: 0, y: 40 + ALBUM_ORDER.indexOf(a) * 210, w: 72, h: 72 }; },
+      head: function (a) { return { x: 84, y: 42 + ALBUM_ORDER.indexOf(a) * 210, w: 276, h: 70 }; },
+      albumRow: function (a, n) { return { x: 0, y: 124 + ALBUM_ORDER.indexOf(a) * 210 + (n - 1) * 26, w: 360, h: ROW }; },
+      singlesLabel: { x: 0, y: 690, w: 300, h: 18 },
+      singleSlot: function (i) { return { x: [0, 180][i], y: 716, w: 56, h: 56 }; },
+      singleRow: function (i) { return { x: [0, 180][i] + 64, y: 720, w: 116, h: ROW }; },
+      singleArt: function (i) { return { x: [0, 180][i] + 68, y: 744, w: 112, h: 18 }; },
+      unsortedLabel: { x: 0, y: 800, w: 300, h: 18 },
+      unsortedRow: { x: 0, y: 826, w: 360, h: ROW }, unsortedMeta: 90,
+      looseLabel: { x: 0, y: 868, w: 300, h: 18 },
+      looseRow: function (j) { return { x: 0, y: 894 + j * 26, w: 360, h: ROW }; }, looseMeta: 64,
+      playlistLabel: { x: 0, y: 798, w: 360, h: 18 },
+      playlistRow: function (j) { return { x: 0, y: 826 + j * 26, w: 360, h: ROW }; }, playlistMeta: 110
+    }
+  };
+
+  function buildDefs(g) {
+    function messRow(id) { return { x: 0, y: LIST_Y + MESS.indexOf(id) * ROW, w: g.W, h: ROW }; }
+    function treeRow(id) {
+      var level = id.indexOf('f-') === 0 ? 0 : 1;
+      return { x: level * g.indent, y: LIST_Y + TREE.indexOf(id) * ROW, w: g.W - level * g.indent, h: ROW };
+    }
+    // After the scan the junk rows are gone and the rest close up.
+    var JUNK = ['nf', 'ini'];
+    function packedRow(id) {
+      var at = 0;
+      for (var i = 0; i < MESS.indexOf(id); i++) if (JUNK.indexOf(MESS[i]) < 0) at++;
+      return { x: 0, y: LIST_Y + at * ROW, w: g.W, h: ROW };
+    }
+    function iconSpot(box) { return { x: box.x + 4, y: box.y + 4, w: 16, h: 16 }; }
+    var inFolder = function (k) { return k <= 1 || k === 6 ? 1 : 0; };
+    var inLibrary = function (k) { return k >= 2 && k <= 5 ? 1 : 0; };
+    var defs = [];
+
+    // The two folder windows: the one the music came from and the one export writes.
+    // Once the scan is done the window ends 16 px under the status line.
+    var STATUS_DONE = LIST_Y + 18 * ROW + 8;
+    defs.push({ kind: 'winbg', states: K.map(function (k) { return st(g.win, { o: inFolder(k), h: k === 1 ? STATUS_DONE + 18 + 16 - g.win.y : g.win.h }); }) });
+    defs.push({ kind: 'text pathl', texts: { raw: 'C:\\Users\\you\\Downloads\\music from the old laptop', out: 'D:\\Music' },
+      states: K.map(function (k) { return st({ x: 0, y: 0, w: g.pathW, h: 26 }, { o: inFolder(k), t: k === 6 ? 'out' : 'raw' }); }) });
+    defs.push({ kind: 'text', html: { a: '<span class="wctl" style="display:flex;padding-top:8px"><i></i><i></i><i></i></span>' },
+      states: K.map(function (k) { return st({ x: g.ctlX, y: 0, w: 70, h: 26 }, { o: inFolder(k), t: 'a' }); }) });
+    defs.push({ kind: 'text colh', html: g.colh, states: K.map(function (k) {
+      return st({ x: 0, y: 34, w: g.W, h: 20 }, { o: inFolder(k), t: k === 0 ? 'a' : k === 1 ? 'b' : 'c' });
+    }) });
+    defs.push({ kind: 'text status', texts: { a: '20 items', b: '14 tracks and 4 images read', c: '3 albums, 2 singles, 1 playlist' },
+      states: K.map(function (k) { return st({ x: 0, y: k === 1 ? STATUS_DONE : 550, w: g.W, h: 18 }, { o: inFolder(k), t: k === 0 ? 'a' : k === 1 ? 'b' : 'c' }); }) });
+    defs.push({ kind: 'text lib', html: {
+      a: '<b>Library</b>3 albums' + DOT + '2 singles' + DOT + '1 unsorted',
+      b: '<b>Library</b>3 albums' + DOT + '2 singles',
+      c: '<b>Library</b>3 albums' + DOT + '2 singles' + DOT + '1 playlist'
+    }, states: K.map(function (k) { return st({ x: 0, y: 0, w: g.W, h: 26 }, { o: inLibrary(k), t: k <= 3 ? 'a' : k === 4 ? 'b' : 'c' }); }) });
+
+    // Junk: read by nobody, gone after the scan.
+    [['nf', 'New folder (3)', 'folder', 'File folder', ''], ['ini', 'desktop.ini', 'file', 'Configuration settings', '1 KB']].forEach(function (j) {
+      var box = messRow(j[0]);
+      defs.push({ kind: 'row', icons: [j[2]], texts: { raw: { s: j[1], m: true } }, metas: { file: fileMeta(j[3], j[4]) },
+        states: K.map(function (k) { return st({ x: k === 0 ? 0 : -16, y: box.y, w: box.w, h: ROW }, { o: k === 0 ? 1 : 0, m: 'file', mw: g.metaFile, i: j[2] }); }) });
+    });
+
+    // Album heads and empty cover slots, then the singles.
+    ALBUM_ORDER.forEach(function (a) {
+      var al = ALBUMS[a];
+      defs.push({ kind: 'slot', states: K.map(function (k) { return st(g.slot(a), { o: inLibrary(k) }); }) });
+      defs.push({ kind: 'text head', html: {
+        a: '<span class="t">' + al.title + '</span><span class="a">' + al.artist + '</span><span class="y">' + al.year + DOT + (a === 'nt' ? '3 tracks' : '4 tracks') + '</span>',
+        b: '<span class="t">' + al.title + '</span><span class="a">' + al.artist + '</span><span class="y">' + al.year + DOT + '4 tracks</span>'
+      }, states: K.map(function (k) { return st(g.head(a), { o: inLibrary(k), t: k >= 4 ? 'b' : 'a' }); }) });
+    });
+    TRACKS.filter(function (t) { return t.single !== undefined; }).forEach(function (t) {
+      defs.push({ kind: 'slot', states: K.map(function (k) { return st(g.singleSlot(t.single), { o: inLibrary(k) }); }) });
+      defs.push({ kind: 'text sart', texts: { a: t.artist }, states: K.map(function (k) { return st(g.singleArt(t.single), { o: inLibrary(k), t: 'a' }); }) });
+    });
+
+    function label(html, box, shownIn) {
+      defs.push({ kind: 'text lbl', html: { a: html }, states: K.map(function (k) { return st(box, { o: shownIn.indexOf(k) >= 0 ? 1 : 0, t: 'a' }); }) });
+    }
+    label('Singles', g.singlesLabel, [2, 3, 4, 5]);
+    label('Unsorted', g.unsortedLabel, [2, 3]);
+    label('Loose images', g.looseLabel, [2]);
+    label('Playlist<em>Late drive</em>', g.playlistLabel, [5]);
+
+    // Tracks.
+    var lateBox = {};
+    TRACKS.forEach(function (t) {
+      var scanKey = t.untagged ? 'raw' : (t.scan ? 'scan' : 'clean');
+      var texts = { raw: { s: t.raw, m: true }, clean: { s: t.title }, out: { s: t.out || (('0' + t.n).slice(-2) + ' - ' + t.title + '.' + t.ext), m: true } };
+      if (t.scan) texts.scan = { s: t.scan };
+      var tag = t.untagged ? 'no tags' : t.single !== undefined ? t.artist : g.artistOnly ? ALBUMS[t.a].artist : ALBUMS[t.a].artist + DOT + ALBUMS[t.a].title;
+      var grouped, late;
+      if (t.single !== undefined) { grouped = g.singleRow(t.single); late = grouped; }
+      else if (t.untagged) { grouped = g.unsortedRow; late = g.albumRow(t.a, t.n); }
+      else { grouped = g.albumRow(t.a, t.n); late = grouped; }
+      lateBox[t.id] = late;
+      var gIcon = t.single !== undefined ? 'none' : 'note';
+      var coverAt3 = t.single === undefined && !t.untagged;
+      var um = t.untagged ? 'tag' : 'none';
+      var uw = t.untagged ? g.unsortedMeta : 0;
+      defs.push({ kind: 'row', icons: ['note', 'cover'], mini: COVERS[t.a || t.id], texts: texts,
+        metas: { file: fileMeta(t.ty, t.sz), tag: tag }, states: [
+          st(messRow(t.id), { m: 'file', mw: g.metaFile, i: 'note' }),
+          st(packedRow(t.id), { t: scanKey, m: 'tag', mw: g.metaTag, i: t.embedded ? 'cover' : 'note' }),
+          st(grouped, { t: scanKey, m: um, mw: uw, i: gIcon }),
+          st(grouped, { t: scanKey, m: um, mw: uw, i: coverAt3 ? 'cover' : gIcon }),
+          st(late, { t: 'clean', i: t.single !== undefined ? 'none' : 'cover' }),
+          st(late, { t: 'clean', i: t.single !== undefined ? 'none' : 'cover' }),
+          st(treeRow(t.id), { t: 'out', i: 'cover' })
+        ] });
+    });
+
+    // Loose images: rows in the folder, then covers.
+    IMAGES.forEach(function (im, j) {
+      var target = im.to === 'sb' ? g.singleSlot(0) : g.slot(im.to);
+      var treeSpot = iconSpot(im.to === 'sb' ? treeRow('sb') : treeRow('f-' + im.to));
+      defs.push({ kind: 'image', icons: ['img'], cover: COVERS[im.to], texts: { raw: { s: im.raw, m: true } },
+        metas: { file: fileMeta('JPG file', im.sz), img: '<span class="ty">no tags</span><span class="sz">' + im.sz + '</span>' }, states: [
+          st(messRow(im.id), { m: 'file', mw: g.metaFile, i: 'img' }),
+          st(packedRow(im.id), { m: g.artistOnly ? 'file' : 'img', mw: g.artistOnly ? g.metaFile : g.metaTag, i: 'img' }),
+          st(g.looseRow(j), { m: 'file', mw: g.looseMeta, i: 'img' }),
+          st(target, { c: 1 }), st(target, { c: 1 }), st(target, { c: 1 }),
+          st(treeSpot, { c: 1 })
+        ] });
+    });
+    // Undertow carries its own art inside the file; the scan finds it.
+    var utSpot = iconSpot(messRow('ut'));
+    var utPacked = iconSpot(packedRow('ut'));
+    var utSlot = g.singleSlot(1);
+    defs.push({ kind: 'image', icons: [], cover: COVERS.ut, texts: {}, metas: {}, states: [
+      st(utSpot, { c: 1, o: 0 }), st(utPacked, { c: 1, o: 0 }), st(utSlot, { c: 1 }), st(utSlot, { c: 1 }),
+      st(utSlot, { c: 1 }), st(utSlot, { c: 1 }), st(iconSpot(treeRow('ut')), { c: 1 })
+    ] });
+
+    // Playlist rows: copies that leave their album row.
+    PLAYLIST.forEach(function (src, j) {
+      var t = TRACKS.filter(function (x) { return x.id === src; })[0];
+      var from = lateBox[src];
+      defs.push({ kind: 'row', icons: ['cover'], mini: COVERS[t.a || t.id], texts: { clean: { s: t.title } },
+        metas: { tag: t.single !== undefined ? t.artist : ALBUMS[t.a].artist },
+        states: K.map(function (k) {
+          if (k <= 4) return st(from, { o: 0, t: 'clean', i: 'cover' });
+          if (k === 5) return st(g.playlistRow(j), { t: 'clean', m: 'tag', mw: g.playlistMeta, i: 'cover' });
+          return st(treeRow('m3u'), { o: 0, t: 'clean', i: 'cover' });
+        }) });
+    });
+
+    // Rows that exist only in the exported folder.
+    [['f-ps', 'Mara Velling\\Paper Satellites (2021)\\', 'folder'], ['f-nt', 'Neon Fathom\\Night Transit (2023)\\', 'folder'],
+     ['f-mw', 'Tomo Kisaragi\\Moonwell (2021)\\', 'folder'], ['f-sg', 'Singles\\', 'folder'], ['f-pl', 'Playlists\\', 'folder'],
+     ['m3u', 'Late drive.m3u8', 'list']].forEach(function (r) {
+      var box = treeRow(r[0]);
+      var underCover = r[0] === 'f-ps' || r[0] === 'f-nt' || r[0] === 'f-mw';
+      defs.push({ kind: 'row', icons: [r[2]], texts: { out: { s: r[1], m: true } }, metas: {},
+        states: K.map(function (k) {
+          return st({ x: box.x + (k === 6 ? 0 : 12), y: box.y, w: box.w, h: ROW }, { o: k === 6 ? 1 : 0, t: 'out', i: underCover ? 'under-cover' : r[2] });
+        }) });
+    });
+
+    // Paint order: the windows behind, covers on top of their slots and rows.
+    var ORDER = { winbg: 0, slot: 1, text: 2, row: 3, image: 4 };
+    defs.sort(function (a, b) { return ORDER[a.kind.split(' ')[0]] - ORDER[b.kind.split(' ')[0]]; });
+    return defs;
+  }
+
+  var DEFS = { wide: buildDefs(GEOMETRY.wide), narrow: buildDefs(GEOMETRY.narrow) };
+
+  // ---- Building and painting one step's drawing ----
+
+  var ICON_SVG = { note: 'i-note', img: 'i-img', folder: 'i-folder', file: 'i-file', list: 'i-list' };
+  function el(tag, cls, html) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  }
+  function rowParts(def, host, parts) {
+    var ico = el('span', 'ico');
+    parts.icons = {};
+    (def.icons || []).forEach(function (k) {
+      var layer;
+      if (k === 'cover') { layer = el('span', 'mini'); layer.style.backgroundImage = 'url("' + def.mini + '")'; }
+      else layer = el('span', '', '<svg viewBox="0 0 16 16"><use href="#' + ICON_SVG[k] + '"/></svg>');
+      ico.appendChild(layer);
+      parts.icons[k] = layer;
+    });
+    host.appendChild(ico);
+    parts.texts = {};
+    Object.keys(def.texts || {}).forEach(function (k) {
+      var span = el('span', 'tx' + (def.texts[k].m ? ' m' : ''));
+      span.textContent = def.texts[k].s;
+      host.appendChild(span);
+      parts.texts[k] = span;
+    });
+    parts.metas = {};
+    Object.keys(def.metas || {}).forEach(function (k) {
+      var span = el('span', 'mt' + (k === 'tag' ? ' tag' : ''), def.metas[k]);
+      host.appendChild(span);
+      parts.metas[k] = span;
+    });
+  }
+
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  function ease(f) { return f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2; }
+  function lerp(a, b, f) { return a + (b - a) * f; }
+  // Fades never overlap: what leaves is gone by halfway, what arrives starts there, so a drawing
+  // stopped mid-change by the scroll never shows two texts printed over each other.
+  function fadeOut(e) { return e >= 0.5 ? 0 : 1 - 2 * e; }
+  function fadeIn(e) { return e <= 0.5 ? 0 : 2 * e - 1; }
+  function fadeLerp(a, b, e) { return b < a ? b + (a - b) * fadeOut(e) : a + (b - a) * fadeIn(e); }
+
+  function Snapshot(box) {
+    this.box = box;
+    this.k = parseInt(box.dataset.step, 10);
+    this.f = 0;
+    this.looping = false;
+    this.mode = '';
+  }
+  Snapshot.prototype.build = function () {
+    var mode = this.box.clientWidth >= 780 ? 'wide' : 'narrow';
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.g = GEOMETRY[mode];
+    this.box.innerHTML = '';
+    this.canvas = el('div', 'canvas');
+    this.canvas.style.width = this.g.canvasW + 'px';
+    this.canvas.style.height = this.g.canvasH + 'px';
+    var k = this.k;
+    var top = Infinity, bottom = -Infinity, bottomEnd = -Infinity;
+    this.nodes = DEFS[mode].map(function (def) {
+      var A = def.states[k - 1], B = def.states[k];
+      if (A.o > 0 || B.o > 0) {
+        top = Math.min(top, A.y, B.y);
+        bottom = Math.max(bottom, A.y + A.h, B.y + B.h);
+        if (B.o > 0) bottomEnd = Math.max(bottomEnd, B.y + B.h);
+      }
+      var node = el('div', 'it ' + def.kind);
+      var parts = { def: def, node: node };
+      var kind = def.kind.split(' ')[0];
+      if (kind === 'row') rowParts(def, node, parts);
+      else if (kind === 'image') {
+        var rowl = el('div', 'rowl');
+        rowParts(def, rowl, parts);
+        node.appendChild(rowl);
+        var img = el('img', 'cov');
+        img.src = def.cover;
+        img.alt = '';
+        node.appendChild(img);
+        parts.rowl = rowl;
+        parts.cov = img;
+      } else if (kind === 'slot') node.appendChild(el('span', '', 'No art'));
+      else if (kind === 'text') {
+        parts.texts = {};
+        var source = def.html || def.texts;
+        Object.keys(source).forEach(function (key) {
+          var span = el('span');
+          if (def.html) span.innerHTML = source[key]; else span.textContent = source[key];
+          node.appendChild(span);
+          parts.texts[key] = span;
+        });
+      }
+      this.canvas.appendChild(node);
+      return parts;
+    }, this);
+    // Crop to what this step touches, so a drawing is never mostly empty.
+    this.cropTop = top - 16;
+    this.cropBottom = bottom;
+    this.cropBottomEnd = bottomEnd;
+    this.cropHeight = bottom - top + 32;
+    this.box.appendChild(this.canvas);
+  };
+  Snapshot.prototype.fit = function () {
+    this.build();
+    var width = this.box.clientWidth;
+    // The window's edges meet the column's edges; narrow drawings stop growing and centre.
+    var g = this.g;
+    var s = Math.min(this.mode === 'wide' ? 1.1 : 1.3, width / g.win.w);
+    var left = (width - g.win.w * s) / 2 - (g.ox + g.win.x) * s;
+    // Steps 3 to 5 show no window: their visible content meets the column edge instead.
+    if (this.k >= 3 && this.k <= 5) left = -g.ox * s;
+    this.scale = s;
+    this.canvas.style.transform = 'translate(' + left.toFixed(1) + 'px,' + (-(this.cropTop + this.g.oy) * s).toFixed(1) + 'px) scale(' + s.toFixed(4) + ')';
+    this.paint(this.f);
+  };
+  Snapshot.prototype.paint = function (f) {
+    this.f = f;
+    var k = this.k, g = this.g;
+    var e = ease(f);
+    // The box ends under what the finished step shows, so no empty band is left below it.
+    // While a step follows the scroll the box keeps the height of its fullest state, so the page never moves.
+    var bottom = this.looping ? this.cropBottom : lerp(this.cropBottom, this.cropBottomEnd, e);
+    this.box.style.height = Math.ceil((bottom - this.cropTop - 16 + 32) * this.scale) + 'px';
+    this.nodes.forEach(function (p) {
+      var A = p.def.states[k - 1], B = p.def.states[k];
+      var o = fadeLerp(A.o, B.o, e);
+      var s = p.node.style;
+      s.opacity = o.toFixed(3);
+      s.visibility = o < 0.005 ? 'hidden' : 'visible';
+      if (o < 0.005) return;
+      var x = lerp(A.x, B.x, e) + g.ox, y = lerp(A.y, B.y, e) + g.oy;
+      var w = lerp(A.w, B.w, e), h = lerp(A.h, B.h, e);
+      s.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+      s.width = w.toFixed(1) + 'px';
+      s.height = h.toFixed(1) + 'px';
+      function weight(field, key) {
+        if (A[field] === key && B[field] === key) return 1;
+        return (A[field] === key ? fadeOut(e) : 0) + (B[field] === key ? fadeIn(e) : 0);
+      }
+      var textLeft = 4 + 22 * (1 - weight('i', 'none'));
+      var metaWidth = lerp(A.mw, B.mw, e);
+      if (p.icons) Object.keys(p.icons).forEach(function (key) { p.icons[key].style.opacity = weight('i', key).toFixed(3); });
+      if (p.texts) Object.keys(p.texts).forEach(function (key) {
+        var t = p.texts[key].style;
+        var wgt = weight('t', key);
+        t.opacity = wgt.toFixed(3);
+        t.visibility = wgt < 0.005 ? 'hidden' : 'visible';
+        if (p.metas) { t.left = textLeft + 'px'; t.right = (metaWidth + (metaWidth > 0 ? 12 : 0)).toFixed(1) + 'px'; }
+      });
+      if (p.metas) Object.keys(p.metas).forEach(function (key) {
+        p.metas[key].style.opacity = weight('m', key).toFixed(3);
+        p.metas[key].style.width = metaWidth.toFixed(1) + 'px';
+      });
+      if (p.cov) {
+        p.rowl.style.opacity = fadeLerp(1 - A.c, 1 - B.c, e).toFixed(3);
+        p.cov.style.opacity = fadeLerp(A.c, B.c, e).toFixed(3);
+        p.cov.style.borderRadius = (Math.min(w, h) * 0.1 + 2).toFixed(1) + 'px';
+      }
+    });
+  };
+  // ---- The steps follow the scroll: a drawing shows the folder as found until it reaches the upper
+  // part of the window, then plays its change once at its own pace. Scrolling back down past it plays
+  // the change backwards. Native scroll, nothing pinned, nothing runs on its own, and a drawing is never
+  // left half-changed. ----
+
+  // Trigger lines, as fractions of the window height, measured at the drawing's top. The gap between
+  // them keeps a drawing resting near a line from flipping back and forth.
+  var PLAY_AT = 0.6, REWIND_AT = 0.8;
+  function moveTime(k) { return k === 2 || k === 6 ? 1200 : 900; }
+
+  var snaps = Array.prototype.slice.call(document.querySelectorAll('.snap-box')).map(function (box) {
+    var snap = new Snapshot(box);
+    snap.fit();
+    // The box keeps the height of its fullest state, so a drawing never moves the page while it changes.
+    snap.looping = !noMotion();
+    snap.target = 1;
+    snap.raf = 0;
+    snap.paint(1);
+    return snap;
+  });
+
+  // Plays the change toward the target at the step's own pace; a new target takes over mid-move.
+  function run(snap) {
+    if (snap.raf) return;
+    var last = null;
+    function frame(now) {
+      var dt = last === null ? 0 : Math.min(now - last, 50);
+      last = now;
+      var step = dt / moveTime(snap.k);
+      var f = snap.target > snap.f ? Math.min(snap.f + step, 1) : Math.max(snap.f - step, 0);
+      snap.paint(f);
+      if (f === snap.target) { snap.raf = 0; return; }
+      snap.raf = requestAnimationFrame(frame);
+    }
+    snap.raf = requestAnimationFrame(frame);
+  }
+  function follow(instant) {
+    var vh = window.innerHeight || 1;
+    snaps.forEach(function (snap) {
+      var top = snap.box.getBoundingClientRect().top;
+      var target = top <= PLAY_AT * vh ? 1 : top >= REWIND_AT * vh ? 0 : snap.target;
+      if (target === snap.target && !instant) return;
+      snap.target = target;
+      if (instant) { snap.paint(target); return; }
+      run(snap);
+    });
+  }
+
+  if (!noMotion()) {
+    var queued = false;
+    var onScroll = function () {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; follow(false); });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    // On load, every drawing starts where its position says, without playing.
+    follow(true);
+  }
+
+  reducedQuery.addEventListener && reducedQuery.addEventListener('change', function () {
+    if (!reducedQuery.matches) return;
+    snaps.forEach(function (sn) { if (sn.raf) cancelAnimationFrame(sn.raf); sn.raf = 0; sn.looping = false; sn.target = 1; sn.paint(1); });
+  });
+  var resizeTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { snaps.forEach(function (s) { s.fit(); }); if (!noMotion()) follow(true); }, 120);
+  });
+})();
+</script>
+
+<!-- == Header script: start == -->
+<script>
+(function () {
+  var top = document.querySelector('header.top');
+  if (!top) return;
+
+
+  // Reads on scroll, at most once a frame: the slab once the page has moved, the solid Download while no
+  // other solid button is in view, and the link of the top-level section under the reading line.
+  var solids = Array.prototype.filter.call(document.querySelectorAll('.btn.solid'), function (b) { return !top.contains(b); });
+  var sections = Array.prototype.slice.call(document.querySelectorAll('main > section'));
+  var links = Array.prototype.slice.call(top.querySelectorAll('nav a[href^="#"]'));
+  var queued = false;
+  function update() {
+    queued = false;
+    var vh = window.innerHeight, bar = top.offsetHeight;
+    var solidSeen = solids.some(function (b) {
+      var r = b.getBoundingClientRect();
+      return r.bottom > bar && r.top < vh && r.width > 0;
+    });
+    var line = vh * 0.35, here = '';
+    sections.forEach(function (sec) {
+      var r = sec.getBoundingClientRect();
+      if (r.top <= line && r.bottom > line) here = sec.id ? '#' + sec.id : '';
+    });
+    top.classList.toggle('is-over', window.scrollY > 4);
+    top.classList.toggle('is-solid', !solidSeen);
+    links.forEach(function (a) { a.classList.toggle('is-here', a.getAttribute('href') === here); });
+  }
+  function queue() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(update);
+  }
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', queue);
+  update();
+})();
+</script>
+<!-- == Header script: end == -->
+</body>
+</html>
