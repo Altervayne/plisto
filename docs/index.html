@@ -649,7 +649,7 @@
           </div>
         </div>
         <div class="crop clip">
-          <video muted loop playsinline autoplay preload="none" data-clip="player"
+          <video muted loop playsinline preload="none" poster="media/site/player-dark.jpg" data-clip="player"
                  data-poster-dark="media/site/player-dark.jpg" data-poster-light="media/site/player-light.jpg"
                  aria-label="The Plisto Player playing Midnight Platform from Night Transit by Neon Fathom: the cover in the middle of a synthwave visualizer, the up-next queue on the right."
                  data-label-light="The Plisto Player in the light theme playing First Light by Mara Velling: the cover in the middle of a visualizer, the up-next queue on the right.">
@@ -686,7 +686,7 @@
           <div><p>Synced lyrics sit beside the queue, and karaoke takes over the full-screen stage: the current line large, the next one waiting below it.</p></div>
         </div>
         <div class="crop clip tall">
-          <video muted loop playsinline autoplay preload="none" data-clip="karaoke"
+          <video muted loop playsinline preload="none" poster="media/site/karaoke-dark.jpg" data-clip="karaoke"
                  data-poster-dark="media/site/karaoke-dark.jpg" data-poster-light="media/site/karaoke-light.jpg"
                  aria-label="Karaoke on the full-screen stage: the sung line large in the middle with the lines before and after it in smaller type, over an animated meadow of drifting sparks, with the Paper Satellites cover and title in the corner.">
             <source src="media/site/karaoke-dark.mp4" type="video/mp4">
@@ -700,7 +700,7 @@
           <div><p>To time your own, tap along to stamp each line as it is sung, then fine-tune its start and end on a zoomable waveform.</p></div>
         </div>
         <div class="crop clip editor">
-          <video muted loop playsinline autoplay preload="none" data-clip="lyrics-editor"
+          <video muted loop playsinline preload="none" poster="media/site/lyrics-editor-dark.jpg" data-clip="lyrics-editor"
                  data-poster-dark="media/site/lyrics-editor-dark.jpg" data-poster-light="media/site/lyrics-editor-light.jpg"
                  aria-label="The Lyrics workspace timing Porch Light Static: timestamped lines with one selected, and its start and end handles on a zoomable waveform below.">
             <source src="media/site/lyrics-editor-dark.mp4" type="video/mp4">
@@ -824,9 +824,9 @@ npm run tauri build   # NSIS .exe and WiX .msi installers</pre>
   var videos = Array.prototype.slice.call(document.querySelectorAll('video[data-clip]'));
   videos.forEach(function (v) {
     v.dataset.labelDark = v.getAttribute('aria-label');
-    // Playback is ours to start: only in view, never under reduced motion.
-    v.removeAttribute('autoplay');
-    v.pause();
+    // The source in the markup is already selected; load() is only needed once the theme swaps it.
+    v.dataset.loaded = '1';
+    // Playback starts only in view and never under reduced motion; until then the poster (the clip's first frame) shows.
   });
 
   function applyTheme() {

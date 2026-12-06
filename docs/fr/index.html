@@ -649,7 +649,7 @@
           </div>
         </div>
         <div class="crop clip">
-          <video muted loop playsinline autoplay preload="none" data-clip="player" data-suffix="-fr"
+          <video muted loop playsinline preload="none" poster="../media/site/player-dark-fr.jpg" data-clip="player" data-suffix="-fr"
                  data-poster-dark="../media/site/player-dark-fr.jpg" data-poster-light="../media/site/player-light-fr.jpg"
                  aria-label="Le Lecteur de Plisto joue Midnight Platform, de Night Transit par Neon Fathom&nbsp;: la pochette au centre d'un visualiseur synthwave, la file À suivre à droite."
                  data-label-light="Le Lecteur de Plisto en thème clair joue First Light, de Mara Velling&nbsp;: la pochette au centre d'un visualiseur, la file À suivre à droite.">
@@ -686,7 +686,7 @@
           <div><p>Les paroles synchronisées se placent à côté de la file, et le karaoké prend toute la scène en plein écran&nbsp;: la ligne en cours en grand, la suivante qui attend dessous.</p></div>
         </div>
         <div class="crop clip tall">
-          <video muted loop playsinline autoplay preload="none" data-clip="karaoke"
+          <video muted loop playsinline preload="none" poster="../media/site/karaoke-dark.jpg" data-clip="karaoke"
                  data-poster-dark="../media/site/karaoke-dark.jpg" data-poster-light="../media/site/karaoke-light.jpg"
                  aria-label="Le karaoké sur la scène plein écran&nbsp;: la ligne chantée en grand au milieu, les lignes d'avant et d'après en plus petit, sur une prairie animée d'étincelles qui dérivent, avec la pochette et le titre de Paper Satellites dans un coin.">
             <source src="../media/site/karaoke-dark.mp4" type="video/mp4">
@@ -700,7 +700,7 @@
           <div><p>Pour caler les vôtres, tapez en rythme pour horodater chaque ligne au moment où elle est chantée, puis ajustez son début et sa fin sur une forme d'onde zoomable.</p></div>
         </div>
         <div class="crop clip editor">
-          <video muted loop playsinline autoplay preload="none" data-clip="lyrics-editor" data-suffix="-fr"
+          <video muted loop playsinline preload="none" poster="../media/site/lyrics-editor-dark-fr.jpg" data-clip="lyrics-editor" data-suffix="-fr"
                  data-poster-dark="../media/site/lyrics-editor-dark-fr.jpg" data-poster-light="../media/site/lyrics-editor-light-fr.jpg"
                  aria-label="L'espace Paroles calant Porch Light Static&nbsp;: des lignes horodatées dont une est sélectionnée, et ses poignées de début et de fin sur une forme d'onde zoomable en dessous.">
             <source src="../media/site/lyrics-editor-dark-fr.mp4" type="video/mp4">
@@ -824,9 +824,9 @@ npm run tauri build   # installateurs NSIS .exe et WiX .msi</pre>
   var videos = Array.prototype.slice.call(document.querySelectorAll('video[data-clip]'));
   videos.forEach(function (v) {
     v.dataset.labelDark = v.getAttribute('aria-label');
-    // Playback is ours to start: only in view, never under reduced motion.
-    v.removeAttribute('autoplay');
-    v.pause();
+    // The source in the markup is already selected; load() is only needed once the theme swaps it.
+    v.dataset.loaded = '1';
+    // Playback starts only in view and never under reduced motion; until then the poster (the clip's first frame) shows.
   });
 
   function applyTheme() {
