@@ -6,7 +6,8 @@
  * newcomer. The preview and every stop carry the start count the request saw, so the engine itself
  * drops one that lost a race with a newer start. A snippet that never sounds (a file that will not
  * open) is dropped in silence; leaving the window or a plugin takeover fades it, and a window in the
- * background never starts one.
+ * background never starts one. A paused track stays the engine's current track while the snippet plays,
+ * so whether the snippet sounds is read from the status's snippet flag, never from the track.
  */
 
 // -- Library Imports --
@@ -114,6 +115,7 @@ function owned(v: Voice, status: PlayerStatus): boolean {
     latest,
     startSeq: status.start_seq,
     trackId: status.track_id,
+    playing: status.playing,
     stream: status.stream != null,
   });
 }
@@ -143,8 +145,8 @@ function follow(status: PlayerStatus): void {
     return;
   }
   if (v.heardAt == null) {
-    if (status.playing) heard(v);
-  } else if (!status.playing) {
+    if (status.snippet) heard(v);
+  } else if (!status.snippet) {
     clear();
     return;
   }
@@ -175,7 +177,7 @@ export function startBrowseSnippet(albumId: number, switches: SnippetSwitches): 
   const may = snippetMay({
     ...switches,
     trackId: status.track_id,
-    queueLen: status.queue_len,
+    playing: status.playing,
     stream: status.stream != null,
     holding: appLibraryHold.holding(),
     takeover: status.output_taken_over,

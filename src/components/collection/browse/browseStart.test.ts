@@ -50,7 +50,7 @@ function engine(patch: Partial<PlayerStatus>): void {
 /** A snippet of album 1, heard. */
 function sounding(): void {
   startBrowseSnippet(1, { slide: true, snippet: true, playerEnabled: true });
-  engine({ playing: true });
+  engine({ playing: true, snippet: true });
 }
 
 beforeEach(() => {
@@ -133,5 +133,14 @@ describe("startBrowseAlbum", () => {
     engine({ start_seq: 4, track_id: 99 });
     useOrganizeStore.setState({ orgReady: true });
     expect(playerPlayTracks).not.toHaveBeenCalled();
+  });
+
+  it("continues a snippet heard beside a paused track, replacing its queue", () => {
+    engine({ track_id: 5, position_secs: 42 });
+    startBrowseSnippet(1, { slide: true, snippet: true, playerEnabled: true });
+    engine({ snippet: true });
+    startBrowseAlbum(1, SOURCE, performance.now() + 2000);
+    expect(playerPlayTracksAt).toHaveBeenCalledTimes(1);
+    expect(playerPreviewStop).not.toHaveBeenCalled();
   });
 });

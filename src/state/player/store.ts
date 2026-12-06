@@ -84,6 +84,7 @@ const STOPPED: PlayerStatus = {
   stream: null,
   start_seq: 0,
   seek_seq: 0,
+  snippet: false,
 };
 
 /** Whether two number lists hold the same values in order. */

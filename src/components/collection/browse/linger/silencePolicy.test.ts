@@ -7,7 +7,7 @@ const open: SnippetGate = {
   snippet: true,
   playerEnabled: true,
   trackId: null,
-  queueLen: 0,
+  playing: false,
   stream: false,
   holding: false,
   takeover: false,
@@ -19,10 +19,13 @@ describe("snippetMay", () => {
     expect(snippetMay(open)).toBe(true);
   });
 
-  it("stays silent for a loaded track, paused or not, a queue or a stream", () => {
-    expect(snippetMay({ ...open, trackId: 4 })).toBe(false);
-    expect(snippetMay({ ...open, queueLen: 3 })).toBe(false);
+  it("stays silent for a playing track or a stream", () => {
+    expect(snippetMay({ ...open, trackId: 4, playing: true })).toBe(false);
     expect(snippetMay({ ...open, stream: true })).toBe(false);
+  });
+
+  it("may borrow the engine from a paused track", () => {
+    expect(snippetMay({ ...open, trackId: 4 })).toBe(true);
   });
 
   it("stays silent while a hold stands or waits, the player is off or a toggle is off", () => {
@@ -36,9 +39,9 @@ describe("snippetMay", () => {
     expect(snippetMay({ ...open, takeover: true })).toBe(false);
   });
 
-  it("our own sounding snippet does not count as a stream, but never overrides a loaded track", () => {
+  it("our own sounding snippet does not count as a stream, but never overrides a playing track", () => {
     expect(snippetMay({ ...open, stream: true, ownSounding: true })).toBe(true);
-    expect(snippetMay({ ...open, trackId: 4, ownSounding: true })).toBe(false);
+    expect(snippetMay({ ...open, trackId: 4, playing: true, ownSounding: true })).toBe(false);
     expect(snippetMay({ ...open, holding: true, ownSounding: true })).toBe(false);
   });
 });

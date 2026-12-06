@@ -28,6 +28,7 @@ const status = (over: Partial<PlayerStatus> = {}): PlayerStatus => ({
   stream: null,
   start_seq: 0,
   seek_seq: 0,
+  snippet: false,
   ...over,
 });
 

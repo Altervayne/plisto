@@ -41,6 +41,7 @@ async function restore(status: Partial<PlayerStatus>, blob: Record<string, unkno
     stream: null,
     start_seq: 0,
     seek_seq: 0,
+    snippet: false,
     ...status,
   });
   const { restoreResume } = await import("./restoreResume");

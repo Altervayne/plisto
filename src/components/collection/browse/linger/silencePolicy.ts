@@ -1,15 +1,16 @@
 /*
- * When Browse may make a sound or move a record. A snippet is only ever a guest: anything loaded in the
- * Player, paused included, a hold on the engine or a plugin takeover keeps it silent.
+ * When Browse may make a sound or move a record. A snippet is only ever a guest: a playing track, a
+ * stream, a hold on the engine or a plugin takeover keeps it silent. A paused track does not: the engine
+ * keeps it current and paused while the snippet plays. A stopped queue has nothing loaded.
  */
 
 export interface SnippetGate {
   slide: boolean;
   snippet: boolean;
   playerEnabled: boolean;
-  /** The Player's loaded track, queue length and stream, as the engine reports them. */
+  /** The Player's seated track, whether it plays, and its stream, as the engine reports them. */
   trackId: number | null;
-  queueLen: number;
+  playing: boolean;
   stream: boolean;
   /** A hold stands (Lyrics, Track Editor) or its restore is waiting. */
   holding: boolean;
@@ -22,7 +23,7 @@ export interface SnippetGate {
 /** Whether a snippet may start now. The snippet toggle only counts while the slide is on. */
 export function snippetMay(g: SnippetGate): boolean {
   if (!g.slide || !g.snippet || !g.playerEnabled || g.holding || g.takeover) return false;
-  if (g.trackId != null || g.queueLen > 0) return false;
+  if (g.trackId != null && g.playing) return false;
   return g.ownSounding || !g.stream;
 }
 

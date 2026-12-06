@@ -27,7 +27,7 @@ export const FADE_MS = 450;
 
 /**
  * Whether the question may show: preferences have loaded, it was never answered, the snippet is not
- * already on, the Player exists and nothing holds it. `busy` is anything loaded in the Player or a hold.
+ * already on, the Player exists and nothing holds it. `busy` is `playerBusy`.
  */
 export function cardShows(
   loaded: boolean,
@@ -39,9 +39,12 @@ export function cardShows(
   return loaded && !asked && !snippetOn && playerEnabled && !busy;
 }
 
-/** Whether the Player is busy for the card: anything loaded, a queue, a stream, or a hold on the engine. */
-export function playerBusy(p: { trackId: number | null; queueLen: number; stream: boolean; holding: boolean }): boolean {
-  return p.trackId != null || p.queueLen > 0 || p.stream || p.holding;
+/**
+ * Whether the Player is busy for the card: a playing track, a stream, or a hold on the engine. A paused
+ * track is not: a snippet plays beside it.
+ */
+export function playerBusy(p: { playing: boolean; stream: boolean; holding: boolean }): boolean {
+  return p.playing || p.stream || p.holding;
 }
 
 export type CardPhase = "ask" | "thanks" | "fading" | "done";
@@ -62,8 +65,7 @@ export function useBrowseListenCard(reduced: boolean): BrowseListenCard {
   // The hold is not a store; a hold taken or released moves the player, which re-runs this.
   const busy = usePlayerStore((s) =>
     playerBusy({
-      trackId: s.status.track_id,
-      queueLen: s.queue.length,
+      playing: s.status.playing,
       stream: s.status.stream != null,
       holding: appLibraryHold.holding(),
     }),

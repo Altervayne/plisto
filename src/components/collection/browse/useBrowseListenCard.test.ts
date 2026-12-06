@@ -29,15 +29,14 @@ describe("cardShows", () => {
 });
 
 describe("playerBusy", () => {
-  const free = { trackId: null, queueLen: 0, stream: false, holding: false };
+  const free = { playing: false, stream: false, holding: false };
 
-  it("is free with nothing loaded and no hold", () => {
+  it("is free with nothing playing and no hold, a paused track included", () => {
     expect(playerBusy(free)).toBe(false);
   });
 
-  it("is busy with a track, a queue, a stream or a hold", () => {
-    expect(playerBusy({ ...free, trackId: 3 })).toBe(true);
-    expect(playerBusy({ ...free, queueLen: 2 })).toBe(true);
+  it("is busy with a playing track, a stream or a hold", () => {
+    expect(playerBusy({ ...free, playing: true })).toBe(true);
     expect(playerBusy({ ...free, stream: true })).toBe(true);
     expect(playerBusy({ ...free, holding: true })).toBe(true);
   });

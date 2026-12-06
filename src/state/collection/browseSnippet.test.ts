@@ -76,7 +76,7 @@ describe("browseSnippet", () => {
       3,
     );
     expect(useBrowseSnippetStore.getState()).toMatchObject({ active: true, view: null });
-    engine({ playing: true });
+    engine({ playing: true, snippet: true });
     expect(useBrowseSnippetStore.getState().view?.title).toMatch(/^Track 1[01]$/);
     expect(liveBrowseSnippet()?.albumId).toBe(1);
   });
@@ -91,10 +91,10 @@ describe("browseSnippet", () => {
     picked.slice(1).forEach((path, i) => expect(path).not.toBe(picked[i]));
   });
 
-  it("stays silent with a paused track, a hold or a plugin takeover", () => {
-    engine({ track_id: 5 });
+  it("stays silent with a playing track, a hold or a plugin takeover", () => {
+    engine({ track_id: 5, playing: true });
     expect(startBrowseSnippet(1, SWITCHES)).toBe(false);
-    engine({ track_id: null, output_taken_over: true });
+    engine({ track_id: null, playing: false, output_taken_over: true });
     expect(startBrowseSnippet(1, SWITCHES)).toBe(false);
     engine({ output_taken_over: false });
     appLibraryHold.enter("lyrics");
@@ -105,7 +105,7 @@ describe("browseSnippet", () => {
 
   it("clears at once and sends nothing when another start takes the engine", () => {
     startBrowseSnippet(1, SWITCHES);
-    engine({ playing: true });
+    engine({ playing: true, snippet: true });
     engine({ track_id: 42, start_seq: 4 });
     expect(useBrowseSnippetStore.getState()).toMatchObject({ active: false, view: null });
     cutBrowseSnippet();
@@ -114,7 +114,7 @@ describe("browseSnippet", () => {
 
   it("stops an owned snippet on a cut", () => {
     startBrowseSnippet(1, SWITCHES);
-    engine({ playing: true });
+    engine({ playing: true, snippet: true });
     cutBrowseSnippet();
     expect(playerPreviewStop).toHaveBeenCalledWith(3);
     expect(useBrowseSnippetStore.getState().active).toBe(false);
@@ -128,20 +128,20 @@ describe("browseSnippet", () => {
 
   it("fades on Esc or blur and clears once the engine reports it stopped", () => {
     startBrowseSnippet(1, SWITCHES);
-    engine({ playing: true });
+    engine({ playing: true, snippet: true });
     window.dispatchEvent(new Event("blur"));
     expect(playerPreviewFade).toHaveBeenCalledWith(LINGER.leaveFadeMs);
     expect(useBrowseSnippetStore.getState().view?.leaving).toBe(true);
     expect(browseSnippetSounding()).toBe(false);
     fadeBrowseSnippet();
     expect(playerPreviewFade).toHaveBeenCalledTimes(1);
-    engine({ playing: false });
+    engine({ playing: false, snippet: false });
     expect(useBrowseSnippetStore.getState().active).toBe(false);
   });
 
   it("marks the snippet fading out from its end tail", () => {
     startBrowseSnippet(1, SWITCHES);
-    engine({ playing: true });
+    engine({ playing: true, snippet: true });
     const length = vi.mocked(playerPreview).mock.calls[0][2] - 70;
     vi.advanceTimersByTime(length * 1000 - LINGER.tailMs - 1);
     expect(liveBrowseSnippet()?.fadingOut).toBe(false);
@@ -159,7 +159,7 @@ describe("browseSnippet", () => {
 
   it("is not ours once a stream seats, and sends nothing", () => {
     startBrowseSnippet(1, SWITCHES);
-    engine({ playing: true });
+    engine({ playing: true, snippet: true });
     engine({ stream: { phase: "connecting" } as PlayerStatus["stream"] });
     expect(useBrowseSnippetStore.getState().active).toBe(false);
     expect(playerPreviewStop).not.toHaveBeenCalled();
@@ -167,7 +167,7 @@ describe("browseSnippet", () => {
 
   it("fades when a plugin takeover begins mid-snippet", () => {
     startBrowseSnippet(1, SWITCHES);
-    engine({ playing: true });
+    engine({ playing: true, snippet: true });
     engine({ output_taken_over: true });
     expect(playerPreviewFade).toHaveBeenCalledWith(LINGER.leaveFadeMs);
     expect(useBrowseSnippetStore.getState().view?.leaving).toBe(true);
@@ -176,7 +176,27 @@ describe("browseSnippet", () => {
   it("lets Esc take a snippet only once it is heard", () => {
     startBrowseSnippet(1, SWITCHES);
     expect(browseSnippetSounding()).toBe(false);
-    engine({ playing: true });
+    engine({ playing: true, snippet: true });
     expect(browseSnippetSounding()).toBe(true);
+  });
+
+  it("plays beside a paused track, which stays current", () => {
+    engine({ track_id: 5, position_secs: 42 });
+    expect(startBrowseSnippet(1, SWITCHES)).toBe(true);
+    engine({ snippet: true });
+    expect(useBrowseSnippetStore.getState().view).not.toBeNull();
+    expect(liveBrowseSnippet()?.albumId).toBe(1);
+    engine({ snippet: false });
+    expect(useBrowseSnippetStore.getState().active).toBe(false);
+  });
+
+  it("clears and sends nothing when a media key resumes the paused track", () => {
+    engine({ track_id: 5 });
+    startBrowseSnippet(1, SWITCHES);
+    engine({ snippet: true });
+    engine({ snippet: false, playing: true });
+    expect(useBrowseSnippetStore.getState().active).toBe(false);
+    cutBrowseSnippet();
+    expect(playerPreviewStop).not.toHaveBeenCalled();
   });
 });

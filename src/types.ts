@@ -1149,6 +1149,8 @@ export interface PlayerStatus {
   start_seq: number;
   /** Bumps on a user seek that took effect. Compared, never interpreted. */
   seek_seq: number;
+  /** A Browse snippet sounds. A paused track it took the sink from stays `track_id`, paused. */
+  snippet: boolean;
 }
 
 /** The engine's phase for a seated stream. `playing` is the only phase that counts as `PlayerStatus.playing`. */
