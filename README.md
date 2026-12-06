@@ -1,5 +1,9 @@
 <div align="center">
-  <img src="src/assets/plisto-logo-final.svg" alt="Plisto" width="120" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/assets/plisto-logo-final.svg">
+    <source media="(prefers-color-scheme: light)" srcset="src/assets/plisto-logo-steel.svg">
+    <img src="src/assets/plisto-logo-final.svg" alt="Plisto" width="120" />
+  </picture>
 
   # Plisto
 
@@ -57,7 +61,11 @@ SQLite database placed under `%APPDATA%`. This means every edit is non-destructi
   touching the originals until you export.
 
 <p align="center">
-  <img src="docs/media/home-dark-readme.png" alt="Plisto's Home: a Spin an album box with a record sliding out of its sleeve, recently played and most played tracks, an album to play next, old favourites to rediscover, and favourites." width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/home-dark-readme.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/home-light-readme.png">
+    <img src="docs/media/home-dark-readme.png" alt="Plisto's Home: a Spin an album box with a record sliding out of its sleeve, recently played and most played tracks, an album to play next, old favourites to rediscover, and favourites." width="100%">
+  </picture>
 </p>
 
 ### Browse
@@ -69,7 +77,11 @@ SQLite database placed under `%APPDATA%`. This means every edit is non-destructi
   Player.
 
 <p align="center">
-  <img src="docs/media/browse-dark-readme.png" alt="The Browse shelf resting on the album Moonwell, its record slid halfway out of the sleeve, with the neighbouring albums angled away on either side and the track list below." width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/browse-dark-readme.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/browse-light-readme.png">
+    <img src="docs/media/browse-dark-readme.png" alt="The Browse shelf resting on the album Moonwell, its record slid halfway out of the sleeve, with the neighbouring albums angled away on either side and the track list below." width="100%">
+  </picture>
 </p>
 
 ### Tags and filenames
@@ -102,11 +114,19 @@ SQLite database placed under `%APPDATA%`. This means every edit is non-destructi
   then fine-tune its start and end on a zoomable waveform.
 
 <p align="center">
-  <img src="docs/media/karaoke-dark-readme.png" alt="Karaoke on Plisto's full-screen stage: the current lyric line large in the middle, the next line below it, over a night meadow full of fireflies, with the album cover and track title in the top-left corner." width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/karaoke-dark-readme.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/karaoke-light-readme.png">
+    <img src="docs/media/karaoke-dark-readme.png" alt="Karaoke on Plisto's full-screen stage: the current lyric line large in the middle, the next line below it, over a night meadow full of fireflies, with the album cover and track title in the top-left corner." width="100%">
+  </picture>
 </p>
 
 <p align="center">
-  <img src="docs/media/lyrics-editor-dark-readme.png" alt="The Lyrics editor in Timing mode: a list of timestamped lines with one selected, and the line tuner below showing that line's start and end handles on a zoomable waveform." width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/lyrics-editor-dark-readme.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/lyrics-editor-light-readme.png">
+    <img src="docs/media/lyrics-editor-dark-readme.png" alt="The Lyrics editor in Timing mode: a list of timestamped lines with one selected, and the line tuner below showing that line's start and end handles on a zoomable waveform." width="100%">
+  </picture>
 </p>
 
 ### Track Editor (splicer and cropper)
