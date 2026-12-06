@@ -417,6 +417,7 @@ function createNeonHighwayState() {
         speed: 1,
         vel: 0,
         loud: 0,
+        mean: 0,
         primed: false,
         surge: 0,
         kick: 0,
@@ -448,14 +449,16 @@ function createNeonHighwayState() {
         glitchAmt: 0,
     };
 }
-function stepSpeed(st, s, dt, drive) {
+function stepSpeed(st, s, dt, drive, playing) {
     const H = HIGHWAY;
     if (!st.primed) {
-        st.loud = s.loudness;
+        st.loud = st.mean = s.loudness;
         st.primed = true;
     }
     st.loud = easeEnvelope(st.loud, s.loudness, dt, 0.25);
-    const rel = st.loud < H.LOUD_MID ? Math.max(-1, (st.loud - H.LOUD_MID) / (H.LOUD_MID - H.LOUD_LO)) : Math.min(1, (st.loud - H.LOUD_MID) / (H.LOUD_HI - H.LOUD_MID));
+    if (playing)
+        st.mean = easeEnvelope(st.mean, s.loudness, dt, 0.25);
+    const rel = st.mean < H.LOUD_MID ? Math.max(-1, (st.mean - H.LOUD_MID) / (H.LOUD_MID - H.LOUD_LO)) : Math.min(1, (st.mean - H.LOUD_MID) / (H.LOUD_HI - H.LOUD_MID));
     const [lo, hi] = drive > 1.3 ? H.RANGE_LIVELY : H.RANGE_BALANCED;
     const target = drive === 0 ? H.CALM_SPEED : rel < 0 ? 1 + (1 - lo) * rel : 1 + (hi - 1) * rel;
     const up = target > st.speed;
@@ -496,9 +499,9 @@ function lampNudge(st, v) {
     err -= Math.round(err);
     return Math.max(-H.MAX_NUDGE, Math.min(H.MAX_NUDGE, exact - H.PHASE_GAIN * err)) * bc.lock;
 }
-function stepNeonHighway(st, s, dt, drive, rng) {
+function stepNeonHighway(st, s, dt, drive, rng, playing = true) {
     const H = HIGHWAY;
-    const rel = stepSpeed(st, s, dt, drive);
+    const rel = stepSpeed(st, s, dt, drive, playing);
     stepBeatClock(st.bc, s, dt, drive);
     st.surge = easeEnvelope(st.surge, drive > 0 ? (0.5 * s.bassMotion + 0.5 * s.bassHit) * H.SURGE : 0, dt, H.SURGE_TAU);
     const ease2 = (prev, target, up, down) => easeEnvelope(prev, target, dt, target > prev ? up : down);
@@ -578,7 +581,7 @@ function createNeonHighway(kit) {
         vignette: 0,
         draw(f) {
             const s = f.sig;
-            stepNeonHighway(st, s, f.dt, cyberGain(s, f.playing), rng);
+            stepNeonHighway(st, s, f.dt, cyberGain(s, f.playing), rng, f.playing);
             packGates(st, gates);
             const p = kit.program(NEON_HIGHWAY_PROGRAM);
             setScene(kit, p, f, 0, null, null);
