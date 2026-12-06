@@ -1,0 +1,45 @@
+{
+  "media": ".",
+  "captures": "captures",
+  "stage": {
+    "template": "stage.html",
+    "frame": "none",
+    "layout": "top",
+    "vars": {
+      "--ground": "linear-gradient(180deg, #242430, #131318)",
+      "--ink": "#e2e3e7",
+      "--muted": "#9a9ca6",
+      "--accent": "#1E9CC0",
+      "--radius": "14px",
+      "--shadow": "0 40px 100px rgba(0, 0, 0, .55)",
+      "--pad": "5%",
+      "--caption-size": "4.6vh"
+    }
+  },
+  "shots": [
+    {
+      "id": "browse-dark-fr",
+      "note": "Browse shelf resting on Moonwell, its record slid out of the sleeve, app in French",
+      "compose": [
+        {
+          "name": "readme",
+          "size": "1600x1000",
+          "caption": "Feuilletez vos disques",
+          "sub": "Arrêtez-vous sur un album et son disque sort de la pochette."
+        }
+      ]
+    },
+    {
+      "id": "home-dark-fr",
+      "note": "Home in Player mode: Spin an album, Recently played, Most played, Rediscover, Favourites, app in French",
+      "compose": [
+        {
+          "name": "readme",
+          "size": "1600x1000",
+          "caption": "Un accueil qui connaît vos écoutes",
+          "sub": "Récemment écoutés, les plus écoutés et de vieux favoris à redécouvrir."
+        }
+      ]
+    }
+  ]
+}
