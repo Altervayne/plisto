@@ -166,19 +166,6 @@
   --cover-shadow: none;
 }
 
-/* The pick's art in flight to the Player: fixed over the whole app and placed from script, with the
- * landed sleeve's radius and shadow. */
-.flight {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 60;
-  pointer-events: none;
-  will-change: transform, width, height, opacity;
-  --cover-radius: var(--r-md);
-  --cover-shadow: var(--shadow-pop);
-}
-
 /* Depth reads as a veil of the card colour over the far sleeves. */
 .veil {
   position: absolute;

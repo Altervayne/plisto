@@ -134,9 +134,12 @@ export function SpinBox({ box, configure, onNavigate, preview = false }: HomeBox
     // The Player takes over only when something started playing.
     const started = held.kind === "playlist" ? playlist.playable : held.trackIds.length > 0;
     if (preview || !actions.plays || !started) return;
+    const stage = run.stageRef.current;
+    const folded = stage?.hasAttribute("data-folded") ?? true;
     leaving.current = leaveForPlayer({
       reduced,
-      stage: run.stageRef.current,
+      stage,
+      face: folded ? null : (stage?.querySelector<HTMLElement>(`[data-front] .${styles.face}`) ?? null),
       lift: run.lift,
       skipLift: run.skip,
       navigate: () => onNavigate("player"),
