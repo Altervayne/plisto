@@ -134,7 +134,12 @@
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  padding: 0 10px 14px 14px;
+  padding: 0 0 14px 14px;
+}
+
+/* The list runs to the pane's edge so its overlaid scrollbar sits in a gutter of its own, clear of the rows. */
+.left > :not(.listScroll) {
+  margin-right: 10px;
 }
 
 .filter {
@@ -171,6 +176,10 @@
 .listScroll {
   flex: 1;
   min-height: 0;
+}
+
+.listBody {
+  padding-right: 14px;
 }
 
 .groupTitle {

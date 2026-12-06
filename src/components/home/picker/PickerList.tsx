@@ -90,7 +90,7 @@ export function PickerList({
         />
       </label>
 
-      <ScrollArea className={styles.listScroll}>
+      <ScrollArea className={styles.listScroll} contentClassName={styles.listBody}>
         <div role="listbox" aria-label={t((d) => d.home.picker.list)}>
           {groups.map((group) => (
             <div key={group.section} role="group" aria-labelledby={`picker-${group.section}`}>
