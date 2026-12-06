@@ -33,7 +33,7 @@ import {
 } from "./labScene";
 
 // -- State Imports --
-import { needsFineSpectrum, type VisualizerKind } from "../../state/player/visualizerKind";
+import { coverTileMode, needsFineSpectrum, type VisualizerKind } from "../../state/player/visualizerKind";
 
 // The thumbnail size: the 170 px tile at 2x.
 const THUMB_W = 340;
@@ -43,8 +43,15 @@ const THUMB_QUALITY = 0.85;
 const THUMB_START = 7;
 const THUMB_FRAMES = 360;
 
-/** The thumbnail frame: the ground, the kind's layer drawn by `paint`, the cover tile on top, scaled down. */
-function composeThumb(ground: [number, number, number], paint: (x: CanvasRenderingContext2D) => void): string {
+/**
+ * The thumbnail frame: the ground, the kind's layer drawn by `paint`, the cover tile on top unless the kind
+ * draws the art itself, scaled down.
+ */
+function composeThumb(
+  ground: [number, number, number],
+  paint: (x: CanvasRenderingContext2D) => void,
+  tile = true,
+): string {
   const layout = THUMB_LAYOUT;
   const full = document.createElement("canvas");
   full.width = layout.width;
@@ -55,13 +62,15 @@ function composeThumb(ground: [number, number, number], paint: (x: CanvasRenderi
   x.fillRect(0, 0, full.width, full.height);
   paint(x);
   x.globalCompositeOperation = "source-over";
-  const [cx, cy, cw, ch] = layout.cover;
-  x.save();
-  x.beginPath();
-  x.roundRect(cx, cy, cw, ch, layout.radius);
-  x.clip();
-  x.drawImage(paintCover(512), cx, cy, cw, ch);
-  x.restore();
+  if (tile) {
+    const [cx, cy, cw, ch] = layout.cover;
+    x.save();
+    x.beginPath();
+    x.roundRect(cx, cy, cw, ch, layout.radius);
+    x.clip();
+    x.drawImage(paintCover(512), cx, cy, cw, ch);
+    x.restore();
+  }
 
   const thumb = document.createElement("canvas");
   thumb.width = THUMB_W;
@@ -87,10 +96,14 @@ function glThumb(scene: LabScene | null, kind: string, theme: LabTheme, cover: I
     const fine = needsFineSpectrum(kind as VisualizerKind) ? m.fine : null;
     renderer.render(kind, { ...base, sig: m.sig, fine, t: THUMB_START + i / 60, dt: 1 / 60, still: false });
   }
-  const url = composeThumb(base.ground, (x) => {
-    x.globalCompositeOperation = COMPOSITE_OP[blendOf(scene, kind, base.light)];
-    x.drawImage(canvas, 0, 0);
-  });
+  const url = composeThumb(
+    base.ground,
+    (x) => {
+      x.globalCompositeOperation = COMPOSITE_OP[blendOf(scene, kind, base.light)];
+      x.drawImage(canvas, 0, 0);
+    },
+    coverTileMode(kind as VisualizerKind, "center", true) === "show",
+  );
   renderer.dispose();
   return url;
 }
