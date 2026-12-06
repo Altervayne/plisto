@@ -994,6 +994,7 @@ impl Engine {
                 index,
                 secs,
                 ramp_ms,
+                ..
             } => {
                 let start = self.take_queue(queue, index);
                 let opening = Opening {

@@ -31,7 +31,8 @@ impl Engine {
     }
 
     /// Drops a snippet command that lost a race with a start: a preview asked for against a start
-    /// count that has moved since, or a snippet stop with no snippet sounding under that count.
+    /// count that has moved since, or a snippet stop with no snippet sounding under that count. A
+    /// continue that lost its snippet the same way plays the queue from its top instead.
     pub(super) fn snippet_guard(&self, cmd: PlayerCmd) -> Option<PlayerCmd> {
         match cmd {
             PlayerCmd::Preview {
@@ -40,6 +41,13 @@ impl Engine {
             } if seq != self.start_seq => None,
             PlayerCmd::PreviewStop { expect_seq } => {
                 (expect_seq == self.start_seq && self.snippet_sounding()).then_some(PlayerCmd::Stop)
+            }
+            PlayerCmd::PlayAt {
+                queue,
+                expect_seq: Some(seq),
+                ..
+            } if seq != self.start_seq || !self.snippet_sounding() => {
+                Some(PlayerCmd::Play { queue, index: 0 })
             }
             other => Some(other),
         }

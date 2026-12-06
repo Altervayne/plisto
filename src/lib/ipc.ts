@@ -1117,7 +1117,8 @@ export function playerPlayTracks(
 /**
  * `playerPlayTracks` with the track at `index` opened at `secs`, its gain ramping over `rampMs` from a
  * sounding snippet's gain to unity. When that track no longer resolves, the queue plays as
- * `playerPlayTracks` would.
+ * `playerPlayTracks` would. `expectSeq` is the start count the snippet sounds under: once no snippet
+ * sounds under it, the queue plays from its top at unity.
  */
 export function playerPlayTracksAt(
   trackIds: number[],
@@ -1125,8 +1126,9 @@ export function playerPlayTracksAt(
   secs: number,
   rampMs: number,
   blocks?: QueueBlock[],
+  expectSeq?: number,
 ): Promise<void> {
-  return invoke("player_play_tracks_at", { trackIds, index, secs, rampMs, blocks });
+  return invoke("player_play_tracks_at", { trackIds, index, secs, rampMs, blocks, expectSeq });
 }
 
 /**

@@ -179,6 +179,7 @@ fn play_at_replaces_the_queue_and_opens_near_its_seconds() {
         index: 1,
         secs: 4.0,
         ramp_ms: 800,
+        expect_seq: None,
     });
     let status = r.status();
     assert_eq!(status.track_id, Some(2));
@@ -200,6 +201,7 @@ fn a_continued_track_ramps_from_the_snippet_gain_to_unity() {
         index: 0,
         secs: 2.0,
         ramp_ms: 800,
+        expect_seq: None,
     });
     // 800 ms is 6_400 frames at the rig's rate: the first ones are near the snippet's level.
     let start = peak(&r.pull(400));
@@ -222,6 +224,7 @@ fn the_next_track_never_inherits_a_ramp() {
         index: 0,
         secs: 9.0,
         ramp_ms: 30_000,
+        expect_seq: None,
     });
     r.play_until(2);
     // An inherited ramp would still be under half the tone two seconds in.
@@ -237,6 +240,7 @@ fn a_continued_track_whose_seek_fails_plays_from_its_top() {
         index: 0,
         secs: 50.0,
         ramp_ms: 0,
+        expect_seq: None,
     });
     let status = r.status();
     assert_eq!(status.track_id, Some(1));
@@ -340,4 +344,69 @@ fn a_snippet_stop_acts_only_on_a_snippet_under_its_start_count() {
     let status = r.status();
     assert!(status.playing, "a library track is never stopped by it");
     assert_eq!(status.track_id, Some(1));
+}
+
+#[test]
+fn a_continue_under_the_snippet_start_count_continues_it() {
+    let mut r = rig();
+    r.flat_snippet(0.35);
+    r.pull(2_000);
+    let seq = start_seq(&r);
+    let queue = r.library(3);
+    r.handle(PlayerCmd::PlayAt {
+        queue,
+        index: 1,
+        secs: 4.0,
+        ramp_ms: 800,
+        expect_seq: Some(seq),
+    });
+    assert_eq!(r.status().track_id, Some(2));
+    assert!((r.engine.position_secs() - 4.0).abs() < SLACK);
+}
+
+#[test]
+fn a_continue_that_lost_its_snippet_plays_from_the_top() {
+    // Something else started since the snippet's request.
+    let mut r = rig();
+    r.flat_snippet(0.35);
+    r.pull(2_000);
+    let stale = start_seq(&r);
+    let queue = r.library(2);
+    r.handle(PlayerCmd::Play { queue, index: 1 });
+    let queue = r.library(3);
+    r.handle(PlayerCmd::PlayAt {
+        queue,
+        index: 1,
+        secs: 4.0,
+        ramp_ms: 800,
+        expect_seq: Some(stale),
+    });
+    let status = r.status();
+    assert_eq!(status.track_id, Some(1));
+    assert!(status.playing);
+    assert_eq!(status.start_seq, stale + 2);
+    assert!(r.engine.position_secs() < SLACK);
+    assert!(r.hears_above(0.98, 6_000), "no ramp");
+
+    // The snippet played out under the same start count.
+    let mut r = rig();
+    r.flat_snippet(0.35);
+    let seq = start_seq(&r);
+    for _ in 0..1_000 {
+        if !r.sounding() {
+            break;
+        }
+        r.pull(500);
+        r.tick();
+    }
+    let queue = r.library(3);
+    r.handle(PlayerCmd::PlayAt {
+        queue,
+        index: 1,
+        secs: 4.0,
+        ramp_ms: 800,
+        expect_seq: Some(seq),
+    });
+    assert_eq!(r.status().track_id, Some(1));
+    assert!(r.engine.position_secs() < SLACK);
 }

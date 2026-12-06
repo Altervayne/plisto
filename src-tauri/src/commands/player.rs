@@ -139,7 +139,8 @@ pub fn player_play_tracks(
 
 /// `player_play_tracks` with the track at `index` opened at `secs`, its gain ramping over `ramp_ms`
 /// from a sounding snippet's gain to unity. When that row no longer resolves, the queue plays from
-/// where `index` landed as `player_play_tracks` would.
+/// where `index` landed as `player_play_tracks` would. `expect_seq` is the start count the
+/// snippet sounds under: once it no longer sounds under it, the queue plays from its top.
 #[tauri::command]
 pub fn player_play_tracks_at(
     track_ids: Vec<i64>,
@@ -147,9 +148,12 @@ pub fn player_play_tracks_at(
     secs: f64,
     ramp_ms: u32,
     blocks: Option<Vec<[usize; 2]>>,
+    expect_seq: Option<u64>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    if let Some(cmd) = play_at_command(&track_ids, index, secs, ramp_ms, blocks, &state) {
+    if let Some(cmd) =
+        play_at_command(&track_ids, index, secs, ramp_ms, expect_seq, blocks, &state)
+    {
         let _ = state.player.send(cmd);
     }
     Ok(())
@@ -161,6 +165,7 @@ fn play_at_command(
     index: usize,
     secs: f64,
     ramp_ms: u32,
+    expect_seq: Option<u64>,
     blocks: Option<Vec<[usize; 2]>>,
     state: &AppState,
 ) -> Option<PlayerCmd> {
@@ -176,6 +181,7 @@ fn play_at_command(
             index,
             secs,
             ramp_ms,
+            expect_seq,
         }
     } else {
         PlayerCmd::Play { queue, index }
@@ -961,26 +967,27 @@ mod tests {
         let a = conn.last_insert_rowid();
         let state = AppState::for_test(conn, PathBuf::new());
         let ids = [999, a];
-        match play_at_command(&ids, 1, 4.0, 800, None, &state) {
+        match play_at_command(&ids, 1, 4.0, 800, Some(7), None, &state) {
             Some(PlayerCmd::PlayAt {
                 queue,
                 index,
                 secs,
                 ramp_ms,
+                expect_seq,
             }) => {
                 assert_eq!(copies(&queue), vec![(a, None)]);
-                assert_eq!((index, secs, ramp_ms), (0, 4.0, 800));
+                assert_eq!((index, secs, ramp_ms, expect_seq), (0, 4.0, 800, Some(7)));
             }
             _ => panic!("not a play-at"),
         }
-        match play_at_command(&ids, 0, 4.0, 800, None, &state) {
+        match play_at_command(&ids, 0, 4.0, 800, Some(7), None, &state) {
             Some(PlayerCmd::Play { queue, index }) => {
                 assert_eq!(copies(&queue), vec![(a, None)]);
                 assert_eq!(index, 0);
             }
             _ => panic!("not a play"),
         }
-        assert!(play_at_command(&[999], 0, 4.0, 800, None, &state).is_none());
+        assert!(play_at_command(&[999], 0, 4.0, 800, Some(7), None, &state).is_none());
     }
 
     #[test]

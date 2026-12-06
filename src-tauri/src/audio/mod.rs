@@ -129,12 +129,15 @@ pub struct QueueMirror {
 pub enum PlayerCmd {
     Play { queue: Vec<QueueTrack>, index: usize },
     // A Play whose first track opens at `secs`, its gain ramping over `ramp_ms` from the gain a
-    // sounding snippet has now (silence with none) to unity. Every later track plays at unity.
+    // sounding snippet has now (silence with none) to unity. Every later track plays at unity. With
+    // `expect_seq`, a snippet that no longer sounds under that start count turns it into a Play of the
+    // queue from its top.
     PlayAt {
         queue: Vec<QueueTrack>,
         index: usize,
         secs: f64,
         ramp_ms: u32,
+        expect_seq: Option<u64>,
     },
     // Seats the queue and cursor on a track at `secs`, paused, without playing or counting a listen.
     // Volume rides its own command. A dead file reports a notice and leaves the engine as it was.
