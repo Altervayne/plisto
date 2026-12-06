@@ -1,0 +1,31 @@
+{
+  "media": ".",
+  "captures": "captures",
+  "stage": {
+    "template": "stage.html",
+    "frame": "none",
+    "layout": "top",
+    "vars": {
+      "--ground": "linear-gradient(180deg, #242430, #131318)",
+      "--ink": "#e2e3e7",
+      "--muted": "#9a9ca6",
+      "--accent": "#1E9CC0",
+      "--radius": "14px",
+      "--shadow": "0 40px 100px rgba(0, 0, 0, .55)",
+      "--pad": "5%",
+      "--caption-size": "4.6vh"
+    }
+  },
+  "shots": [
+    { "id": "player-dark", "note": "Hero: the Player with Neon Highway over the Night Transit album, queue beside it (window capture, demo profile)",
+      "compose": [{ "name": "readme", "size": "1600x1000", "caption": "Your library, beautifully played", "sub": "Visualizers that move with every beat, around your own covers." }] },
+    { "id": "browse-dark", "note": "Browse shelf resting on Moonwell, its record slid out of the sleeve",
+      "compose": [{ "name": "readme", "size": "1600x1000", "caption": "Flip through your records", "sub": "Stop on one and its record slides out of the sleeve." }] },
+    { "id": "home-dark", "note": "Home in Player mode: Spin an album, Recently played, Most played, Rediscover, Favourites",
+      "compose": [{ "name": "readme", "size": "1600x1000", "caption": "A home that knows your listening", "sub": "Recently played, most played, and old favourites to rediscover." }] },
+    { "id": "karaoke-dark", "note": "Ambient stage with Fireflies and karaoke lines for Porch Light Static",
+      "compose": [{ "name": "readme", "size": "1600x1000", "caption": "Sing along, line by line", "sub": "Timed lyrics on the full-screen stage." }] },
+    { "id": "lyrics-editor-dark", "note": "Lyrics editor, Timing mode, a line selected with the line tuner's waveform strip",
+      "compose": [{ "name": "readme", "size": "1600x1000", "caption": "Time your own lyrics", "sub": "Tap along, then fine-tune each line on the waveform." }] }
+  ]
+}

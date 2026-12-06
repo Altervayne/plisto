@@ -1,0 +1,89 @@
+<!doctype html>
+<!--
+  The stage a capture is framed on, read by compose.py. This is the plain default (the safe one):
+  the skill copies it next to the project's shot list, and the project's copy is redesigned
+  through antialgorithm and the brand. compose.py puts window.SHOT in the head before loading:
+  { image, caption, sub, frame: window|browser|phone|none, layout: top|left|bottom|none, title, width, height }
+  and the shot list's stage.vars as CSS variables on :root.
+-->
+<html><head><meta charset="utf-8"><title>stage</title>
+<style>
+:root {
+  --ground: #eef0f2; --ink: #16181b; --muted: #5b6068; --accent: #2f6fde;
+  --font-display: "Segoe UI", system-ui, sans-serif; --font-text: "Segoe UI", system-ui, sans-serif;
+  --radius: 12px; --frame: #ffffff; --frame-ink: #6b7078; --shadow: 0 30px 80px rgba(10, 14, 22, .22);
+  --pad: 6%; --caption-size: 4.4vh; --bar: 3.4vh;
+}
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+body { background: var(--ground); color: var(--ink); font-family: var(--font-text); display: grid; box-sizing: border-box; }
+body.top { grid-template-rows: auto 1fr; padding: var(--pad) var(--pad) 0; }
+body.bottom { grid-template-rows: 1fr auto; padding: 0 var(--pad) var(--pad); }
+body.left { grid-template-columns: 34% 1fr; padding: var(--pad) 0 var(--pad) var(--pad); align-items: center; }
+body.none { padding: var(--pad); place-items: center; }
+.words { align-self: center; }
+body.top .words { margin-bottom: 4.5vh; text-align: center; }
+body.bottom .words { margin-top: 4vh; text-align: center; order: 2; }
+body.left .words { padding-right: 5%; }
+h1 { font: 700 var(--caption-size)/1.12 var(--font-display); margin: 0; letter-spacing: -.01em; }
+p { font-size: calc(var(--caption-size) * .5); line-height: 1.45; color: var(--muted); margin: 1.4vh 0 0; }
+.hold { min-height: 0; min-width: 0; display: flex; justify-content: center; }
+body.top .hold { align-items: flex-start; }
+body.bottom .hold { align-items: flex-end; }
+body.left .hold { justify-content: flex-start; align-items: center; height: 100%; }
+body.none .hold { width: 100%; height: 100%; align-items: center; }
+.frame { background: var(--frame); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+  display: flex; flex-direction: column; max-width: 100%; max-height: 100%; }
+body.top .frame { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+body.bottom .frame { border-top-left-radius: 0; border-top-right-radius: 0; }
+body.left .frame { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.bar { flex: none; height: var(--bar); display: flex; align-items: center; justify-content: center;
+  font-size: calc(var(--bar) * .4); color: var(--frame-ink); border-bottom: 1px solid rgba(0, 0, 0, .07); }
+.bar .field { width: 46%; height: 60%; border-radius: 6px; background: rgba(0, 0, 0, .05);
+  display: flex; align-items: center; justify-content: center; }
+.frame img { display: block; min-height: 0; object-fit: cover; object-position: top left; }
+.phone { padding: 14px; border-radius: 48px; background: #101114; }
+.phone img { border-radius: 36px; }
+.plain img { border-radius: var(--radius); }
+</style>
+</head>
+<body>
+<div class="words"><h1 id="caption"></h1><p id="sub"></p></div>
+<div class="hold"><div class="frame" id="frame"></div></div>
+<script>
+const s = window.SHOT || {};
+document.body.className = s.layout || 'top';
+const words = document.querySelector('.words');
+if (!s.caption || s.layout === 'none') words.remove();
+else {
+  document.getElementById('caption').textContent = s.caption;
+  if (s.sub) document.getElementById('sub').textContent = s.sub; else document.getElementById('sub').remove();
+}
+const frame = document.getElementById('frame');
+const img = new Image();
+img.src = s.image;
+const kind = s.frame || 'window';
+if (kind === 'window' || kind === 'browser') {
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  bar.innerHTML = kind === 'browser' ? '<span class="field"></span>' : '<span class="title"></span>';
+  bar.firstChild.textContent = s.title || '';
+  frame.append(bar);
+}
+if (kind === 'phone') frame.classList.add('phone');
+if (kind === 'none') { frame.classList.add('plain'); frame.style.background = 'none'; }
+frame.append(img);
+// The image keeps its proportions and is shown at the largest size the space allows; with a
+// caption above or below, it may run off the far edge, as store screenshots often do.
+img.onload = () => {
+  const hold = document.querySelector('.hold').getBoundingClientRect();
+  const bar = frame.querySelector('.bar') ? frame.querySelector('.bar').offsetHeight : 0, pad = kind === 'phone' ? 28 : 0;
+  const ratio = img.naturalWidth / img.naturalHeight;
+  let w = hold.width - pad, h = w / ratio;
+  const bleed = document.body.className === 'top' || document.body.className === 'bottom';
+  if (!bleed && h + bar + pad > hold.height) { h = hold.height - bar - pad; w = h * ratio; }
+  if (bleed) { w = Math.min(w, hold.width * .9); h = w / ratio; }
+  img.style.width = w + 'px'; img.style.height = h + 'px';
+  document.body.dataset.ready = '1';
+};
+</script>
+</body></html>

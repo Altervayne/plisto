@@ -1,0 +1,33 @@
+{
+  "media": ".",
+  "captures": "captures",
+  "stage": {
+    "template": "stage.html",
+    "frame": "none",
+    "layout": "top",
+    "vars": {
+      "--ground": "linear-gradient(180deg, #f4f5f7, #e6e8ec)",
+      "--ink": "#1e1f26",
+      "--muted": "#5f606b",
+      "--accent": "#1E9CC0",
+      "--radius": "14px",
+      "--shadow": "0 40px 100px rgba(20, 22, 30, .22)",
+      "--pad": "5%",
+      "--caption-size": "4.6vh"
+    }
+  },
+  "shots": [
+    {
+      "id": "player-light",
+      "note": "Hero, light theme: the Player with the Fireflies meadow over Night Transit",
+      "compose": [
+        {
+          "name": "readme",
+          "size": "1600x1000",
+          "caption": "Your library, beautifully played",
+          "sub": "Visualizers that move with every beat, around your own covers."
+        }
+      ]
+    }
+  ]
+}
