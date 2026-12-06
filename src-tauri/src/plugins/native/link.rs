@@ -112,7 +112,7 @@ impl HostLink for TauriLink {
 
     fn disable(&self, id: &str) -> Disabled {
         // Without app data or state there is nothing to disable, and nothing to try again.
-        let Ok(app_data) = self.app.path().app_data_dir() else {
+        let Ok(app_data) = crate::profile::app_data_dir(&self.app) else {
             return Disabled::Landed;
         };
         let Some(state) = self.app.try_state::<AppState>() else {

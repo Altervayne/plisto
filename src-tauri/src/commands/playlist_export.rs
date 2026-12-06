@@ -15,7 +15,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 // -- Local Imports --
 use crate::commands::export::{civil_stamp, StagingGuard};
@@ -151,9 +151,7 @@ pub async fn export_playlist_folder(
 
         // The staging root under the app cache dir (temp fallback), uniquely named so two runs never
         // collide. Its guard removes it on success, failure, and panic.
-        let cache_root = app
-            .path()
-            .app_cache_dir()
+        let cache_root = crate::profile::app_cache_dir(&app)
             .unwrap_or_else(|_| std::env::temp_dir());
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

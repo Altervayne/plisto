@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::de::IgnoredAny;
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{AppHandle, Manager, State, Webview};
+use tauri::{AppHandle, State, Webview};
 
 // -- Local Imports --
 use super::plugins::MAIN_LABEL;
@@ -85,9 +85,7 @@ pub async fn plugin_vis_record_save(
     if state.plugins.snapshot().entry(&id).is_none() {
         return Err(refuse(SaveCode::NotInstalled, format!("plugin {id} is not installed")));
     }
-    let app_data = app
-        .path()
-        .app_data_dir()
+    let app_data = crate::profile::app_data_dir(&app)
         .map_err(|e| refuse(SaveCode::Io, format!("no app data folder: {e}")))?;
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

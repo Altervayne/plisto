@@ -36,7 +36,7 @@ pub fn plugin_frame_url(id: String, app: AppHandle, state: State<'_, AppState>) 
     if !state.frames_ready.load(Ordering::SeqCst) {
         return None;
     }
-    let app_data = app.path().app_data_dir().ok()?;
+    let app_data = crate::profile::app_data_dir(&app).ok()?;
     frame_host::installed_frame_url(&app_data, &id, &|id| state.plugins.is_enabled(id))
 }
 
@@ -44,9 +44,7 @@ pub fn plugin_frame_url(id: String, app: AppHandle, state: State<'_, AppState>) 
 /// the main thread: a lifecycle call can hold the state lock while it moves files.
 #[tauri::command]
 pub async fn plugins_list(app: AppHandle) -> Result<Vec<RowView>, InstallError> {
-    let app_data = app
-        .path()
-        .app_data_dir()
+    let app_data = crate::profile::app_data_dir(&app)
         .map_err(|e| InstallError::new(ErrorCode::Io, format!("no app data folder: {e}")))?;
     tauri::async_runtime::spawn_blocking(move || {
         let rows = app.state::<AppState>().plugins.rows();
@@ -115,9 +113,7 @@ pub async fn plugins_restart(safe: bool, webview: Webview, app: AppHandle) -> Re
     if webview.label() != MAIN_LABEL {
         return Ok(());
     }
-    let app_data = app
-        .path()
-        .app_data_dir()
+    let app_data = crate::profile::app_data_dir(&app)
         .map_err(|e| InstallError::new(ErrorCode::Io, format!("no app data folder: {e}")))?;
     tauri::async_runtime::spawn_blocking(move || {
         relaunch(
@@ -176,9 +172,7 @@ pub(super) async fn run_blocking<T: Send + 'static>(
     app: AppHandle,
     job: impl FnOnce(PathBuf, &PluginsState) -> Result<T, InstallError> + Send + 'static,
 ) -> Result<T, InstallError> {
-    let app_data = app
-        .path()
-        .app_data_dir()
+    let app_data = crate::profile::app_data_dir(&app)
         .map_err(|e| InstallError::new(ErrorCode::Io, format!("no app data folder: {e}")))?;
     tauri::async_runtime::spawn_blocking(move || job(app_data, &app.state::<AppState>().plugins))
         .await

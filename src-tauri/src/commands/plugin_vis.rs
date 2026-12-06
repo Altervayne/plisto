@@ -12,7 +12,7 @@ use std::path::Path;
 use std::sync::atomic::Ordering;
 
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{AppHandle, Manager, State, Webview};
+use tauri::{AppHandle, State, Webview};
 
 // -- Local Imports --
 use super::plugins::MAIN_LABEL;
@@ -32,9 +32,7 @@ pub fn plugin_vis_url(
     if !state.frames_ready.load(Ordering::SeqCst) {
         return Err("plugin frames are unavailable".to_string());
     }
-    let app_data = app
-        .path()
-        .app_data_dir()
+    let app_data = crate::profile::app_data_dir(&app)
         .map_err(|e| format!("no app data folder: {e}"))?;
     vis_host::kind_url(&app_data, &id, &kind, &|id| state.plugins.is_enabled(id))
         .map_err(|e| e.to_string())
@@ -87,9 +85,7 @@ async fn with_store<T: Send + 'static>(
     if webview.label() != MAIN_LABEL {
         return Err("visualizer store commands are only available to the main window".to_string());
     }
-    let app_data = app
-        .path()
-        .app_data_dir()
+    let app_data = crate::profile::app_data_dir(app)
         .map_err(|e| format!("no app data folder: {e}"))?;
     tauri::async_runtime::spawn_blocking(move || work(&app_data))
         .await

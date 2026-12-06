@@ -80,7 +80,7 @@ pub async fn plugin_call(
         Ok(admitted) => admitted,
         Err(e) => return CallReply::from(Err(e)),
     };
-    let Ok(app_data) = app.path().app_data_dir() else {
+    let Ok(app_data) = crate::profile::app_data_dir(&app) else {
         return CallReply::from(Err(ApiError::unavailable()));
     };
     let host = Arc::new(TauriHost::new(app));

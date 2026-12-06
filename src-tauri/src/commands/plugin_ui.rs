@@ -227,7 +227,7 @@ pub async fn plugin_sidebar_input(
             state.plugins.api().clone(),
         )
     };
-    let Ok(app_data) = app.path().app_data_dir() else {
+    let Ok(app_data) = crate::profile::app_data_dir(&app) else {
         return refused;
     };
     tauri::async_runtime::spawn_blocking(move || {

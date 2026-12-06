@@ -20,6 +20,7 @@ mod paths;
 mod plays;
 mod plugins;
 mod proc;
+mod profile;
 mod relocate;
 mod resolve;
 mod scan;
@@ -90,25 +91,35 @@ pub fn run_helper_mode(mode: HelperMode) -> i32 {
 pub fn run() {
     let mut context = tauri::generate_context!();
     webview_guard::apply(context.config_mut());
-    tauri::Builder::default()
+    profile::apply_webview_dir();
+    // A profile instance runs beside the regular one: it neither forwards its launches to it nor
+    // answers its launches, and never installs an update.
+    let regular = profile::dir().is_none();
+    let mut builder = tauri::Builder::default();
+    if regular {
         // Registered first, as the plugin requires. A second launch (the OS opening a file while
         // Plisto already runs) routes here instead of starting a new process: surface the main window
         // from the tray, then feed the delivered files into the debounced intake buffer. A multi-select
         // fans out into one sibling launch per file, so each forward pushes into the same buffer and the
         // whole burst plays as one queue instead of the last file replacing the rest. A bare relaunch
         // carries no file, so it only surfaces the window.
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             if let Some(main) = app.get_webview_window("main") {
                 let _ = main.show();
                 let _ = main.unminimize();
                 let _ = main.set_focus();
             }
             intake::push(app, startup::audio_paths_from_argv(&argv));
-        }))
+        }));
+    }
+    builder = builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_notification::init());
+    if regular {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .plugin(tauri_plugin_process::init())
         .on_page_load(|webview, payload| {
             if webview.label() == "main"
@@ -172,7 +183,7 @@ pub fn run() {
         .setup(|app| {
             // The index lives in the app data dir, never the music folder. Open it once on
             // launch and hand ownership to managed state.
-            let data_dir = app.path().app_data_dir()?;
+            let data_dir = profile::app_data_dir(app.handle())?;
             std::fs::create_dir_all(&data_dir)?;
             let boot_log = bootlog::BootLog::new(data_dir.clone());
             boot_log.log_start();
@@ -227,6 +238,10 @@ pub fn run() {
             // folder. The webview reads thumbnails back through the asset protocol scoped here.
             let covers_dir = data_dir.join("covers");
             std::fs::create_dir_all(&covers_dir)?;
+            // The configured scope names the regular app data folder only.
+            if profile::dir().is_some() {
+                app.asset_protocol_scope().allow_directory(&covers_dir, false)?;
+            }
 
             let covers_in_flight = Arc::new(InFlightGuard::default());
 
@@ -786,7 +801,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 tear_down(app);
                 // A clean exit removes the session marker; a crash or a kill leaves it behind.
-                if let Ok(dir) = app.path().app_data_dir() {
+                if let Ok(dir) = profile::app_data_dir(app) {
                     plugins::session::clear(&dir);
                 }
             }
