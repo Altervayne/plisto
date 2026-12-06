@@ -48,7 +48,7 @@ mod wave;
 
 use events::AppEvents;
 use opened::OpenedSource;
-use snippet::{append_shaped, Opening};
+use snippet::{append_shaped, Lent, Opening};
 use wave::{Waveform, WAVE_LEN};
 
 // The engine's tick period while audible, the cadence of the spectrum and level frames.
@@ -170,6 +170,8 @@ struct Engine {
     // The shape control of the preview playing when it has an envelope. Only read while
     // `stop_at_frame` is set.
     snippet: Option<Arc<ShapeCtl>>,
+    // The paused library track a snippet took the sink from, still current in the status.
+    lent: Option<Lent>,
     status: Arc<Mutex<PlayerStatus>>,
     // The ordered queue track ids and block spans, written only when the queue changes, never on the
     // tick. Mirrors `status` but stays off the frequent snapshot since the id list can run long.
@@ -217,8 +219,10 @@ impl Engine {
             stream: None,
             start_seq: self.start_seq,
             seek_seq: self.seek_seq,
+            snippet: false,
         };
         self.stream_snapshot(&mut status);
+        self.lent_snapshot(&mut status);
         status
     }
 
@@ -286,7 +290,9 @@ impl Engine {
         if !self.feed.wanted() {
             return;
         }
-        let library = self.has_library_track();
+        // A track lent to a snippet reads as paused; the snippet itself never reaches the feed.
+        let track = self.feed_track();
+        let library = track.library;
         if !library && matches!(cause, FeedCause::Pause | FeedCause::Resume) {
             return;
         }
@@ -301,16 +307,16 @@ impl Engine {
             Transport::Stopped
         } else if waiting {
             Transport::Buffering
-        } else if self.paused {
+        } else if track.paused {
             Transport::Paused
         } else {
             Transport::Playing
         };
         let state = FeedState {
             transport,
-            sample_rate: if library { self.cur_rate } else { 0 },
-            channels: if library { self.cur_channels } else { 0 },
-            position_secs: if library { self.position_secs() } else { 0.0 },
+            sample_rate: if library { track.rate } else { 0 },
+            channels: if library { track.channels } else { 0 },
+            position_secs: if library { track.secs } else { 0.0 },
             volume: self.volume,
             device,
             device_id: report.endpoint_id,
@@ -705,6 +711,9 @@ impl Engine {
             None => return,
         };
         let rate = src.spec.sample_rate;
+        if envelope.is_some() {
+            self.lend();
+        }
         let was_library = self.has_library_track();
         let cut = self.outgoing();
         self.clear_pending();
@@ -729,8 +738,8 @@ impl Engine {
         }
         self.paused = false;
         self.playing = true;
-        // The library source is gone; the preview itself never reaches the feed.
-        if was_library {
+        // The library source is gone, unless lent; the preview itself never reaches the feed.
+        if was_library && self.lent.is_none() {
             self.feed(FeedCause::Stop);
         }
         self.emit(true);
@@ -977,6 +986,9 @@ impl Engine {
         let Some(cmd) = self.snippet_guard(cmd) else {
             return;
         };
+        let Some(cmd) = self.lent_command(cmd) else {
+            return;
+        };
         let cmd = self.snippet_transport(cmd);
         // Read before anything below can replace the snippet.
         let snippet_gain = self.snippet_gain();
@@ -1203,8 +1215,8 @@ impl Engine {
                 envelope,
                 ..
             } => self.preview(path, start_secs, end_secs, envelope),
-            // Turned into a Stop or dropped by the guard above.
-            PlayerCmd::PreviewStop { .. } => {}
+            // Only a snippet under its start count gets past the guard above.
+            PlayerCmd::PreviewStop { .. } => self.end_preview(),
             PlayerCmd::PreviewFade { ms } => self.preview_fade(ms),
             PlayerCmd::RestoreLibrary { secs, playing } => self.restore_library(secs, playing),
             PlayerCmd::SetSound(settings) => self.dsp.store(&DspParams::from(&settings)),
@@ -1421,6 +1433,7 @@ fn run(
         last_default_name,
         last_device_poll: now_ms(),
         seating: seat::Seating::default(),
+        lent: None,
         opened: None,
         start_seq: 0,
         seek_seq: 0,

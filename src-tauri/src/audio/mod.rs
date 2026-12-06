@@ -410,6 +410,8 @@ pub struct PlayerStatus {
     // at 0 per process.
     pub start_seq: u64,
     pub seek_seq: u64,
+    // A snippet sounds. A paused library track it took the sink from stays `track_id`, paused.
+    pub snippet: bool,
 }
 
 impl Default for PlayerStatus {
@@ -429,6 +431,7 @@ impl Default for PlayerStatus {
             stream: None,
             start_seq: 0,
             seek_seq: 0,
+            snippet: false,
         }
     }
 }

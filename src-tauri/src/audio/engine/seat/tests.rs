@@ -169,6 +169,7 @@ fn rig() -> Rig {
         last_default_name: None,
         last_device_poll: 0,
         seating: Seating::default(),
+        lent: None,
         opened: None,
         start_seq: 0,
         seek_seq: 0,
@@ -2490,4 +2491,5 @@ mod opened_files;
 mod levelling;
 
 // Snippets: the enveloped preview, its fade, and the Play that continues it.
+mod lend;
 mod snippet;

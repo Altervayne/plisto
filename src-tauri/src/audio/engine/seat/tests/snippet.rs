@@ -151,13 +151,13 @@ fn play_pause_and_resume_stop_a_snippet() {
 }
 
 #[test]
-fn a_toggle_stops_a_snippet_over_a_stream_and_leaves_the_item_paused() {
+fn a_snippet_is_refused_over_a_stream_and_leaves_the_item_paused() {
     let mut r = rig();
     let (item, mut p) = live();
     r.start(item, &mut p);
     r.handle(PlayerCmd::Pause);
     r.flat_snippet(0.35);
-    r.handle(PlayerCmd::TogglePlay);
+    assert!(r.engine.snippet.is_none());
     let status = r.status();
     assert_eq!(status.track_id, Some(ID));
     assert!(!status.playing);
