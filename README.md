@@ -10,6 +10,14 @@
   ![Version](https://img.shields.io/badge/version-2.9.0-success)
 </div>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/player-dark-readme.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/player-light-readme.png">
+    <img src="docs/media/player-dark-readme.png" alt="The Plisto Player playing the album Night Transit: the cover in the middle of an animated synthwave visualizer, the up-next queue beside it, and the library sidebar on the left." width="100%">
+  </picture>
+</p>
+
 ---
 
 Plisto is an audio library organizer application. Point it to folders containing
@@ -48,6 +56,22 @@ SQLite database placed under `%APPDATA%`. This means every edit is non-destructi
 - A **per-track edit layer**, so your changes overlay the file's tags without
   touching the originals until you export.
 
+<p align="center">
+  <img src="docs/media/home-dark-readme.png" alt="Plisto's Home: a Spin an album box with a record sliding out of its sleeve, recently played and most played tracks, an album to play next, old favourites to rediscover, and favourites." width="100%">
+</p>
+
+### Browse
+
+- **Flip through your albums** on a 3D shelf with the scroll wheel or the arrow
+  keys. Stop on one and its record slides out of the sleeve.
+- Optionally, **hear a quiet snippet** of a random track while you linger, so you
+  can pick by ear. Play continues what you heard and carries the record into the
+  Player.
+
+<p align="center">
+  <img src="docs/media/browse-dark-readme.png" alt="The Browse shelf resting on the album Moonwell, its record slid halfway out of the sleeve, with the neighbouring albums angled away on either side and the track list below." width="100%">
+</p>
+
 ### Tags and filenames
 
 - **Bulk tag editing**, **title cleaning** (it strips the `(128kbit_AAC)` style
@@ -63,11 +87,27 @@ SQLite database placed under `%APPDATA%`. This means every edit is non-destructi
   full **Player** destination (big cover, seek, transport, and a live up-next
   queue), a **system-tray** block, and a frameless, always-on-top **pop-out
   widget**.
-- A live **audio-reactive visualizer**. The spectrum is tapped straight from the
-  audio engine and drawn as a ridge behind the player and the pop-out widget.
+- **Audio-reactive visualizers**, from calm meadows and fireflies to neon
+  highways and black holes, fed straight from the audio engine. The cover can
+  sit in the middle or tuck into a corner.
 - **Queue management**: add to queue, drag to reorder, remove, shuffle, and
   repeat (off, the whole queue, or a single track).
 - **Output-device selection**, with follow-the-default behavior.
+
+### Lyrics
+
+- **Synced lyrics** beside the queue, and **karaoke** on the full-screen stage,
+  read from `.lrc` files next to your music or from the tags.
+- A **Lyrics workspace** to write and time your own: tap along to stamp each line,
+  then fine-tune its start and end on a zoomable waveform.
+
+<p align="center">
+  <img src="docs/media/karaoke-dark-readme.png" alt="Karaoke on Plisto's full-screen stage: the current lyric line large in the middle, the next line below it, over a night meadow full of fireflies, with the album cover and track title in the top-left corner." width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/media/lyrics-editor-dark-readme.png" alt="The Lyrics editor in Timing mode: a list of timestamped lines with one selected, and the line tuner below showing that line's start and end handles on a zoomable waveform." width="100%">
+</p>
 
 ### Track Editor (splicer and cropper)
 
