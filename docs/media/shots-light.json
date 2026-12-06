@@ -17,17 +17,15 @@
     }
   },
   "shots": [
-    {
-      "id": "player-light",
-      "note": "Hero, light theme: the Player with the Fireflies meadow over Night Transit",
-      "compose": [
-        {
-          "name": "readme",
-          "size": "1600x1000",
-          "caption": "Your library, beautifully played",
-          "sub": "Visualizers that move with every beat, around your own covers."
-        }
-      ]
-    }
+    { "id": "player-light", "note": "Hero, light theme: the Player with the Fireflies meadow over the single First Light (Mara Velling), Paper Satellites queued after it",
+      "compose": [{ "name": "readme", "size": "1600x1000", "caption": "Your library, beautifully played", "sub": "Visualizers that move with every beat, around your own covers." }] },
+    { "id": "browse-light", "note": "Browse shelf resting on Moonwell, its record slid out of the sleeve, light theme",
+      "compose": [{ "name": "readme", "size": "1600x1000", "caption": "Flip through your records", "sub": "Stop on one and its record slides out of the sleeve." }] },
+    { "id": "home-light", "note": "Home in Player mode, light theme: Spin an album, Recently played, Most played, Rediscover, Favourites",
+      "compose": [{ "name": "readme", "size": "1600x1000", "caption": "A home that knows your listening", "sub": "Recently played, most played, and old favourites to rediscover." }] },
+    { "id": "karaoke-light", "note": "Ambient stage with the Fireflies meadow and karaoke lines for Porch Light Static, light theme",
+      "compose": [{ "name": "readme", "size": "1600x1000", "caption": "Sing along, line by line", "sub": "Timed lyrics on the full-screen stage." }] },
+    { "id": "lyrics-editor-light", "note": "Lyrics editor, Timing mode, line 4 selected with the line tuner's waveform strip, light theme",
+      "compose": [{ "name": "readme", "size": "1600x1000", "caption": "Time your own lyrics", "sub": "Tap along, then fine-tune each line on the waveform." }] }
   ]
 }
