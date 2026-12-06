@@ -57,11 +57,16 @@ export function CollectionView({
   albums,
   singles,
   resizer,
+  onOpenPlayer,
+  onBackToBrowse,
 }: {
   segment: CollectionSegment;
   albums: AlbumRow[];
   singles: AlbumRow[];
   resizer: ResizerControl;
+  /** Browse's Play hands over to the Player, and an Escape mid-flight comes back. */
+  onOpenPlayer: () => void;
+  onBackToBrowse: () => void;
 }) {
   const t = useT();
   const drawerAlbumId = useCollectionDrawerAlbumId();
@@ -108,7 +113,16 @@ export function CollectionView({
 
   if (segment !== "tracks" && orgStatus !== "ready") return <ProjectionPending state={orgStatus} />;
 
-  if (segment === "browse") return <BrowseView albums={albums} singles={singles} />;
+  if (segment === "browse") {
+    return (
+      <BrowseView
+        albums={albums}
+        singles={singles}
+        onOpenPlayer={onOpenPlayer}
+        onBackToBrowse={onBackToBrowse}
+      />
+    );
+  }
 
   if (segment === "tracks") return <AllTracksView />;
 

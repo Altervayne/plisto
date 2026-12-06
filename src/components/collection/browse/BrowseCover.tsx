@@ -98,6 +98,7 @@ export const BrowseCover = memo(function BrowseCover({
   near,
   record,
   out,
+  lifted,
 }: {
   album: AlbumRow;
   index: number;
@@ -115,6 +116,8 @@ export const BrowseCover = memo(function BrowseCover({
   record: boolean;
   /** Its record is out. */
   out: boolean;
+  /** Lifted for Play's flight to the Player. */
+  lifted: boolean;
 }) {
   const { src, loading } = useAlbumCover(album.id, "grid");
   const style = {
@@ -135,6 +138,7 @@ export const BrowseCover = memo(function BrowseCover({
       data-index={index}
       className={focused ? `${styles.record} ${styles.focused}` : styles.record}
       data-single={album.kind === "single" ? "" : undefined}
+      data-lift={lifted ? "" : undefined}
       style={style}
     >
       {record ? <Disc albumId={album.id} out={out} tinted={focused} /> : null}

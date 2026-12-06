@@ -60,10 +60,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
   text-shadow: var(--text-halo);
+  opacity: var(--label-opacity, 1);
   pointer-events: none;
   transition:
     transform 0.34s var(--ease-cover),
     opacity 0.34s ease;
+}
+
+/* Play's lift dims the labels with the neighbouring records. */
+[data-lifting] .label {
+  opacity: calc(var(--label-opacity, 1) * 0.3);
+  transition:
+    transform 0.34s var(--ease-cover),
+    opacity var(--lift-ms) var(--ease-exit);
 }
 
 .labelCurrent {

@@ -1,3 +1,6 @@
+// -- Framework Imports --
+import type { MouseEvent } from "react";
+
 // -- Icon Imports --
 import { ArrowRight, Check, Play } from "lucide-react";
 
@@ -83,7 +86,8 @@ export function BrowseInfo({
   filed: boolean;
   player: boolean;
   organize: boolean;
-  onPlay: () => void;
+  /** Gets the click, so the second click of a double-click can be told apart. */
+  onPlay: (event: MouseEvent) => void;
   onOpen: () => void;
   onSelect: () => void;
 }) {

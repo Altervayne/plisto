@@ -30,6 +30,7 @@ import {
   playerPause,
   playerPlayNext,
   playerPlayTracks,
+  playerPlayTracksAt,
   playerPrev,
   playerRemoveQueueItem,
   playerResume,
@@ -106,6 +107,16 @@ interface PlayerActions {
     index: number,
     source: PlaybackSource,
     blocks?: QueueBlock[],
+  ) => void;
+  // A play that opens the track at `index` at `secs`, ramping up from the snippet sounding under the
+  // start count `expectSeq` over `rampMs`; with that snippet gone, the queue plays from its top.
+  playAt: (
+    trackIds: number[],
+    index: number,
+    secs: number,
+    rampMs: number,
+    expectSeq: number,
+    source: PlaybackSource,
   ) => void;
   toggle: () => void;
   pause: () => void;
@@ -255,6 +266,13 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
         queueMeta: snapshotQueueMeta(trackIds, useAppStore.getState().tracks),
       });
       void playerPlayTracks(trackIds, index, blocks).catch(() => {});
+    },
+    playAt: (trackIds, index, secs, rampMs, expectSeq, source) => {
+      set({
+        playingFrom: source,
+        queueMeta: snapshotQueueMeta(trackIds, useAppStore.getState().tracks),
+      });
+      void playerPlayTracksAt(trackIds, index, secs, rampMs, undefined, expectSeq).catch(() => {});
     },
     toggle: () => void playerToggle().catch(() => {}),
     pause: () => void playerPause().catch(() => {}),

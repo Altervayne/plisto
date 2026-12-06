@@ -415,6 +415,8 @@ export function AppShell({
                   albums={albums}
                   singles={singles}
                   resizer={resizer}
+                  onOpenPlayer={() => navigate("player")}
+                  onBackToBrowse={() => navigate("collection")}
                 />
               ) : mode === "unsorted" ? (
                 <UnsortedView onShowAlbums={() => navigate({ segment: "albums" })} />

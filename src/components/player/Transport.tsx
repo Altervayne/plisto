@@ -94,6 +94,7 @@ export function Transport({
         withShortcut(t((d) => d.shortcuts.playPause), [COMBOS.togglePlay], t),
         <IconButton
           aria-label={playing ? t((d) => d.player.pause) : t((d) => d.player.play)}
+          data-player-play=""
           onClick={onToggle}
         >
           {playing ? (

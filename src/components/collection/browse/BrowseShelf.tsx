@@ -47,6 +47,7 @@ export function BrowseShelf({
   stageRef,
   record,
   recordOut,
+  lifted = false,
   onFocus,
   onActivate,
   onStir,
@@ -63,6 +64,8 @@ export function BrowseShelf({
   record: boolean;
   /** The focused record's record is out. */
   recordOut: boolean;
+  /** The focused record is lifted for Play's flight to the Player. */
+  lifted?: boolean;
   onFocus: (index: number, jump: boolean) => void;
   onActivate: () => void;
   onStir?: () => void;
@@ -174,6 +177,7 @@ export function BrowseShelf({
                 near={Math.abs(i - focus) <= NEAR}
                 record={record && Math.abs(i - focus) <= NEAR}
                 out={recordOut && i === focus}
+                lifted={lifted && i === focus}
               />
             );
           })}
@@ -182,11 +186,13 @@ export function BrowseShelf({
               key={label.start}
               className={label.current ? `${styles.label} ${styles.labelCurrent}` : styles.label}
               aria-hidden="true"
-              style={{
-                transform: label.transform,
-                maxWidth: label.maxWidth,
-                opacity: label.opacity,
-              }}
+              style={
+                {
+                  transform: label.transform,
+                  maxWidth: label.maxWidth,
+                  "--label-opacity": label.opacity,
+                } as CSSProperties
+              }
             >
               {groupLabelText(groups[groupOf[label.start]].label, t, nowYear)}
             </div>

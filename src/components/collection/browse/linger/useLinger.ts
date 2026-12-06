@@ -36,6 +36,8 @@ export interface Linger {
   stir: () => void;
   /** Cuts the sound before a play of the caller's own; the record stays out until the next stir. */
   stop: () => void;
+  /** Hands the sound to a Play that may continue it: nothing is cut, and the record stays out. */
+  decide: () => void;
 }
 
 /** The linger on the shelf's front record. */
@@ -82,6 +84,8 @@ export function useLinger({ front, slide, sound, motion }: LingerOptions): Linge
     cutBrowseSnippet();
   }, [send]);
 
+  const decide = useCallback(() => send({ type: "decide" }), [send]);
+
   useEffect(stir, [front, slide, sound, motion, playerEnabled, stir]);
 
   // The voice went quiet without being asked: the linger stops until the next stir.
@@ -104,5 +108,5 @@ export function useLinger({ front, slide, sound, motion }: LingerOptions): Linge
     [],
   );
 
-  return { out: outFor !== null && outFor === front, stir, stop };
+  return { out: outFor !== null && outFor === front, stir, stop, decide };
 }

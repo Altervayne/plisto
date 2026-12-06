@@ -1,5 +1,6 @@
 // -- Framework Imports --
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { CSSProperties } from "react";
 
 // -- Component Imports --
 import { BrowseToolbar } from "./BrowseToolbar";
@@ -14,6 +15,7 @@ import { EmptyState } from "../../common/EmptyState";
 // -- Hook Imports --
 import { useRecordActions } from "./useRecordActions";
 import { useLinger } from "./linger/useLinger";
+import { useBrowseDecide } from "./useBrowseDecide";
 
 // -- State Imports --
 import {
@@ -37,6 +39,7 @@ import { resolveFocus } from "./browseFocus";
 import { groupLabelText } from "./groupLabelText";
 import { recordLabel } from "./browseRecord";
 import { slideMay } from "./linger/silencePolicy";
+import { SPIN, phaseMs } from "../../home/spin/spinMotion";
 
 // -- Type Imports --
 import type { AlbumRow } from "../../../types";
@@ -60,15 +63,34 @@ function subscribeReducedMotion(onChange: () => void): () => void {
 
 const readReducedMotion = (): boolean => window.matchMedia(REDUCED_MOTION).matches;
 
+/** The Spin's lift numbers, which Play's lift on the shelf shares. */
+const LIFT_STYLE = {
+  "--lift-ms": `${phaseMs(SPIN.liftMs)}ms`,
+  "--lift-scale": String(1 + SPIN.liftGrow),
+  "--lift-turn": `${SPIN.liftTurn}deg`,
+} as CSSProperties;
+
 /**
  * The Browse segment: the toolbar, the shelf and its rail over every album and single, ordered by the
  * chips and the grouping. The focus is an album id in the collection store and resolves to an index in
  * the current order on every render, so a regroup or a rename keeps the same record; when it leaves the
  * order the record now at its old index takes the focus. Under the shelf sit the focused record's text, actions and track list; its menu hands it to
  * a wall or the queue. Resting on a record slides its record out; any move puts it back and starts over.
- * Reduced motion swaps the tilted shelf for a flat strip with no record.
+ * Reduced motion swaps the tilted shelf for a flat strip with no record. Play on the front record lifts it
+ * and flies its cover into the Player.
  */
-export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: AlbumRow[] }) {
+export function BrowseView({
+  albums,
+  singles,
+  onOpenPlayer,
+  onBackToBrowse,
+}: {
+  albums: AlbumRow[];
+  singles: AlbumRow[];
+  onOpenPlayer: () => void;
+  /** Brings Browse back after Escape cancels a flight that already reached the Player. */
+  onBackToBrowse: () => void;
+}) {
   const t = useT();
   const membership = useMembership();
   const genres = useGenres();
@@ -115,6 +137,18 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
   const actions = useRecordActions(focused);
   const linger = useLinger({ front: focused?.id ?? null, slide, sound: snippet, motion: !reduced });
   const { stir, stop: stopLinger } = linger;
+  const decider = useBrowseDecide({
+    album: focused,
+    reduced,
+    stageRef,
+    linger,
+    open: actions.open,
+    onOpenPlayer,
+    onBackToBrowse,
+  });
+  const { leaving } = decider;
+  // The menu only ever opens on the focused record, so its Play flies like the others.
+  const menuActions = { ...actions, play: () => decider.decide() };
   // A row's play cuts the snippet first, so a stop never lands on the track it starts.
   const playRow = (index: number) => {
     stopLinger();
@@ -139,12 +173,12 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
   const moveTo = useCallback(
     (index: number, jump: boolean) => {
       const target = order.items[index];
-      if (!target) return;
+      if (!target || leaving()) return;
       stir();
       if (index !== focus && (jump || isFarJump(focus, index))) setFadeSeq((n) => n + 1);
       focusBrowse(target.id);
     },
-    [order, focus, focusBrowse, stir],
+    [order, focus, focusBrowse, stir, leaving],
   );
 
   const onJump = (index: number) => {
@@ -172,7 +206,7 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
   }
 
   return (
-    <div className={styles.browse}>
+    <div className={styles.browse} style={LIFT_STYLE} data-lifting={decider.lifting ? "" : undefined}>
       <BrowseToolbar
         kinds={kinds}
         counts={{ albums: albums.length, singles: singles.length }}
@@ -201,8 +235,9 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
             stageRef={stageRef}
             record={slideMay({ slide, reduced })}
             recordOut={linger.out}
+            lifted={decider.lifting}
             onFocus={moveTo}
-            onActivate={actions.activate}
+            onActivate={decider.decide}
             onStir={stir}
             onMenu={onMenu}
           />
@@ -214,7 +249,7 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
                 filed={groupBy === "genre"}
                 player={player}
                 organize={organize}
-                onPlay={actions.play}
+                onPlay={decider.decide}
                 onOpen={actions.open}
                 onSelect={actions.select}
               />
@@ -227,7 +262,7 @@ export function BrowseView({ albums, singles }: { albums: AlbumRow[]; singles: A
               <BrowseRecordMenu
                 album={focused}
                 at={menuAt}
-                actions={actions}
+                actions={menuActions}
                 player={player}
                 organize={organize}
                 onClose={closeMenu}

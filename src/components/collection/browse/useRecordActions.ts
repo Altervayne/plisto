@@ -1,6 +1,6 @@
 // -- State Imports --
 import { useAlbumTracks } from "../../../state/organize/store";
-import { usePlayerActions, usePlayerEnabled } from "../../../state/player/store";
+import { usePlayerActions } from "../../../state/player/store";
 import { useRouteCollection } from "../../../state/collection/store";
 import { announceAfterBlock } from "../../../state/player/queueToast";
 
@@ -24,8 +24,6 @@ export interface RecordActions {
   open: () => void;
   /** Hands the record to its flat wall, which lands on it pre-ticked with the selection bar up. */
   select: () => void;
-  /** Enter and Space: play, or open the record on its wall where play is off. */
-  activate: () => void;
   /** The record's tracks in play order: disc, then number. */
   tracks: AlbumTrackRow[];
 }
@@ -35,7 +33,6 @@ export function useRecordActions(album: AlbumRow | null): RecordActions {
   const t = useT();
   const tracks = useAlbumTracks(album?.id ?? -1);
   const { play, playNext, addToQueue } = usePlayerActions();
-  const playerEnabled = usePlayerEnabled();
   const route = useRouteCollection();
   const trackIds = tracks.map((track) => track.track_id);
   const source = album ? sourceForContainer(album, t((d) => d.albums.untitled)) : null;
@@ -53,11 +50,8 @@ export function useRecordActions(album: AlbumRow | null): RecordActions {
     });
   };
 
-  const playRecord = () => playFrom(0);
-  const open = () => handTo("open");
-
   return {
-    play: playRecord,
+    play: () => playFrom(0),
     playFrom,
     playNext: () => {
       if (source && trackIds.length > 0) announceAfterBlock(playNext(trackIds, source));
@@ -65,9 +59,8 @@ export function useRecordActions(album: AlbumRow | null): RecordActions {
     addToQueue: () => {
       if (source && trackIds.length > 0) addToQueue(trackIds, source);
     },
-    open,
+    open: () => handTo("open"),
     select: () => handTo("select"),
-    activate: playerEnabled ? playRecord : open,
     tracks,
   };
 }

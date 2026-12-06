@@ -253,15 +253,19 @@ export function browseSnippetSounding(): boolean {
   return voice != null && voice.heardAt != null && !voice.view.leaving;
 }
 
-/** The heard snippet, for a Play that continues it; null before it sounds or once it is gone. */
-export function liveBrowseSnippet(): LiveSnippet | null {
+/**
+ * The heard snippet, for a Play that continues it; null before it sounds, once it is gone, or once the
+ * engine has started anything since its request, so a continue never resumes a snippet the engine dropped.
+ */
+export function liveBrowseSnippet(): (LiveSnippet & { startSeq: number }) | null {
   const v = voice;
-  if (!v || v.heardAt == null) return null;
+  if (!v || v.heardAt == null || !owned(v, usePlayerStore.getState().status)) return null;
   return {
     albumId: v.albumId,
     trackId: v.trackId,
     startSecs: v.startSecs,
     startedAt: v.heardAt,
+    startSeq: v.startSeq,
     lengthSecs: v.lengthSecs,
     fadingOut: v.tail || v.view.leaving,
   };

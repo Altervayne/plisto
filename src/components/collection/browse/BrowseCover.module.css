@@ -48,7 +48,7 @@
   height: 94%;
   aspect-ratio: 1;
   border-radius: 50%;
-  transform: translateX(calc(var(--out) * 100%)) rotate(calc(var(--out) * 115deg));
+  transform: translateX(calc(var(--out) * 100%)) rotate(calc(var(--out) * 115deg + var(--turn, 0deg)));
   transition: transform 0.3s var(--ease-exit);
   pointer-events: none;
 }
@@ -71,6 +71,33 @@
   --out: 0.5;
 }
 
+/* Play lifts the front record for its flight, as the Spin lifts its pick: the record grows, its vinyl
+ * slides further out with an extra turn, and the neighbours dim. The Browse root carries the timing. */
+.record[data-lift] {
+  scale: var(--lift-scale);
+  transition:
+    transform 0.34s var(--ease-cover),
+    scale var(--lift-ms) var(--ease-cover);
+}
+
+.record[data-lift] > .disc {
+  --out: 0.62;
+  --turn: var(--lift-turn);
+  box-shadow: var(--shadow-soft);
+  transition: transform var(--lift-ms) var(--ease-cover);
+}
+
+[data-single][data-lift] > .disc {
+  --out: 0.8;
+}
+
+[data-lifting] .record:not([data-lift]) {
+  opacity: 0.3;
+  transition:
+    transform 0.34s var(--ease-cover),
+    opacity var(--lift-ms) var(--ease-exit);
+}
+
 .grooves {
   position: absolute;
   inset: 0;
@@ -90,6 +117,11 @@
 
 .disc[data-out] .grooves {
   animation: disc-turn 2.6s linear 0.55s infinite;
+}
+
+/* Held where it stands, so the lift's own turn takes over without a jump. */
+[data-lift] > .disc .grooves {
+  animation-play-state: paused;
 }
 
 @keyframes disc-turn {

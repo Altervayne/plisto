@@ -46,7 +46,14 @@ vi.mock("../common/Resizer/Resizer", () => ({ Resizer: () => null }));
 
 const render = (segment: CollectionSegment) =>
   renderToStaticMarkup(
-    <CollectionView segment={segment} albums={[]} singles={[]} resizer={{} as never} />,
+    <CollectionView
+      segment={segment}
+      albums={[]}
+      singles={[]}
+      resizer={{} as never}
+      onOpenPlayer={() => {}}
+      onBackToBrowse={() => {}}
+    />,
   );
 
 describe("CollectionView while the albums have not loaded", () => {
@@ -97,6 +104,8 @@ describe("CollectionView pointer on an empty wall", () => {
         albums={[{ id: 1 } as never]}
         singles={[]}
         resizer={{} as never}
+        onOpenPlayer={() => {}}
+        onBackToBrowse={() => {}}
       />,
     );
     expect(filled).not.toContain("can make");
