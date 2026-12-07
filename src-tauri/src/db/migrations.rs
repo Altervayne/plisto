@@ -14,7 +14,7 @@ use std::time::Instant;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 // The latest schema version. user_version below this triggers the migrations up to it.
-const LATEST_VERSION: i64 = 27;
+const LATEST_VERSION: i64 = 28;
 
 // Version 1: the sole `tracks` table plus a single-row `meta` holding the active workspace.
 // No tag-column indexes; UNIQUE(source_path) is the only one and doubles as the upsert key.
@@ -638,6 +638,12 @@ CREATE INDEX idx_plays_track_at ON plays(track_id, played_at);
 DROP INDEX IF EXISTS idx_plays_track;
 ";
 
+// Version 28: an index on `file_write_undo(track_id)`, so the per-track undo lookups and the
+// ON DELETE SET NULL cascade from `tracks` stop scanning the table. An index only; every row is untouched.
+const MIGRATION_V28: &str = "
+CREATE INDEX IF NOT EXISTS file_write_undo_track ON file_write_undo(track_id);
+";
+
 // The whole-database copy written beside the file before a schema bump.
 const PRE_MIGRATION_BACKUP: &str = "plisto.pre-migration-backup.sqlite";
 
@@ -702,6 +708,7 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<MigrationReport> {
             24 => migrate_v25(conn)?,
             25 => migrate_v26(conn)?,
             26 => migrate_v27(conn)?,
+            27 => migrate_v28(conn)?,
             _ => unreachable!("no migration defined for user_version {version}"),
         }
         version += 1;
@@ -829,6 +836,15 @@ fn migrate_v27(conn: &Connection) -> rusqlite::Result<()> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     tx.execute_batch(MIGRATION_V27)?;
     tx.pragma_update(None, "user_version", 27)?;
+    tx.commit()
+}
+
+/// Adds the `file_write_undo(track_id)` index in one transaction, so a failed step leaves the v27 schema
+/// whole and the version unbumped.
+fn migrate_v28(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(MIGRATION_V28)?;
+    tx.pragma_update(None, "user_version", 28)?;
     tx.commit()
 }
 
@@ -2637,6 +2653,25 @@ mod tests {
         assert_eq!(count(&conn, "SELECT COUNT(*) FROM plays"), 250_000);
         drop(conn);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The v28 step adds the track index to a v27 database and leaves its rows alone.
+    #[test]
+    fn v28_adds_the_undo_track_index() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        conn.execute_batch("DROP INDEX file_write_undo_track;").unwrap();
+        conn.pragma_update(None, "user_version", 27).unwrap();
+
+        migrate(&conn).unwrap();
+        assert_eq!(user_version(&conn), 28);
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'file_write_undo_track'"
+            ),
+            1
+        );
     }
 
     /// A file-backed library behind the latest version gets a copy beside it holding the old rows.
