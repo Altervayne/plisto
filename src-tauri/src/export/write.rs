@@ -63,6 +63,7 @@ pub fn write_sidecars(dir: &Path, jpeg: &[u8]) {
         let final_path = dir.join(name);
         let tmp = dir.join(tmp_name(name));
         if fs::write(&tmp, jpeg).is_ok() {
+            clear_readonly(&final_path);
             let _ = fs::rename(&tmp, &final_path);
         }
     }
@@ -73,8 +74,13 @@ pub fn write_sidecars(dir: &Path, jpeg: &[u8]) {
 /// export and the sidecar only rides beside it.
 pub fn write_lyrics(source: &Path, dir: &Path, filename: &str) -> bool {
     let tmp = dir.join(tmp_name(filename));
-    if fs::copy(source, &tmp).is_ok() && fs::rename(&tmp, dir.join(filename)).is_ok() {
-        return true;
+    let final_path = dir.join(filename);
+    if fs::copy(source, &tmp).is_ok() {
+        clear_readonly(&tmp);
+        clear_readonly(&final_path);
+        if fs::rename(&tmp, &final_path).is_ok() {
+            return true;
+        }
     }
     let _ = fs::remove_file(&tmp);
     false
@@ -94,6 +100,8 @@ pub fn export_track(
     let tmp = dir.join(tmp_name(filename));
 
     fs::copy(source, &tmp).map_err(|_| ExportError::CopyFailed)?;
+    // The copy carries the source read-only bit, which would block the retag and later renames.
+    clear_readonly(&tmp);
 
     // A retag failure removes the temp, so a stray .plisto-tmp- copy never lingers to be re-indexed; the
     // source is never touched and the final never appears.
@@ -105,7 +113,11 @@ pub fn export_track(
         }
     };
 
-    fs::rename(&tmp, &final_path).map_err(|_| ExportError::CopyFailed)?;
+    clear_readonly(&final_path);
+    if fs::rename(&tmp, &final_path).is_err() {
+        let _ = fs::remove_file(&tmp);
+        return Err(ExportError::CopyFailed);
+    }
     Ok(embed)
 }
 
@@ -161,6 +173,19 @@ fn encode_jpeg(raw: &[u8]) -> Option<Vec<u8>> {
         )
         .ok()?;
     Some(out)
+}
+
+/// Clears the read-only attribute on `path` so a rename can replace it (Windows refuses to replace a
+/// read-only file). Only that bit is touched; a missing path or a failure is ignored.
+pub(super) fn clear_readonly(path: &Path) {
+    if let Ok(meta) = fs::metadata(path) {
+        let mut perms = meta.permissions();
+        if perms.readonly() {
+            #[allow(clippy::permissions_set_readonly_false)]
+            perms.set_readonly(false);
+            let _ = fs::set_permissions(path, perms);
+        }
+    }
 }
 
 /// The temp filename a final name is staged under, so a reader never sees a half-written file.
@@ -360,6 +385,66 @@ mod tests {
         assert!(write_lyrics(&source, &dir.path, "01 - Song.lrc"));
         assert_eq!(fs::read(dir.path.join("01 - Song.lrc")).unwrap(), bytes);
         assert!(!dir.path.join(".plisto-tmp-01 - Song.lrc").exists());
+    }
+
+    fn set_readonly(path: &Path) {
+        let mut perms = fs::metadata(path).unwrap().permissions();
+        perms.set_readonly(true);
+        fs::set_permissions(path, perms).unwrap();
+    }
+
+    fn is_readonly(path: &Path) -> bool {
+        fs::metadata(path).unwrap().permissions().readonly()
+    }
+
+    #[test]
+    fn re_exporting_a_read_only_source_succeeds_and_stays_writable() {
+        let dir = TempDir::new();
+        let source = dir.path.join("in.flac");
+        fs::write(&source, minimal_flac()).unwrap();
+        set_readonly(&source);
+        let out_dir = dir.path.join("out");
+        fs::create_dir_all(&out_dir).unwrap();
+        let tags = TrackTags {
+            title: Some("T"),
+            artist: None,
+            album: None,
+            album_artist: None,
+            year: None,
+            genres: &[],
+            track_no: None,
+            disc_no: None,
+        };
+        let src = source.to_string_lossy();
+        for _ in 0..2 {
+            export_track(&src, &out_dir, "T.flac", &tags, None).unwrap();
+            assert!(!is_readonly(&out_dir.join("T.flac")));
+        }
+        // A destination polluted by an older export heals on the next run.
+        set_readonly(&out_dir.join("T.flac"));
+        export_track(&src, &out_dir, "T.flac", &tags, None).unwrap();
+        assert!(!is_readonly(&out_dir.join("T.flac")));
+        assert!(!out_dir.join(".plisto-tmp-T.flac").exists());
+        // So the TempDir drop can remove it.
+        clear_readonly(&source);
+    }
+
+    #[test]
+    fn re_exporting_a_read_only_lyrics_sidecar_succeeds_and_stays_writable() {
+        let dir = TempDir::new();
+        let source = dir.path.join("in.lrc");
+        fs::write(&source, b"[00:01.00]one\n").unwrap();
+        set_readonly(&source);
+        let out_dir = dir.path.join("out");
+        fs::create_dir_all(&out_dir).unwrap();
+        for _ in 0..2 {
+            assert!(write_lyrics(&source, &out_dir, "T.lrc"));
+            assert!(!is_readonly(&out_dir.join("T.lrc")));
+        }
+        set_readonly(&out_dir.join("T.lrc"));
+        assert!(write_lyrics(&source, &out_dir, "T.lrc"));
+        assert!(!is_readonly(&out_dir.join("T.lrc")));
+        clear_readonly(&source);
     }
 
     #[test]

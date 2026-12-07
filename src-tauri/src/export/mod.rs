@@ -387,7 +387,11 @@ where
 fn write_root_file(destination: &Path, name: &str, bytes: &[u8]) -> bool {
     let final_path = destination.join(name);
     let tmp = destination.join(format!(".plisto-tmp-{name}"));
-    fs::write(&tmp, bytes).is_ok() && fs::rename(&tmp, &final_path).is_ok()
+    if fs::write(&tmp, bytes).is_err() {
+        return false;
+    }
+    write::clear_readonly(&final_path);
+    fs::rename(&tmp, &final_path).is_ok()
 }
 
 /// Writes the bundled `.m3u8` at the destination root, listing each present slot in play order by its
