@@ -190,6 +190,15 @@
         "dark ambient": "de25d4e406d1d223965496f6c935bffe3c874ee863201a323c7b5974e63c6015"
       }
     },
+    "metamorphosis": {
+      "fixture": "14e139dfbd2048f037b851ddb8e2efd92a0fc6d0194c08048970d4262205715c",
+      "rows": {
+        "light player": "24a84356bb1fcafd222ca80361d8f100152232321cb65c6fe29c75277442ecab",
+        "light ambient": "c40d2950ee5cfef403600eb409f4d621d1c9caecae29adf34a163dc6d18157b5",
+        "dark player": "c2666315b82c286a016b507f8834396af43cf7adf3786fac2aff4c2f807bc2e9",
+        "dark ambient": "3039e7112d05c116c0fa3251a23ee4e6f2197bd0480149cd4296220c0806f9ae"
+      }
+    },
     "nebula": {
       "fixture": "96ecc34cf82fe794bf8ac5a5ffc0b2db8ff64b649d0ae4552f57710dd15fb2b7",
       "rows": {

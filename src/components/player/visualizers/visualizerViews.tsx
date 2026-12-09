@@ -25,6 +25,7 @@ import { createLake, LAKE_PROGRAMS } from "./gl/lake";
 import { createLatte, LATTE_PROGRAMS } from "./gl/latte";
 import { createLiquid, LIQUID_PROGRAMS } from "./gl/liquid";
 import { createMercury, MERCURY_PROGRAMS } from "./gl/mercury";
+import { createMetamorphosis, METAMORPHOSIS_PROGRAMS } from "./gl/metamorphosis";
 import { createNebula, NEBULA_PROGRAMS } from "./gl/nebula";
 import { createNeonHighway, NEON_HIGHWAY_PROGRAMS } from "./gl/neonHighway";
 import { createOscilloscope, OSCILLOSCOPE_PROGRAMS } from "./gl/oscilloscope";
@@ -495,6 +496,18 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createDoorway,
     programs: DOORWAY_PROGRAMS,
+  },
+  metamorphosis: {
+    label: (d) => d.player.visualizerMetamorphosis,
+    glyph: (
+      <>
+        <path d="M4 4h4v4H4z" opacity={0.35} />
+        <path d="M12 3l4.5 2.6v5.2L12 13.4 7.5 10.8V5.6z" opacity={0.6} />
+        <path d="M12 10.6l4.5 2.6v5.2L12 21l-4.5-2.6v-5.2zM12 10.6v5.4M7.5 13.2L12 16l4.5-2.8" />
+      </>
+    ),
+    factory: createMetamorphosis,
+    programs: METAMORPHOSIS_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

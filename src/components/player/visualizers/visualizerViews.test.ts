@@ -20,6 +20,7 @@ import { createLake } from "./gl/lake";
 import { createLatte } from "./gl/latte";
 import { createLiquid } from "./gl/liquid";
 import { createMercury } from "./gl/mercury";
+import { createMetamorphosis } from "./gl/metamorphosis";
 import { createNebula } from "./gl/nebula";
 import { createNeonHighway } from "./gl/neonHighway";
 import { createOscilloscope } from "./gl/oscilloscope";
@@ -77,6 +78,7 @@ describe("VISUALIZER_VIEWS", () => {
       "endless-stair": createEndlessStair,
       "three-gravities": createThreeGravities,
       doorway: createDoorway,
+      metamorphosis: createMetamorphosis,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);

@@ -49,6 +49,7 @@ describe("blendFor", () => {
     "endless-stair": ["normal", "normal"],
     "three-gravities": ["normal", "normal"],
     doorway: ["normal", "normal"],
+    metamorphosis: ["normal", "normal"],
   };
 
   it("gives every GL kind the blend the renderer composites in each theme", () => {
@@ -99,6 +100,7 @@ describe("fillsStage", () => {
       "endless-stair",
       "three-gravities",
       "doorway",
+      "metamorphosis",
     ]);
   });
 });
