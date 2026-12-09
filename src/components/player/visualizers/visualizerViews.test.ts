@@ -24,6 +24,7 @@ import { createMetamorphosis } from "./gl/metamorphosis";
 import { createNebula } from "./gl/nebula";
 import { createNeonHighway } from "./gl/neonHighway";
 import { createOscilloscope } from "./gl/oscilloscope";
+import { createPerpetualAqueduct } from "./gl/perpetualAqueduct";
 import { createPond } from "./gl/pond";
 import { createRecord } from "./gl/record";
 import { createRingedPlanet } from "./gl/ringedPlanet";
@@ -79,6 +80,7 @@ describe("VISUALIZER_VIEWS", () => {
       "three-gravities": createThreeGravities,
       doorway: createDoorway,
       metamorphosis: createMetamorphosis,
+      "perpetual-aqueduct": createPerpetualAqueduct,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);

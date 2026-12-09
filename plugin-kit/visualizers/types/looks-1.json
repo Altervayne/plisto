@@ -226,6 +226,15 @@
         "dark ambient": "4d7a85ac25326a43673acce8a0737d6310faddd875711cdc660ce373f1fca711"
       }
     },
+    "perpetual-aqueduct": {
+      "fixture": "73d4268381bb454b93a673a4eec1240ce3e6220d174556889eda5640a1574b56",
+      "rows": {
+        "light player": "53050d665d24a7fefeae83612bc3a3d301a23e76906c87519c7477ae19b43d89",
+        "light ambient": "2b74c037ffe1d82ebbdea9e7cfff4cee59faae9118153aed82d83b7cdcd325b5",
+        "dark player": "792a329538bd00174e40e20c1d60aad7d940a18f5f11f551f7575dfecc0b59dc",
+        "dark ambient": "9117242b64d26531005e061ce64ff2b9054f5f246deccb2b08e6a6bcacf8473e"
+      }
+    },
     "pond": {
       "fixture": "2535ce6d78d730960f8566bc0737bade1233dde737d826d4bbbc3369f67739d6",
       "rows": {

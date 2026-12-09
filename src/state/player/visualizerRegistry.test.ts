@@ -50,6 +50,7 @@ describe("blendFor", () => {
     "three-gravities": ["normal", "normal"],
     doorway: ["normal", "normal"],
     metamorphosis: ["normal", "normal"],
+    "perpetual-aqueduct": ["normal", "normal"],
   };
 
   it("gives every GL kind the blend the renderer composites in each theme", () => {
@@ -101,6 +102,7 @@ describe("fillsStage", () => {
       "three-gravities",
       "doorway",
       "metamorphosis",
+      "perpetual-aqueduct",
     ]);
   });
 });

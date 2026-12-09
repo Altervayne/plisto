@@ -29,6 +29,7 @@ import { createMetamorphosis, METAMORPHOSIS_PROGRAMS } from "./gl/metamorphosis"
 import { createNebula, NEBULA_PROGRAMS } from "./gl/nebula";
 import { createNeonHighway, NEON_HIGHWAY_PROGRAMS } from "./gl/neonHighway";
 import { createOscilloscope, OSCILLOSCOPE_PROGRAMS } from "./gl/oscilloscope";
+import { createPerpetualAqueduct, PERPETUAL_AQUEDUCT_PROGRAMS } from "./gl/perpetualAqueduct";
 import { createPond, POND_PROGRAMS } from "./gl/pond";
 import { createRecord, RECORD_PROGRAMS } from "./gl/record";
 import { createRingedPlanet, RINGED_PLANET_PROGRAMS } from "./gl/ringedPlanet";
@@ -508,6 +509,17 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createMetamorphosis,
     programs: METAMORPHOSIS_PROGRAMS,
+  },
+  "perpetual-aqueduct": {
+    label: (d) => d.player.visualizerPerpetualAqueduct,
+    glyph: (
+      <>
+        <path d="M3 9h12M3 12h12M5 21v-5a2 2 0 0 1 4 0v5M11 21v-5a2 2 0 0 1 4 0v5" />
+        <path d="M15 9V4h3M18 4v17" opacity={0.6} />
+      </>
+    ),
+    factory: createPerpetualAqueduct,
+    programs: PERPETUAL_AQUEDUCT_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

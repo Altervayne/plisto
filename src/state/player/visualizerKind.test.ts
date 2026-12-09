@@ -80,6 +80,7 @@ describe("visualizer descriptors", () => {
     ["three-gravities", "liminal", "gl", false, false, true, "normal", "normal", false],
     ["doorway", "liminal", "gl", false, true, true, "normal", "normal", false],
     ["metamorphosis", "liminal", "gl", false, false, true, "normal", "normal", false],
+    ["perpetual-aqueduct", "liminal", "gl", false, false, true, "normal", "normal", false],
   ];
 
   it("holds every kind's traits, in picker order", () => {
@@ -324,6 +325,7 @@ describe("fillsStage", () => {
       "three-gravities",
       "doorway",
       "metamorphosis",
+      "perpetual-aqueduct",
     ]);
   });
 });
