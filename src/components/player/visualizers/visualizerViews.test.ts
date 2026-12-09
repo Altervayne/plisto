@@ -31,6 +31,7 @@ import { createSnowfall } from "./gl/snowfall";
 import { createSolarFlare } from "./gl/solarFlare";
 import { createStation } from "./gl/station";
 import { createTerrain } from "./gl/terrain";
+import { createThreeGravities } from "./gl/threeGravities";
 import { createTrain } from "./gl/train";
 import { createWarp } from "./gl/warp";
 import { createWindow } from "./gl/window";
@@ -73,6 +74,7 @@ describe("VISUALIZER_VIEWS", () => {
       "solar-flare": createSolarFlare,
       "event-horizon": createEventHorizon,
       "endless-stair": createEndlessStair,
+      "three-gravities": createThreeGravities,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);

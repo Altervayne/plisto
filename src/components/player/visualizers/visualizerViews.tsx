@@ -36,6 +36,7 @@ import { createSnowfall, SNOWFALL_PROGRAMS } from "./gl/snowfall";
 import { createSolarFlare, SOLAR_FLARE_PROGRAMS } from "./gl/solarFlare";
 import { createStation, STATION_PROGRAMS } from "./gl/station";
 import { createTerrain, TERRAIN_PROGRAMS } from "./gl/terrain";
+import { createThreeGravities, THREE_GRAVITIES_PROGRAMS } from "./gl/threeGravities";
 import { createTrain, TRAIN_PROGRAMS } from "./gl/train";
 import { createWarp, WARP_PROGRAMS } from "./gl/warp";
 import { createWindow, WINDOW_PROGRAMS } from "./gl/window";
@@ -469,6 +470,18 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createEndlessStair,
     programs: ENDLESS_STAIR_PROGRAMS,
+  },
+  "three-gravities": {
+    label: (d) => d.player.visualizerThreeGravities,
+    glyph: (
+      <>
+        <path d="M4 20V9h5v5h5" />
+        <path d="M4 9l5-4h8l3 3v8" opacity={0.6} />
+        <path d="M14 20h6" opacity={0.6} />
+      </>
+    ),
+    factory: createThreeGravities,
+    programs: THREE_GRAVITIES_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

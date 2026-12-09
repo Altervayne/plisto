@@ -77,6 +77,7 @@ describe("visualizer descriptors", () => {
     ["solar-flare", "cosmic", "gl", false, false, true, "normal", "normal", true],
     ["event-horizon", "cosmic", "gl", false, false, true, "normal", "normal", true],
     ["endless-stair", "liminal", "gl", false, false, true, "normal", "normal", false],
+    ["three-gravities", "liminal", "gl", false, false, true, "normal", "normal", false],
   ];
 
   it("holds every kind's traits, in picker order", () => {
@@ -316,6 +317,7 @@ describe("fillsStage", () => {
       "solar-flare",
       "event-horizon",
       "endless-stair",
+      "three-gravities",
     ]);
   });
 });

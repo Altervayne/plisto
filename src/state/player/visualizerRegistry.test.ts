@@ -47,6 +47,7 @@ describe("blendFor", () => {
     "solar-flare": ["normal", "normal"],
     "event-horizon": ["normal", "normal"],
     "endless-stair": ["normal", "normal"],
+    "three-gravities": ["normal", "normal"],
   };
 
   it("gives every GL kind the blend the renderer composites in each theme", () => {
@@ -95,6 +96,7 @@ describe("fillsStage", () => {
       "solar-flare",
       "event-horizon",
       "endless-stair",
+      "three-gravities",
     ]);
   });
 });

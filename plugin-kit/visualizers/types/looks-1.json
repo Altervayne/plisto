@@ -298,6 +298,15 @@
         "dark ambient": "cd92dd1f0fc61d0aca3b92ff12ecbc4161cc72086bde20f1ae23b40a8948d4a6"
       }
     },
+    "three-gravities": {
+      "fixture": "cdfdfa06f3fd7bea4dd10a4d1df98b7962c3a4f222a23dff1d41b16cfe008e87",
+      "rows": {
+        "light player": "0daedcbc62b49d27e4cd3d08890d9a740c0b48ccc194c0e06b062034961c0652",
+        "light ambient": "00e7fb2aa03ae9b9019f82c7d4e80877d4e968c67034c60678f4cc79780f784c",
+        "dark player": "2b7c5a10bcc88644a407f2f59c5e4d394d824f9269bdf5f7a4aea2a384c8d33a",
+        "dark ambient": "b845ae00657b7332a5471cfaf644cb0f15ee16cc051afe87c76302a59a34cb9e"
+      }
+    },
     "three-orbs/three-orbs": {
       "fixture": "9f4626e1797769ad6f97e7bf3279eac6a4196488daa31c81a63a71f9c0ca25ce",
       "rows": {
