@@ -76,6 +76,7 @@ describe("visualizer descriptors", () => {
     ["station", "cosmic", "gl", false, true, true, "normal", "normal", true],
     ["solar-flare", "cosmic", "gl", false, false, true, "normal", "normal", true],
     ["event-horizon", "cosmic", "gl", false, false, true, "normal", "normal", true],
+    ["endless-stair", "liminal", "gl", false, false, true, "normal", "normal", false],
   ];
 
   it("holds every kind's traits, in picker order", () => {
@@ -289,7 +290,7 @@ describe("needsCoverPixels", () => {
 });
 
 describe("fillsStage", () => {
-  it("holds for the fluid, cozy, cyber and cosmic kinds, which paint the whole stage", () => {
+  it("holds for the fluid, cozy, cyber, cosmic and liminal kinds, which paint the whole stage", () => {
     expect(VISUALIZER_KINDS.filter(fillsStage)).toEqual([
       "liquid",
       "ink",
@@ -314,6 +315,7 @@ describe("fillsStage", () => {
       "station",
       "solar-flare",
       "event-horizon",
+      "endless-stair",
     ]);
   });
 });

@@ -208,7 +208,7 @@ describe("families", () => {
 
   it("offeredGroups drops a family with no offered kind and keeps registry order", () => {
     const c = catalog(kindsOf("dots"), ["fluid"]);
-    expect(offeredGroups(c).map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic"]);
+    expect(offeredGroups(c).map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal"]);
     expect(offeredGroups(c)[0].kinds).toEqual(kindsOf("classic"));
   });
 });
@@ -222,7 +222,7 @@ describe("a stored value from before the cyber family", () => {
     expect(kindsOf("cyber")).toEqual(cyber);
     const cozyEnd = older.offeredKinds.indexOf("lake") + 1;
     expect(older.offeredKinds.slice(cozyEnd, cozyEnd + cyber.length)).toEqual(cyber);
-    expect(offeredGroups(older).map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic"]);
+    expect(offeredGroups(older).map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal"]);
     expect(familyState(older, "cyber")).toEqual({ state: "on", offered: cyber.length, total: cyber.length });
   });
 
@@ -238,7 +238,8 @@ describe("a stored value from before the cosmic family", () => {
   it("offers the cosmic kinds, on and in registry order after the cyber kinds", () => {
     for (const id of cosmic) expect(isOffered(older, id)).toBe(true);
     expect(kindsOf("cosmic")).toEqual(cosmic);
-    expect(older.offeredKinds.slice(-cosmic.length)).toEqual(cosmic);
+    const cyberEnd = older.offeredKinds.indexOf("hologram") + 1;
+    expect(older.offeredKinds.slice(cyberEnd, cyberEnd + cosmic.length)).toEqual(cosmic);
     expect(older.offeredKinds.indexOf("hologram")).toBe(older.offeredKinds.indexOf("gravitational-waves") - 1);
     expect(familyState(older, "cosmic")).toEqual({ state: "on", offered: cosmic.length, total: cosmic.length });
   });
@@ -256,7 +257,8 @@ describe("a stored value from before Station, Solar Flare and Event Horizon", ()
 
   it("offers the three kinds, on and in registry order after Ringed Planet", () => {
     for (const id of added) expect(isOffered(older, id)).toBe(true);
-    expect(older.offeredKinds.slice(-added.length)).toEqual(added);
+    const at = older.offeredKinds.indexOf("station");
+    expect(older.offeredKinds.slice(at, at + added.length)).toEqual(added);
     expect(older.offeredKinds.indexOf("ringed-planet")).toBe(older.offeredKinds.indexOf("station") - 1);
   });
 
@@ -264,6 +266,19 @@ describe("a stored value from before Station, Solar Flare and Event Horizon", ()
     expect(serializeCatalog(toggleKind(older, "solar-flare")!)).toBe(
       '{"v":1,"kinds":["ink","solar-flare"],"groups":["dots"]}',
     );
+  });
+});
+
+describe("a stored value from before the liminal family", () => {
+  const liminal = ["endless-stair"];
+  const older = catalog(["ink"], ["dots"]);
+
+  it("offers the liminal kinds, on and in registry order after the cosmic kinds", () => {
+    for (const id of liminal) expect(isOffered(older, id)).toBe(true);
+    expect(kindsOf("liminal")).toEqual(liminal);
+    expect(older.offeredKinds.slice(-liminal.length)).toEqual(liminal);
+    expect(older.offeredKinds.indexOf("event-horizon")).toBe(older.offeredKinds.indexOf(liminal[0]) - 1);
+    expect(familyState(older, "liminal")).toEqual({ state: "on", offered: liminal.length, total: liminal.length });
   });
 });
 
@@ -277,7 +292,7 @@ describe("last-on guard", () => {
 
   it("refuses to turn off the family holding the last kinds", () => {
     expect(toggleGroup(onlyRidge, "classic")).toBeNull();
-    const onlyCozy = catalog([], ["classic", "dots", "fluid", "cyber", "cosmic"]);
+    const onlyCozy = catalog([], ["classic", "dots", "fluid", "cyber", "cosmic", "liminal"]);
     expect(toggleGroup(onlyCozy, "cozy")).toBeNull();
     expect(canTurnOff(onlyCozy, "group", "cozy")).toBe(false);
     expect(canTurnOff(onlyCozy, "kind", "train")).toBe(true);
@@ -322,7 +337,7 @@ describe("nextOfferedKind", () => {
   });
 
   it("ends at off and wraps", () => {
-    expect(nextOfferedKind(c, "event-horizon")).toBe("off");
+    expect(nextOfferedKind(c, "endless-stair")).toBe("off");
     expect(nextOfferedKind(c, "off")).toBe("ridge");
   });
 
@@ -406,7 +421,7 @@ describe("keepOnlyGroup", () => {
 
   it("turns the chosen family on when it was off", () => {
     const next = keepOnlyGroup(catalog([], ["cozy", "dots"]), "cozy");
-    expect(next?.groups).toEqual(["dots", "classic", "fluid", "cyber", "cosmic"]);
+    expect(next?.groups).toEqual(["dots", "classic", "fluid", "cyber", "cosmic", "liminal"]);
   });
 
   it("leaves kinds and unknown ids as stored", () => {

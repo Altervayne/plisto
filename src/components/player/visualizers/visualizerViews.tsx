@@ -12,6 +12,7 @@ import { createBloom, BLOOM_PROGRAMS } from "./gl/bloom";
 import { createCircuitBoard, CIRCUIT_BOARD_PROGRAMS } from "./gl/circuitBoard";
 import { createDotCover, DOT_COVER_PROGRAMS } from "./gl/dotCover";
 import { createDotSpectrum, DOT_SPECTRUM_PROGRAMS } from "./gl/dotSpectrum";
+import { createEndlessStair, ENDLESS_STAIR_PROGRAMS } from "./gl/endlessStair";
 import { createEventHorizon, EVENT_HORIZON_PROGRAMS } from "./gl/eventHorizon";
 import { createFireflies, FIREFLIES_PROGRAMS } from "./gl/fireflies";
 import { createGlass, GLASS_PROGRAMS } from "./gl/glass";
@@ -457,6 +458,17 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createEventHorizon,
     programs: EVENT_HORIZON_PROGRAMS,
+  },
+  "endless-stair": {
+    label: (d) => d.player.visualizerEndlessStair,
+    glyph: (
+      <>
+        <path d="M3 20h4v-4h4v-4h4V8h5" />
+        <path d="M20 8v12H7" opacity={0.6} />
+      </>
+    ),
+    factory: createEndlessStair,
+    programs: ENDLESS_STAIR_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

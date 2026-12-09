@@ -7,6 +7,7 @@ import { createBloom } from "./gl/bloom";
 import { createCircuitBoard } from "./gl/circuitBoard";
 import { createDotCover } from "./gl/dotCover";
 import { createDotSpectrum } from "./gl/dotSpectrum";
+import { createEndlessStair } from "./gl/endlessStair";
 import { createEventHorizon } from "./gl/eventHorizon";
 import { createFireflies } from "./gl/fireflies";
 import { createGlass } from "./gl/glass";
@@ -71,6 +72,7 @@ describe("VISUALIZER_VIEWS", () => {
       station: createStation,
       "solar-flare": createSolarFlare,
       "event-horizon": createEventHorizon,
+      "endless-stair": createEndlessStair,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);

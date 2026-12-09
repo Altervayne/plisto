@@ -68,6 +68,7 @@ describe("built-in kinds", () => {
     ["station", true, false, true, true, true, "ridge", "ridge"],
     ["solar-flare", true, false, false, true, true, "ridge", "solar-flare"],
     ["event-horizon", true, false, false, true, true, "ridge", "event-horizon"],
+    ["endless-stair", true, false, false, true, false, "ridge", "endless-stair"],
     ["off", false, false, false, false, false, "off", "off"],
   ];
 
@@ -83,8 +84,8 @@ describe("built-in kinds", () => {
       effectiveVisualizerKind(k, { glFailed: false, coverPixels: false }),
     ]);
 
-  it("answers every predicate for all 31 kinds and Off as before", () => {
-    expect(VISUALIZER_KINDS).toHaveLength(32);
+  it("answers every predicate for all 32 kinds and Off as before", () => {
+    expect(VISUALIZER_KINDS).toHaveLength(33);
     expect(answers()).toEqual(before);
   });
 

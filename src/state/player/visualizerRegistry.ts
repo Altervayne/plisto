@@ -12,7 +12,7 @@ import type { Translate } from "../../i18n";
 import type { Dict } from "../../i18n/en";
 
 /** The picker's labelled sections, in order. */
-export const GROUP_ORDER = ["classic", "dots", "fluid", "cozy", "cyber", "cosmic"] as const;
+export const GROUP_ORDER = ["classic", "dots", "fluid", "cozy", "cyber", "cosmic", "liminal"] as const;
 
 export type VisualizerGroupId = (typeof GROUP_ORDER)[number];
 
@@ -24,6 +24,7 @@ export const GROUP_LABELS: Record<VisualizerGroupId, (d: Dict) => string> = {
   cozy: (d) => d.player.visualizerGroupCozy,
   cyber: (d) => d.player.visualizerGroupCyber,
   cosmic: (d) => d.player.visualizerGroupCosmic,
+  liminal: (d) => d.player.visualizerGroupLiminal,
 };
 
 /** How a family tends to look: it can flash, or it is calmer. A family not listed carries no mark. */
@@ -386,6 +387,16 @@ export const VISUALIZER_DESCRIPTORS = [
     needs: { fine: false, cover: false },
     fillsStage: true,
     darkOnly: true,
+    blend: { light: "normal", dark: "normal" },
+  },
+  // The liminal kinds are whole-stage impossible places, lit by the cover palette in both themes.
+  {
+    id: "endless-stair",
+    group: "liminal",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
     blend: { light: "normal", dark: "normal" },
   },
 ] as const satisfies readonly VisualizerDescriptor[];

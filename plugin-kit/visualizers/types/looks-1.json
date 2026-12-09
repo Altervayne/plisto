@@ -55,6 +55,15 @@
         "dark ambient": "205c79f096f68ce4a9c00e5febcab8e08680ddecb5ea5b49069a621c8804e6ff"
       }
     },
+    "endless-stair": {
+      "fixture": "6bd269bb24113ef7d8b839c5800c20784f17ad55a33117c341b864b6694830f6",
+      "rows": {
+        "light player": "3a709dcf60adb24a5033273312c52bd5ca94eddfe27fd40d47cbc2f7f6f1dfd1",
+        "light ambient": "4ea52d2f3d255befb9236930b05a6ed582bae062c0ffd0747f0f23b4153dd8bc",
+        "dark player": "d32b1769f1556f42fda8833a562c7cc9369b119d8538f66987864a78309066e2",
+        "dark ambient": "72edd66212273860cf3fa7ff5c06399ad9176219ca90258ca39ebe37307c9fdd"
+      }
+    },
     "event-horizon": {
       "fixture": "be7c695c84bb13c873536671621cb4a5fcb9a1db7cc8d9f40929f2d2e6496401",
       "rows": {

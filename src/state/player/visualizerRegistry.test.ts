@@ -46,6 +46,7 @@ describe("blendFor", () => {
     station: ["normal", "normal"],
     "solar-flare": ["normal", "normal"],
     "event-horizon": ["normal", "normal"],
+    "endless-stair": ["normal", "normal"],
   };
 
   it("gives every GL kind the blend the renderer composites in each theme", () => {
@@ -93,6 +94,7 @@ describe("fillsStage", () => {
       "station",
       "solar-flare",
       "event-horizon",
+      "endless-stair",
     ]);
   });
 });
@@ -153,7 +155,7 @@ describe("groupMark", () => {
   });
 
   it("leaves the other families, unknown ids and inherited names unmarked", () => {
-    for (const id of ["classic", "dots", "fluid", "plugin:x", "toString", ""]) expect(groupMark(id)).toBeNull();
+    for (const id of ["classic", "dots", "fluid", "liminal", "plugin:x", "toString", ""]) expect(groupMark(id)).toBeNull();
   });
 
   it("only names registered families", () => {

@@ -158,8 +158,8 @@ describe("visualizerPopoverModel", () => {
 describe("visualizerPopoverModel over a catalog", () => {
   it("tabs and markers cover the offered families only", () => {
     const m = visualizerPopoverModel(album, none, without([], ["dots"]));
-    expect(m.groups.map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic"]);
-    expect(Object.keys(m.markers)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic"]);
+    expect(m.groups.map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal"]);
+    expect(Object.keys(m.markers)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal"]);
   });
 
   it("opens the Cosmic tab for a stored cosmic kind", () => {
