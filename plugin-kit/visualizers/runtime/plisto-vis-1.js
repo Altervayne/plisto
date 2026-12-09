@@ -2294,6 +2294,107 @@ vec3 lift(vec3 c, float l) { return c / max(luma(c), 0.05) * l; }
     st.eased = easeEnvelope(st.eased, st.held, dt, PUNCH_RISE_TAU);
     return st.eased;
   }
+  const CANVAS_LAYER_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uLayer;
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+  vec4 c = texture(uLayer, vec2(vUv.x, 1.0 - vUv.y));
+  outColor = vec4(c.rgb * c.a, c.a);
+}`;
+  const CANVAS_LAYER_PROGRAM = { name: "canvas-layer", vs: FS_VS, fs: CANVAS_LAYER_FS };
+  function createCanvasLayer(kit) {
+    const { gl } = kit;
+    const canvas = new OffscreenCanvas(Math.max(1, kit.size.w), Math.max(1, kit.size.h));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("2d context unavailable");
+    const tex = gl.createTexture();
+    if (!tex) throw new Error("texture allocation failed");
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    let texW = 0;
+    let texH = 0;
+    const begin = () => {
+      const { w, h, dpr } = kit.size;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    const present = () => {
+      const p = kit.program(CANVAS_LAYER_PROGRAM);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      if (canvas.width === texW && canvas.height === texH) {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      } else {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+        texW = canvas.width;
+        texH = canvas.height;
+      }
+      gl.useProgram(p.handle);
+      kit.bindTex(p, "uLayer", 0, tex);
+      kit.drawQuad();
+    };
+    return {
+      canvas,
+      ctx,
+      begin,
+      present,
+      scratch: (w, h) => new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))),
+      dispose() {
+        gl.deleteTexture(tex);
+        canvas.width = 1;
+        canvas.height = 1;
+      }
+    };
+  }
+  const TILE_MARGIN = 12;
+  function stageRects(geo, size) {
+    const { dpr } = size;
+    const width = size.w / dpr;
+    const height = size.h / dpr;
+    const css = (r) => [r[0] / dpr, height - (r[1] + r[3]) / dpr, r[2] / dpr, r[3] / dpr];
+    const cover = css(geo.cover);
+    const tile = geo.tile ? css(geo.tile) : null;
+    const keepOut = [];
+    const keep = (x, y, w, h) => {
+      if (w > 0 && h > 0) keepOut.push([x, y, w, h]);
+    };
+    if (geo.mask) {
+      const [mx, my, mw, mh] = css(geo.mask);
+      keep(0, 0, mx, height);
+      keep(mx + mw, 0, width - mx - mw, height);
+      keep(mx, 0, mw, my);
+      keep(mx, my + mh, mw, height - my - mh);
+    }
+    if (geo.floor != null) {
+      const floor = height - geo.floor / dpr;
+      keep(0, floor, width, height - floor);
+    }
+    if (geo.coverShown) keepOut.push(cover);
+    if (geo.place === "corner" && tile) {
+      const m = TILE_MARGIN;
+      keep(tile[0] - m, tile[1] - m, tile[2] + 2 * m, tile[3] + 2 * m);
+    }
+    return {
+      width,
+      height,
+      cover,
+      radius: geo.radius / dpr,
+      coverShown: geo.coverShown,
+      place: geo.place,
+      tile,
+      hush: geo.hush.map(css),
+      keepOut
+    };
+  }
   const START_PERIOD = 0.5;
   const MAX_GAP = 2.5;
   const MIN_PERIOD = 0.3;
@@ -2431,6 +2532,7 @@ vec3 lift(vec3 c, float l) { return c / max(luma(c), 0.05) * l; }
   exports.BAND_COUNT = BAND_COUNT;
   exports.BEAT_MAX_PER_SEC = BEAT_MAX_PER_SEC;
   exports.BEAT_MIN_GAP_SECS = BEAT_MIN_GAP_SECS;
+  exports.CANVAS_LAYER_PROGRAM = CANVAS_LAYER_PROGRAM;
   exports.COSMIC_COMMON = COSMIC_COMMON;
   exports.COZY_PRELUDE = COZY_PRELUDE;
   exports.CYBER_KIT = CYBER_KIT;
@@ -2454,6 +2556,7 @@ vec3 lift(vec3 c, float l) { return c / max(luma(c), 0.05) * l; }
   exports.clamp01 = clamp01;
   exports.cosmicPunch = cosmicPunch;
   exports.createBeatClock = createBeatClock;
+  exports.createCanvasLayer = createCanvasLayer;
   exports.createCosmicPunch = createCosmicPunch;
   exports.createCoverTexture = createCoverTexture;
   exports.createCyberBeat = createCyberBeat;
@@ -2477,6 +2580,7 @@ vec3 lift(vec3 c, float l) { return c / max(luma(c), 0.05) * l; }
   exports.settingUniform = settingUniform;
   exports.shader = shader;
   exports.smoothBands = smoothBands;
+  exports.stageRects = stageRects;
   exports.stepBeatClock = stepBeatClock;
   exports.storage = storage;
   exports.version = version;

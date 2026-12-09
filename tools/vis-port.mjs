@@ -5,12 +5,13 @@
 // `plistoVis` namespace and its factory registered through `plistoVis.candidate` with the program list the
 // views entry names. Rewrites, all by the TypeScript parser: `f.mirrored` becomes
 // `f.settings.layout === "mirrored"`; Fireflies' flash probe and its `uPin` uniform are dropped. A scene the
-// rewrite cannot port fails the run with the scene named, and is never patched by hand. `ridge.js` is
+// rewrite cannot port fails the run with the scene named, and is never patched by hand. A kind's own modules
+// under gl/<camel>/ are inlined into its one fixture. `ridge.js` is
 // written by hand and is left alone. Each fixture also runs once against the committed runtime bundle in
 // node, which catches a name the bundle lacks and any top-level code that throws.
 
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
@@ -86,22 +87,17 @@ function applyEdits(text, edits) {
   return out;
 }
 
-function portKind(kind, view, exportsOf) {
-  const fail = (why) => {
-    throw new PortError(`${kind}: ${why}`);
-  };
-  if (!view?.factory || !view.programs) fail("the views entry names no factory or program list");
-  const module = camel(kind);
-  const spec = view.from.get(view.factory);
-  if (spec !== `./gl/${module}`) fail(`the factory comes from ${spec}, not ./gl/${module}`);
-  const file = join(GL, `${module}.ts`);
+// Ports one module: its imports dropped and bound from plistoVis, or, for a module of the kind's own folder,
+// recorded as a dependency to inline; its exports stripped; its types erased.
+function portModule(file, own, drop, exportsOf, fail) {
+  const name = relative(GL, file).replace(/\\/g, "/");
   let text = lf(readFileSync(file, "utf8"));
-  const drop = DROPS[kind];
   if (drop) text = text.split("\n").filter((line) => !drop.lines.test(line)).join("\n");
 
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ES2020, true);
   const edits = [];
   const bindings = [];
+  const deps = [];
   const declared = new Set();
   for (const st of sf.statements) {
     if (ts.isImportDeclaration(st)) {
@@ -109,19 +105,26 @@ function portKind(kind, view, exportsOf) {
       const clause = st.importClause;
       if (!clause || clause.isTypeOnly) continue;
       const named = clause.namedBindings;
-      if (clause.name || !named || !ts.isNamedImports(named)) fail("an import is not a list of names");
-      for (const el of named.elements) {
-        if (el.isTypeOnly) continue;
+      if (clause.name || !named || !ts.isNamedImports(named)) fail(`an import in gl/${name} is not a list of names`);
+      const spec = st.moduleSpecifier.text;
+      const target = spec.startsWith(".") ? `${resolve(dirname(file), spec)}.ts` : null;
+      const values = named.elements.filter((el) => !el.isTypeOnly);
+      if (target?.startsWith(own + sep)) {
+        if (values.some((el) => el.propertyName)) fail(`gl/${name} renames a name it imports from ${spec}`);
+        if (values.length > 0) deps.push({ file: target, names: values.map((el) => el.name.text) });
+        continue;
+      }
+      for (const el of values) {
         const imported = (el.propertyName ?? el.name).text;
         if (!exportsOf.has(imported)) {
-          fail(`it imports ${imported} from ${st.moduleSpecifier.text}, which plistoVis does not export`);
+          fail(`gl/${name} imports ${imported} from ${spec}, which plistoVis does not export`);
         }
         bindings.push(imported === el.name.text ? imported : `${imported}: ${el.name.text}`);
       }
       continue;
     }
     if (ts.isExportDeclaration(st) || ts.isExportAssignment(st)) {
-      fail("it has an export that is not a declaration");
+      fail(`gl/${name} has an export that is not a declaration`);
     }
     const modifiers = ts.canHaveModifiers(st) ? ts.getModifiers(st) : undefined;
     const exported = modifiers?.find((m) => m.kind === ts.SyntaxKind.ExportKeyword);
@@ -129,14 +132,12 @@ function portKind(kind, view, exportsOf) {
     const names = ts.isVariableStatement(st)
       ? st.declarationList.declarations.map((d) => d.name.getText())
       : [];
-    if (ts.isFunctionDeclaration(st) && st.name) names.push(st.name.text);
-    names.forEach((name) => declared.add(name));
-    if (drop?.statements.some((name) => names.includes(name))) {
+    if ((ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) && st.name) names.push(st.name.text);
+    names.forEach((n) => declared.add(n));
+    if (drop?.statements.some((n) => names.includes(n))) {
       edits.push({ start: st.getFullStart(), end: st.end, text: "" });
     }
   }
-  if (!declared.has(view.factory)) fail(`${view.factory} is not declared in gl/${module}.ts`);
-  if (!declared.has(view.programs)) fail(`${view.programs} is not declared in gl/${module}.ts`);
 
   const visit = (node) => {
     const access = ts.isPropertyAccessExpression(node);
@@ -157,17 +158,74 @@ function portKind(kind, view, exportsOf) {
       newLine: ts.NewLineKind.LineFeed,
     },
     reportDiagnostics: true,
-    fileName: `${module}.ts`,
+    fileName: basename(file),
   });
   if (out.diagnostics?.length) {
     fail(ts.flattenDiagnosticMessageText(out.diagnostics[0].messageText, "\n"));
   }
   const body = lf(out.outputText).trim();
-  if (/^\s*(import|export)\b/m.test(body)) fail("an import or export is left after the rewrite");
+  if (/^\s*(import|export)\b/m.test(body)) fail(`an import or export is left in gl/${name} after the rewrite`);
+  return { name, body, bindings, deps, declared };
+}
+
+/*
+ * Ports a kind from gl/<camel>.ts. The modules it imports from its own folder, gl/<camel>/, are ported the same
+ * way and inlined ahead of the module that imports them, each once, so the fixture stays one script. A top-level
+ * name two modules both declare or bind fails the run, as does an import cycle.
+ */
+function portKind(kind, view, exportsOf) {
+  const fail = (why) => {
+    throw new PortError(`${kind}: ${why}`);
+  };
+  if (!view?.factory || !view.programs) fail("the views entry names no factory or program list");
+  const module = camel(kind);
+  const spec = view.from.get(view.factory);
+  if (spec !== `./gl/${module}`) fail(`the factory comes from ${spec}, not ./gl/${module}`);
+  const main = join(GL, `${module}.ts`);
+  const own = join(GL, module);
+  const drop = DROPS[kind];
+
+  const ported = new Map();
+  const order = [];
+  const visit = (file) => {
+    const seen = ported.get(file);
+    if (seen === null) fail(`gl/${relative(GL, file).replace(/\\/g, "/")} is part of an import cycle`);
+    if (seen) return seen;
+    ported.set(file, null);
+    const m = portModule(file, own, file === main ? drop : undefined, exportsOf, fail);
+    for (const dep of m.deps) {
+      const inner = visit(dep.file);
+      const missing = dep.names.find((n) => !inner.declared.has(n));
+      if (missing) fail(`gl/${m.name} imports ${missing}, which gl/${inner.name} does not declare`);
+    }
+    ported.set(file, m);
+    order.push(m);
+    return m;
+  };
+  const root = visit(main);
+  if (!root.declared.has(view.factory)) fail(`${view.factory} is not declared in gl/${module}.ts`);
+  if (!root.declared.has(view.programs)) fail(`${view.programs} is not declared in gl/${module}.ts`);
+
+  const owner = new Map();
+  const bindings = [];
+  const claim = (local, key, where) => {
+    const held = owner.get(local);
+    if (held && held.key !== key) fail(`${local} is a top-level name in both ${held.where} and ${where}`);
+    if (!held) owner.set(local, { key, where });
+  };
+  for (const m of order) {
+    for (const n of m.declared) claim(n, `gl/${m.name}`, `gl/${m.name}`);
+    for (const b of m.bindings) {
+      claim(b.split(": ").pop(), `plistoVis.${b}`, `gl/${m.name}`);
+      if (!bindings.includes(b)) bindings.push(b);
+    }
+  }
+  const body = order.map((m) => m.body).join("\n");
   if (drop && /uPin|fireflyProbe/.test(body)) fail("a dropped probe is still referenced");
   const names = bindings.length > 0 ? `const { ${bindings.join(", ")} } = plistoVis;\n` : "";
+  const source = order.length > 1 ? `gl/${module}.ts and gl/${module}/` : `gl/${module}.ts`;
   const content =
-    `// ${kind}: generated by tools/vis-port.mjs from gl/${module}.ts; do not edit.\n` +
+    `// ${kind}: generated by tools/vis-port.mjs from ${source}; do not edit.\n` +
     `(() => {\n${names}${body}\n` +
     `plistoVis.candidate(${view.factory}, { programs: ${view.programs} });\n})();\n`;
   if (/[^\x00-\x7f]/.test(content)) fail("the port carries a non-ASCII character");

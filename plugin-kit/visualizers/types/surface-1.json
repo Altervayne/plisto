@@ -16,6 +16,11 @@
       "kind": "value",
       "sha256": "221764976efe04132774d96b0253cc31434c5261737469324f222621baf34b20"
     },
+    "CANVAS_LAYER_PROGRAM": {
+      "type": "ProgramSource",
+      "kind": "value",
+      "sha256": "7b908a710f0a315c752a2ff41ee030f0970f97c9760ec586cd40f9f1c4722e80"
+    },
     "COSMIC_COMMON": {
       "type": "string",
       "kind": "value",
@@ -130,6 +135,10 @@
       "type": "() => BeatClock",
       "kind": "function"
     },
+    "createCanvasLayer": {
+      "type": "(kit: Kit) => CanvasLayer",
+      "kind": "function"
+    },
     "createCosmicPunch": {
       "type": "() => CosmicPunch",
       "kind": "function"
@@ -223,6 +232,10 @@
       "type": "(prev: number[], target: number[], attack: number, decay: number) => number[]",
       "kind": "function"
     },
+    "stageRects": {
+      "type": "(geo: Geometry, size: { w: number; h: number; dpr: number; }) => StageRects",
+      "kind": "function"
+    },
     "stepBeatClock": {
       "type": "(st: BeatClock, dt: number, beat: number, drive: number) => void",
       "kind": "function"
@@ -242,6 +255,7 @@
     "BeatClock@src/components/player/visualizers/gl/beatClock.ts": "export interface BeatClock {\n    clock: number;\n    lastBeat: number;\n    period: number;\n    beatPos: number;\n    pull: number;\n    lock: number;\n}",
     "Candidate@src/components/player/visualizers/gl/kit.ts": "export interface Candidate {\n    mode: \"glow\" | \"image\";\n    bloom: number;\n    exposure: number;\n    inkGain: number;\n    trail: Trail | null;\n    draw: (frame: Frame) => void;\n    trailCenter?: () => [\n        number,\n        number\n    ];\n    trailZoom?: (frame: Frame) => number;\n    trailDecay?: (frame: Frame) => number;\n    vignette?: number;\n    dispose: () => void;\n}",
     "CandidateOptions@src/visRuntime/forms/candidate.ts": "export interface CandidateOptions {\n    programs?: ProgramSource[];\n}",
+    "CanvasLayer@src/components/player/visualizers/gl/canvasLayer.ts": "export interface CanvasLayer {\n    canvas: OffscreenCanvas;\n    ctx: OffscreenCanvasRenderingContext2D;\n    begin: () => void;\n    present: () => void;\n    scratch: (w: number, h: number) => OffscreenCanvas;\n    dispose: () => void;\n}",
     "CosmicPunch@src/components/player/visualizers/gl/cosmic.ts": "export interface CosmicPunch {\n    held: number;\n    eased: number;\n}",
     "CoverTexture@src/components/player/visualizers/gl/coverTexture.ts": "export interface CoverTexture {\n    tex: WebGLTexture;\n    sync: (bitmap: ImageBitmap) => boolean;\n    dispose: () => void;\n}",
     "CyberBeatState@src/components/player/visualizers/gl/cyber.ts": "export interface CyberBeatState {\n    be: number;\n    tgt: number;\n    seed: number;\n}",
@@ -259,6 +273,7 @@
     "SceneSpec@src/visRuntime/forms/scene.ts": "export interface SceneSpec<S> {\n    passes: ScenePass[];\n    mode?: \"glow\" | \"image\";\n    bloom?: number;\n    exposure?: number;\n    inkGain?: number;\n    vignette?: number;\n    trail?: Trail | null;\n    rings?: {\n        life: number;\n        rise: number;\n        height: number;\n    };\n    init?: (kit: Kit) => S;\n    update?: (frame: VisFrame, state: S) => number | void;\n    uniforms?: (pass: string, program: Program, kit: Kit, frame: VisFrame, state: S) => void;\n    dispose?: (state: S, kit: Kit) => void;\n}",
     "ShaderSpec@src/visRuntime/forms/shader.ts": "export interface ShaderSpec {\n    source: string;\n    mode?: \"glow\" | \"image\";\n    bloom?: number;\n    exposure?: number;\n    inkGain?: number;\n    vignette?: number;\n}",
     "StageMeter@src/visRuntime/meter.ts": "export interface StageMeter {\n    frame: () => void;\n    dispose: () => void;\n}",
+    "StageRects@src/components/player/visualizers/gl/stageRects.ts": "export interface StageRects {\n    width: number;\n    height: number;\n    cover: VisRect;\n    radius: number;\n    coverShown: boolean;\n    place: VisCoverPlace;\n    tile: VisRect | null;\n    hush: VisRect[];\n    keepOut: VisRect[];\n}",
     "Target@src/components/player/visualizers/gl/kit.ts": "export interface Target {\n    tex: WebGLTexture;\n    fbo: WebGLFramebuffer;\n    w: number;\n    h: number;\n}",
     "Trail@src/components/player/visualizers/gl/kit.ts": "export interface Trail {\n    decay: number;\n    zoom: number;\n    rot: number;\n}",
     "VisChannel@src/visRuntime/bridgeClient.ts": "export interface VisChannel {\n    send: (data: unknown) => void;\n    onMessage: (fn: (data: unknown) => void) => () => void;\n}",

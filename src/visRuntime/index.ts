@@ -48,6 +48,8 @@ export {
 } from "../components/player/visualizers/gl/cyber";
 export { COSMIC_COMMON, cosmicPunch, createCosmicPunch } from "../components/player/visualizers/gl/cosmic";
 export { createCoverTexture } from "../components/player/visualizers/gl/coverTexture";
+export { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "../components/player/visualizers/gl/canvasLayer";
+export { stageRects } from "../components/player/visualizers/gl/stageRects";
 export { createBeatClock, stepBeatClock } from "../components/player/visualizers/gl/beatClock";
 export {
   admitBeat,

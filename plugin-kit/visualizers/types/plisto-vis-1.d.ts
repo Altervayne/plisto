@@ -276,6 +276,34 @@ declare namespace plistoVis {
     dispose: () => void;
   }
 
+  interface CanvasLayer {
+    canvas: OffscreenCanvas;
+    ctx: OffscreenCanvasRenderingContext2D;
+    // Sizes the canvas to the backing and sets the pixel-ratio transform. The pixels of the last frame stay.
+    begin: () => void;
+    // Uploads the canvas and draws it over the whole bound target, premultiplied.
+    present: () => void;
+    // A canvas of w x h pixels for offscreen work.
+    scratch: (w: number, h: number) => OffscreenCanvas;
+    dispose: () => void;
+  }
+
+  /** The stage in CSS pixels with a top-left origin, for a Canvas 2D scene. */
+  interface StageRects {
+    width: number;
+    height: number;
+    cover: VisRect;
+    radius: number;
+    coverShown: boolean;
+    place: VisCoverPlace;
+    tile: VisRect | null;
+    // The text blocks, washed behind rather than avoided.
+    hush: VisRect[];
+    // What a moving subject stays out from under: the stage outside the hero, the band below the floor,
+    // the cover while it is shown and the corner tile with a margin.
+    keepOut: VisRect[];
+  }
+
   interface CyberBeatState { be: number; tgt: number; seed: number }
 
   interface Dots {
@@ -373,6 +401,12 @@ declare namespace plistoVis {
   function createRng(seed: number): () => number;
   function createDots(kit: Kit): Dots;
   function createCoverTexture(gl: WebGL2RenderingContext): CoverTexture;
+  /** The blit a canvas layer draws with; list it in `options.programs`. */
+  const CANVAS_LAYER_PROGRAM: ProgramSource;
+  /** An OffscreenCanvas the kind draws on with Canvas 2D, blitted into the bound target by `present`. */
+  function createCanvasLayer(kit: Kit): CanvasLayer;
+  /** The kit's geometry in CSS pixels with a top-left origin, with the keep-outs. */
+  function stageRects(geo: Geometry, size: Kit["size"]): StageRects;
   function createBeatClock(): BeatClock;
   function stepBeatClock(st: BeatClock, dt: number, beat: number, drive: number): void;
   function createCyberBeat(): CyberBeatState;

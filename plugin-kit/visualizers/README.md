@@ -295,6 +295,49 @@ kind never leaves an empty slot. `layout.cover` keeps its meaning: the rect to f
 and an invisible anchor in the middle when the tile sits in the corner. The harness has a Cover switch, Center
 or Corner, that moves a mock tile and follows your `cover_tile`.
 
+## Drawing with Canvas 2D
+
+A `candidate` can draw with Canvas 2D (paths, gradients, text, images) instead of a shader, and still get
+the stills, the dip on a kind change and the composite. `plistoVis.createCanvasLayer(kit)` gives an
+`OffscreenCanvas` the size of the stage and its context:
+
+```js
+plistoVis.candidate((kit) => {
+  const layer = plistoVis.createCanvasLayer(kit);
+  return {
+    mode: "image", bloom: 0, exposure: 1, inkGain: 1, trail: null, vignette: 0,
+    draw(f) {
+      layer.begin();
+      const s = plistoVis.stageRects(kit.geo, kit.size);
+      const x = layer.ctx;
+      x.fillStyle = f.light ? "#e8e4dc" : "#0b0d18";
+      x.fillRect(0, 0, s.width, s.height);
+      // ... draw the scene in CSS pixels ...
+      layer.present();
+    },
+    dispose() { layer.dispose(); },
+  };
+}, { programs: [plistoVis.CANVAS_LAYER_PROGRAM] });
+```
+
+- `begin()` sizes the canvas to the stage's backing pixels and sets the pixel-ratio transform, so you draw
+  in CSS pixels. The canvas keeps the last frame's pixels: paint the whole stage, or clear it.
+- `present()` uploads the canvas and draws it over the whole buffer. List `CANVAS_LAYER_PROGRAM` in
+  `options.programs`. Use `mode: "image"`: the canvas is real color, premultiplied on the way in.
+- The canvas has a top-left origin and the kit a bottom-left one. `present` flips for you; never set
+  `UNPACK_FLIP_Y_WEBGL`, which changes every later upload in the frame.
+- `scratch(w, h)` returns an `OffscreenCanvas` of `w` x `h` pixels for offscreen work: a blur pass, a cached
+  sprite, pixel data.
+- Canvas 2D draws on the main thread and uploads the whole stage each frame. Build fixed paths once, not per
+  frame.
+
+`plistoVis.stageRects(kit.geo, kit.size)` turns the kit's geometry into CSS pixels with a top-left origin:
+`width`, `height`, `cover`, `radius`, `coverShown`, `place`, `tile` and `hush`, as in the layout, plus
+`keepOut`, the rects a moving subject stays out from under. `keepOut` lists the stage outside the Player's
+hero (the queue side), the band below the seek bar, the cover while the real art is shown on it, and the
+corner tile with a margin when the cover sits in the corner. The `hush` rects are the title and source
+line: wash the scene quieter behind them rather than avoid them.
+
 ## Capabilities
 
 A visualizer frame can use these, and only these:
