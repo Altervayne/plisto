@@ -32,6 +32,7 @@ import { createOrrery, ORRERY_PROGRAMS } from "./gl/orrery";
 import { createOscilloscope, OSCILLOSCOPE_PROGRAMS } from "./gl/oscilloscope";
 import { createPerpetualAqueduct, PERPETUAL_AQUEDUCT_PROGRAMS } from "./gl/perpetualAqueduct";
 import { createPond, POND_PROGRAMS } from "./gl/pond";
+import { createRattrapante, RATTRAPANTE_PROGRAMS } from "./gl/rattrapante";
 import { createRecord, RECORD_PROGRAMS } from "./gl/record";
 import { createRingedPlanet, RINGED_PLANET_PROGRAMS } from "./gl/ringedPlanet";
 import { createServerRoom, SERVER_ROOM_PROGRAMS } from "./gl/serverRoom";
@@ -533,6 +534,19 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createOrrery,
     programs: ORRERY_PROGRAMS,
+  },
+  rattrapante: {
+    label: (d) => d.player.visualizerRattrapante,
+    glyph: (
+      <>
+        <path d="M12 13 L4.2 7.6 A9.5 9.5 0 0 1 12 3.5 Z" opacity={0.6} />
+        <path d="M12 13 L6.4 6.2" />
+        <path d="M12 13 L9.6 4.4" />
+        <circle cx="12" cy="13" r="1.4" fill="currentColor" />
+      </>
+    ),
+    factory: createRattrapante,
+    programs: RATTRAPANTE_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

@@ -52,6 +52,7 @@ describe("blendFor", () => {
     metamorphosis: ["normal", "normal"],
     "perpetual-aqueduct": ["normal", "normal"],
     orrery: ["normal", "normal"],
+    rattrapante: ["normal", "normal"],
   };
 
   it("gives every GL kind the blend the renderer composites in each theme", () => {
@@ -105,6 +106,7 @@ describe("fillsStage", () => {
       "metamorphosis",
       "perpetual-aqueduct",
       "orrery",
+      "rattrapante",
     ]);
   });
 });

@@ -27,6 +27,7 @@ import { createOrrery } from "./gl/orrery";
 import { createOscilloscope } from "./gl/oscilloscope";
 import { createPerpetualAqueduct } from "./gl/perpetualAqueduct";
 import { createPond } from "./gl/pond";
+import { createRattrapante } from "./gl/rattrapante";
 import { createRecord } from "./gl/record";
 import { createRingedPlanet } from "./gl/ringedPlanet";
 import { createServerRoom } from "./gl/serverRoom";
@@ -83,6 +84,7 @@ describe("VISUALIZER_VIEWS", () => {
       metamorphosis: createMetamorphosis,
       "perpetual-aqueduct": createPerpetualAqueduct,
       orrery: createOrrery,
+      rattrapante: createRattrapante,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);

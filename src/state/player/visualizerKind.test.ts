@@ -82,6 +82,7 @@ describe("visualizer descriptors", () => {
     ["metamorphosis", "liminal", "gl", false, false, true, "normal", "normal", false],
     ["perpetual-aqueduct", "liminal", "gl", false, false, true, "normal", "normal", false],
     ["orrery", "clockwork", "gl", false, true, true, "normal", "normal", false],
+    ["rattrapante", "clockwork", "gl", false, false, true, "normal", "normal", false],
   ];
 
   it("holds every kind's traits, in picker order", () => {
@@ -329,6 +330,7 @@ describe("fillsStage", () => {
       "metamorphosis",
       "perpetual-aqueduct",
       "orrery",
+      "rattrapante",
     ]);
   });
 });

@@ -253,6 +253,15 @@
         "dark ambient": "5f7c929de80eb6406de6a64139fb440a50cfad9e8299d9276740b2fd6bd4001b"
       }
     },
+    "rattrapante": {
+      "fixture": "cff9e5ea2571aa0700bc00c1d51662e2f476c672fd857ed2b066280f4df6d8f0",
+      "rows": {
+        "light player": "1f9e8070a323f0a2c520a6dc488c5d5d4c5dff40b201f9f594bb77b89b0a4353",
+        "light ambient": "aeea546d06ff9840b37b44246fc2e3a9fe0b83b2eb980ccba8ae97a611dbb3b2",
+        "dark player": "aa04b24c8c7e92a25719bfa7eba787eca792a1590b095331080dc10fb5c337b7",
+        "dark ambient": "181ed5055e5c6f1c0dacdc7d79d5779578bd0bea755890cbb243fe7c0fd36cdb"
+      }
+    },
     "record": {
       "fixture": "5da3a2710aa542c03c7a0283637d15b1f1eb228f864c26bdccc835269ddd34e1",
       "rows": {
