@@ -37,6 +37,15 @@
         "dark ambient": "1c07ad08700108e3e3b9a962b3ccd97735efc01d2c7987a2a7f750244b4bf1e4"
       }
     },
+    "doorway": {
+      "fixture": "867b336fbbaa8e51a289f58676d6766743e552fdddbf6862b7ef8350c54d2ec1",
+      "rows": {
+        "light player": "a57b3052003a0ed031ae3fea99cf9684caa84df4d05a71c0b62a358f1eb56c22",
+        "light ambient": "17d1f8201e9844695440bbee85daa9c2bf98c9576682bf595b62b14f0295e263",
+        "dark player": "019a322e6e65b198282e35926967eeffb4be0cee0df314c241a3f6a6df382bc1",
+        "dark ambient": "83e8da9343a160c12349e1112f4fc14512c3474aca7b44e3ed65147f44a3e1c0"
+      }
+    },
     "dot-cover": {
       "fixture": "c19fd89197f1ec797e7fa7e70db3341406f8aeecd4f7006e90da004f1a07cd57",
       "rows": {

@@ -78,6 +78,7 @@ describe("visualizer descriptors", () => {
     ["event-horizon", "cosmic", "gl", false, false, true, "normal", "normal", true],
     ["endless-stair", "liminal", "gl", false, false, true, "normal", "normal", false],
     ["three-gravities", "liminal", "gl", false, false, true, "normal", "normal", false],
+    ["doorway", "liminal", "gl", false, true, true, "normal", "normal", false],
   ];
 
   it("holds every kind's traits, in picker order", () => {
@@ -219,6 +220,7 @@ describe("effectiveVisualizerKind", () => {
       "gravitational-waves",
       "ringed-planet",
       "station",
+      "doorway",
     ] as const;
     for (const kind of kinds) {
       expect(effectiveVisualizerKind(kind, noPixels)).toBe("ridge");
@@ -286,6 +288,7 @@ describe("needsCoverPixels", () => {
       "gravitational-waves",
       "ringed-planet",
       "station",
+      "doorway",
     ]);
   });
 });
@@ -318,6 +321,7 @@ describe("fillsStage", () => {
       "event-horizon",
       "endless-stair",
       "three-gravities",
+      "doorway",
     ]);
   });
 });

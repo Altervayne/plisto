@@ -48,6 +48,7 @@ describe("blendFor", () => {
     "event-horizon": ["normal", "normal"],
     "endless-stair": ["normal", "normal"],
     "three-gravities": ["normal", "normal"],
+    doorway: ["normal", "normal"],
   };
 
   it("gives every GL kind the blend the renderer composites in each theme", () => {
@@ -97,6 +98,7 @@ describe("fillsStage", () => {
       "event-horizon",
       "endless-stair",
       "three-gravities",
+      "doorway",
     ]);
   });
 });

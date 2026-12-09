@@ -270,7 +270,7 @@ describe("a stored value from before Station, Solar Flare and Event Horizon", ()
 });
 
 describe("a stored value from before the liminal family", () => {
-  const liminal = ["endless-stair", "three-gravities"];
+  const liminal = ["endless-stair", "three-gravities", "doorway"];
   const older = catalog(["ink"], ["dots"]);
 
   it("offers the liminal kinds, on and in registry order after the cosmic kinds", () => {
@@ -337,7 +337,7 @@ describe("nextOfferedKind", () => {
   });
 
   it("ends at off and wraps", () => {
-    expect(nextOfferedKind(c, "three-gravities")).toBe("off");
+    expect(nextOfferedKind(c, "doorway")).toBe("off");
     expect(nextOfferedKind(c, "off")).toBe("ridge");
   });
 

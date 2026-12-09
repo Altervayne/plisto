@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { VISUALIZER_VIEWS, thumbFor } from "./visualizerViews";
 import { createBloom } from "./gl/bloom";
 import { createCircuitBoard } from "./gl/circuitBoard";
+import { createDoorway } from "./gl/doorway";
 import { createDotCover } from "./gl/dotCover";
 import { createDotSpectrum } from "./gl/dotSpectrum";
 import { createEndlessStair } from "./gl/endlessStair";
@@ -75,6 +76,7 @@ describe("VISUALIZER_VIEWS", () => {
       "event-horizon": createEventHorizon,
       "endless-stair": createEndlessStair,
       "three-gravities": createThreeGravities,
+      doorway: createDoorway,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);

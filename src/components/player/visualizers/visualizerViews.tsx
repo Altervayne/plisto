@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 // -- Local Imports --
 import { createBloom, BLOOM_PROGRAMS } from "./gl/bloom";
 import { createCircuitBoard, CIRCUIT_BOARD_PROGRAMS } from "./gl/circuitBoard";
+import { createDoorway, DOORWAY_PROGRAMS } from "./gl/doorway";
 import { createDotCover, DOT_COVER_PROGRAMS } from "./gl/dotCover";
 import { createDotSpectrum, DOT_SPECTRUM_PROGRAMS } from "./gl/dotSpectrum";
 import { createEndlessStair, ENDLESS_STAIR_PROGRAMS } from "./gl/endlessStair";
@@ -482,6 +483,18 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createThreeGravities,
     programs: THREE_GRAVITIES_PROGRAMS,
+  },
+  doorway: {
+    label: (d) => d.player.visualizerDoorway,
+    glyph: (
+      <>
+        <path d="M4 21V3h16v18" />
+        <path d="M8.5 21V8h7v13" opacity={0.6} />
+        <path d="M11 21v-5h2v5" opacity={0.35} />
+      </>
+    ),
+    factory: createDoorway,
+    programs: DOORWAY_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,
