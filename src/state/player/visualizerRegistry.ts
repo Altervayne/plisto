@@ -12,7 +12,7 @@ import type { Translate } from "../../i18n";
 import type { Dict } from "../../i18n/en";
 
 /** The picker's labelled sections, in order. */
-export const GROUP_ORDER = ["classic", "dots", "fluid", "cozy", "cyber", "cosmic", "liminal"] as const;
+export const GROUP_ORDER = ["classic", "dots", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork"] as const;
 
 export type VisualizerGroupId = (typeof GROUP_ORDER)[number];
 
@@ -25,6 +25,7 @@ export const GROUP_LABELS: Record<VisualizerGroupId, (d: Dict) => string> = {
   cyber: (d) => d.player.visualizerGroupCyber,
   cosmic: (d) => d.player.visualizerGroupCosmic,
   liminal: (d) => d.player.visualizerGroupLiminal,
+  clockwork: (d) => d.player.visualizerGroupClockwork,
 };
 
 /** How a family tends to look: it can flash, or it is calmer. A family not listed carries no mark. */
@@ -431,6 +432,16 @@ export const VISUALIZER_DESCRIPTORS = [
     group: "liminal",
     engine: "gl",
     needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  // The clockwork kinds are whole-stage mechanisms in brass and enamel, in both themes.
+  {
+    id: "orrery",
+    group: "clockwork",
+    engine: "gl",
+    needs: { fine: false, cover: true },
     fillsStage: true,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },

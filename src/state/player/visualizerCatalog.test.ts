@@ -208,7 +208,7 @@ describe("families", () => {
 
   it("offeredGroups drops a family with no offered kind and keeps registry order", () => {
     const c = catalog(kindsOf("dots"), ["fluid"]);
-    expect(offeredGroups(c).map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal"]);
+    expect(offeredGroups(c).map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork"]);
     expect(offeredGroups(c)[0].kinds).toEqual(kindsOf("classic"));
   });
 });
@@ -222,7 +222,7 @@ describe("a stored value from before the cyber family", () => {
     expect(kindsOf("cyber")).toEqual(cyber);
     const cozyEnd = older.offeredKinds.indexOf("lake") + 1;
     expect(older.offeredKinds.slice(cozyEnd, cozyEnd + cyber.length)).toEqual(cyber);
-    expect(offeredGroups(older).map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal"]);
+    expect(offeredGroups(older).map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork"]);
     expect(familyState(older, "cyber")).toEqual({ state: "on", offered: cyber.length, total: cyber.length });
   });
 
@@ -276,9 +276,23 @@ describe("a stored value from before the liminal family", () => {
   it("offers the liminal kinds, on and in registry order after the cosmic kinds", () => {
     for (const id of liminal) expect(isOffered(older, id)).toBe(true);
     expect(kindsOf("liminal")).toEqual(liminal);
-    expect(older.offeredKinds.slice(-liminal.length)).toEqual(liminal);
+    const cosmicEnd = older.offeredKinds.indexOf("event-horizon") + 1;
+    expect(older.offeredKinds.slice(cosmicEnd, cosmicEnd + liminal.length)).toEqual(liminal);
     expect(older.offeredKinds.indexOf("event-horizon")).toBe(older.offeredKinds.indexOf(liminal[0]) - 1);
     expect(familyState(older, "liminal")).toEqual({ state: "on", offered: liminal.length, total: liminal.length });
+  });
+});
+
+describe("a stored value from before the clockwork family", () => {
+  const clockwork = ["orrery"];
+  const older = catalog(["ink"], ["dots"]);
+
+  it("offers the clockwork kinds, on and in registry order after the liminal kinds", () => {
+    for (const id of clockwork) expect(isOffered(older, id)).toBe(true);
+    expect(kindsOf("clockwork")).toEqual(clockwork);
+    expect(older.offeredKinds.slice(-clockwork.length)).toEqual(clockwork);
+    expect(older.offeredKinds.indexOf("perpetual-aqueduct")).toBe(older.offeredKinds.indexOf(clockwork[0]) - 1);
+    expect(familyState(older, "clockwork")).toEqual({ state: "on", offered: clockwork.length, total: clockwork.length });
   });
 });
 
@@ -292,7 +306,7 @@ describe("last-on guard", () => {
 
   it("refuses to turn off the family holding the last kinds", () => {
     expect(toggleGroup(onlyRidge, "classic")).toBeNull();
-    const onlyCozy = catalog([], ["classic", "dots", "fluid", "cyber", "cosmic", "liminal"]);
+    const onlyCozy = catalog([], ["classic", "dots", "fluid", "cyber", "cosmic", "liminal", "clockwork"]);
     expect(toggleGroup(onlyCozy, "cozy")).toBeNull();
     expect(canTurnOff(onlyCozy, "group", "cozy")).toBe(false);
     expect(canTurnOff(onlyCozy, "kind", "train")).toBe(true);
@@ -337,7 +351,7 @@ describe("nextOfferedKind", () => {
   });
 
   it("ends at off and wraps", () => {
-    expect(nextOfferedKind(c, "perpetual-aqueduct")).toBe("off");
+    expect(nextOfferedKind(c, "orrery")).toBe("off");
     expect(nextOfferedKind(c, "off")).toBe("ridge");
   });
 
@@ -421,7 +435,7 @@ describe("keepOnlyGroup", () => {
 
   it("turns the chosen family on when it was off", () => {
     const next = keepOnlyGroup(catalog([], ["cozy", "dots"]), "cozy");
-    expect(next?.groups).toEqual(["dots", "classic", "fluid", "cyber", "cosmic", "liminal"]);
+    expect(next?.groups).toEqual(["dots", "classic", "fluid", "cyber", "cosmic", "liminal", "clockwork"]);
   });
 
   it("leaves kinds and unknown ids as stored", () => {

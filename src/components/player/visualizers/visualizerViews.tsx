@@ -28,6 +28,7 @@ import { createMercury, MERCURY_PROGRAMS } from "./gl/mercury";
 import { createMetamorphosis, METAMORPHOSIS_PROGRAMS } from "./gl/metamorphosis";
 import { createNebula, NEBULA_PROGRAMS } from "./gl/nebula";
 import { createNeonHighway, NEON_HIGHWAY_PROGRAMS } from "./gl/neonHighway";
+import { createOrrery, ORRERY_PROGRAMS } from "./gl/orrery";
 import { createOscilloscope, OSCILLOSCOPE_PROGRAMS } from "./gl/oscilloscope";
 import { createPerpetualAqueduct, PERPETUAL_AQUEDUCT_PROGRAMS } from "./gl/perpetualAqueduct";
 import { createPond, POND_PROGRAMS } from "./gl/pond";
@@ -520,6 +521,18 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createPerpetualAqueduct,
     programs: PERPETUAL_AQUEDUCT_PROGRAMS,
+  },
+  orrery: {
+    label: (d) => d.player.visualizerOrrery,
+    glyph: (
+      <>
+        <circle cx="12" cy="12" r="3.5" />
+        <circle cx="12" cy="12" r="8.5" opacity={0.6} />
+        <circle cx="18.9" cy="7" r="1.8" fill="currentColor" />
+      </>
+    ),
+    factory: createOrrery,
+    programs: ORRERY_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

@@ -217,6 +217,15 @@
         "dark ambient": "a108928f0e484a0383e30934d61a634cd8b73b079b47288b469064511b301f1a"
       }
     },
+    "orrery": {
+      "fixture": "6575338679ec2628e38ee0b59813ec002abbb0f067a44574dbb682989a6c7bf5",
+      "rows": {
+        "light player": "bb4c952703dac253cc2ba1565e293eeb8056f711eeafb3b80c764f3c4abfddba",
+        "light ambient": "0ff54d6a636b7acac4d4b37b780d9310d79d64e60ec00ad8a7babd3c8d18ed9d",
+        "dark player": "7ecc92052441969ebadfb72915518704de93cdc0d74539885aee53abbf64615b",
+        "dark ambient": "d2538283a1375d882ca0750bc8177795e06d19c70287154bf60f9e4a55050b8c"
+      }
+    },
     "oscilloscope": {
       "fixture": "e32e8867dc4bd4c432346cc2bfc0271ec0ee23fdff1ff25a49605b6c34f04d9e",
       "rows": {

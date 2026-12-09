@@ -64,7 +64,7 @@ describe("catalogOf with plugin kinds", () => {
   it("walks plugin kinds in the V cycle after the built-ins and before Off", () => {
     installTwo();
     const c = catalogOf(undefined, false);
-    expect(nextOfferedKind(c, "perpetual-aqueduct")).toBe("com.alpha.vis/a1");
+    expect(nextOfferedKind(c, "orrery")).toBe("com.alpha.vis/a1");
     expect(nextOfferedKind(c, "com.zeta.vis/z2")).toBe("off");
   });
 });

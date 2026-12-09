@@ -81,6 +81,7 @@ describe("visualizer descriptors", () => {
     ["doorway", "liminal", "gl", false, true, true, "normal", "normal", false],
     ["metamorphosis", "liminal", "gl", false, false, true, "normal", "normal", false],
     ["perpetual-aqueduct", "liminal", "gl", false, false, true, "normal", "normal", false],
+    ["orrery", "clockwork", "gl", false, true, true, "normal", "normal", false],
   ];
 
   it("holds every kind's traits, in picker order", () => {
@@ -291,12 +292,13 @@ describe("needsCoverPixels", () => {
       "ringed-planet",
       "station",
       "doorway",
+      "orrery",
     ]);
   });
 });
 
 describe("fillsStage", () => {
-  it("holds for the fluid, cozy, cyber, cosmic and liminal kinds, which paint the whole stage", () => {
+  it("holds for the fluid, cozy, cyber, cosmic, liminal and clockwork kinds, which paint the whole stage", () => {
     expect(VISUALIZER_KINDS.filter(fillsStage)).toEqual([
       "liquid",
       "ink",
@@ -326,6 +328,7 @@ describe("fillsStage", () => {
       "doorway",
       "metamorphosis",
       "perpetual-aqueduct",
+      "orrery",
     ]);
   });
 });
