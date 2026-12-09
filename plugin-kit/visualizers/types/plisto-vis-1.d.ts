@@ -108,6 +108,18 @@ declare namespace plistoVis {
     floor: number | null;
     // The text blocks the layer may hush behind.
     hush: VisRect[];
+    // The control groups on the stage; a group the layout does not show is absent.
+    controls: VisControl[];
+  }
+
+  /** A control group, named by what it holds wherever the layout puts it. */
+  type VisControlRole = "seek" | "transport" | "leading" | "trailing" | "upNext";
+
+  /** One control group's rect, and whether it shows: false while ambient's controls are faded out. */
+  interface VisControl {
+    role: VisControlRole;
+    rect: VisRect;
+    shown: boolean;
   }
 
   /** The state that changes rarely: handed to `setup` and again when part of it changes. */
@@ -165,6 +177,8 @@ declare namespace plistoVis {
     mask: Rect | null;
     floor: number | null;
     hush: Rect[];
+    // The control groups, in GL pixels.
+    controls: { role: VisControlRole; rect: Rect; shown: boolean }[];
   }
 
   interface Kit {
@@ -299,8 +313,9 @@ declare namespace plistoVis {
     tile: VisRect | null;
     // The text blocks, washed behind rather than avoided.
     hush: VisRect[];
+    controls: VisControl[];
     // What a moving subject stays out from under: the stage outside the hero, the band below the floor,
-    // the cover while it is shown and the corner tile with a margin.
+    // the cover while it is shown, the corner tile with a margin and every control group, shown or faded.
     keepOut: VisRect[];
   }
 

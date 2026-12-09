@@ -25,6 +25,12 @@ const PLAYER_LAYOUT = {
     [300, 450, 400, 28],
     [320, 484, 360, 20],
   ],
+  controls: [
+    { role: "seek", rect: [184, 600, 632, 24], shown: true },
+    { role: "transport", rect: [362, 632, 276, 44], shown: true },
+    { role: "leading", rect: [184, 636, 112, 36], shown: true },
+    { role: "trailing", rect: [676, 636, 140, 36], shown: true },
+  ],
 };
 
 /** The layout a kind runs in: the cover is not on the stage when the kind draws or hides it. */

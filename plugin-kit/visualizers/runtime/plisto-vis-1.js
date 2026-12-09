@@ -751,7 +751,8 @@ ${settings}
       tile: null,
       mask: null,
       floor: null,
-      hush: []
+      hush: [],
+      controls: []
     };
     const hush = new Float32Array(HUSH_SLOTS * 4);
     const quad = gl.createVertexArray();
@@ -1718,6 +1719,7 @@ ${settings}
     geo.mask = layout.mask ? toGl(layout.mask) : null;
     geo.floor = layout.floor != null ? h - layout.floor * dpr : null;
     geo.hush = layout.hush.map(toGl);
+    geo.controls = layout.controls.map((c) => ({ role: c.role, rect: toGl(c.rect), shown: c.shown }));
   }
   function createRenderer(canvas, resolve, compile = syncCompile) {
     const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
@@ -2383,6 +2385,8 @@ void main() {
       const m = TILE_MARGIN;
       keep(tile[0] - m, tile[1] - m, tile[2] + 2 * m, tile[3] + 2 * m);
     }
+    const controls = geo.controls.map((c) => ({ role: c.role, rect: css(c.rect), shown: c.shown }));
+    for (const c of controls) keepOut.push(c.rect);
     return {
       width,
       height,
@@ -2392,6 +2396,7 @@ void main() {
       place: geo.place,
       tile,
       hush: geo.hush.map(css),
+      controls,
       keepOut
     };
   }

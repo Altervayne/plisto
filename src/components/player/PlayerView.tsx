@@ -162,6 +162,15 @@ function PlayerStage({
   const sourceRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
   const hushRefs = useMemo(() => [sourceRef, textRef], []);
+  // The scrubber and the transport row's groups, which scenes may draw behind.
+  const scrubberRef = useRef<HTMLDivElement | null>(null);
+  const clusterRef = useRef<HTMLDivElement | null>(null);
+  const leadingRef = useRef<HTMLDivElement | null>(null);
+  const trailingRef = useRef<HTMLDivElement | null>(null);
+  const controlRefs = useMemo(
+    () => ({ seek: scrubberRef, transport: clusterRef, leading: leadingRef, trailing: trailingRef }),
+    [],
+  );
   // The panel carries the dip's opacity for the visualizer and the queue plate beneath it.
   const panelRef = useRef<HTMLDivElement | null>(null);
   const choice = useVisualizerChoice(coverSrc, artStatus, trackId, panelRef, "player");
@@ -211,6 +220,7 @@ function PlayerStage({
             maskRef={heroRef}
             floorRef={seekRef}
             hushRefs={hushRefs}
+            controlRefs={controlRefs}
           />
         )}
         <LegibilityScrim active={legible} floorRef={seekRef} />
@@ -224,6 +234,7 @@ function PlayerStage({
             seekRef={seekRef}
             sourceRef={sourceRef}
             textRef={textRef}
+            controlRefs={controlRefs}
             tile={tile}
             edge={coverTileEdge(shown)}
             legible={legible}

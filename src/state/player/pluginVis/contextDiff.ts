@@ -6,10 +6,13 @@
  */
 
 // -- Type Imports --
-import type { HostMessage, VisContext, VisLayout, VisRect } from "../../../visRuntime/protocol";
+import type { HostMessage, VisContext, VisControl, VisLayout, VisRect } from "../../../visRuntime/protocol";
 
 const rectEq = (a: VisRect | null, b: VisRect | null): boolean =>
   a === b || (a !== null && b !== null && a.every((v, i) => v === b[i]));
+
+const controlEq = (a: VisControl, b: VisControl): boolean =>
+  a.role === b.role && a.shown === b.shown && rectEq(a.rect, b.rect);
 
 function layoutEq(a: VisLayout, b: VisLayout): boolean {
   return (
@@ -23,7 +26,9 @@ function layoutEq(a: VisLayout, b: VisLayout): boolean {
     rectEq(a.tile, b.tile) &&
     rectEq(a.mask, b.mask) &&
     a.hush.length === b.hush.length &&
-    a.hush.every((rect, i) => rectEq(rect, b.hush[i]))
+    a.hush.every((rect, i) => rectEq(rect, b.hush[i])) &&
+    a.controls.length === b.controls.length &&
+    a.controls.every((control, i) => controlEq(control, b.controls[i]))
   );
 }
 
@@ -45,6 +50,7 @@ function snapshot(context: VisContext): VisContext {
       tile: layout.tile ? [...layout.tile] : null,
       mask: layout.mask ? [...layout.mask] : null,
       hush: layout.hush.map((rect) => [...rect] as VisRect),
+      controls: layout.controls.map((c) => ({ ...c, rect: [...c.rect] as VisRect })),
     },
     palette: context.palette.slice(),
     colors: {

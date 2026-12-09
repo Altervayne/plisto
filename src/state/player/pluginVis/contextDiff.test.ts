@@ -15,6 +15,7 @@ function context(over: Partial<VisContext> = {}): VisContext {
       mask: null,
       floor: 500,
       hush: [[1, 2, 3, 4]],
+      controls: [{ role: "transport", rect: [300, 520, 200, 48], shown: true }],
     },
     palette: Float32Array.of(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9),
     cover: null,
@@ -71,6 +72,27 @@ describe("createContextTracker", () => {
     expect(keys(tracker.diff({ ...base, layout: { ...base.layout, tile: null } }))).toEqual(["layout"]);
     expect(keys(tracker.diff({ ...base, layout: { ...base.layout, place: "corner" } }))).toEqual(["layout"]);
     expect(tracker.diff({ ...base, layout: { ...base.layout, tile: [10, 20, 100, 100] } })).toBeNull();
+  });
+
+  it("sees a control group come, go, move or fade, and not an equal one", () => {
+    const base = context();
+    const tracker = { diff: (next: VisContext) => createContextTracker(base).diff(next) };
+    const [transport] = base.layout.controls;
+    const glance = { role: "upNext" as const, rect: [20, 520, 180, 44] as [number, number, number, number], shown: true };
+    const withControls = (controls: VisContext["layout"]["controls"]) => ({ ...base, layout: { ...base.layout, controls } });
+    expect(keys(tracker.diff(withControls([transport, glance])))).toEqual(["layout"]);
+    expect(keys(tracker.diff(withControls([])))).toEqual(["layout"]);
+    expect(keys(tracker.diff(withControls([{ ...transport, shown: false }])))).toEqual(["layout"]);
+    expect(keys(tracker.diff(withControls([{ ...transport, rect: [300, 530, 200, 48] }])))).toEqual(["layout"]);
+    expect(tracker.diff(withControls([{ ...transport, rect: [300, 520, 200, 48] }]))).toBeNull();
+  });
+
+  it("sees a control group faded in place, after the caller mutates the context it sent", () => {
+    const live = context();
+    const tracker = createContextTracker(live);
+    live.layout.controls[0].shown = false;
+    expect(keys(tracker.diff(live))).toEqual(["layout"]);
+    expect(tracker.diff(live)).toBeNull();
   });
 
   it("compares the cover by identity", () => {

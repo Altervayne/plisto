@@ -560,7 +560,7 @@ describe("stepCircuitBoard", () => {
 
 describe("layoutCircuitModules", () => {
   const SIZE = { w: 1400, h: 900, dpr: 1 };
-  const geo = (cover: [number, number, number, number]): Geometry => ({ cover, radius: 16, coverShown: true, place: "center", tile: null, mask: null, floor: 120, hush: [[40, 700, 300, 120]] });
+  const geo = (cover: [number, number, number, number]): Geometry => ({ cover, radius: 16, coverShown: true, place: "center", tile: null, mask: null, floor: 120, hush: [[40, 700, 300, 120]], controls: [] });
   // A placed module's half size in css px: its design size at the scale the layout chose.
   const halfOf = (a: Float32Array, i: number) => [[54, 33], [54, 39], [56, 30], [56, 26]][i].map((v) => v * a[i * 4 + 3]);
 

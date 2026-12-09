@@ -78,6 +78,18 @@ export interface VisLayout {
   floor: number | null;
   // The text blocks the layer may hush behind.
   hush: VisRect[];
+  // The control groups on the stage; a group the layout does not show is absent.
+  controls: VisControl[];
+}
+
+/** A control group, named by what it holds wherever the layout puts it. */
+export type VisControlRole = "seek" | "transport" | "leading" | "trailing" | "upNext";
+
+/** One control group's rect, and whether it shows: false while ambient's controls are faded out. */
+export interface VisControl {
+  role: VisControlRole;
+  rect: VisRect;
+  shown: boolean;
 }
 
 /** The stage colors a scene paints with besides the palette. */

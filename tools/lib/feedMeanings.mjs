@@ -11,13 +11,14 @@ export const SECTIONS = [
   ["VisColors", "The stage colors, in `frame.colors` and `context.colors`. Each is sRGB with channels in 0..1."],
   ["VisContext", "The state that changes rarely. It reaches `setup` once. Afterward a raw kind hears `resize` when the layout changes, `settings` when a setting changes and `theme` when the light or dark theme, the palette, the colors or the cover change. A change to ambient, reactivity or reduced motion calls no handler."],
   ["VisLayout", "Where the stage and the cover sit. All values are CSS pixels relative to the frame, with the origin at the top left."],
+  ["VisControl", "One control group on the stage, in `layout.controls`."],
 ];
 
 /** The interfaces of the types that are not part of the feed. A new interface must be listed here or in SECTIONS. */
 export const NOT_FEED = [
   "Trail", "Candidate", "ProgramSource", "Program", "Target", "Geometry", "Kit", "ShaderSpec", "ScenePass", "SceneSpec",
   "CandidateOptions", "RawHandlers", "StageMeter", "BeatClock", "CosmicPunch", "CoverTexture", "CyberBeatState", "Dots",
-  "ReactivityProfile", "Rings",
+  "ReactivityProfile", "Rings", "CanvasLayer", "StageRects",
 ];
 
 export const MEANINGS = {
@@ -96,4 +97,9 @@ export const MEANINGS = {
   "VisLayout.mask": "The rect the layer feathers off outside, or null to draw the whole stage.",
   "VisLayout.floor": "The top edge of the element the layer rests on, or null for none.",
   "VisLayout.hush": "Rects of text blocks the layer may soften behind, so labels stay readable.",
+  "VisLayout.controls": "The control groups on the stage, one entry per group the layout shows. A group that is not there has no entry: Up Next with nothing queued, the seek bar of a stream with no scrubber.",
+
+  "VisControl.role": "What the group holds. \"seek\": the seek bar and its times. \"transport\": the centre button cluster. \"leading\": the Player's group left of it (Sound, Visualizer, Cover position). \"trailing\": the group right of it (in the Player Fullscreen and Volume, after Stop during a stream; in ambient the cover, karaoke, sweep, visualizer and volume buttons). \"upNext\": ambient's Up Next glance.",
+  "VisControl.rect": "The group's rect: left, top, width, height, wherever the layout puts it.",
+  "VisControl.shown": "False while ambient mode's controls are faded out, true otherwise. Fade anything drawn for the group with it.",
 };

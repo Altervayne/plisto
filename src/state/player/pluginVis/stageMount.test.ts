@@ -35,7 +35,7 @@ function descriptor(needs: PluginVisualizerNeeds = NO_NEEDS): PluginVisualizerDe
 }
 
 const CONTEXT: VisContext = {
-  layout: { width: 100, height: 80, cover: [10, 10, 40, 40], radius: 8, coverShown: true, place: "center", tile: null, mask: null, floor: null, hush: [] },
+  layout: { width: 100, height: 80, cover: [10, 10, 40, 40], radius: 8, coverShown: true, place: "center", tile: null, mask: null, floor: null, hush: [], controls: [] },
   palette: new Float32Array(9),
   cover: null,
   colors: { ground: [0, 0, 0], backing: [0, 0, 0], ink: [1, 1, 1] },

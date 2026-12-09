@@ -40,6 +40,7 @@ const LAYOUT: VisLayout = {
   mask: null,
   floor: null,
   hush: [],
+  controls: [],
 };
 
 // A teal to navy cover palette: three sRGB colors, flattened.

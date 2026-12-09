@@ -15,6 +15,14 @@ function box(left: number, top: number, width: number, height: number, anchor = 
   } as unknown as HTMLElement;
 }
 
+/** A stand-in control group, optionally inside chrome marked `data-faded`. */
+function group(left: number, top: number, width: number, height: number, faded = false): HTMLElement {
+  return {
+    getBoundingClientRect: () => ({ left, top, width, height }) as DOMRect,
+    closest: (selector: string) => (faded && selector === "[data-faded]" ? ({} as Element) : null),
+  } as unknown as HTMLElement;
+}
+
 const stage = box(0, 0, 1280, 800);
 
 afterEach(() => {
@@ -128,5 +136,45 @@ describe("measureLayout", () => {
     expect(layoutSignature(measureLayout(stage, refs, "center", "show"))).not.toBe(before);
     tile.current = box(48, 160, 104, 104);
     expect(layoutSignature(measureLayout(stage, refs, "corner", "show"))).not.toBe(before);
+  });
+
+  it("lists the control groups by role in a fixed order, and drops an absent or empty one", () => {
+    const refs = {
+      coverRef: { current: null },
+      controlRefs: {
+        upNext: { current: group(96, 710, 200, 48) },
+        trailing: { current: group(996, 716, 188, 36) },
+        transport: { current: group(562, 706, 156, 56) },
+        seek: { current: null },
+        leading: { current: group(0, 0, 0, 0) },
+      },
+    };
+    expect(measureLayout(stage, refs, "center", "show").controls).toEqual([
+      { role: "transport", rect: [562, 706, 156, 56], shown: true },
+      { role: "trailing", rect: [996, 716, 188, 36], shown: true },
+      { role: "upNext", rect: [96, 710, 200, 48], shown: true },
+    ]);
+  });
+
+  it("reads a group inside faded chrome as not shown, relative to the slot", () => {
+    const slot = box(10, 20, 1280, 800);
+    const refs = { coverRef: { current: null }, controlRefs: { seek: { current: group(340, 677, 620, 35, true) } } };
+    expect(measureLayout(slot, refs, "center", "show").controls).toEqual([
+      { role: "seek", rect: [330, 657, 620, 35], shown: false },
+    ]);
+  });
+
+  it("changes the signature when a group comes, goes or fades", () => {
+    const glance: { current: HTMLElement | null } = { current: null };
+    const refs = { coverRef: { current: null }, controlRefs: { upNext: glance } };
+    const none = layoutSignature(measureLayout(stage, refs, "center", "show"));
+    glance.current = group(96, 710, 200, 48);
+    const shown = layoutSignature(measureLayout(stage, refs, "center", "show"));
+    expect(shown).not.toBe(none);
+    glance.current = group(96, 710, 200, 48, true);
+    const faded = layoutSignature(measureLayout(stage, refs, "center", "show"));
+    expect(faded).not.toBe(shown);
+    glance.current = null;
+    expect(layoutSignature(measureLayout(stage, refs, "center", "show"))).toBe(none);
   });
 });

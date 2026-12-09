@@ -52,6 +52,14 @@ import { useT } from "../../i18n";
 // -- Style Imports --
 import styles from "./PlayerHero.module.css";
 
+/** The scrubber and the transport row's groups, handed up to the visualizer. */
+export interface HeroControlRefs {
+  seek: RefObject<HTMLDivElement | null>;
+  transport: RefObject<HTMLDivElement | null>;
+  leading: RefObject<HTMLDivElement | null>;
+  trailing: RefObject<HTMLDivElement | null>;
+}
+
 /**
  * The now-playing column: the source line, the cover, the title and artist, the seek bar, and the
  * transport row: the Sound, visualizer and cover-position buttons leading, shuffle and repeat flanking the previous, play
@@ -82,6 +90,7 @@ export function PlayerHero({
   seekRef,
   sourceRef,
   textRef,
+  controlRefs,
   tile = "show",
   edge = "ring",
   legible = false,
@@ -103,6 +112,7 @@ export function PlayerHero({
   // The source line and the title block, which the visualizer quiets itself behind.
   sourceRef?: RefObject<HTMLDivElement | null>;
   textRef?: RefObject<HTMLDivElement | null>;
+  controlRefs?: HeroControlRefs;
   // What the shown visualizer does with the art here, and the edge of its drawn tile.
   tile?: CoverTileMode;
   edge?: CoverTileEdge;
@@ -137,21 +147,21 @@ export function PlayerHero({
   const flip = useCoverFlip(corner, [sourceRef, titleRowRef, artistRef], coverRef, tileRef);
   const slots = {
     sound: (
-      <div key="sound" className={styles.soundSlot}>
+      <div key="sound" ref={controlRefs?.leading} className={styles.soundSlot}>
         <SoundMenu />
         <VisualizerButton noticeHere={noticeHere} />
         <CoverPositionToggle corner={corner} onChange={setCoverPosition} onBeforeChange={flip.capture} />
       </div>
     ),
     cluster: (
-      <div key="cluster" className={styles.cluster}>
+      <div key="cluster" ref={controlRefs?.transport} className={styles.cluster}>
         <SequenceToggle kind="shuffle" />
         <Transport size="lg" shortcutHints />
         <SequenceToggle kind="repeat" />
       </div>
     ),
     volume: (
-      <div key="volume" className={styles.volumeSlot}>
+      <div key="volume" ref={controlRefs?.trailing} className={styles.volumeSlot}>
         {stream ? (
           <Tooltip label={t((d) => d.player.stop)}>
             <IconButton aria-label={t((d) => d.player.stop)} onClick={() => actions.stop()}>
@@ -211,6 +221,7 @@ export function PlayerHero({
               onSeek={actions.seek}
               listenedOnly={!scrubbable}
               note={note}
+              scrubberRef={controlRefs?.seek}
             />
           </div>
 

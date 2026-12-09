@@ -15,8 +15,20 @@ import type { PluginVisualizerDescriptor } from "../../../../state/player/plugin
 // -- Utils Imports --
 import { isDarkTheme } from "../../../../theme";
 
+// -- Local Imports --
+import { wordsBox, type ClientBox } from "./wordsBox";
+
 // -- Type Imports --
-import type { VisColors, VisContext, VisCoverPlace, VisLayout, VisRect, VisRgb } from "../../../../visRuntime/protocol";
+import type {
+  VisColors,
+  VisContext,
+  VisControl,
+  VisControlRole,
+  VisCoverPlace,
+  VisLayout,
+  VisRect,
+  VisRgb,
+} from "../../../../visRuntime/protocol";
 
 /** The stage elements a frame draws around. */
 export interface StageRefs {
@@ -28,7 +40,15 @@ export interface StageRefs {
   hushRefs?: readonly RefObject<HTMLElement | null>[];
   /** Fixed-size boxes whose own rect is the hush, whatever words they hold. */
   hushBoxRefs?: readonly RefObject<HTMLElement | null>[];
+  /** The control groups by role, each measured from its own element. A stable object. */
+  controlRefs?: ControlRefs;
 }
+
+/** The elements of a stage's control groups; an element not in the page drops its group. */
+export type ControlRefs = Partial<Record<VisControlRole, RefObject<HTMLElement | null>>>;
+
+// The order the groups are listed in, whatever the order of the refs.
+const CONTROL_ROLES: readonly VisControlRole[] = ["seek", "transport", "leading", "trailing", "upNext"];
 
 /** What a stage reads its context from, beyond its own slot. */
 export interface StageInputs extends StageRefs {
@@ -51,6 +71,7 @@ const NO_LAYOUT: VisLayout = {
   mask: null,
   floor: null,
   hush: [],
+  controls: [],
 };
 const NO_COLORS: VisColors = { ground: [0, 0, 0], backing: [0, 0, 0], ink: [1, 1, 1] };
 
@@ -86,7 +107,7 @@ export function measureLayout(
   mode: CoverTileMode,
 ): VisLayout {
   const stage = slot.getBoundingClientRect();
-  const toStage = (b: DOMRect): VisRect => [b.left - stage.left, b.top - stage.top, b.width, b.height];
+  const toStage = (b: ClientBox): VisRect => [b.left - stage.left, b.top - stage.top, b.width, b.height];
   const rel = (el: HTMLElement): VisRect => toStage(el.getBoundingClientRect());
   const cover = refs.coverRef.current;
   const tile = tileElement(refs);
@@ -98,11 +119,8 @@ export function measureLayout(
   const hush: VisRect[] = [];
   for (const ref of refs.hushRefs ?? []) {
     const el = ref.current;
-    if (!el) continue;
-    const words = document.createRange();
-    words.selectNodeContents(el);
-    const box = words.getBoundingClientRect();
-    if (box.width > 0 && box.height > 0) hush.push(toStage(box));
+    const box = el ? wordsBox(el) : null;
+    if (box && box.width > 0 && box.height > 0) hush.push(toStage(box));
   }
   // A box hushes by its own rect, so the softening never follows the length of its words.
   for (const ref of refs.hushBoxRefs ?? []) {
@@ -110,6 +128,16 @@ export function measureLayout(
     if (!el) continue;
     const box = el.getBoundingClientRect();
     if (box.width > 0 && box.height > 0) hush.push(toStage(box));
+  }
+  // A group inside chrome marked `data-faded` is faded out with it.
+  const controls: VisControl[] = [];
+  for (const role of CONTROL_ROLES) {
+    const el = refs.controlRefs?.[role]?.current;
+    if (!el) continue;
+    const box = el.getBoundingClientRect();
+    if (box.width > 0 && box.height > 0) {
+      controls.push({ role, rect: toStage(box), shown: el.closest("[data-faded]") == null });
+    }
   }
   return {
     width: stage.width,
@@ -126,13 +154,18 @@ export function measureLayout(
     mask: mask ? rel(mask) : null,
     floor: floor ? rel(floor)[1] : null,
     hush,
+    controls,
   };
 }
 
-/** A comparable key of the hush rects, the tile and the place, so a still can tell when any of them moved. */
+/**
+ * A comparable key of the hush rects, the tile, the place and the control groups, so a still can tell when
+ * any of them moved, came, went or faded.
+ */
 export function layoutSignature(layout: VisLayout): string {
   const hush = layout.hush.map((rect) => rect.join(",")).join("|");
-  return `${layout.place};${layout.tile?.join(",") ?? ""};${hush}`;
+  const controls = layout.controls.map((c) => `${c.role}:${c.rect.join(",")}:${c.shown ? 1 : 0}`).join("|");
+  return `${layout.place};${layout.tile?.join(",") ?? ""};${hush};${controls}`;
 }
 
 /** The stage colors for a scene that draws `light`, on the ambient ground or the Player's. */

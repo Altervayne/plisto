@@ -332,11 +332,36 @@ plistoVis.candidate((kit) => {
   frame.
 
 `plistoVis.stageRects(kit.geo, kit.size)` turns the kit's geometry into CSS pixels with a top-left origin:
-`width`, `height`, `cover`, `radius`, `coverShown`, `place`, `tile` and `hush`, as in the layout, plus
-`keepOut`, the rects a moving subject stays out from under. `keepOut` lists the stage outside the Player's
-hero (the queue side), the band below the seek bar, the cover while the real art is shown on it, and the
-corner tile with a margin when the cover sits in the corner. The `hush` rects are the title and source
-line: wash the scene quieter behind them rather than avoid them.
+`width`, `height`, `cover`, `radius`, `coverShown`, `place`, `tile`, `hush` and `controls`, as in the
+layout, plus `keepOut`, the rects a moving subject stays out from under. `keepOut` lists the stage outside
+the Player's hero (the queue side), the band below the seek bar, the cover while the real art is shown on
+it, the corner tile with a margin when the cover sits in the corner, and every control group, faded or not.
+The `hush` rects are the title and source line: wash the scene quieter behind them rather than avoid them.
+
+## Drawing behind the controls
+
+`layout.controls` (and `stageRects(...).controls`) lists the control groups on the stage by role: `seek`,
+`transport`, `leading`, `trailing` and `upNext`, each with its `rect` and whether it is `shown`. A role
+names what the group holds wherever the layout puts it, and a group that is not there has no entry. In
+ambient mode `shown` turns false while the controls fade out; fade what you draw for them with it, so no
+plate is left behind empty space. A plate behind the transport, in a Canvas 2D scene:
+
+```js
+let plate = 0;
+// in draw(f), after layer.begin():
+const s = plistoVis.stageRects(kit.geo, kit.size);
+const transport = s.controls.find((c) => c.role === "transport");
+plate += ((transport?.shown ? 1 : 0) - plate) * Math.min(1, f.dt * 6);
+if (transport && plate > 0.01) {
+  const [x, y, w, h] = transport.rect;
+  layer.ctx.globalAlpha = plate;
+  layer.ctx.fillStyle = f.light ? "#d8d2c4" : "#1a1d2a";
+  layer.ctx.beginPath();
+  layer.ctx.roundRect(x - 16, y - 10, w + 32, h + 20, (h + 20) / 2);
+  layer.ctx.fill();
+  layer.ctx.globalAlpha = 1;
+}
+```
 
 ## Capabilities
 

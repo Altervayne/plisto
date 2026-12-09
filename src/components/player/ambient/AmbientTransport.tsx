@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import type { ReactElement } from "react";
+import type { ReactElement, Ref } from "react";
 
 // -- Icon Imports --
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
@@ -23,7 +23,7 @@ import styles from "./AmbientStage.module.css";
  * stage's one solid accent, so it reads from across a room. With a plugin stream seated the button
  * follows the stream's own state, and a skip the plugin did not accept is dimmed and inert.
  */
-export function AmbientTransport() {
+export function AmbientTransport({ clusterRef }: { clusterRef?: Ref<HTMLDivElement> }) {
   const enginePlaying = useIsPlaying();
   const stream = useSeatedStream();
   const actions = usePlayerActions();
@@ -50,7 +50,7 @@ export function AmbientTransport() {
   };
 
   return (
-    <div className={styles.cluster}>
+    <div ref={clusterRef} className={styles.cluster}>
       {skip(
         prevOk,
         t((d) => d.player.previous),

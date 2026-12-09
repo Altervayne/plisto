@@ -10,7 +10,7 @@ import { HUSH_SLOTS } from "./shaders";
 // -- Type Imports --
 import type { Compile } from "./compile";
 import type { VisualSignal } from "../../../../state/player/visualSignal";
-import type { VisCoverPlace } from "../../../../visRuntime/protocol";
+import type { VisControlRole, VisCoverPlace } from "../../../../visRuntime/protocol";
 
 /** A rect in GL pixels: left, bottom, width, height. */
 export type Rect = [number, number, number, number];
@@ -30,6 +30,8 @@ export interface Geometry {
   floor: number | null;
   // The text blocks a visualizer may hush behind, up to HUSH_SLOTS of them.
   hush: Rect[];
+  // The control groups, in GL pixels.
+  controls: { role: VisControlRole; rect: Rect; shown: boolean }[];
 }
 
 /** One frame's inputs. */
@@ -157,6 +159,7 @@ export function createKit(gl: WebGL2RenderingContext, compile: Compile = syncCom
     mask: null,
     floor: null,
     hush: [],
+    controls: [],
   };
   const hush = new Float32Array(HUSH_SLOTS * 4);
 

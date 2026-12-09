@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 
 // -- Library Imports --
-import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
+import type { CSSProperties, KeyboardEvent, PointerEvent, Ref } from "react";
 
 // -- Format Imports --
 import { formatDuration } from "../../lib/format";
@@ -49,6 +49,7 @@ export function SeekBar({
   note = null,
   mark = null,
   trackKey = null,
+  scrubberRef,
 }: {
   position: number;
   duration: number;
@@ -58,6 +59,8 @@ export function SeekBar({
   mark?: { from: number; to: number } | null;
   /** The playing track's identity; a change drops any held seek, whatever the durations. */
   trackKey?: number | string | null;
+  /** The scrubber's box, rail and times; unset while only the listened time shows. */
+  scrubberRef?: Ref<HTMLDivElement>;
 }) {
   const t = useT();
   const railRef = useRef<HTMLDivElement>(null);
@@ -154,7 +157,7 @@ export function SeekBar({
   }
 
   return (
-    <div className={styles.seek}>
+    <div ref={scrubberRef} className={styles.seek}>
       <div
         ref={railRef}
         className={styles.rail}

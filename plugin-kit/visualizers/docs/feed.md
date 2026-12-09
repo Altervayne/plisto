@@ -123,3 +123,14 @@ Where the stage and the cover sit. All values are CSS pixels relative to the fra
 | `mask` | `VisRect \| null` | The rect the layer feathers off outside, or null to draw the whole stage. |
 | `floor` | `number \| null` | The top edge of the element the layer rests on, or null for none. |
 | `hush` | `VisRect[]` | Rects of text blocks the layer may soften behind, so labels stay readable. |
+| `controls` | `VisControl[]` | The control groups on the stage, one entry per group the layout shows. A group that is not there has no entry: Up Next with nothing queued, the seek bar of a stream with no scrubber. |
+
+## VisControl
+
+One control group on the stage, in `layout.controls`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `role` | `VisControlRole` | What the group holds. "seek": the seek bar and its times. "transport": the centre button cluster. "leading": the Player's group left of it (Sound, Visualizer, Cover position). "trailing": the group right of it (in the Player Fullscreen and Volume, after Stop during a stream; in ambient the cover, karaoke, sweep, visualizer and volume buttons). "upNext": ambient's Up Next glance. |
+| `rect` | `VisRect` | The group's rect: left, top, width, height, wherever the layout puts it. |
+| `shown` | `boolean` | False while ambient mode's controls are faded out, true otherwise. Fade anything drawn for the group with it. |

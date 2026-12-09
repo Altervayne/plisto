@@ -34,6 +34,12 @@ export const LAYOUTS = {
         [300, 450, 400, 28],
         [320, 484, 360, 20],
       ],
+      controls: [
+        { role: "seek", rect: [184, 600, 632, 24], shown: true },
+        { role: "transport", rect: [362, 632, 276, 44], shown: true },
+        { role: "leading", rect: [184, 636, 112, 36], shown: true },
+        { role: "trailing", rect: [676, 636, 140, 36], shown: true },
+      ],
     },
   },
   ambient: {
@@ -50,6 +56,12 @@ export const LAYOUTS = {
       mask: null,
       floor: null,
       hush: [],
+      controls: [
+        { role: "seek", rect: [190, 560, 620, 35], shown: true },
+        { role: "transport", rect: [422, 609, 156, 56], shown: true },
+        { role: "trailing", rect: [716, 619, 188, 36], shown: true },
+        { role: "upNext", rect: [96, 613, 200, 48], shown: true },
+      ],
     },
   },
   compact: {
@@ -66,6 +78,12 @@ export const LAYOUTS = {
       mask: [100, 10, 440, 300],
       floor: 360,
       hush: [[180, 260, 280, 24]],
+      controls: [
+        { role: "seek", rect: [124, 360, 392, 20], shown: true },
+        { role: "transport", rect: [240, 384, 160, 32], shown: true },
+        { role: "leading", rect: [124, 388, 80, 28], shown: true },
+        { role: "trailing", rect: [436, 388, 80, 28], shown: true },
+      ],
     },
   },
   portrait: {
@@ -84,6 +102,12 @@ export const LAYOUTS = {
       hush: [
         [40, 420, 340, 28],
         [60, 454, 300, 20],
+      ],
+      controls: [
+        { role: "seek", rect: [34, 640, 352, 22], shown: true },
+        { role: "transport", rect: [130, 668, 160, 40], shown: true },
+        { role: "leading", rect: [34, 674, 80, 28], shown: true },
+        { role: "trailing", rect: [306, 674, 80, 28], shown: true },
       ],
     },
   },
@@ -140,6 +164,7 @@ export function defaultSettings(decl) {
 }
 
 const cloneRect = (rect) => (rect ? [...rect] : null);
+const cloneControl = (control) => ({ ...control, rect: [...control.rect] });
 
 /** The VisContext for a kind under the controls' current state. `cover` is the bitmap or null. */
 export function buildContext(decl, controls, cover) {
@@ -154,6 +179,7 @@ export function buildContext(decl, controls, cover) {
       tile: cloneRect(layout.tile),
       mask: cloneRect(layout.mask),
       hush: layout.hush.map(cloneRect),
+      controls: layout.controls.map(cloneControl),
     },
     palette: Float32Array.from(PALETTE),
     cover: decl.needs.cover ? cover : null,
@@ -196,6 +222,8 @@ export const blendOf = (decl, theme) => decl.look[stageTheme(decl, theme)].blend
 const rectEq = (a, b) => a === b || (a !== null && b !== null && a.every((v, i) => v === b[i]));
 const listEq = (a, b) => a.length === b.length && Array.prototype.every.call(a, (v, i) => v === b[i]);
 
+const controlEq = (a, b) => a.role === b.role && a.shown === b.shown && rectEq(a.rect, b.rect);
+
 function layoutEq(a, b) {
   return (
     a.width === b.width &&
@@ -208,7 +236,9 @@ function layoutEq(a, b) {
     rectEq(a.tile, b.tile) &&
     rectEq(a.mask, b.mask) &&
     a.hush.length === b.hush.length &&
-    a.hush.every((rect, i) => rectEq(rect, b.hush[i]))
+    a.hush.every((rect, i) => rectEq(rect, b.hush[i])) &&
+    a.controls.length === b.controls.length &&
+    a.controls.every((c, i) => controlEq(c, b.controls[i]))
   );
 }
 
@@ -229,6 +259,7 @@ export function createContextTracker(initial) {
       tile: cloneRect(c.layout.tile),
       mask: cloneRect(c.layout.mask),
       hush: c.layout.hush.map(cloneRect),
+      controls: c.layout.controls.map(cloneControl),
     },
     palette: c.palette.slice(),
     colors: { ground: [...c.colors.ground], backing: [...c.colors.backing], ink: [...c.colors.ink] },

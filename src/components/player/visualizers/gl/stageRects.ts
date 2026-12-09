@@ -1,12 +1,13 @@
 /*
  * The stage geometry in the frame a Canvas 2D scene draws in: CSS pixels with a top-left origin. Beside
  * the cover and the text it lists the keep-outs, the parts of the stage a moving subject stays out from
- * under: the stage outside the Player's hero, the band below the floor and the visible cover art.
+ * under: the stage outside the Player's hero, the band below the floor, the visible cover art and the
+ * control groups.
  */
 
 // -- Type Imports --
 import type { Geometry, Kit, Rect } from "./kit";
-import type { VisCoverPlace, VisRect } from "../../../../visRuntime/protocol";
+import type { VisControl, VisCoverPlace, VisRect } from "../../../../visRuntime/protocol";
 
 export interface StageRects {
   width: number;
@@ -19,6 +20,7 @@ export interface StageRects {
   tile: VisRect | null;
   // The text blocks, which a scene washes behind rather than avoids.
   hush: VisRect[];
+  controls: VisControl[];
   keepOut: VisRect[];
 }
 
@@ -54,6 +56,9 @@ export function stageRects(geo: Geometry, size: Kit["size"]): StageRects {
     const m = TILE_MARGIN;
     keep(tile[0] - m, tile[1] - m, tile[2] + 2 * m, tile[3] + 2 * m);
   }
+  // A faded control stays a keep-out, so a subject never drifts under where the controls come back.
+  const controls = geo.controls.map((c): VisControl => ({ role: c.role, rect: css(c.rect), shown: c.shown }));
+  for (const c of controls) keepOut.push(c.rect);
 
   return {
     width,
@@ -64,6 +69,7 @@ export function stageRects(geo: Geometry, size: Kit["size"]): StageRects {
     place: geo.place,
     tile,
     hush: geo.hush.map(css),
+    controls,
     keepOut,
   };
 }

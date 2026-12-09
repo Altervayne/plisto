@@ -128,6 +128,15 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
   // The lyric box's fixed rect, which the visualizer quiets itself behind whatever the line says.
   const lyricBoxRef = useRef<HTMLDivElement | null>(null);
   const hushBoxRefs = useMemo(() => [lyricBoxRef], []);
+  // The control groups the visualizer reports to the scenes; they fade with the chrome.
+  const scrubberRef = useRef<HTMLDivElement | null>(null);
+  const clusterRef = useRef<HTMLDivElement | null>(null);
+  const rightRef = useRef<HTMLDivElement | null>(null);
+  const glanceRef = useRef<HTMLDivElement | null>(null);
+  const controlRefs = useMemo(
+    () => ({ seek: scrubberRef, transport: clusterRef, trailing: rightRef, upNext: glanceRef }),
+    [],
+  );
   const [hint, setHint] = useState(true);
   const [toast, setToast] = useState<{
     label: string;
@@ -231,6 +240,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
           floorRef={seekRef}
           hushRefs={hushRefs}
           hushBoxRefs={hushBoxRefs}
+          controlRefs={controlRefs}
         />
         <LegibilityScrim active={shown !== "off"} floorRef={seekRef} ambient faded={faded} />
 
@@ -292,12 +302,13 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
               onSeek={actions.seek}
               listenedOnly={stream != null && !showsScrubber(stream, status.duration_secs)}
               note={wait ? waitWord(t, wait) : null}
+              scrubberRef={scrubberRef}
             />
           </div>
           <div className={styles.row}>
-            <UpNextGlance active={status.track_id != null && stream == null} />
-            <AmbientTransport />
-            <div className={styles.right}>
+            <UpNextGlance active={status.track_id != null && stream == null} glanceRef={glanceRef} />
+            <AmbientTransport clusterRef={clusterRef} />
+            <div ref={rightRef} className={styles.right}>
               <CoverPositionToggle
                 corner={!centered}
                 onChange={setPosition}

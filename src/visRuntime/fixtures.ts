@@ -124,6 +124,7 @@ export function testInit(): VisInit {
         mask: null,
         floor: null,
         hush: [],
+        controls: [],
       },
       palette: new Float32Array(9),
       cover: null,

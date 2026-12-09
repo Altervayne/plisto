@@ -23,6 +23,7 @@ import { isFrameWanted, usePluginFrames } from "../../../state/player/pluginVis/
 
 // -- Type Imports --
 import type { VisCoverPlace } from "../../../visRuntime/protocol";
+import type { ControlRefs } from "./plugin/stageContext";
 
 /**
  * The visualizer layer of a stage, by shown kind: today's Canvas 2D ridge, the WebGL surface for every
@@ -43,6 +44,7 @@ export function Visualizer({
   floorRef,
   hushRefs,
   hushBoxRefs,
+  controlRefs,
 }: {
   choice: VisualizerChoice;
   trackId: number;
@@ -57,6 +59,7 @@ export function Visualizer({
   floorRef?: RefObject<HTMLElement | null>;
   hushRefs?: readonly RefObject<HTMLElement | null>[];
   hushBoxRefs?: readonly RefObject<HTMLElement | null>[];
+  controlRefs?: ControlRefs;
 }) {
   const palette = useCoverPalette(trackId, useStreamArtRev());
   const { coverless } = choice;
@@ -83,6 +86,7 @@ export function Visualizer({
         floorRef={floorRef}
         hushRefs={hushRefs}
         hushBoxRefs={hushBoxRefs}
+        controlRefs={controlRefs}
         palette={colors}
         reactivity={choice.reactivity}
         pixels={choice.pixels}
@@ -114,6 +118,7 @@ export function Visualizer({
             floorRef={floorRef}
             hushRefs={hushRefs}
             hushBoxRefs={hushBoxRefs}
+            controlRefs={controlRefs}
             palette={colors}
             pixels={choice.pixels}
             reactivity={choice.reactivity}

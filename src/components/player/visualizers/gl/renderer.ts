@@ -23,7 +23,7 @@ import { syncCompile, type Compile } from "./compile";
 // -- State Imports --
 import type { GlBlendMode } from "../../../../state/player/visualizerRegistry";
 import type { GlKind } from "../../../../state/player/visualizerKind";
-import type { VisCoverPlace } from "../../../../visRuntime/protocol";
+import type { VisControl, VisCoverPlace } from "../../../../visRuntime/protocol";
 
 /** How the shared pass maps a scene onto the stage: screen-blended light, multiplied ink, or a straight image. */
 export type Composite = "light" | "ink" | "image";
@@ -60,6 +60,7 @@ export interface Layout {
   floor: number | null;
   // The text blocks a visualizer may hush behind.
   hush: Rect[];
+  controls: VisControl[];
 }
 
 export interface Renderer<K extends string = GlKind> {
@@ -101,6 +102,7 @@ export function fitGeometry(geo: Geometry, layout: Layout, h: number, dpr: numbe
   geo.mask = layout.mask ? toGl(layout.mask) : null;
   geo.floor = layout.floor != null ? h - layout.floor * dpr : null;
   geo.hush = layout.hush.map(toGl);
+  geo.controls = layout.controls.map((c) => ({ role: c.role, rect: toGl(c.rect), shown: c.shown }));
 }
 
 /**

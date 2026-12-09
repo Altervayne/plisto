@@ -88,6 +88,17 @@ export function setDpr(dpr: number): void {
   Object.defineProperty(window, "devicePixelRatio", { value: dpr, configurable: true });
 }
 
+/*
+ * The Player's controls at the hero column's foot: the seek bar on the floor, then the transport row with
+ * the leading group, the centre cluster and the trailing group. Approximation: sized from the CSS, not read.
+ */
+const PLAYER_CONTROLS: LabLayout["controls"] = [
+  { role: "seek", rect: [184, 600, 632, 24], shown: true },
+  { role: "transport", rect: [362, 632, 276, 44], shown: true },
+  { role: "leading", rect: [184, 636, 112, 36], shown: true },
+  { role: "trailing", rect: [676, 636, 140, 36], shown: true },
+];
+
 const PLAYER: LabLayout = {
   id: "player",
   width: 1000,
@@ -104,6 +115,7 @@ const PLAYER: LabLayout = {
     [300, 450, 400, 28],
     [320, 484, 360, 20],
   ],
+  controls: PLAYER_CONTROLS,
 };
 
 /*
@@ -128,6 +140,7 @@ const PLAYER_CORNER: LabLayout = {
     [294, 62, 220, 16],
     [294, 82, 300, 52],
   ],
+  controls: PLAYER_CONTROLS,
 };
 
 const AMBIENT: LabLayout = {
@@ -145,6 +158,13 @@ const AMBIENT: LabLayout = {
     [440, 560, 400, 32],
     [460, 600, 360, 22],
   ],
+  // The chrome squeezed into the 70 px band below this layout's floor.
+  controls: [
+    { role: "seek", rect: [330, 730, 620, 16], shown: true },
+    { role: "transport", rect: [584, 748, 112, 48], shown: true },
+    { role: "trailing", rect: [996, 756, 188, 32], shown: true },
+    { role: "upNext", rect: [96, 752, 180, 40], shown: true },
+  ],
 };
 
 /*
@@ -155,9 +175,18 @@ const AMBIENT: LabLayout = {
  * - Hush: the text column starts at x 650, is 440 px wide (55vh) and about 171 px tall (source line, a
  *   two-line 46 px title, artist, album line), centred in the body at y 239.
  * - Floor: the seek bar's top edge, 143 px above the foot (35 px bar, 14 gap, 56 px play row, 38 padding).
+ * - Controls: the 620 px seek bar centred on the floor; in the row below, the up-next glance at the 96 px
+ *   side padding, the prev, play and next cluster centred, and the five trailing buttons at the right.
  * Approximations: the text column is sized for a two-line title (the real one follows the title's length),
  * and the ground is the flat base ground where the app's stage adds faint colour washes over it.
  */
+const AMBIENT_CONTROLS: LabLayout["controls"] = [
+  { role: "seek", rect: [330, 657, 620, 35], shown: true },
+  { role: "transport", rect: [562, 706, 156, 56], shown: true },
+  { role: "trailing", rect: [996, 716, 188, 36], shown: true },
+  { role: "upNext", rect: [96, 710, 200, 48], shown: true },
+];
+
 const AMBIENT_SIDE: LabLayout = {
   id: "ambient-side",
   width: 1280,
@@ -170,6 +199,7 @@ const AMBIENT_SIDE: LabLayout = {
   mask: null,
   floor: 657,
   hush: [[650, 239, 440, 171]],
+  controls: AMBIENT_CONTROLS,
 };
 
 /*
@@ -198,6 +228,7 @@ const AMBIENT_CORNER: LabLayout = {
   mask: null,
   floor: 657,
   hush: [CORNER_HUSH],
+  controls: AMBIENT_CONTROLS,
 };
 
 const AMBIENT_ANCHOR: LabLayout = {
@@ -212,6 +243,7 @@ const AMBIENT_ANCHOR: LabLayout = {
   mask: null,
   floor: 657,
   hush: [CORNER_HUSH],
+  controls: AMBIENT_CONTROLS,
 };
 
 /** Where a layout's visible cover tile sits: its cover rect, or the corner tile when the cover rect is an anchor. */
@@ -244,6 +276,8 @@ export const THUMB_LAYOUT: LabLayout = {
   mask: null,
   floor: AMBIENT.floor === null ? null : Math.round(AMBIENT.floor * THUMB_SCALE),
   hush: AMBIENT.hush.map(([x, y, w, h]): LabLayout["cover"] => [x * THUMB_SCALE, y * THUMB_SCALE, w * THUMB_SCALE, h * THUMB_SCALE]),
+  // A tile shows no chrome.
+  controls: [],
 };
 
 export const LAB_LAYOUTS: Record<LabLayoutId, LabLayout> = {

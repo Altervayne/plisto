@@ -6,7 +6,7 @@ import type { RefObject } from "react";
 import { createRenderer, type Renderer } from "./gl/renderer";
 import { blendModeFor, registryScene } from "./gl/registryScene";
 import { clamp01 } from "./gl/cozy";
-import { layoutSignature, measureLayout, tileElement } from "./plugin/stageContext";
+import { layoutSignature, measureLayout, tileElement, type ControlRefs } from "./plugin/stageContext";
 import { tileMoving, watchStage } from "./plugin/stageWatch";
 import type { Frame } from "./gl/kit";
 
@@ -71,6 +71,7 @@ export function GlVisualizer({
   floorRef,
   hushRefs,
   hushBoxRefs,
+  controlRefs,
   palette,
   reactivity,
   pixels,
@@ -94,6 +95,8 @@ export function GlVisualizer({
   hushRefs?: readonly RefObject<HTMLElement | null>[];
   // Fixed boxes the layer quiets itself behind by their own rect, such as the lyric box. A stable list.
   hushBoxRefs?: readonly RefObject<HTMLElement | null>[];
+  // The control groups by role, which scenes may draw behind. A stable object.
+  controlRefs?: ControlRefs;
   palette: Float32Array;
   reactivity: Reactivity;
   pixels: ImageBitmap | null;
@@ -146,7 +149,7 @@ export function GlVisualizer({
     };
     canvas.addEventListener("webglcontextlost", onLost);
 
-    const refs = { coverRef, tileRef, maskRef, floorRef, hushRefs, hushBoxRefs };
+    const refs = { coverRef, tileRef, maskRef, floorRef, hushRefs, hushBoxRefs, controlRefs };
     // A built-in kind draws from its first frame, so its own tile mode always applies.
     const layoutNow = () => {
       const { kind: shown, place: at } = live.current;
@@ -232,7 +235,7 @@ export function GlVisualizer({
       themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
       const media = window.matchMedia("(prefers-color-scheme: dark)");
       media.addEventListener("change", still);
-      // A hush box or the tile can move with no resize, so the still repaints when either changes.
+      // A hush box, the tile or a control group can change with no resize, so the still repaints on it.
       const layoutPoll = window.setInterval(() => {
         watch.retarget();
         if (layoutSignature(layoutNow()) !== layoutSeen) still();
@@ -302,7 +305,7 @@ export function GlVisualizer({
       watch.disconnect();
       teardown();
     };
-  }, [ambient, coverRef, tileRef, maskRef, floorRef, hushRefs, hushBoxRefs]);
+  }, [ambient, coverRef, tileRef, maskRef, floorRef, hushRefs, hushBoxRefs, controlRefs]);
 
   // Reduced motion repaints its still frame when the kind, palette, cover or layout changes; a no-op while
   // animating.

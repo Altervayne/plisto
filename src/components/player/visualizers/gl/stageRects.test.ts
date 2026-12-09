@@ -9,7 +9,7 @@ import { LAB_LAYOUTS, type LabLayoutId } from "../../../../dev/visualizerLab/lab
 // -- Type Imports --
 import type { Geometry } from "./kit";
 
-const blank = (): Geometry => ({ cover: [0, 0, 1, 1], radius: 16, coverShown: true, place: "center", tile: null, mask: null, floor: null, hush: [] });
+const blank = (): Geometry => ({ cover: [0, 0, 1, 1], radius: 16, coverShown: true, place: "center", tile: null, mask: null, floor: null, hush: [], controls: [] });
 
 // The lab layout through the renderer's fit and back, at a pixel ratio.
 function rectsOf(id: LabLayoutId, dpr = 1) {
@@ -31,6 +31,7 @@ describe("stageRects", () => {
         expect(rects.radius).toBe(layout.radius);
         expect(rects.tile).toEqual(layout.tile);
         expect(rects.hush).toEqual(layout.hush);
+        expect(rects.controls).toEqual(layout.controls);
         expect(rects.place).toBe(layout.place);
         expect(rects.coverShown).toBe(layout.coverShown);
       }
@@ -51,10 +52,30 @@ describe("stageRects", () => {
     );
   });
 
-  it("keeps an ambient stage clear of the band below the floor, with no hero strips", () => {
-    const { layout, rects } = rectsOf("ambient");
-    expect(rects.keepOut).toEqual([[0, 730, 1280, 70], layout.cover]);
-    expect(rectsOf("ambient-side").rects.keepOut).toEqual([[0, 657, 1280, 143], LAB_LAYOUTS["ambient-side"].cover]);
+  it("keeps an ambient stage clear of the band below the floor and the controls, with no hero strips", () => {
+    for (const [id, floor] of [["ambient", [0, 730, 1280, 70]], ["ambient-side", [0, 657, 1280, 143]]] as const) {
+      const { layout, rects } = rectsOf(id);
+      expect(rects.keepOut).toEqual([floor, layout.cover, ...layout.controls.map((c) => c.rect)]);
+    }
+  });
+
+  it("makes every control group a keep-out, faded or not, and keeps its role and fade", () => {
+    const geo = blank();
+    geo.coverShown = false;
+    // GL rects on a 400 px tall backing at pixel ratio 2: the seek bar 40 px above the foot, the glance faded.
+    geo.controls = [
+      { role: "seek", rect: [100, 80, 400, 20], shown: true },
+      { role: "upNext", rect: [20, 20, 160, 40], shown: false },
+    ];
+    const rects = stageRects(geo, { w: 600, h: 400, dpr: 2 });
+    expect(rects.controls).toEqual([
+      { role: "seek", rect: [50, 150, 200, 10], shown: true },
+      { role: "upNext", rect: [10, 170, 80, 20], shown: false },
+    ]);
+    expect(rects.keepOut).toEqual([
+      [50, 150, 200, 10],
+      [10, 170, 80, 20],
+    ]);
   });
 
   it("makes the cover a keep-out only while it is shown", () => {
@@ -80,7 +101,7 @@ describe("stageRects", () => {
     }
     // Centered, the tile is the cover, kept out once and with no margin.
     const { layout, rects } = rectsOf("ambient-corner");
-    expect(rects.keepOut).toEqual([[0, 657, 1280, 143], layout.cover]);
+    expect(rects.keepOut).toEqual([[0, 657, 1280, 143], layout.cover, ...layout.controls.map((c) => c.rect)]);
   });
 
   it("lists no keep-out for a bare stage", () => {
