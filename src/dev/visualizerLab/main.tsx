@@ -180,8 +180,17 @@ async function runView() {
   return { kind, theme, layout: layoutId };
 }
 
-// The kinds whose mockups carry a colour split, so the flash measure also checks saturated-red changes.
-const RED_CHECKED = ["neon-highway", "hologram"];
+// The kinds whose flash measure also checks saturated-red changes: a colour split, or a family that ships
+// without a "Can flash" mark (Liminal).
+const RED_CHECKED = [
+  "neon-highway",
+  "hologram",
+  "three-gravities",
+  "endless-stair",
+  "doorway",
+  "metamorphosis",
+  "perpetual-aqueduct",
+];
 
 /** Whether a kind draws from the fine spectrum: the registry says for a kind; fine=1 says for an unregistered scene. */
 function needsFineOf(kind: string): boolean {
