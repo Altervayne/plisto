@@ -218,7 +218,7 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
   // December to 31 January and while Year in Plisto is on.
   yearReview: {
     size: "2x2",
-    allowedSizes: ["2x2"],
+    allowedSizes: ["2x2", "3x2"],
     modes: ["player"],
     section: "listening",
     seeds: false,

@@ -1,20 +1,29 @@
 /*
- * The year box: the sleeve at the left, its headline and what stood out at the right, the two buttons at
- * the foot. It fills a surfaced card the cell owns, so it supplies no fill of its own.
+ * The year box: the sleeve at the left, its headline and what stood out at the right, the two buttons in a
+ * row at the foot. The 3x2 gives its extra width to a larger sleeve and headline. It fills a surfaced card the cell owns, so it supplies no fill of its own.
  */
 
 .box {
   display: flex;
-  align-items: center;
-  gap: 24px;
+  flex-direction: column;
+  gap: 12px;
   height: 100%;
   min-width: 0;
 }
 
-/* The record peeks out to the right of the sleeve; the margin keeps it inside the box. */
+/* Sleeve and text fill the height above the button row. */
+.main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* The record peeks out to the right of the sleeve; the padding, set inline, keeps it inside the box. */
 .sleeve {
   flex: none;
-  padding-right: 40px;
 }
 
 .text {
@@ -24,7 +33,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  align-self: stretch;
   justify-content: center;
 }
 
@@ -38,6 +46,14 @@
   min-height: 1.15em;
 }
 
+.wide .headline {
+  font-size: 27px;
+}
+
+.wide .line {
+  font-size: 14px;
+}
+
 .line {
   margin: 0;
   font-size: 12.5px;
@@ -46,8 +62,14 @@
 }
 
 .actions {
+  flex: none;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
+}
+
+.actions > * {
+  flex: none;
+  white-space: nowrap;
 }

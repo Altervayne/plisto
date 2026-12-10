@@ -32,8 +32,8 @@ import { useLocale, useT } from "../../../i18n";
 import home from "../HomeBox.module.css";
 import styles from "./YearBox.module.css";
 
-/** The sleeve's edge in the box. */
-const SLEEVE_SIZE = 200;
+/** The sleeve's edge in the box, by footprint; the 3x2 gives its extra width to a larger sleeve. */
+const SLEEVE_SIZE = { wide: 260, base: 200 };
 
 const NO_MONTHS: MonthBar[] = Array.from({ length: 12 }, () => ({ plays: 0, albumId: null }));
 
@@ -42,7 +42,9 @@ const NO_MONTHS: MonthBar[] = Array.from({ length: 12 }, () => ({ plays: 0, albu
  * or two of what stood out, and the way into its page. A year with no plays shows the sealed sleeve and
  * says so. Put away removes the box like any Arrange removal.
  */
-export function YearBox({ onNavigate, remove }: HomeBoxProps) {
+export function YearBox({ onNavigate, box, remove }: HomeBoxProps) {
+  const wide = box.size === "3x2";
+  const sleeveSize = wide ? SLEEVE_SIZE.wide : SLEEVE_SIZE.base;
   const t = useT();
   const locale = useLocale();
   const list = useYearList();
@@ -80,22 +82,24 @@ export function YearBox({ onNavigate, remove }: HomeBoxProps) {
   }
 
   return (
-    <div className={styles.box}>
-      <div className={styles.sleeve}>
-        <YearSleeve months={months} year={shownYear} size={SLEEVE_SIZE} palettes={palettes} sealed={sealed} />
-      </div>
-      <div className={styles.text}>
-        <span className={home.label}>{t((d) => d.year.box.kicker, { year: shownYear })}</span>
-        <p className={styles.headline}>{headline}</p>
-        {lines.map((line) => (
-          <p key={line} className={styles.line}>
-            {line}
-          </p>
-        ))}
-        <div className={styles.actions}>
-          <PrimaryButton onClick={() => goToYear(shownYear)}>{t((d) => d.year.box.open)}</PrimaryButton>
-          <QuietButton onClick={remove}>{t((d) => d.year.box.putAway)}</QuietButton>
+    <div className={`${styles.box} ${wide ? styles.wide : ""}`}>
+      <div className={styles.main}>
+        <div className={styles.sleeve} style={{ paddingRight: sleeveSize * 0.2 }}>
+          <YearSleeve months={months} year={shownYear} size={sleeveSize} palettes={palettes} sealed={sealed} />
         </div>
+        <div className={styles.text}>
+          <span className={home.label}>{t((d) => d.year.box.kicker, { year: shownYear })}</span>
+          <p className={styles.headline}>{headline}</p>
+          {lines.map((line) => (
+            <p key={line} className={styles.line}>
+              {line}
+            </p>
+          ))}
+        </div>
+      </div>
+      <div className={styles.actions}>
+        <PrimaryButton onClick={() => goToYear(shownYear)}>{t((d) => d.year.box.open)}</PrimaryButton>
+        <QuietButton onClick={remove}>{t((d) => d.year.box.putAway)}</QuietButton>
       </div>
     </div>
   );

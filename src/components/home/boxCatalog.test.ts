@@ -285,8 +285,8 @@ describe("Year review and On this day", () => {
     }
   });
 
-  it("sizes the year box 2x2 only and On this day 2x1 resizable to 2x2", () => {
-    expect(BOX_CATALOG.yearReview).toMatchObject({ size: "2x2", allowedSizes: ["2x2"] });
+  it("sizes the year box 2x2 resizable to 3x2 and On this day 2x1 resizable to 2x2", () => {
+    expect(BOX_CATALOG.yearReview).toMatchObject({ size: "2x2", allowedSizes: ["2x2", "3x2"] });
     expect(BOX_CATALOG.onThisDay).toMatchObject({ size: "2x1", allowedSizes: ["2x1", "2x2"] });
   });
 
