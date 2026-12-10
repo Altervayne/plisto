@@ -39,6 +39,8 @@ export interface BrowseDecideOptions {
   open: () => void;
   onOpenPlayer: () => void;
   onBackToBrowse: () => void;
+  /** Told the album as Play starts it. */
+  onStart?: (albumId: number) => void;
 }
 
 export interface BrowseDecide {
@@ -62,6 +64,7 @@ export function useBrowseDecide({
   open,
   onOpenPlayer,
   onBackToBrowse,
+  onStart,
 }: BrowseDecideOptions): BrowseDecide {
   const t = useT();
   const player = usePlayerEnabled();
@@ -98,6 +101,7 @@ export function useBrowseDecide({
     }
     if (!browseAlbumPlayable(album.id)) return;
     linger.decide();
+    onStart?.(album.id);
     const start = startBrowseAlbum(
       album.id,
       sourceForContainer(album, t((d) => d.albums.untitled)),

@@ -8,8 +8,9 @@
 // -- Type Imports --
 import type { AlbumRow, AlbumTrackRow, GenreRow } from "../../../types";
 
-export type BrowseBy = "none" | "artist" | "genre" | "year" | "recent";
+export type BrowseBy = "none" | "artist" | "genre" | "year" | "recent" | "month";
 
+/** The Collection groupings. Month needs a year of plays, so only a year's shelf offers it. */
 export const BROWSE_BYS: readonly BrowseBy[] = ["none", "artist", "genre", "year", "recent"];
 
 /** The Albums and Singles chips; a chip off hides its kind. */
@@ -33,7 +34,9 @@ export type GroupLabel =
   | { kind: "noGenre" }
   | { kind: "decade"; value: number }
   | { kind: "noYear" }
-  | { kind: "recent"; bucket: RecentBucket };
+  | { kind: "recent"; bucket: RecentBucket }
+  | { kind: "month"; month: number }
+  | { kind: "noMonth" };
 
 export interface BrowseGroup {
   label: GroupLabel;
@@ -58,7 +61,7 @@ export interface BrowseOrder {
   /** Per record, the key of the rail entry it falls under. */
   railKey: string[];
   rail: BrowseRailEntry[];
-  /** True when the rail is the A-Z letters (None and Artist), false when it is group names. */
+  /** True when the rail is the A-Z letters (None and Artist), false when it is group names or months. */
   letters: boolean;
   /** The record's index, or null when the album is not in this order. */
   offsetOf: (albumId: number) => number | null;
@@ -72,6 +75,16 @@ export interface BrowseInput {
   kinds: BrowseKinds;
   /** Now, in unix seconds. */
   now: number;
+  /** When set, only these album ids are shown. */
+  filter?: ReadonlySet<number>;
+  /** Per album, its busiest month (1 to 12) and its plays then: what the month grouping reads. */
+  peaks?: ReadonlyMap<number, MonthPeak>;
+}
+
+/** An album's busiest month of a year, and its plays in that month. */
+export interface MonthPeak {
+  month: number;
+  plays: number;
 }
 
 const DAY = 86400;
@@ -170,7 +183,13 @@ interface Keyed {
 }
 
 // A leading 0/1 flag in a sort puts the "unknown" bucket after every named one.
-function keyAlbum(album: AlbumRow, by: BrowseBy, genre: string | null, now: number): Keyed {
+function keyAlbum(
+  album: AlbumRow,
+  by: BrowseBy,
+  genre: string | null,
+  now: number,
+  peak: MonthPeak | undefined,
+): Keyed {
   const title = sortKeyOf(album.title);
   const artist = sortKeyOf(album.album_artist);
   const year = album.year ?? 0;
@@ -214,6 +233,16 @@ function keyAlbum(album: AlbumRow, by: BrowseBy, genre: string | null, now: numb
         sort: [-album.created_at, artist, title, album.id],
       };
     }
+    case "month": {
+      // Within a month the record played most then leads.
+      if (!peak) return { album, groupKey: "", label: { kind: "noMonth" }, sort: [13, 0, title, album.id] };
+      return {
+        album,
+        groupKey: String(peak.month),
+        label: { kind: "month", month: peak.month },
+        sort: [peak.month, -peak.plays, title, artist, album.id],
+      };
+    }
     default:
       return { album, groupKey: "", label: null, sort: [title, artist, album.id] };
   }
@@ -223,9 +252,13 @@ function keyAlbum(album: AlbumRow, by: BrowseBy, genre: string | null, now: numb
 export function browseOrder(input: BrowseInput): BrowseOrder {
   const { by, kinds, now } = input;
   const counts = by === "genre" ? genreCountsByAlbum(input.membership, input.genres) : null;
+  const { filter, peaks } = input;
   const keyed = input.albums
     .filter((a) => (a.kind === "single" ? kinds.singles : kinds.albums))
-    .map((a) => keyAlbum(a, by, counts ? primaryGenre(counts.get(a.id) ?? new Map()) : null, now));
+    .filter((a) => !filter || filter.has(a.id))
+    .map((a) =>
+      keyAlbum(a, by, counts ? primaryGenre(counts.get(a.id) ?? new Map()) : null, now, peaks?.get(a.id)),
+    );
   keyed.sort((a, b) => compareParts(a.sort, b.sort));
 
   const items = keyed.map((k) => k.album);
@@ -244,6 +277,7 @@ export function browseOrder(input: BrowseInput): BrowseOrder {
   const railKey = keyed.map((k, i) => {
     if (by === "none") return initialOf(sortKeyOf(k.album.title));
     if (by === "artist") return initialOf(sortKeyOf(k.album.album_artist));
+    if (by === "month") return k.groupKey === "" ? "none" : k.groupKey;
     return String(groupOf[i]);
   });
   const rail: BrowseRailEntry[] = [];

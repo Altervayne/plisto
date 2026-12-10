@@ -4,6 +4,8 @@
 
 // -- Icon Imports --
 import {
+  CalendarClock,
+  CalendarRange,
   Disc3,
   Heart,
   History,
@@ -41,4 +43,6 @@ export const BOX_ICON: Record<BoxType, LucideIcon> = {
   missingMetadata: Info,
   pinned: Pin,
   spotlight: ListMusic,
+  yearReview: CalendarRange,
+  onThisDay: CalendarClock,
 };

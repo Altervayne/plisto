@@ -1,0 +1,53 @@
+/*
+ * The year box: the sleeve at the left, its headline and what stood out at the right, the two buttons at
+ * the foot. It fills a surfaced card the cell owns, so it supplies no fill of its own.
+ */
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 100%;
+  min-width: 0;
+}
+
+/* The record peeks out to the right of the sleeve; the margin keeps it inside the box. */
+.sleeve {
+  flex: none;
+  padding-right: 40px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  align-self: stretch;
+  justify-content: center;
+}
+
+.headline {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 680;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  min-height: 1.15em;
+}
+
+.line {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}

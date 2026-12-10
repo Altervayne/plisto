@@ -1,0 +1,251 @@
+/*
+ * The story: a layer over the whole shell below the title bar, on the ambient ground, scrolled one step
+ * at a time and snapped. Each step blooms softly in its album's colour and brings its words and art in
+ * when it arrives. Under reduced motion a step only fades and the scroller jumps rather than glides.
+ */
+
+/* Fixed, so it sits out of the shell's grid; its top follows the shell's, under the title bar. */
+.layer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: var(--layer-top, 0);
+  z-index: 40;
+  overflow: hidden;
+  background: var(--ambient);
+  background-attachment: fixed;
+  animation: layerIn var(--dur-slow) var(--ease-cover);
+}
+
+@keyframes layerIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 3;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  pointer-events: none;
+}
+
+.top > * {
+  pointer-events: auto;
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  outline: none;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.step {
+  --bloom: var(--accent);
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 56px;
+  padding: 56px clamp(56px, 8vw, 110px) 40px clamp(40px, 7vw, 96px);
+  overflow: hidden;
+}
+
+.step::before {
+  content: "";
+  position: absolute;
+  right: 6%;
+  top: 18%;
+  width: 640px;
+  height: 520px;
+  max-width: 70%;
+  border-radius: 50%;
+  background: var(--bloom);
+  filter: blur(90px);
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  pointer-events: none;
+}
+
+.step.in::before {
+  opacity: 0.18;
+}
+
+.text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s var(--ease-cover);
+}
+
+.in .text {
+  opacity: 1;
+  transform: none;
+}
+
+.kicker {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.big {
+  margin: 0;
+  font-size: clamp(34px, 4.4vw, 54px);
+  font-weight: 680;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.line {
+  margin: 0;
+  max-width: 440px;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.data {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.art {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+}
+
+.art svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.dots {
+  position: absolute;
+  right: 30px;
+  top: 50%;
+  z-index: 3;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.dot::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--veil-2);
+  transition:
+    background var(--dur-soft),
+    transform var(--dur-soft);
+}
+
+.dot[aria-current="step"]::after {
+  background: var(--accent);
+  transform: scale(1.35);
+}
+
+.dot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer {
+    animation: none;
+  }
+
+  .text {
+    transform: none;
+    transition: opacity 0.4s ease;
+  }
+
+  .dot::after {
+    transition: none;
+  }
+}

@@ -9,6 +9,7 @@
 // -- Unit Imports --
 import { parseSpinConfig } from "./spin/spinKinds";
 import { parseSpotlightConfig } from "./spotlight/spotlightTarget";
+import { boxSeason } from "../../state/year/inviteMachine";
 
 // -- Type Imports --
 import type { AppMode } from "../../state/player/store";
@@ -29,7 +30,9 @@ export type BoxType =
   | "favourites"
   | "pinned"
   | "spin"
-  | "spotlight";
+  | "spotlight"
+  | "yearReview"
+  | "onThisDay";
 
 /** A box footprint on the grid, as cols x rows. 1x2 and 1x3 are deliberately unauthorized. */
 export type BoxSize = "1x1" | "2x1" | "3x1" | "2x2" | "3x2" | "2x3" | "3x3";
@@ -73,6 +76,8 @@ export interface BoxSpec {
   multi?: boolean;
   /** Whether a mode's seed places it. Absent reads as true. */
   seeds?: boolean;
+  /** Whether the picker lists it on a date. Absent reads as always. Placed boxes are unaffected. */
+  offered?: (now: Date) => boolean;
   /** The layouts it offers; absent means one fixed look. Without a saved layout it draws its default. */
   layouts?: readonly LayoutKind[];
   /** Reads a stored config: the config to keep, undefined to keep none, null to drop the box. */
@@ -97,10 +102,12 @@ export const BOX_ORDER: readonly BoxType[] = [
 
 /** The picker's row order within each section, apart from the seed order. */
 export const PICKER_ORDER: readonly BoxType[] = [
+  "yearReview",
   "playNext",
   "recentlyPlayed",
   "mostPlayed",
   "rediscover",
+  "onThisDay",
   "spin",
   "moreFromArtist",
   "recentlyAdded",
@@ -207,6 +214,24 @@ export const BOX_CATALOG: Record<BoxType, BoxSpec> = {
     seeds: false,
     parseConfig: parseSpotlightConfig,
   },
+  // The year look-back in season: the sleeve and its headline. Never seeded; the picker lists it from 1
+  // December to 31 January and while Year in Plisto is on.
+  yearReview: {
+    size: "2x2",
+    allowedSizes: ["2x2"],
+    modes: ["player"],
+    section: "listening",
+    seeds: false,
+    offered: boxSeason,
+  },
+  // What was played, or filed, on this date a year ago. Needs a play log a year old to show anything.
+  onThisDay: {
+    size: "2x1",
+    allowedSizes: ["2x1", "2x2"],
+    modes: ["player"],
+    section: "listening",
+    seeds: false,
+  },
 };
 
 /**
@@ -234,6 +259,21 @@ export function boxOffered(type: BoxType, mode: AppMode): boolean {
   const spec = BOX_CATALOG[type];
   const modes = spec.pickerModes ?? spec.modes;
   return mode === "both" ? modes.length > 0 : modes.includes(mode);
+}
+
+/**
+ * Whether the picker lists a box: its mode and date rules hold, and the year look-back is on for the box
+ * that belongs to it.
+ */
+export function boxListed(type: BoxType, mode: AppMode, now: Date, yearOn: boolean): boolean {
+  if (type === "yearReview" && !yearOn) return false;
+  if (BOX_CATALOG[type].offered?.(now) === false) return false;
+  return boxOffered(type, mode);
+}
+
+/** The layout Home draws: the year box leaves it while the look-back is off. The saved layout keeps it. */
+export function visibleLayout(layout: readonly BoxSeed[], yearOn: boolean): BoxSeed[] {
+  return yearOn ? [...layout] : layout.filter((box) => box.type !== "yearReview");
 }
 
 /** The picker sections in the order a mode lists them: Organizer leads its own mode, where Listening has

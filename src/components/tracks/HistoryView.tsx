@@ -15,6 +15,7 @@ import { Resizer } from "../common/Resizer/Resizer";
 import { SegmentedControl } from "../common/SegmentedControl";
 import { YearDoor } from "../year/entry/YearDoor";
 import { YearReviewPage } from "../year/review/YearReviewPage";
+import { YearBrowseView } from "../year/browse/YearBrowseView";
 
 // -- Hook Imports --
 import { useDrawerResize } from "../common/Resizer/useDrawerResize";
@@ -24,6 +25,7 @@ import { useAlbumIndex } from "../../state/organize/store";
 import { useHistory, usePlayTimeline } from "../../state/player/playHistory";
 import { useHistoryYear, useSetHistoryYear } from "../../state/shell/store";
 import { useYearEnabled } from "../../state/year/yearPrefs";
+import { useCloseYearBrowse, useYearBrowseYear } from "../../state/year/yearBrowse";
 
 // -- Utils Imports --
 import { historyMostColumns, historyRecentColumns } from "./trackColumns";
@@ -64,7 +66,17 @@ function windowToSince(window: MostWindow, nowSecs: number): number | undefined 
  * search and view toggle and counting plays, not tracks. The album index joins under every lens so a
  * member's album cell resolves. Playing a grid row queues the shown rows; a timeline row plays alone.
  */
-export function HistoryView({ initialLens }: { initialLens: HistoryLens }) {
+export function HistoryView({
+  initialLens,
+  onOpenPlayer,
+  onReturn,
+}: {
+  initialLens: HistoryLens;
+  /** Play on Browse my year's shelf flies here. */
+  onOpenPlayer: () => void;
+  /** Lands back on History, for Escape out of a flight from Browse my year. */
+  onReturn: () => void;
+}) {
   const t = useT();
   const albumIndex = useAlbumIndex();
   const [lens, setLens] = useState<HistoryLens>(initialLens);
@@ -91,7 +103,15 @@ export function HistoryView({ initialLens }: { initialLens: HistoryLens }) {
     if (!yearEnabled && historyYear != null) setHistoryYear(null);
   }, [yearEnabled, historyYear, setHistoryYear]);
   // Leaving History puts it back on its lists.
-  useEffect(() => () => setHistoryYear(null), [setHistoryYear]);
+  const browseYear = useYearBrowseYear();
+  const closeYearBrowse = useCloseYearBrowse();
+  useEffect(
+    () => () => {
+      setHistoryYear(null);
+      closeYearBrowse();
+    },
+    [setHistoryYear, closeYearBrowse],
+  );
 
   const [search, setSearch] = useState("");
   const [view, setView] = useState<FilesViewMode>("table");
@@ -106,7 +126,13 @@ export function HistoryView({ initialLens }: { initialLens: HistoryLens }) {
     setSort(seedSort(lens));
   }, [lens]);
 
-  if (historyYear != null && yearEnabled) return <YearReviewPage year={historyYear} />;
+  if (historyYear != null && yearEnabled) {
+    return browseYear === historyYear ? (
+      <YearBrowseView year={historyYear} onOpenPlayer={onOpenPlayer} onReturn={onReturn} />
+    ) : (
+      <YearReviewPage year={historyYear} />
+    );
+  }
 
   const activeEmpty = (isTimeline ? timeline.length : rows.length) === 0;
   // A most-lens window that resolves to nothing keeps the header, so its window and lens stay reachable

@@ -30,6 +30,7 @@ export type SettingId =
   | "yearInPlisto"
   | "browseRecordSlide"
   | "browseSnippet"
+  | "browseDust"
   | "equalizer"
   | "preset"
   | "preamp"
@@ -189,6 +190,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     label: (d) => d.settings.browseSnippet,
     sublabel: (d) => d.settings.browseSnippetHelper,
     synonyms: (d) => d.settingsIndex.browseSnippet,
+  },
+  {
+    id: "browseDust",
+    section: "playback",
+    label: (d) => d.settings.browseDust,
+    sublabel: (d) => d.settings.browseDustHelper,
+    synonyms: (d) => d.settingsIndex.browseDust,
   },
   {
     id: "equalizer",

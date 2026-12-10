@@ -14,10 +14,11 @@ import {
   LIST_SIZES,
   sectionOrder,
   seedLayout,
+  visibleLayout,
 } from "./boxCatalog";
 
 // -- Type Imports --
-import type { BoxSection, BoxSize, BoxType } from "./boxCatalog";
+import type { BoxSection, BoxSeed, BoxSize, BoxType } from "./boxCatalog";
 
 describe("seedLayout", () => {
   it("seeds the organizer landing with the covers, unsorted, missing-metadata, and lyrics-missing boxes", () => {
@@ -167,6 +168,8 @@ describe("sections", () => {
       pinned: "yours",
       spin: "listening",
       spotlight: "yours",
+      yearReview: "listening",
+      onThisDay: "listening",
     };
     for (const type of BOX_ORDER) expect(BOX_CATALOG[type].section).toBe(expected[type]);
   });
@@ -270,5 +273,55 @@ describe("Rediscover and Recently added", () => {
       expect(BOX_CATALOG[type].layouts).toEqual(LAYOUT_KINDS);
       expect(BOX_CATALOG[type].allowedSizes).toEqual(LIST_SIZES);
     }
+  });
+});
+
+describe("Year review and On this day", () => {
+  it("never seeds either box into a landing", () => {
+    for (const mode of ["player", "organizer", "both"] as const) {
+      const types = seedLayout(mode).map((seed) => seed.type);
+      expect(types).not.toContain("yearReview");
+      expect(types).not.toContain("onThisDay");
+    }
+  });
+
+  it("sizes the year box 2x2 only and On this day 2x1 resizable to 2x2", () => {
+    expect(BOX_CATALOG.yearReview).toMatchObject({ size: "2x2", allowedSizes: ["2x2"] });
+    expect(BOX_CATALOG.onThisDay).toMatchObject({ size: "2x1", allowedSizes: ["2x1", "2x2"] });
+  });
+
+  it("offers both in Player and Both, neither in Organizer", () => {
+    for (const type of ["yearReview", "onThisDay"] as const) {
+      expect(boxOffered(type, "player")).toBe(true);
+      expect(boxOffered(type, "both")).toBe(true);
+      expect(boxOffered(type, "organizer")).toBe(false);
+    }
+  });
+
+  it("dates only the year box", () => {
+    expect(BOX_CATALOG.yearReview.offered?.(new Date(2026, 11, 2))).toBe(true);
+    expect(BOX_CATALOG.yearReview.offered?.(new Date(2026, 6, 2))).toBe(false);
+    expect(BOX_CATALOG.onThisDay.offered).toBeUndefined();
+  });
+});
+
+describe("visibleLayout", () => {
+  const layout: BoxSeed[] = [
+    { id: "playNext", type: "playNext", size: "2x1" },
+    { id: "yearReview", type: "yearReview", size: "2x2" },
+    { id: "onThisDay", type: "onThisDay", size: "2x1" },
+  ];
+
+  it("hands the layout over whole while Year in Plisto is on", () => {
+    expect(visibleLayout(layout, true)).toEqual(layout);
+  });
+
+  it("drops only the year box while it is off, and leaves the saved layout alone", () => {
+    expect(visibleLayout(layout, false).map((box) => box.type)).toEqual(["playNext", "onThisDay"]);
+    expect(layout).toHaveLength(3);
+  });
+
+  it("keeps a placed year box after the season", () => {
+    expect(visibleLayout(layout, true).some((box) => box.type === "yearReview")).toBe(true);
   });
 });

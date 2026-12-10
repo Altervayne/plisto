@@ -29,6 +29,7 @@ export function BrowseToolbar({
   kinds,
   counts,
   groupBy,
+  options = BROWSE_BYS,
   readout,
   onToggleKind,
   onGroupBy,
@@ -36,6 +37,8 @@ export function BrowseToolbar({
   kinds: BrowseKinds;
   counts: { albums: number; singles: number };
   groupBy: BrowseBy;
+  /** The groupings the menu offers, in menu order. */
+  options?: readonly BrowseBy[];
   readout: string;
   onToggleKind: (kind: keyof BrowseKinds) => void;
   onGroupBy: (by: BrowseBy) => void;
@@ -67,7 +70,7 @@ export function BrowseToolbar({
           </button>
         </div>
       ) : null}
-      <GroupByMenu groupBy={groupBy} onChange={onGroupBy} />
+      <GroupByMenu groupBy={groupBy} options={options} onChange={onGroupBy} />
       <span className={styles.readout}>{readout}</span>
     </div>
   );
@@ -76,9 +79,11 @@ export function BrowseToolbar({
 /** The Group by trigger and its one-level menu; an outside press or Escape closes it. */
 function GroupByMenu({
   groupBy,
+  options,
   onChange,
 }: {
   groupBy: BrowseBy;
+  options: readonly BrowseBy[];
   onChange: (by: BrowseBy) => void;
 }) {
   const t = useT();
@@ -118,7 +123,7 @@ function GroupByMenu({
       {open ? (
         <div className={menu.menu} role="menu">
           <ul className={menu.list}>
-            {BROWSE_BYS.map((by) => {
+            {options.map((by) => {
               const active = groupBy === by;
               return (
                 <li key={by}>

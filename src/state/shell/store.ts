@@ -65,6 +65,9 @@ interface ShellStore {
   // The year whose page History shows in place of its lists, or null for the lists.
   historyYear: number | null;
   setHistoryYear: (year: number | null) => void;
+  // The year whose story covers the window, or null. Other year surfaces hold back while it shows.
+  yearStory: number | null;
+  setYearStory: (year: number | null) => void;
   // Whether the Playlists destination shows the Favourites list rather than the playlists. The Home box's
   // See all sets it before navigating, like the History lens.
   favouritesOpen: boolean;
@@ -144,6 +147,8 @@ const useShellStore = create<ShellStore>((set, get) => ({
   setHistoryLens: (historyLens) => set({ historyLens }),
   historyYear: null,
   setHistoryYear: (historyYear) => set({ historyYear }),
+  yearStory: null,
+  setYearStory: (yearStory) => set({ yearStory }),
   favouritesOpen: false,
   setFavouritesOpen: (favouritesOpen) => set({ favouritesOpen }),
   settingsRequest: 0,
@@ -279,6 +284,10 @@ export const useSetHistoryLens = (): ((lens: HistoryLens) => void) =>
 export const useHistoryYear = (): number | null => useShellStore((s) => s.historyYear);
 export const useSetHistoryYear = (): ((year: number | null) => void) =>
   useShellStore((s) => s.setHistoryYear);
+
+export const useYearStory = (): number | null => useShellStore((s) => s.yearStory);
+export const useSetYearStory = (): ((year: number | null) => void) =>
+  useShellStore((s) => s.setYearStory);
 
 export const useFavouritesOpen = (): boolean => useShellStore((s) => s.favouritesOpen);
 export const useSetFavouritesOpen = (): ((open: boolean) => void) =>

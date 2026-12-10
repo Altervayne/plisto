@@ -1,0 +1,25 @@
+/* The dust samples: three small sleeves of one cover, each labelled with the wait it shows. */
+.samples {
+  display: flex;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.sample {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.cover {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  --cover-radius: 12px;
+}
+
+.label {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}

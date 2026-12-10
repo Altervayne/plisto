@@ -20,6 +20,8 @@ import { useMountTransition } from "../../../hooks/useMountTransition";
 
 // -- State Imports --
 import { useAppMode } from "../../../state/player/store";
+import { yearNow } from "../../../state/year/yearClock";
+import { useYearEnabled } from "../../../state/year/yearPrefs";
 
 // -- Type Imports --
 import type { BoxSeed, BoxType } from "../boxCatalog";
@@ -53,6 +55,7 @@ export function BoxPickerSheet({
 }) {
   const t = useT();
   const mode = useAppMode();
+  const yearOn = useYearEnabled();
   const [query, setQuery] = useState("");
   // The row the preview shows; null falls back to the first match.
   const [picked, setPicked] = useState<BoxType | null>(null);
@@ -75,7 +78,7 @@ export function BoxPickerSheet({
 
   if (!card.mounted) return null;
 
-  const groups = pickerGroups(mode, layout, (type) => t(BOX_LABEL[type]), query);
+  const groups = pickerGroups(mode, layout, (type) => t(BOX_LABEL[type]), query, { now: yearNow(), yearOn });
   const rows = pickerRows(groups);
   const filtered = query.trim() !== "";
   // A filter shows its first match; the open list shows the first box that can still be added.

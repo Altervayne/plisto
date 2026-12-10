@@ -1,0 +1,64 @@
+/*
+ * The year charts' motion. Each mark rests hidden until its chart is grown, then grows or fades in after
+ * its own delay (`--d`), so the marks arrive in order. A still chart and reduced motion show the marks
+ * at rest at once.
+ */
+
+.chart {
+  display: block;
+  overflow: visible;
+}
+
+.chart text {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.rise,
+.stretch {
+  transform-box: fill-box;
+  transition: transform 0.9s var(--ease-cover);
+  transition-delay: var(--d, 0ms);
+}
+
+.rise {
+  transform-origin: 50% 100%;
+  transform: scaleY(0);
+}
+
+.stretch {
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+.fade {
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  transition-delay: var(--d, 0ms);
+}
+
+.grown .rise {
+  transform: scaleY(1);
+}
+
+.grown .stretch {
+  transform: scaleX(1);
+}
+
+.grown .fade {
+  opacity: 1;
+}
+
+.still .rise,
+.still .stretch,
+.still .fade {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .stretch,
+  .fade {
+    transition: none;
+  }
+}

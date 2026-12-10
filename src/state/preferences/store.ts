@@ -102,6 +102,8 @@ export const PREF_KEYS = {
   browseSnippet: "browse_snippet",
   // "1" once the one-time snippet card is answered either way.
   browseListenAsked: "browse_listen_asked",
+  // "0" when Browse sleeves no longer gather dust; absent reads on.
+  browseDust: "browse_dust",
   // The Export screen's remembered setups: the last one plus one per destination, a JSON blob.
   exportSetups: "export_setups",
   // "1" once the trim-bar drag hint is retired by the first drag.
@@ -122,6 +124,10 @@ export const PREF_KEYS = {
   yearInPlisto: "year_in_plisto",
   // Per year: whether the look-back invitation was dismissed, the year opened, the January reminder shown. A JSON blob.
   yearInvite: "year_invite",
+  // The years whose story has run once, as a JSON list; a year not in it tells its story when entered.
+  yearStorySeen: "year_story_seen",
+  // The year image's last choices: layout, picks and shape per layout, and look. A JSON blob.
+  yearExport: "year_export",
 } as const;
 
 interface PreferencesStore {
@@ -431,6 +437,15 @@ export const useBrowseSnippet = (): boolean => usePreference(PREF_KEYS.browseSni
 export const useSetBrowseSnippet = (): ((on: boolean) => void) => {
   const setPreference = useSetPreference();
   return (on) => setPreference(PREF_KEYS.browseSnippet, on ? "1" : "0");
+};
+
+/** Whether Browse sleeves gather dust. On by default: only an explicit "0" turns it off. */
+export const useBrowseDust = (): boolean => usePreference(PREF_KEYS.browseDust) !== "0";
+
+/** Persists the dust switch. Best-effort like every other pref. */
+export const useSetBrowseDust = (): ((on: boolean) => void) => {
+  const setPreference = useSetPreference();
+  return (on) => setPreference(PREF_KEYS.browseDust, on ? "1" : "0");
 };
 
 /** Whether the one-time snippet card has been answered. */

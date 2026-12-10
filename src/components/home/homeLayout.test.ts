@@ -380,3 +380,27 @@ describe("cycleSize", () => {
     expect(cycleSize(base, "mostPlayed")).toEqual(base);
   });
 });
+
+describe("the year boxes in a layout", () => {
+  it("round-trips a placed year box and On this day", () => {
+    const placed = [box("playNext", "2x1"), box("yearReview", "2x2"), box("onThisDay", "2x2")];
+    expect(parseLayout(serializeLayout(placed), "player")).toEqual(placed);
+  });
+
+  it("clamps a stored size the box does not offer to its default", () => {
+    const stored = JSON.stringify([{ type: "yearReview", size: "3x3" }, { type: "onThisDay", size: "3x1" }]);
+    expect(parseLayout(stored, "player").map((b) => b.size)).toEqual(["2x2", "2x1"]);
+  });
+
+  it("resizes On this day between 2x1 and 2x2 only", () => {
+    const layout = [box("onThisDay", "2x1")];
+    expect(resizeLayout(layout, "onThisDay", "2x2")[0]!.size).toBe("2x2");
+    expect(resizeLayout(layout, "onThisDay", "3x2")[0]!.size).not.toBe("3x2");
+  });
+
+  it("adds each once as a single instance", () => {
+    const first = addBox([], "yearReview");
+    expect(first).toEqual({ layout: [box("yearReview", "2x2")], id: "yearReview" });
+    expect(addBox(first.layout, "yearReview").layout).toEqual(first.layout);
+  });
+});

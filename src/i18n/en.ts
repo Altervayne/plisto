@@ -531,6 +531,7 @@ export const en = {
     browseGroupRecent: "Recently added",
     browseReadout: "{{n}} of {{total}}",
     browseReadoutGroup: "{group} - {{n}} of {{total}}",
+    browseDustSince: "Not played since {month}",
     browseRailLetters: "Jump to letter",
     browseRailGroups: "Jump to group",
     browseNoGenre: "No genre",
@@ -1237,6 +1238,12 @@ export const en = {
     browseSnippet: "Play a snippet when you linger",
     browseSnippetHelper:
       "After you have lingered on an album, a few seconds of one track play, a bit quieter than normal. Only when nothing is loaded in the Player (playing or paused) and the lyrics editor is closed.",
+    browseDust: "Let dust settle on albums you have not played",
+    browseDustHelper:
+      "In Browse, an album you have not played for three months gathers a little dust, more after a year. Playing it wipes it off. Only the look changes: your files are never touched.",
+    browseDustPlayed: "Played lately",
+    browseDustLight: "3 months",
+    browseDustHeavy: "A year or more",
     theme: "Theme",
     themeSystem: "System",
     themeLight: "Light",
@@ -1365,6 +1372,7 @@ export const en = {
     playHistory: ["reset", "listening", "clear"],
     browseRecordSlide: ["browse", "record", "vinyl", "slide", "linger", "animation", "shelf"],
     browseSnippet: ["browse", "preview", "snippet", "sample", "linger", "listen", "hover", "sound"],
+    browseDust: ["dust", "forgotten", "unplayed", "neglected", "old", "browse", "shelf"],
     equalizer: ["eq", "bass", "treble"],
     preset: ["flat", "bass", "vocal"],
     preamp: ["gain", "headroom", "boost"],

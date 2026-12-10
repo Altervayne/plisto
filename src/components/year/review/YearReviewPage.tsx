@@ -1,8 +1,8 @@
 // -- Framework Imports --
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 // -- Icon Imports --
-import { ChevronLeft, Play } from "lucide-react";
+import { ChevronLeft, GalleryHorizontal, ImageDown, Play, RotateCcw } from "lucide-react";
 
 // -- Component Imports --
 import { EmptyState } from "../../common/EmptyState";
@@ -12,6 +12,7 @@ import { QuietButton } from "../../common/QuietButton";
 import { ScrollArea } from "../../common/ScrollArea/ScrollArea";
 import { SegmentedControl } from "../../common/SegmentedControl";
 import { YearSleeve } from "../YearSleeve";
+import { YearExportModal } from "../export/YearExportModal";
 import { LinerNotes } from "./LinerNotes";
 import { YearCredits } from "./YearCredits";
 
@@ -20,7 +21,8 @@ import { useAlbumIndex } from "../../../state/organize/store";
 
 // -- State Imports --
 import { usePlayerActions } from "../../../state/player/store";
-import { useSetHistoryYear } from "../../../state/shell/store";
+import { useSetHistoryYear, useSetYearStory } from "../../../state/shell/store";
+import { useOpenYearBrowse } from "../../../state/year/yearBrowse";
 import { hasPlays, playTheYear, reviewPage } from "../../../state/year/reviewModel";
 import { useMonthPalettes } from "../../../state/year/useMonthPalettes";
 import { useYearList, useYearReview } from "../../../state/year/useYearReview";
@@ -54,11 +56,14 @@ export function YearReviewPage({ year }: { year: number }) {
   const t = useT();
   const locale = useLocale();
   const setYear = useSetHistoryYear();
+  const setYearStory = useSetYearStory();
+  const openBrowse = useOpenYearBrowse();
   const { review, status } = useYearReview(year);
   const list = useYearList();
   const lookups = useYearLookups();
   const albumIndex = useAlbumIndex();
   const { play } = usePlayerActions();
+  const [exporting, setExporting] = useState(false);
 
   const page = useMemo(() => (review ? reviewPage(review, Math.floor(yearNow().getTime() / 1000)) : null), [review]);
   const palettes = useMonthPalettes(page?.months.map((m) => m.albumId) ?? []);
@@ -80,6 +85,18 @@ export function YearReviewPage({ year }: { year: number }) {
         />
       ) : null}
       <div className={styles.actions}>
+        <QuietButton disabled={!page || !hasPlays(page)} onClick={() => setYearStory(year)}>
+          <RotateCcw size={15} strokeWidth={1.8} aria-hidden="true" />
+          {t((d) => d.year.story.replayStory)}
+        </QuietButton>
+        <QuietButton disabled={!page || !hasPlays(page)} onClick={() => openBrowse(year)}>
+          <GalleryHorizontal size={15} strokeWidth={1.8} aria-hidden="true" />
+          {t((d) => d.year.browse.open)}
+        </QuietButton>
+        <QuietButton disabled={!page || !hasPlays(page)} onClick={() => setExporting(true)}>
+          <ImageDown size={15} strokeWidth={1.8} aria-hidden="true" />
+          {t((d) => d.year.export.open)}
+        </QuietButton>
         <PrimaryButton
           disabled={!page || !hasPlays(page)}
           onClick={() => review && play(playTheYear(review), 0, { kind: "history" })}
@@ -133,6 +150,9 @@ export function YearReviewPage({ year }: { year: number }) {
           {credits.liner ? <p className={styles.liner}>{credits.liner}</p> : null}
         </div>
       </ScrollArea>
+      {exporting ? (
+        <YearExportModal review={review} page={page} noteContext={ctx} palettes={palettes} onClose={() => setExporting(false)} />
+      ) : null}
     </div>
   );
 }

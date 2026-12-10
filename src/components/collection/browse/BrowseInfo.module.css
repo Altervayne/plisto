@@ -100,3 +100,10 @@
     transition: none;
   }
 }
+
+.note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}

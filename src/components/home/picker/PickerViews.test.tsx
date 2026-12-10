@@ -57,6 +57,7 @@ describe("PickerList", () => {
           placedTypes.map((type) => ({ id: type, type, size: "2x1" })),
           name,
           query,
+          { now: new Date(2026, 5, 15), yearOn: true },
         )}
         shown={shown}
         query={query}

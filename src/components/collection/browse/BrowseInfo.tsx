@@ -67,13 +67,14 @@ function filingLine(tracks: AlbumTrackRow[], genres: GenreRow[], t: Translate): 
 
 /**
  * The focused record's text and actions, as plain typography under the shelf: title, artist, the
- * meta line, the genre-filing line under Genre grouping, then the play disc (the one accent on
+ * meta line, the genre-filing line under Genre grouping, an optional quiet note, then the play disc (the one accent on
  * screen, gone while the player is off), the hand-off to its wall, and Select while organizing is on.
  */
 export function BrowseInfo({
   album,
   tracks,
   filed,
+  note = null,
   player,
   organize,
   onPlay,
@@ -84,6 +85,8 @@ export function BrowseInfo({
   tracks: AlbumTrackRow[];
   /** Grouped by genre: say why the record files where it does. */
   filed: boolean;
+  /** One quiet line under the meta, such as how long the record has gone unplayed. */
+  note?: string | null;
   player: boolean;
   organize: boolean;
   /** Gets the click, so the second click of a double-click can be told apart. */
@@ -103,6 +106,7 @@ export function BrowseInfo({
         {album.album_artist ? <div className={styles.artist}>{album.album_artist}</div> : null}
         <div className={styles.meta}>{metaLine(album, tracks, t)}</div>
         {filing ? <div className={styles.filing}>{filing}</div> : null}
+        {note ? <div className={styles.note}>{note}</div> : null}
       </div>
       <div className={styles.actions}>
         {player ? (

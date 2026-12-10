@@ -10,19 +10,23 @@ import { en } from "../../../i18n/en";
 import type { BoxSeed, BoxType } from "../boxCatalog";
 
 const name = (type: BoxType) => BOX_LABEL[type](en);
+// A mid-June date with Year in Plisto on: the seasonal year box is not offered.
+const JUNE = { now: new Date(2026, 5, 15), yearOn: true };
+const DECEMBER = { now: new Date(2026, 11, 15), yearOn: true };
 const placed = (...types: BoxType[]): BoxSeed[] => types.map((type) => ({ id: type, type, size: "2x1" }));
-const typesOf = (mode: "player" | "organizer" | "both", layout: BoxSeed[] = [], query = "") =>
-  pickerRows(pickerGroups(mode, layout, name, query)).map((row) => row.type);
+const typesOf = (mode: "player" | "organizer" | "both", layout: BoxSeed[] = [], query = "", offer = JUNE) =>
+  pickerRows(pickerGroups(mode, layout, name, query, offer)).map((row) => row.type);
 
 describe("pickerGroups", () => {
   it("lists Player's sections in the picker order, with Favourites under Library", () => {
-    const groups = pickerGroups("player", [], name, "");
+    const groups = pickerGroups("player", [], name, "", JUNE);
     expect(groups.map((group) => group.section)).toEqual(["listening", "library", "yours"]);
     expect(typesOf("player")).toEqual([
       "playNext",
       "recentlyPlayed",
       "mostPlayed",
       "rediscover",
+      "onThisDay",
       "spin",
       "moreFromArtist",
       "recentlyAdded",
@@ -33,7 +37,7 @@ describe("pickerGroups", () => {
   });
 
   it("leads Organizer with its own section, Lyrics missing first, and offers Favourites without Listening", () => {
-    const groups = pickerGroups("organizer", [], name, "");
+    const groups = pickerGroups("organizer", [], name, "", JUNE);
     expect(groups.map((group) => group.section)).toEqual(["organizer", "library", "yours"]);
     expect(typesOf("organizer")).toEqual([
       "lyricsMissing",
@@ -49,19 +53,52 @@ describe("pickerGroups", () => {
   });
 
   it("shows every section with a box in Both, Organizer last", () => {
-    const groups = pickerGroups("both", [], name, "");
+    const groups = pickerGroups("both", [], name, "", JUNE);
     expect(groups.map((group) => group.section)).toEqual(["listening", "library", "yours", "organizer"]);
-    expect(typesOf("both")).toHaveLength(15);
+    expect(typesOf("both")).toHaveLength(16);
   });
 
   it("filters on the name, ignoring case and accents, and drops emptied sections", () => {
     expect(typesOf("player", [], "PLAY")).toEqual(["playNext", "recentlyPlayed", "mostPlayed"]);
-    expect(pickerGroups("player", [], name, "play").map((group) => group.section)).toEqual(["listening"]);
+    expect(pickerGroups("player", [], name, "play", JUNE).map((group) => group.section)).toEqual(["listening"]);
     expect(typesOf("player", [], "favourités")).toEqual(["favourites"]);
   });
 
   it("lists nothing when no name matches", () => {
-    expect(pickerGroups("both", [], name, "charts")).toEqual([]);
+    expect(pickerGroups("both", [], name, "charts", JUNE)).toEqual([]);
+  });
+});
+
+describe("the year box offer", () => {
+  it("is listed first in Listening from 1 December to 31 January, with the look-back on", () => {
+    expect(typesOf("player", [], "", DECEMBER)[0]).toBe("yearReview");
+    for (const now of [new Date(2026, 11, 1), new Date(2027, 0, 31)]) {
+      expect(typesOf("player", [], "", { now, yearOn: true })).toContain("yearReview");
+    }
+  });
+
+  it("is not listed on 30 November or 1 February", () => {
+    for (const now of [new Date(2026, 10, 30), new Date(2027, 1, 1), new Date(2026, 5, 15)]) {
+      expect(typesOf("player", [], "", { now, yearOn: true })).not.toContain("yearReview");
+    }
+  });
+
+  it("is never listed while Year in Plisto is off", () => {
+    expect(typesOf("player", [], "", { now: new Date(2026, 11, 24), yearOn: false })).not.toContain("yearReview");
+    expect(typesOf("both", [], "", { now: new Date(2026, 11, 24), yearOn: false })).not.toContain("yearReview");
+  });
+
+  it("is a Player and Both box, never Organizer", () => {
+    expect(typesOf("organizer", [], "", DECEMBER)).not.toContain("yearReview");
+    expect(typesOf("both", [], "", DECEMBER)).toContain("yearReview");
+  });
+
+  it("leaves On this day unaffected by the switch and the season", () => {
+    expect(typesOf("player", [], "", { now: new Date(2026, 5, 15), yearOn: false })).toContain("onThisDay");
+  });
+
+  it("marks a placed year box On Home", () => {
+    expect(pickerRow("yearReview", placed("yearReview")).onHome).toBe(true);
   });
 });
 
@@ -79,7 +116,7 @@ describe("pickerRow", () => {
 
 describe("firstFree", () => {
   it("opens on the first box that can still be added", () => {
-    const rows = pickerRows(pickerGroups("player", placed("playNext", "recentlyPlayed"), name, ""));
+    const rows = pickerRows(pickerGroups("player", placed("playNext", "recentlyPlayed"), name, "", JUNE));
     expect(firstFree(rows)).toBe("mostPlayed");
   });
 
@@ -93,16 +130,17 @@ describe("firstFree", () => {
       "moreFromArtist",
       "recentlyAdded",
       "favourites",
+      "onThisDay",
     );
     // Pinned is never On Home, so it stays the one box that can still be added.
-    expect(firstFree(pickerRows(pickerGroups("player", all, name, "")))).toBe("pinned");
-    expect(firstFree(pickerRows(pickerGroups("player", all, name, "favour")))).toBe("favourites");
+    expect(firstFree(pickerRows(pickerGroups("player", all, name, "", JUNE)))).toBe("pinned");
+    expect(firstFree(pickerRows(pickerGroups("player", all, name, "favour", JUNE)))).toBe("favourites");
     expect(firstFree([])).toBeNull();
   });
 });
 
 describe("stepRow", () => {
-  const rows = pickerRows(pickerGroups("player", [], name, ""));
+  const rows = pickerRows(pickerGroups("player", [], name, "", JUNE));
 
   it("moves down and up a row", () => {
     expect(stepRow(rows, "recentlyPlayed", 1)).toBe("mostPlayed");

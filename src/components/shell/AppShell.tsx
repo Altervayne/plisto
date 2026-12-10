@@ -46,8 +46,11 @@ import { PluginFrameLayer } from "../plugins/frames/PluginFrameLayer";
 import { PluginToast } from "../plugins/PluginToast";
 import { PluginConfirmHost } from "../plugins/PluginConfirmHost";
 import { PluginNoticeHost } from "../plugins/PluginNoticeHost";
+import { YearInviteCard } from "../year/entry/YearInviteCard";
+import { useGoToYear } from "../year/entry/useGoToYear";
 import { SafeModeOffer } from "../plugins/SafeModeOffer";
 import { SafeModeBanner } from "../plugins/SafeModeBanner";
+import { YearStoryLayer } from "../year/story/YearStoryLayer";
 
 // -- Hook Imports --
 import { useDrawerResize } from "../common/Resizer/useDrawerResize";
@@ -182,6 +185,8 @@ export function AppShell({
     setOpenPlaylistId,
     openTool,
   } = useShellNavigation({ standalone, sidebarExpanded, noLibrary });
+  const goToYear = useGoToYear(navigate);
+  const showHistory = useCallback(() => navigate("history"), [navigate]);
   const segment = useCollectionSegment();
   const fullAlbumId = useCollectionFullAlbumId();
   const closeFull = useCloseCollectionFull();
@@ -359,7 +364,12 @@ export function AppShell({
             />
           )
         ) : mode === "history" ? (
-          <HistoryView key={restoreGeneration} initialLens={historyLens} />
+          <HistoryView
+            key={restoreGeneration}
+            initialLens={historyLens}
+            onOpenPlayer={() => navigate("player")}
+            onReturn={() => navigate("history")}
+          />
         ) : count === 0 ? (
           // A library wall with no tracks: the add-a-folder onboarding. Only ever reached in standalone
           // (the normal path took the early return above), when "Open library" opened an empty library.
@@ -470,6 +480,9 @@ export function AppShell({
         {/* Plisto's own notice about a plugin it turned off, on the common pill. */}
         <PluginNoticeHost />
 
+        {/* The December invitation to look back: the main window only, hidden over the full Player. */}
+        {standalone ? null : <YearInviteCard onOpen={goToYear} playerShowing={mode === "player"} />}
+
         {/* The playback-failure nudge, on the same pill: a file that could not be read lands here. The
             standalone all-fail case shows the refusal body instead and suppresses the toast, so the same
             file notice never doubles - and leaving it mounted would clear the notice and unlatch the body. */}
@@ -494,6 +507,9 @@ export function AppShell({
 
         {shortcutsOpen ? <ShortcutsSheet onClose={closeShortcuts} /> : null}
       </main>
+
+      {/* A year's story covers the sidebar and the region alike, and lands on the year's page. */}
+      {standalone ? null : <YearStoryLayer onShowHistory={showHistory} />}
     </div>
   );
 }

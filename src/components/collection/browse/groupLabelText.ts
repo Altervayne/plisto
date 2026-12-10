@@ -10,7 +10,13 @@ export const GROUP_BY_LABEL: Record<BrowseBy, (d: Dict) => string> = {
   genre: (d) => d.collection.browseGroupGenre,
   year: (d) => d.collection.browseGroupYear,
   recent: (d) => d.collection.browseGroupRecent,
+  month: (d) => d.year.browse.groupMonth,
 };
+
+/** A month's short name ("Mar"), from 1 to 12. */
+export function monthShort(month: number, t: Translate): string {
+  return t((d) => d.year.browse.monthsShort[month - 1] ?? "");
+}
 
 /** A group label's text. `nowYear` names the current year for the "earlier this year" bucket. */
 export function groupLabelText(label: GroupLabel, t: Translate, nowYear: number): string {
@@ -34,5 +40,9 @@ export function groupLabelText(label: GroupLabel, t: Translate, nowYear: number)
       if (b.span === "year") return String(b.year);
       return t((d) => d.collection.browseBefore, { year: b.year });
     }
+    case "month":
+      return monthShort(label.month, t);
+    case "noMonth":
+      return t((d) => d.year.browse.noMonth);
   }
 }

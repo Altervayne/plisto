@@ -9,6 +9,7 @@ import { Image as ImageIcon } from "lucide-react";
 import { Cover } from "../../common/Cover/Cover";
 import { StaffSpinner } from "../../scan/StaffSpinner";
 import { BrowseListening } from "./BrowseListening";
+import { RecordDust } from "./dust/RecordDust";
 
 // -- Hook Imports --
 import { useAlbumCover } from "../../albums/useAlbumCover";
@@ -83,7 +84,8 @@ function Disc({ albumId, out, tinted }: { albumId: number; out: boolean; tinted:
  * one also loading the detail tier over it. A record still loading shows the staff spinner on the recess;
  * one confirmed cover-less shows a placeholder recess with a hairline edge and the title on it, so a
  * tilted run of placeholders still reads as separate records. The focused one carries the listening pill
- * while its snippet sounds. Placement comes from the shelf as a ready transform.
+ * while its snippet sounds, and a dusty one its dust over the art. Placement comes from the shelf as a
+ * ready transform.
  */
 export const BrowseCover = memo(function BrowseCover({
   album,
@@ -99,6 +101,8 @@ export const BrowseCover = memo(function BrowseCover({
   record,
   out,
   lifted,
+  dust = 0,
+  wiped = false,
 }: {
   album: AlbumRow;
   index: number;
@@ -118,6 +122,10 @@ export const BrowseCover = memo(function BrowseCover({
   out: boolean;
   /** Lifted for Play's flight to the Player. */
   lifted: boolean;
+  /** Dust on the sleeve, 0 (clean) to 1. */
+  dust?: number;
+  /** Play wiped the dust off. */
+  wiped?: boolean;
 }) {
   const { src, loading } = useAlbumCover(album.id, "grid");
   const style = {
@@ -125,6 +133,7 @@ export const BrowseCover = memo(function BrowseCover({
     zIndex,
     willChange: near ? "transform" : undefined,
     "--veil": veil.toFixed(3),
+    "--dust": dust > 0 ? dust.toFixed(3) : undefined,
   } as CSSProperties;
 
   return (
@@ -139,6 +148,7 @@ export const BrowseCover = memo(function BrowseCover({
       className={focused ? `${styles.record} ${styles.focused}` : styles.record}
       data-single={album.kind === "single" ? "" : undefined}
       data-lift={lifted ? "" : undefined}
+      data-dust={dust > 0 ? (wiped ? "wiped" : "on") : undefined}
       style={style}
     >
       {record ? <Disc albumId={album.id} out={out} tinted={focused} /> : null}
@@ -158,6 +168,7 @@ export const BrowseCover = memo(function BrowseCover({
         {focused ? <DetailArt albumId={album.id} /> : null}
         {focused ? <BrowseListening albumId={album.id} /> : null}
       </div>
+      {dust > 0 ? <RecordDust albumId={album.id} level={dust} wiped={wiped} /> : null}
     </div>
   );
 });

@@ -25,6 +25,8 @@ export const BOX_LABEL: Record<BoxType, (d: Dict) => string> = {
   pinned: (d) => d.home.pinnedLabel,
   spin: (d) => d.home.spinLabel,
   spotlight: (d) => d.home.spotlightLabel,
+  yearReview: (d) => d.year.box.label,
+  onThisDay: (d) => d.year.onThisDay.label,
 };
 
 /** Each type's one-line description. */
@@ -44,4 +46,6 @@ export const BOX_DESC: Record<BoxType, (d: Dict) => string> = {
   pinned: (d) => d.home.boxDesc.pinned,
   spin: (d) => d.home.boxDesc.spin,
   spotlight: (d) => d.home.boxDesc.spotlight,
+  yearReview: (d) => d.year.box.desc,
+  onThisDay: (d) => d.year.onThisDay.desc,
 };

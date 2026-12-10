@@ -1,0 +1,138 @@
+/*
+ * The On this day box: its label and date over a lead row (the album's cover, its kicker, title and the
+ * Play button), with that day's plays listed below at 2x2. At 2x1 the lead fills the box and the cover
+ * binds to its height, like the Play next feature row.
+ */
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.date {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+  max-width: 60ch;
+}
+
+.lead {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.box[data-size="2x2"] .lead {
+  flex: none;
+  height: 150px;
+}
+
+.cover {
+  flex: none;
+  height: 100%;
+  aspect-ratio: 1;
+}
+
+.caption {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* The one accent mark on the box: text, not a fill. */
+.kicker {
+  font-size: 11.5px;
+  font-weight: 560;
+  color: var(--accent-text);
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.artist {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.line {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.action {
+  margin: auto 0 0 -12px;
+}
+
+.action button {
+  gap: 6px;
+}
+
+.rows {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) minmax(0, 0.7fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 12.5px;
+}
+
+.time {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rowTitle {
+  font-weight: 560;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rowAlbum {
+  text-align: right;
+  color: var(--ink-3);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

@@ -1,0 +1,278 @@
+/*
+ * The story's art beside the words: the year's sleeve, covers with their record, the stack of first
+ * arrivals, the dusted comeback, the visualizer's disc and the karaoke lines. Each piece rests in its
+ * start pose and moves to its end pose when the step arrives (`.in` on the art root). Reduced motion
+ * shows the end pose with a plain fade.
+ */
+
+.root {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+}
+
+/* -- The year's sleeve rises into place -- */
+
+.rise {
+  opacity: 0;
+  transform: translateY(24px) scale(0.96);
+  transition:
+    opacity 0.6s ease,
+    transform 1s var(--ease-cover);
+}
+
+.in .rise {
+  opacity: 1;
+  transform: none;
+}
+
+/* -- A cover with its record sliding out -- */
+
+.record {
+  --size: 300px;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  max-width: 34vw;
+  max-height: 34vw;
+  --cover-radius: var(--r-md);
+}
+
+.record .cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  transform: scale(0.92);
+  transition:
+    opacity 0.5s ease,
+    transform 0.9s var(--ease-cover);
+}
+
+.disc {
+  position: absolute;
+  top: 3%;
+  left: 3%;
+  height: 94%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    conic-gradient(
+      from 20deg,
+      transparent 0 18%,
+      rgb(255 255 255 / 0.07) 24%,
+      transparent 30% 68%,
+      rgb(255 255 255 / 0.05) 74%,
+      transparent 80%
+    ),
+    repeating-radial-gradient(circle, #18181c 0 2px, #1f1f24 2px 3px);
+  box-shadow: var(--shadow-soft);
+  transform: translateX(0) rotate(0);
+  transition: transform 1.1s var(--ease-cover) 0.4s;
+}
+
+.disc i {
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  background: var(--label, var(--accent));
+}
+
+.in .record .cover {
+  opacity: 1;
+  transform: none;
+}
+
+.in .disc {
+  transform: translateX(32%) rotate(120deg);
+}
+
+.cover {
+  width: 100%;
+  height: 100%;
+}
+
+/* -- On repeat: a small cover over the ticks -- */
+
+.repeat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.small {
+  width: 120px;
+  height: 120px;
+  --cover-radius: var(--r-md);
+}
+
+/* -- The first albums filed, stacked -- */
+
+.stack {
+  position: relative;
+  width: 320px;
+  height: 300px;
+  max-width: 34vw;
+}
+
+.stack > span {
+  position: absolute;
+  left: calc(var(--i) * 28px);
+  top: calc(var(--i) * 18px);
+  width: 260px;
+  height: 260px;
+  max-width: 28vw;
+  max-height: 28vw;
+  --cover-radius: var(--r-md);
+  opacity: 0;
+  transform: translateX(-40px);
+  transition:
+    opacity 0.5s ease,
+    transform 0.8s var(--ease-cover);
+  transition-delay: calc(var(--i) * 160ms);
+}
+
+.in .stack > span {
+  opacity: 1;
+  transform: none;
+}
+
+/* -- Rediscovered: the dust lifts off the cover -- */
+
+.dusted {
+  position: relative;
+  width: 300px;
+  height: 300px;
+  max-width: 34vw;
+  max-height: 34vw;
+  --cover-radius: var(--r-md);
+}
+
+.dust {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgb(222 216 204 / 0.4) 0%,
+    rgb(222 216 204 / 0.2) 38%,
+    rgb(222 216 204 / 0.1) 100%
+  );
+  transition:
+    opacity 1.1s ease 0.9s,
+    transform 1.4s var(--ease-cover) 0.9s;
+}
+
+.dust svg {
+  width: 100%;
+  height: 100%;
+}
+
+.in .dust {
+  opacity: 0;
+  transform: translateY(-14px);
+}
+
+/* -- The most watched visualizer -- */
+
+.visualizer {
+  display: grid;
+  place-items: center;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: radial-gradient(circle, var(--accent-weak) 0%, transparent 70%);
+  opacity: 0;
+  transform: scale(0.9) rotate(-20deg);
+  transition:
+    opacity 0.6s ease,
+    transform 1.1s var(--ease-cover);
+}
+
+.in .visualizer {
+  opacity: 1;
+  transform: none;
+}
+
+/* -- Karaoke: lines with the sweep running through the middle one -- */
+
+.karaoke {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ink-3);
+}
+
+.karaoke span {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  opacity: 0.5;
+}
+
+.karaoke .sung {
+  opacity: 1;
+  color: transparent;
+  background: linear-gradient(90deg, var(--accent) 0 50%, var(--ink-3) 50% 100%) no-repeat;
+  background-size: 200% 100%;
+  background-position: 100% 0;
+  background-clip: text;
+  transition: background-position 2.4s linear 0.4s;
+}
+
+.in .karaoke .sung {
+  background-position: 0 0;
+}
+
+/* -- The heart when only hearts were given -- */
+
+.heart {
+  color: var(--heart);
+  opacity: 0;
+  transform: scale(0.7);
+  transition:
+    opacity 0.5s ease,
+    transform 0.9s var(--ease-cover);
+}
+
+.in .heart {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .record .cover,
+  .stack > span,
+  .visualizer,
+  .heart {
+    transform: none;
+    transition: opacity 0.4s ease;
+    transition-delay: 0s;
+  }
+
+  .disc,
+  .in .disc {
+    transform: translateX(32%) rotate(120deg);
+    transition: none;
+  }
+
+  .dust {
+    transform: none;
+    transition: opacity 0.4s ease;
+  }
+
+  .karaoke .sung {
+    background-position: 0 0;
+    transition: none;
+  }
+}

@@ -19,6 +19,8 @@ import { FavouritesBox as FavouritesBoxView } from "./FavouritesBox";
 import { PinnedBox } from "./pinned/PinnedBox";
 import { SpinBox } from "./spin/SpinBox";
 import { SpotlightBox } from "./spotlight/SpotlightBox";
+import { OnThisDayBox } from "./onThisDay/OnThisDayBox";
+import { YearBox } from "./year/YearBox";
 import { TagAlbumsLead } from "../organize/albumsFromTags/TagAlbumsLead";
 import { useLibraryTagReview } from "../organize/albumsFromTags/useLibraryTagReview";
 
@@ -468,4 +470,6 @@ export const BOX_COMPONENTS: Record<BoxType, (props: HomeBoxProps) => ReactNode>
   pinned: PinnedBox,
   spin: SpinBox,
   spotlight: SpotlightBox,
+  yearReview: YearBox,
+  onThisDay: OnThisDayBox,
 };

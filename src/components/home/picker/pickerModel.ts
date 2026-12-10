@@ -5,7 +5,7 @@
  */
 
 // -- Unit Imports --
-import { BOX_CATALOG, PICKER_ORDER, boxOffered, sectionOrder } from "../boxCatalog";
+import { BOX_CATALOG, PICKER_ORDER, boxListed, sectionOrder } from "../boxCatalog";
 import { searchFold } from "../../../lib/fold";
 
 // -- Type Imports --
@@ -36,6 +36,12 @@ export function pickerRow(type: BoxType, layout: readonly BoxSeed[]): PickerRow 
   return { type, many, count, onHome: !many && count > 0 };
 }
 
+/** What the picker lists by the calendar and the settings: the date, and whether Year in Plisto is on. */
+export interface PickerOffer {
+  now: Date;
+  yearOn: boolean;
+}
+
 /**
  * The sections a mode lists, each holding the offered boxes whose name matches the filter, in the
  * picker's order. A section left with no row drops out. The match ignores case and accents.
@@ -45,6 +51,7 @@ export function pickerGroups(
   layout: readonly BoxSeed[],
   name: (type: BoxType) => string,
   query: string,
+  offer: PickerOffer,
 ): PickerGroup[] {
   const q = searchFold(query);
   return sectionOrder(mode)
@@ -53,7 +60,7 @@ export function pickerGroups(
       rows: PICKER_ORDER.filter(
         (type) =>
           BOX_CATALOG[type].section === section &&
-          boxOffered(type, mode) &&
+          boxListed(type, mode, offer.now, offer.yearOn) &&
           (!q || searchFold(name(type)).includes(q)),
       ).map((type) => pickerRow(type, layout)),
     }))

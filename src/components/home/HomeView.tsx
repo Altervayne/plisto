@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 // -- Component Imports --
 import { Bento } from "./Bento";
@@ -14,9 +14,11 @@ import { useHomeLayout } from "./useHomeLayout";
 
 // -- Unit Imports --
 import { pinIdOf } from "./pinned/reconcile";
+import { visibleLayout } from "./boxCatalog";
 
 // -- State Imports --
 import { useAppMode } from "../../state/player/store";
+import { useYearEnabled } from "../../state/year/yearPrefs";
 
 // -- Type Imports --
 import type { NavTarget } from "../shell/navVisibility";
@@ -36,7 +38,10 @@ import styles from "./HomeView.module.css";
 export function HomeView({ onNavigate }: { onNavigate: (target: NavTarget) => void }) {
   const t = useT();
   const appMode = useAppMode();
-  const { layout, reorder, resize, cycle, remove, switchLayout, add, configure, reset } = useHomeLayout(appMode);
+  const { layout: saved, reorder, resize, cycle, remove, switchLayout, add, configure, reset } = useHomeLayout(appMode);
+  // With the year look-back off its box leaves the grid and Arrange; the saved layout keeps it.
+  const yearOn = useYearEnabled();
+  const layout = useMemo(() => visibleLayout(saved, yearOn), [saved, yearOn]);
   const [arranging, setArranging] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   // Removing a pinned box deletes its rows, so it asks first when the box holds items.

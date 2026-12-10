@@ -16,6 +16,7 @@ import { recordId, recordLabel } from "./browseRecord";
 
 // -- Type Imports --
 import type { BrowseOrder } from "./browseOrder";
+import type { ShelfDust } from "./dust/dustLevel";
 import type { Placement } from "./shelfLayout";
 
 // -- i18n Imports --
@@ -36,7 +37,7 @@ const NEAR = 2;
  * record, and the focused record's cover-palette glow behind them. Only the window is mounted, so the
  * DOM holds the same few records whatever the library size. The focus itself lives above, as an album
  * id; this reports moves, activations and menu requests. With the slide on, the focused record's record
- * slides out from behind its cover once the shelf lingers on it.
+ * slides out from behind its cover once the shelf lingers on it. Given dust, each sleeve wears its own.
  */
 export function BrowseShelf({
   order,
@@ -48,6 +49,7 @@ export function BrowseShelf({
   record,
   recordOut,
   lifted = false,
+  dust,
   onFocus,
   onActivate,
   onStir,
@@ -66,6 +68,8 @@ export function BrowseShelf({
   recordOut: boolean;
   /** The focused record is lifted for Play's flight to the Player. */
   lifted?: boolean;
+  /** Dust on the sleeves; without it every sleeve stays clean. */
+  dust?: ShelfDust;
   onFocus: (index: number, jump: boolean) => void;
   onActivate: () => void;
   onStir?: () => void;
@@ -178,6 +182,8 @@ export function BrowseShelf({
                 record={record && Math.abs(i - focus) <= NEAR}
                 out={recordOut && i === focus}
                 lifted={lifted && i === focus}
+                dust={dust ? dust.level(album) : 0}
+                wiped={dust ? dust.wiped(album.id) : false}
               />
             );
           })}

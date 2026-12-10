@@ -1,0 +1,200 @@
+/*
+ * The year invitation card: fixed in the lower left over the sidebar foot, on the toast material like the
+ * update card but larger and lit. The year's sleeve rises once on a bloom in the year's own album colours
+ * (the --glow-N properties), with a slow sheen across the sleeve and a cyan rim on the card. Nothing
+ * moves under reduced motion.
+ */
+.card {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  width: min(440px, calc(50vw - 30px));
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-pop),
+    0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 0 28px -6px color-mix(in srgb, var(--accent) 45%, transparent);
+  overflow: hidden;
+  z-index: 25;
+}
+
+.card[data-state="enter"] {
+  animation: card-in 0.36s var(--ease-cover) both;
+}
+
+.card[data-state="exit"] {
+  animation: card-out var(--dur-fast) var(--ease-exit) both;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes card-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* The sleeve's stage: the bloom fills it, the sleeve rises through it. */
+.stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 200px;
+  padding-bottom: 6px;
+}
+
+.bloom {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 90% at 22% 38%, color-mix(in srgb, var(--glow-0, var(--accent)) 62%, transparent), transparent 70%),
+    radial-gradient(60% 85% at 80% 30%, color-mix(in srgb, var(--glow-1, var(--accent)) 52%, transparent), transparent 70%),
+    radial-gradient(70% 70% at 52% 112%, color-mix(in srgb, var(--glow-2, var(--glow-0, var(--accent))) 55%, transparent), transparent 70%);
+  animation: bloom-in 0.9s var(--ease-cover) both;
+}
+
+@keyframes bloom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.sleeve {
+  position: relative;
+  margin-right: 38px;
+  border-radius: 9px;
+  animation: sleeve-rise 0.8s 0.12s var(--ease-cover) both;
+}
+
+@keyframes sleeve-rise {
+  from {
+    opacity: 0;
+    transform: translateY(46px) rotate(-3deg) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(-3deg) scale(1);
+  }
+}
+
+/* The sheen: a soft diagonal band that crosses the sleeve now and then. */
+.sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 9px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sheen::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  width: 36%;
+  left: -50%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.34), transparent);
+  transform: skewX(-18deg);
+  animation: sheen 5.2s 1.2s ease-in-out infinite;
+}
+
+@keyframes sheen {
+  0% {
+    left: -50%;
+  }
+  38%,
+  100% {
+    left: 150%;
+  }
+}
+
+.close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 24px 4px;
+}
+
+.kicker {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 680;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* The buttons' own padding sits flush with the text edge; the spacer pushes the decisions right. */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px 16px 12px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card[data-state="enter"],
+  .card[data-state="exit"],
+  .bloom,
+  .sleeve {
+    animation: none;
+  }
+
+  .sleeve {
+    transform: rotate(-3deg);
+  }
+
+  .sheen {
+    display: none;
+  }
+}
