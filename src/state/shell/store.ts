@@ -62,6 +62,9 @@ interface ShellStore {
   // previews route to their matching lens; the destination seeds its own local lens from it.
   historyLens: HistoryLens;
   setHistoryLens: (lens: HistoryLens) => void;
+  // The year whose page History shows in place of its lists, or null for the lists.
+  historyYear: number | null;
+  setHistoryYear: (year: number | null) => void;
   // Whether the Playlists destination shows the Favourites list rather than the playlists. The Home box's
   // See all sets it before navigating, like the History lens.
   favouritesOpen: boolean;
@@ -139,6 +142,8 @@ const useShellStore = create<ShellStore>((set, get) => ({
   openTool: null,
   historyLens: "recent",
   setHistoryLens: (historyLens) => set({ historyLens }),
+  historyYear: null,
+  setHistoryYear: (historyYear) => set({ historyYear }),
   favouritesOpen: false,
   setFavouritesOpen: (favouritesOpen) => set({ favouritesOpen }),
   settingsRequest: 0,
@@ -270,6 +275,10 @@ export const useOpenTool = (): ToolSession | null => useShellStore((s) => s.open
 export const useHistoryLens = (): HistoryLens => useShellStore((s) => s.historyLens);
 export const useSetHistoryLens = (): ((lens: HistoryLens) => void) =>
   useShellStore((s) => s.setHistoryLens);
+
+export const useHistoryYear = (): number | null => useShellStore((s) => s.historyYear);
+export const useSetHistoryYear = (): ((year: number | null) => void) =>
+  useShellStore((s) => s.setHistoryYear);
 
 export const useFavouritesOpen = (): boolean => useShellStore((s) => s.favouritesOpen);
 export const useSetFavouritesOpen = (): ((open: boolean) => void) =>

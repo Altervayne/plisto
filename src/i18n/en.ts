@@ -6,6 +6,9 @@
  * one/other leaf drives count text, chosen by `n`.
  */
 
+// -- Local Imports --
+import { yearEn } from "./yearEn";
+
 export const en = {
   nav: {
     home: "Home",
@@ -3395,6 +3398,8 @@ export const en = {
       dismiss: "Dismiss",
     },
   },
+
+  year: yearEn,
 };
 
 /** The full dictionary shape, derived from the English source. The French scaffold is typed to it. */

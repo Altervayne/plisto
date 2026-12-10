@@ -118,6 +118,10 @@ export const PREF_KEYS = {
   trimReplace: "trimReplace",
   trimBackupDays: "trimBackupDays",
   lyricsFiles: "lyricsFiles",
+  // "0" when Year in Plisto is switched off; absent reads on.
+  yearInPlisto: "year_in_plisto",
+  // Per year: whether the look-back invitation was dismissed, the year opened, the January reminder shown. A JSON blob.
+  yearInvite: "year_invite",
 } as const;
 
 interface PreferencesStore {

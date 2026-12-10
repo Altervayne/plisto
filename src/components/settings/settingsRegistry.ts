@@ -27,6 +27,7 @@ export type SettingId =
   | "coverPosition"
   | "ambientCoverPosition"
   | "playHistory"
+  | "yearInPlisto"
   | "browseRecordSlide"
   | "browseSnippet"
   | "equalizer"
@@ -167,6 +168,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     label: (d) => d.settings.playHistory,
     sublabel: (d) => d.settings.playHistoryHelper,
     synonyms: (d) => d.settingsIndex.playHistory,
+  },
+  {
+    id: "yearInPlisto",
+    section: "playback",
+    label: (d) => d.year.settings.label,
+    sublabel: (d) => d.year.settings.helperOn,
+    synonyms: (d) => d.year.settingsIndex.yearInPlisto,
   },
   {
     id: "browseRecordSlide",

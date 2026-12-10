@@ -4,6 +4,9 @@
  * `{albumartist} {album} …` pattern tokens are literal keywords the user types - never translate them.
  */
 
+// -- Local Imports --
+import { yearFr } from "./yearFr";
+
 // -- Type Imports --
 import type { Dict } from "./en";
 
@@ -3440,4 +3443,6 @@ export const fr: Dict = {
       dismiss: "Fermer",
     },
   },
+
+  year: yearFr,
 };

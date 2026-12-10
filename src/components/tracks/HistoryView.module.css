@@ -50,6 +50,20 @@
   align-self: center;
 }
 
+/* The year door sits at the far end, ahead of the view toggle; empty, it takes no room. */
+.door {
+  margin-left: auto;
+  align-self: center;
+}
+
+.door:empty {
+  display: none;
+}
+
+.door:not(:empty) + .viewToggle {
+  margin-left: 0;
+}
+
 /* Carries --drawer-width so the detail panel's flex-basis (and its child handle) follow a drag. */
 .body {
   position: relative;

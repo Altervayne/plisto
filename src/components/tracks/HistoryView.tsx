@@ -13,6 +13,8 @@ import { MostWindowControl } from "./MostWindowControl";
 import { EmptyState } from "../common/EmptyState";
 import { Resizer } from "../common/Resizer/Resizer";
 import { SegmentedControl } from "../common/SegmentedControl";
+import { YearDoor } from "../year/entry/YearDoor";
+import { YearReviewPage } from "../year/review/YearReviewPage";
 
 // -- Hook Imports --
 import { useDrawerResize } from "../common/Resizer/useDrawerResize";
@@ -20,6 +22,8 @@ import { useDrawerResize } from "../common/Resizer/useDrawerResize";
 // -- State Imports --
 import { useAlbumIndex } from "../../state/organize/store";
 import { useHistory, usePlayTimeline } from "../../state/player/playHistory";
+import { useHistoryYear, useSetHistoryYear } from "../../state/shell/store";
+import { useYearEnabled } from "../../state/year/yearPrefs";
 
 // -- Utils Imports --
 import { historyMostColumns, historyRecentColumns } from "./trackColumns";
@@ -79,6 +83,16 @@ export function HistoryView({ initialLens }: { initialLens: HistoryLens }) {
   const { rows, stats } = useHistory(isTimeline ? "recent" : lens, mostSince);
   const timeline = usePlayTimeline();
 
+  // A year's page takes the place of the lists while one is open and the look-back is on.
+  const historyYear = useHistoryYear();
+  const setHistoryYear = useSetHistoryYear();
+  const yearEnabled = useYearEnabled();
+  useEffect(() => {
+    if (!yearEnabled && historyYear != null) setHistoryYear(null);
+  }, [yearEnabled, historyYear, setHistoryYear]);
+  // Leaving History puts it back on its lists.
+  useEffect(() => () => setHistoryYear(null), [setHistoryYear]);
+
   const [search, setSearch] = useState("");
   const [view, setView] = useState<FilesViewMode>("table");
   const [sort, setSort] = useState<GridSort>(seedSort(initialLens));
@@ -92,6 +106,8 @@ export function HistoryView({ initialLens }: { initialLens: HistoryLens }) {
     setSort(seedSort(lens));
   }, [lens]);
 
+  if (historyYear != null && yearEnabled) return <YearReviewPage year={historyYear} />;
+
   const activeEmpty = (isTimeline ? timeline.length : rows.length) === 0;
   // A most-lens window that resolves to nothing keeps the header, so its window and lens stay reachable
   // to widen back out; that empty rests in the body. Nothing-ever (no window) is the onboarding rest and
@@ -103,6 +119,7 @@ export function HistoryView({ initialLens }: { initialLens: HistoryLens }) {
         tone="idle"
         title={t((d) => d.history.emptyTitle)}
         line={t((d) => d.history.emptyLine)}
+        action={<YearDoor />}
       />
     );
   }
@@ -134,6 +151,10 @@ export function HistoryView({ initialLens }: { initialLens: HistoryLens }) {
             <MostWindowControl value={mostWindow} onChange={setMostWindow} />
           </div>
         ) : null}
+        {/* The door to the year look-back; it renders nothing while the look-back is off. */}
+        <div className={styles.door}>
+          <YearDoor />
+        </div>
         {/* The list/cards toggle governs the grid alone; the timeline is a single fixed layout. */}
         {isTimeline ? null : (
           <div className={styles.viewToggle}>

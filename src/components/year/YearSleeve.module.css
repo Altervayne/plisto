@@ -1,0 +1,91 @@
+/*
+ * The year sleeve and the record behind it. The sleeve keeps its own dark ground in both themes, like
+ * cover art; the record's vinyl takes the same near-black the album records use.
+ */
+
+.sleeve {
+  --record: color-mix(in srgb, var(--ink-2) 22%, #18181c);
+  --record-rim: color-mix(in srgb, var(--ink-2) 12%, #101013);
+  position: relative;
+  flex: none;
+  width: var(--sleeve-size);
+  height: var(--sleeve-size);
+}
+
+.front {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--sleeve-radius);
+  overflow: hidden;
+  box-shadow:
+    var(--shadow-pop),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+
+.front svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The record sits behind the sleeve, turned, with grooves and two glints of sheen. */
+.disc {
+  position: absolute;
+  top: 3%;
+  left: 3%;
+  height: 94%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translateX(19%) rotate(40deg);
+  box-shadow: var(--shadow-soft);
+  background:
+    conic-gradient(
+      from 20deg,
+      transparent 0 18%,
+      rgb(255 255 255 / 0.07) 24%,
+      transparent 30% 68%,
+      rgb(255 255 255 / 0.05) 74%,
+      transparent 80%
+    ),
+    repeating-radial-gradient(circle, transparent 0 2px, rgb(255 255 255 / 0.03) 2px 3px),
+    radial-gradient(circle closest-side, var(--record) 0 93%, var(--record-rim) 97%);
+}
+
+/* The label, in the busiest month's colour, with the spindle hole. */
+.disc i {
+  position: absolute;
+  left: 36%;
+  top: 36%;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.25);
+}
+
+.disc i::after {
+  content: "";
+  position: absolute;
+  left: 44%;
+  top: 44%;
+  width: 12%;
+  height: 12%;
+  border-radius: 50%;
+  background: var(--record);
+}
+
+/* A year with no plays is still sealed: a sheen across the plastic. */
+.sealed .front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    118deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.32) 38%,
+    transparent 44%,
+    transparent 70%,
+    rgb(255 255 255 / 0.18) 76%,
+    transparent 80%
+  );
+}

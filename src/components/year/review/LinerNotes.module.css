@@ -1,0 +1,94 @@
+/* Side A: the liner notes down the page, one row each, the figure on the right. */
+
+.side {
+  margin: 4px 0 10px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.note {
+  display: grid;
+  grid-template-columns: 26px 44px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 11px 8px;
+  border-radius: var(--r-sm);
+}
+
+.note:hover {
+  background: var(--veil);
+}
+
+.no {
+  font-size: 12px;
+  color: var(--ink-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.art {
+  --cover-radius: 8px;
+  --cover-shadow: none;
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+
+/* A note with no album shows a glyph on a soft recess where the cover would sit. */
+.glyph {
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--veil);
+  color: var(--ink-2);
+}
+
+.text {
+  min-width: 0;
+}
+
+.kind {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.what {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.line {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.night {
+  margin-top: 6px;
+}
+
+.right {
+  min-width: 52px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The placeholder note: a name that waits for a longer memory, so it may wrap. */
+.quiet .what {
+  color: var(--ink-3);
+  font-weight: 550;
+  font-size: 14px;
+  white-space: normal;
+}
