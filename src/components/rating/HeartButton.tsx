@@ -36,6 +36,7 @@ export function HeartButton({
   disabledReason,
   className,
   control,
+  withWords = false,
 }: {
   trackId: number;
   size?: number;
@@ -45,6 +46,8 @@ export function HeartButton({
   disabledReason?: string;
   className?: string;
   control?: { favourite: boolean; onToggle: (on: boolean) => void; inert?: boolean };
+  /** Beside a title a visualizer keeps clear of: the heart counts in the title's hush rect. */
+  withWords?: boolean;
 }) {
   const t = useT();
   const stored = useTrackRating(trackId).favourite;
@@ -68,6 +71,7 @@ export function HeartButton({
         className={classes}
         data-on={favourite ? "" : undefined}
         data-reveal={reveal && !favourite ? "" : undefined}
+        data-hush-with-words={withWords ? "" : undefined}
         aria-label={label}
         aria-disabled={disabled || undefined}
         onClick={toggle}

@@ -196,7 +196,7 @@ export function PlayerHero({
           <div ref={textRef} className={styles.text}>
             <div ref={titleRowRef} className={styles.titleRow}>
               <h1 className={styles.title}>{lines ? lines.first : title ?? t((d) => d.albums.untitled)}</h1>
-              <HeartButton trackId={trackId} size={20} large disabledReason={heartReason} />
+              <HeartButton trackId={trackId} size={20} large withWords disabledReason={heartReason} />
             </div>
             {/* The second line of a stream is empty, not absent, so the centred block never jumps. */}
             <p ref={artistRef} className={styles.artist}>

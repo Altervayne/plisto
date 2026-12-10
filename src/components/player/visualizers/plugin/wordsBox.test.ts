@@ -6,13 +6,14 @@ import { wordsBox } from "./wordsBox";
 
 type Box = [number, number, number, number];
 
-/** A stand-in element with a box and an overflow, under `parent`. */
-function element(box: Box, overflow: string, parent: Element | null = null): Element {
+/** A stand-in element with a box and an overflow, under `parent`; `marked` are the with-words controls inside it. */
+function element(box: Box, overflow: string, parent: Element | null = null, marked: Element[] = []): Element {
   const [left, top, width, height] = box;
   return {
     parentElement: parent,
     overflow,
     getBoundingClientRect: () => ({ left, top, width, height, right: left + width, bottom: top + height }),
+    querySelectorAll: () => marked,
   } as unknown as Element;
 }
 
@@ -75,6 +76,33 @@ describe("wordsBox", () => {
     const title = element([0, 0, 400, 120], "visible", block);
     stubText([{ parent: title, lines: [[10, 0, 200, 36], [10, 36, 320, 36], [10, 72, 90, 36]] }]);
     expect(wordsBox(block as HTMLElement)).toEqual({ left: 10, top: 0, width: 320, height: 108 });
+  });
+
+  it("widens the box with a control that sits with the words", () => {
+    const heart = element([210, 4, 28, 28], "visible");
+    const block = element([0, 0, 400, 60], "visible", null, [heart]);
+    const row = element([0, 0, 400, 36], "visible", block);
+    (heart as unknown as { parentElement: Element }).parentElement = row;
+    stubText([{ parent: row, lines: [[0, 0, 200, 36]] }]);
+    expect(wordsBox(block as HTMLElement)).toEqual({ left: 0, top: 0, width: 238, height: 36 });
+  });
+
+  it("ignores a control with no size", () => {
+    const heart = element([210, 4, 0, 0], "visible");
+    const block = element([0, 0, 400, 60], "visible", null, [heart]);
+    const row = element([0, 0, 400, 36], "visible", block);
+    (heart as unknown as { parentElement: Element }).parentElement = row;
+    stubText([{ parent: row, lines: [[0, 0, 200, 36]] }]);
+    expect(wordsBox(block as HTMLElement)).toEqual({ left: 0, top: 0, width: 200, height: 36 });
+  });
+
+  it("ignores a control an overflow box clips away", () => {
+    const heart = element([210, 4, 28, 28], "visible");
+    const block = element([0, 0, 400, 60], "visible", null, [heart]);
+    const row = element([0, 0, 200, 36], "hidden", block);
+    (heart as unknown as { parentElement: Element }).parentElement = row;
+    stubText([{ parent: row, lines: [[0, 0, 200, 36]] }]);
+    expect(wordsBox(block as HTMLElement)).toEqual({ left: 0, top: 0, width: 200, height: 36 });
   });
 
   it("returns null when no words show", () => {
