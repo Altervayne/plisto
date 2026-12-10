@@ -17,10 +17,12 @@ mod export_ledger;
 pub(crate) mod file_writes;
 mod folder_moves;
 mod home_pins;
+mod listening;
 mod locate_folder;
 mod migrations;
 mod playlist_albums;
 mod queue_tracks;
+mod rating_events;
 mod ratings;
 mod relocate;
 mod relocate_fold;
@@ -51,6 +53,7 @@ pub use home_pins::{
     add_pin_albums, add_pin_tracks, add_playlist_to_pin, create_pin, create_pin_from_playlist,
     delete_pin, list_pins, remove_pin_items, rename_pin, reorder_pin, restore_pin_items,
 };
+pub use listening::insert_skip;
 pub use locate_folder::{
     locate_folder, locate_targets, plan_locate_folder, LocateFolderError, LocateFolderPlan,
     LocateTarget,
@@ -79,6 +82,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use album_numbering::{disc_highest, next_on_disc, number_per_disc, read_incoming};
 
 // -- Type Imports --
+use crate::audio::PlayReport;
 use crate::dto::{
     AlbumRow, AlbumTrackRow, GenreRow, HistoryRow, PlayEvent, PlaylistAlbumEntryRow, PlaylistRow,
     PlaylistSnapshot, PlaylistTrackRow, PurgeSummary, Root, RootRemovalImpact, TrackDisplay,
@@ -2451,26 +2455,57 @@ pub fn set_playlist_order(
 // constant so the bias is trivially tunable; a partial always counts 1.
 const COMPLETED_PLAY_WEIGHT: i64 = 2;
 
-/// Records one counted listen: an append-only event stamped with the current unix second. `completed`
-/// is true for a full play to the end, false for a manual end past the halfway mark. The play-log
-/// listener calls this off the engine thread; a negative ad-hoc id is guarded out before it reaches
-/// here, so it never violates the plays foreign key.
-pub fn insert_play(conn: &Connection, track_id: i64, completed: bool) -> rusqlite::Result<()> {
+/// Records one counted listen: an append-only event stamped with the current unix second and the local
+/// offset from UTC, carrying the listen's own detail from the report. `completed` is true for a full
+/// play to the end, false for a manual end past the halfway mark. The play-log listener calls this off
+/// the engine thread; a negative ad-hoc id is guarded out before it reaches here, so it never violates
+/// the plays foreign key.
+pub fn insert_play(conn: &Connection, play: &PlayReport) -> rusqlite::Result<()> {
+    let (source_kind, source_id) = listening::source_columns(play.from);
     conn.execute(
-        "INSERT INTO plays (track_id, played_at, completed) VALUES (?1, ?2, ?3)",
-        params![track_id, now_unix(), completed],
+        &format!(
+            "INSERT INTO plays (track_id, played_at, completed, started_at, listened_secs, tz_offset_min,
+                                source_kind, source_id, shuffled, visualizer_kind, karaoke_secs)
+             VALUES (?1, ?2, ?3, ?4, ?5, {}, ?6, ?7, ?8, ?9, ?10)",
+            listening::TZ_OFFSET_SQL
+        ),
+        params![
+            play.track_id,
+            now_unix(),
+            play.completed,
+            play.started_at,
+            play.listened_secs,
+            source_kind,
+            source_id,
+            play.shuffled,
+            play.visualizer_kind,
+            play.karaoke_secs
+        ],
     )?;
     Ok(())
 }
 
-/// Clears play history: `Some(id)` drops just that track's plays, `None` drops the whole log. The reset
-/// utility behind the play-history command.
+/// Clears play history in one transaction: `Some(id)` drops that track's plays, skips and rating events,
+/// `None` empties all three logs and stamps the reset, so a later count knows where the log restarts. The
+/// reset stamps themselves stay, and so do the current hearts and stars. The reset utility behind the
+/// play-history command.
 pub fn reset_plays(conn: &Connection, track_id: Option<i64>) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
     match track_id {
-        Some(id) => conn.execute("DELETE FROM plays WHERE track_id = ?1", params![id])?,
-        None => conn.execute("DELETE FROM plays", [])?,
-    };
-    Ok(())
+        Some(id) => {
+            for table in ["plays", "skips", "rating_events"] {
+                tx.execute(
+                    &format!("DELETE FROM {table} WHERE track_id = ?1"),
+                    params![id],
+                )?;
+            }
+        }
+        None => {
+            tx.execute_batch("DELETE FROM plays; DELETE FROM skips; DELETE FROM rating_events;")?;
+            listening::insert_play_reset(&tx, now_unix())?;
+        }
+    }
+    tx.commit()
 }
 
 /// The most recently played tracks, most recent first, one entry per track: its latest listen orders
@@ -2713,7 +2748,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 28);
+        assert_eq!(version, 29);
 
         for table in [
             "tracks",
@@ -2738,6 +2773,9 @@ mod tests {
             "album_twin_dismissals",
             "home_pins",
             "home_pin_items",
+            "skips",
+            "play_resets",
+            "rating_events",
         ] {
             let found: i64 = conn
                 .query_row(
@@ -2808,7 +2846,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 28);
+        assert_eq!(version, 29);
     }
 
     #[test]
@@ -3950,8 +3988,8 @@ mod tests {
     fn remove_missing_cascades_plays() {
         let mut conn = open_in_memory().unwrap();
         let g = gone(&conn, "/music/played.mp3");
-        insert_play(&conn, g, true).unwrap();
-        insert_play(&conn, g, false).unwrap();
+        insert_play(&conn, &play_report(g, true)).unwrap();
+        insert_play(&conn, &play_report(g, false)).unwrap();
 
         remove_missing_tracks(&mut conn, &[g]).unwrap();
         let plays: i64 = conn
@@ -4574,12 +4612,26 @@ mod tests {
         .unwrap();
     }
 
+    // A bare report of a listen with no detail, as an engine without the listen accounting sent it.
+    fn play_report(track_id: i64, completed: bool) -> PlayReport {
+        PlayReport {
+            track_id,
+            completed,
+            started_at: None,
+            listened_secs: None,
+            shuffled: None,
+            from: None,
+            visualizer_kind: None,
+            karaoke_secs: None,
+        }
+    }
+
     #[test]
     fn insert_play_records_a_stamped_row() {
         let conn = open_in_memory().unwrap();
         add_track(&conn, 1);
 
-        insert_play(&conn, 1, true).unwrap();
+        insert_play(&conn, &play_report(1, true)).unwrap();
 
         let (track_id, played_at, completed): (i64, i64, bool) = conn
             .query_row("SELECT track_id, played_at, completed FROM plays", [], |r| {
@@ -4592,6 +4644,81 @@ mod tests {
     }
 
     #[test]
+    fn insert_play_stores_the_listen_detail() {
+        let conn = open_in_memory().unwrap();
+        add_track(&conn, 1);
+        let report = PlayReport {
+            started_at: Some(1_000),
+            listened_secs: Some(181),
+            shuffled: Some(false),
+            from: Some(crate::audio::PlayFrom {
+                kind: crate::audio::FromKind::Album,
+                id: Some(7),
+            }),
+            visualizer_kind: Some("ridge".to_string()),
+            karaoke_secs: Some(40),
+            ..play_report(1, false)
+        };
+
+        insert_play(&conn, &report).unwrap();
+
+        type Row = (i64, i64, Option<i64>, String, i64, bool, String, i64);
+        let row: Row = conn
+            .query_row(
+                "SELECT started_at, listened_secs, tz_offset_min, source_kind, source_id, shuffled,
+                        visualizer_kind, karaoke_secs FROM plays",
+                [],
+                |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                        r.get(6)?,
+                        r.get(7)?,
+                    ))
+                },
+            )
+            .unwrap();
+        assert_eq!((row.0, row.1), (1_000, 181));
+        assert!(row.2.is_some(), "the local offset is stamped");
+        assert_eq!((row.3.as_str(), row.4, row.5), ("album", 7, false));
+        assert_eq!((row.6.as_str(), row.7), ("ridge", 40));
+
+        // An old-shape report leaves every detail column NULL but the offset.
+        insert_play(&conn, &play_report(1, true)).unwrap();
+        let nulls: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM plays WHERE started_at IS NULL AND listened_secs IS NULL
+                   AND source_kind IS NULL AND shuffled IS NULL AND visualizer_kind IS NULL
+                   AND karaoke_secs IS NULL",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(nulls, 1);
+    }
+
+    // A skip and two rating events for each of tracks 1 and 2, beside the plays the test adds.
+    fn add_history(conn: &Connection) {
+        conn.execute_batch(
+            "INSERT INTO skips (track_id, started_at, ended_at, listened_secs) VALUES (1, 5, 9, 4), (2, 6, 9, 3);
+             INSERT INTO rating_events (track_id, at, kind, stars) VALUES
+                (1, 5, 'heart', NULL), (1, 6, 'stars', 3), (2, 5, 'heart', NULL), (2, 7, 'unheart', NULL);
+             INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at) VALUES
+                (1, 3, 1, 5, 6);",
+        )
+        .unwrap();
+    }
+
+    fn count_of(conn: &Connection, table: &str) -> i64 {
+        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap()
+    }
+
+    #[test]
     fn reset_plays_clears_one_track_or_the_whole_log() {
         let conn = open_in_memory().unwrap();
         add_track(&conn, 1);
@@ -4599,17 +4726,60 @@ mod tests {
         add_play(&conn, 1, 10, true);
         add_play(&conn, 1, 20, false);
         add_play(&conn, 2, 30, true);
-        let count = |conn: &Connection| -> i64 {
-            conn.query_row("SELECT COUNT(*) FROM plays", [], |r| r.get(0))
-                .unwrap()
-        };
+        add_history(&conn);
 
         reset_plays(&conn, Some(1)).unwrap();
-        assert_eq!(count(&conn), 1, "only track 1's plays go");
+        assert_eq!(count_of(&conn, "plays"), 1, "only track 1's plays go");
         assert_eq!(get_recently_played(&conn, 10).unwrap(), vec![2]);
+        assert_eq!(count_of(&conn, "skips"), 1, "only track 1's skip goes");
+        assert_eq!(
+            count_of(&conn, "rating_events"),
+            2,
+            "only track 1's events go"
+        );
+        assert_eq!(
+            count_of(&conn, "play_resets"),
+            0,
+            "a per-track reset stamps nothing"
+        );
+        assert_eq!(
+            count_of(&conn, "track_ratings"),
+            1,
+            "the current rating stays"
+        );
 
         reset_plays(&conn, None).unwrap();
-        assert_eq!(count(&conn), 0, "None empties both tiers");
+        assert_eq!(count_of(&conn, "plays"), 0, "None empties the log");
+        assert_eq!(count_of(&conn, "skips"), 0);
+        assert_eq!(count_of(&conn, "rating_events"), 0);
+        assert_eq!(
+            count_of(&conn, "track_ratings"),
+            1,
+            "hearts and stars are not history"
+        );
+    }
+
+    #[test]
+    fn a_whole_log_reset_writes_one_reset_row_and_keeps_the_earlier_ones() {
+        let conn = open_in_memory().unwrap();
+        add_track(&conn, 1);
+        add_track(&conn, 2);
+        add_play(&conn, 1, 10, true);
+        add_history(&conn);
+        let before = now_unix();
+
+        reset_plays(&conn, None).unwrap();
+        reset_plays(&conn, None).unwrap();
+
+        let stamps: Vec<i64> = conn
+            .prepare("SELECT reset_at FROM play_resets ORDER BY id")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(stamps.len(), 2, "one row per reset, none cleared");
+        assert!(stamps.iter().all(|&at| at >= before && at <= now_unix()));
     }
 
     #[test]

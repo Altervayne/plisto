@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use rodio::cpal;
 use rodio::cpal::traits::{DeviceTrait, HostTrait};
+use serde::Deserialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 // -- Local Imports --
@@ -21,8 +22,8 @@ use crate::adhoc::{next_ad_hoc_id, AdHocCover, AdHocTrack};
 use crate::audio::stream::isolate::bounded::run_within;
 use crate::audio::stream::isolate::inspect::TAG_WALL_MS;
 use crate::audio::{
-    index_of_id, track_gain_db, Envelope, GainInputs, OutputDeviceInfo, PlayerCmd, PlayerNotice,
-    PlayerStatus, QueueMirror, QueueTrack, RepeatMode,
+    index_of_id, track_gain_db, Envelope, FromKind, GainInputs, OutputDeviceInfo, PlayFrom,
+    PlayerCmd, PlayerNotice, PlayerStatus, QueueMirror, QueueTrack, RepeatMode, Screen,
 };
 use crate::commands::covers::cache_ad_hoc_cover;
 use crate::covers::InFlightGuard;
@@ -74,6 +75,7 @@ fn marked_queue(
             album: row.album,
             block: marks.get(i).copied().flatten(),
             detached: false,
+            from: None,
         });
     }
     (queue, kept_before)
@@ -110,6 +112,37 @@ pub(crate) fn resolve_with_blocks(
     marked_queue(track_ids, &marks, &resolve_rows(track_ids, state), start)
 }
 
+/// Where the frontend says a queue came from. An unknown kind reads as untagged, so a caller that names
+/// a kind this build does not know still plays.
+#[derive(Deserialize)]
+pub struct PlayFromArg {
+    kind: String,
+    #[serde(default)]
+    id: Option<i64>,
+}
+
+impl PlayFromArg {
+    fn parse(arg: Option<PlayFromArg>) -> Option<PlayFrom> {
+        let arg = arg?;
+        FromKind::parse(&arg.kind).map(|kind| PlayFrom { kind, id: arg.id })
+    }
+}
+
+/// Stamps every row of the queue a command carries with where it came from.
+fn tag(cmd: &mut PlayerCmd, from: Option<PlayFromArg>) {
+    let from = PlayFromArg::parse(from);
+    if let PlayerCmd::Play { queue, .. }
+    | PlayerCmd::PlayAt { queue, .. }
+    | PlayerCmd::Load { queue, .. }
+    | PlayerCmd::Enqueue(queue)
+    | PlayerCmd::InsertNext(queue) = cmd
+    {
+        for track in queue {
+            track.from = from;
+        }
+    }
+}
+
 /// The slot `player_load` seats: `index` when that row holds `current_id`, else its first copy.
 fn seat_index(queue: &[QueueTrack], current_id: i64, index: Option<usize>) -> Option<usize> {
     index
@@ -119,13 +152,14 @@ fn seat_index(queue: &[QueueTrack], current_id: i64, index: Option<usize>) -> Op
 
 /// Resolves the given track ids to their files and starts playback at `index`. Ids that no longer
 /// resolve (a deleted row) drop out of the queue, and `index` moves with the rows kept before it.
-/// `blocks` are `[start, length]` spans over `track_ids` whose tracks play together. An empty
-/// resolution is a no-op.
+/// `blocks` are `[start, length]` spans over `track_ids` whose tracks play together, and `from` names
+/// where the queue came from for the play log. An empty resolution is a no-op.
 #[tauri::command]
 pub fn player_play_tracks(
     track_ids: Vec<i64>,
     index: usize,
     blocks: Option<Vec<[usize; 2]>>,
+    from: Option<PlayFromArg>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let (queue, index) = resolve_with_blocks(&track_ids, blocks, index, &state);
@@ -133,7 +167,9 @@ pub fn player_play_tracks(
         return Ok(());
     }
     let index = index.min(queue.len() - 1);
-    let _ = state.player.send(PlayerCmd::Play { queue, index });
+    let mut cmd = PlayerCmd::Play { queue, index };
+    tag(&mut cmd, from);
+    let _ = state.player.send(cmd);
     Ok(())
 }
 
@@ -149,11 +185,13 @@ pub fn player_play_tracks_at(
     ramp_ms: u32,
     blocks: Option<Vec<[usize; 2]>>,
     expect_seq: Option<u64>,
+    from: Option<PlayFromArg>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    if let Some(cmd) =
+    if let Some(mut cmd) =
         play_at_command(&track_ids, index, secs, ramp_ms, expect_seq, blocks, &state)
     {
+        tag(&mut cmd, from);
         let _ = state.player.send(cmd);
     }
     Ok(())
@@ -199,11 +237,13 @@ pub fn player_load(
     secs: f64,
     index: Option<usize>,
     blocks: Option<Vec<[usize; 2]>>,
+    from: Option<PlayFromArg>,
     state: State<'_, AppState>,
 ) -> Result<bool, String> {
-    let Some(cmd) = load_command(&track_ids, current_id, secs, index, blocks, &state) else {
+    let Some(mut cmd) = load_command(&track_ids, current_id, secs, index, blocks, &state) else {
         return Ok(false);
     };
+    tag(&mut cmd, from);
     let _ = state.player.send(cmd);
     Ok(true)
 }
@@ -311,6 +351,7 @@ fn build_ad_hoc_queue(
             album: None,
             block: None,
             detached: false,
+            from: None,
         });
     }
     (entries, queue)
@@ -473,13 +514,16 @@ fn filename_stem(filename: &str) -> String {
 pub fn player_enqueue(
     track_ids: Vec<i64>,
     blocks: Option<Vec<[usize; 2]>>,
+    from: Option<PlayFromArg>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let (queue, _) = resolve_with_blocks(&track_ids, blocks, 0, &state);
     if queue.is_empty() {
         return Ok(());
     }
-    let _ = state.player.send(PlayerCmd::Enqueue(queue));
+    let mut cmd = PlayerCmd::Enqueue(queue);
+    tag(&mut cmd, from);
+    let _ = state.player.send(cmd);
     Ok(())
 }
 
@@ -490,13 +534,16 @@ pub fn player_enqueue(
 pub fn player_play_next(
     track_ids: Vec<i64>,
     blocks: Option<Vec<[usize; 2]>>,
+    from: Option<PlayFromArg>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let (queue, _) = resolve_with_blocks(&track_ids, blocks, 0, &state);
     if queue.is_empty() {
         return Ok(());
     }
-    let _ = state.player.send(PlayerCmd::InsertNext(queue));
+    let mut cmd = PlayerCmd::InsertNext(queue);
+    tag(&mut cmd, from);
+    let _ = state.player.send(cmd);
     Ok(())
 }
 
@@ -671,6 +718,22 @@ pub fn player_set_shuffle(on: bool, state: State<'_, AppState>) -> Result<(), St
 #[tauri::command]
 pub fn player_set_fine_spectrum(on: bool, state: State<'_, AppState>) -> Result<(), String> {
     let _ = state.player.send(PlayerCmd::SetFineSpectrum(on));
+    Ok(())
+}
+
+/// Reports what the window shows of the playing track: the visualizer `kind` on screen (None when no
+/// visualizer shows) and whether the karaoke view shows. Sent only on a change; the engine counts it
+/// toward the listen and nothing in playback moves. A kind that is empty or over 64 bytes reads as None.
+#[tauri::command]
+pub fn player_set_screen(
+    kind: Option<String>,
+    karaoke: bool,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let kind = kind.filter(|k| !k.is_empty() && k.len() <= 64);
+    let _ = state
+        .player
+        .send(PlayerCmd::SetScreen(Screen { kind, karaoke }));
     Ok(())
 }
 

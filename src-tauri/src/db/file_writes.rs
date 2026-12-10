@@ -824,6 +824,17 @@ mod tests {
              CREATE INDEX idx_plays_track ON plays(track_id);
              ALTER TABLE tracks DROP COLUMN raw_rating;
              ALTER TABLE tracks DROP COLUMN added_at;
+             DROP TABLE skips;
+             DROP TABLE play_resets;
+             DROP TABLE rating_events;
+             ALTER TABLE plays DROP COLUMN started_at;
+             ALTER TABLE plays DROP COLUMN listened_secs;
+             ALTER TABLE plays DROP COLUMN tz_offset_min;
+             ALTER TABLE plays DROP COLUMN source_kind;
+             ALTER TABLE plays DROP COLUMN source_id;
+             ALTER TABLE plays DROP COLUMN shuffled;
+             ALTER TABLE plays DROP COLUMN visualizer_kind;
+             ALTER TABLE plays DROP COLUMN karaoke_secs;
              INSERT INTO tracks (source_path, filename, ext, size_bytes, mtime, scanned_at)
              VALUES ('/m/a.mp3', 'a.mp3', 'mp3', 1, 2, 3);",
         )

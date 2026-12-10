@@ -54,6 +54,7 @@ const item = (over: Partial<HomeItem>): HomeItem => ({
 const track = item({});
 const album = item({ kind: "album", id: 7, title: "Salt Meridian", trackIds: [3, 4, 5] });
 const single = item({ kind: "single", id: 9, title: "Coast", trackIds: [6] });
+const HOME = { kind: "home" };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -67,18 +68,18 @@ describe("Home item clicks with the player on", () => {
 
   it("plays a track alone", () => {
     actions.activate(track);
-    expect(h.play).toHaveBeenCalledWith([1], 0, { kind: "single", id: 1, label: "Cold Open" });
+    expect(h.play).toHaveBeenCalledWith([1], 0, { kind: "single", id: 1, label: "Cold Open" }, undefined, HOME);
     expect(actions.plays).toBe(true);
   });
 
   it("plays an album as itself", () => {
     actions.activate(album);
-    expect(h.play).toHaveBeenCalledWith([3, 4, 5], 0, { kind: "album", id: 7, label: "Salt Meridian" });
+    expect(h.play).toHaveBeenCalledWith([3, 4, 5], 0, { kind: "album", id: 7, label: "Salt Meridian" }, undefined, HOME);
   });
 
   it("plays a single's track", () => {
     actions.activate(single);
-    expect(h.play).toHaveBeenCalledWith([6], 0, { kind: "singles" });
+    expect(h.play).toHaveBeenCalledWith([6], 0, { kind: "singles" }, undefined, HOME);
   });
 
   it("does nothing for a gone item", () => {

@@ -14,7 +14,7 @@ use rusqlite::{params, params_from_iter, Connection};
 // -- Local Imports --
 use super::duplicates::{
     insert_membership, insert_pairs, list_duplicate_dismissals, membership_row, repoint, PIN_ITEMS,
-    PLAYS, SLOTS,
+    PLAYS, RATING_EVENTS, SKIPS, SLOTS,
 };
 use super::tag_albums::set_updated_at;
 use super::{membership_album, remove_membership};
@@ -127,14 +127,16 @@ fn carry_dismissals(conn: &Connection, pairs: &[(i64, i64)], now: i64) -> rusqli
     Ok(())
 }
 
-/// Folds absorbed track `n` onto kept track `o`. Slots, plays and pinned items union onto o; edits
-/// fill o's empty fields; genres, an assigned cover, a visualizer default and a rating row move only
-/// into an o that has none, so o's rating row wins whole. o keeps the earlier first-seen stamp of the
-/// two, where none (seen before stamps were kept) is the earliest. A filed o keeps its album and n
-/// leaves its own; a loose o takes n's place.
+/// Folds absorbed track `n` onto kept track `o`. Slots, plays, skips, rating events and pinned items
+/// union onto o; edits fill o's empty fields; genres, an assigned cover, a visualizer default and a
+/// rating row move only into an o that has none, so o's rating row wins whole. o keeps the earlier
+/// first-seen stamp of the two, where none (seen before stamps were kept) is the earliest. A filed o
+/// keeps its album and n leaves its own; a loose o takes n's place.
 fn carry_track(conn: &Connection, o: i64, n: i64, now: i64) -> rusqlite::Result<()> {
     repoint(conn, SLOTS, n, o)?;
     repoint(conn, PLAYS, n, o)?;
+    repoint(conn, SKIPS, n, o)?;
+    repoint(conn, RATING_EVENTS, n, o)?;
     repoint(conn, PIN_ITEMS, n, o)?;
     carry_edits(conn, o, n)?;
     for table in [

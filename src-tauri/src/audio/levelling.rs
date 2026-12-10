@@ -67,6 +67,7 @@ mod tests {
             album: album.map(|(id, pos)| AlbumSlot { id, pos }),
             block: None,
             detached: false,
+            from: None,
         }
     }
 

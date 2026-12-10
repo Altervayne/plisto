@@ -6,6 +6,7 @@ import { announceAfterBlock } from "../../../state/player/queueToast";
 
 // -- Utils Imports --
 import { sourceForContainer } from "../../albums/playbackSource";
+import { BROWSE_FROM } from "./browseStart";
 
 // -- Type Imports --
 import type { AlbumRow, AlbumTrackRow } from "../../../types";
@@ -39,7 +40,7 @@ export function useRecordActions(album: AlbumRow | null): RecordActions {
 
   const playFrom = (index: number) => {
     if (!source || trackIds.length === 0) return;
-    play(trackIds, Math.max(0, Math.min(index, trackIds.length - 1)), source);
+    play(trackIds, Math.max(0, Math.min(index, trackIds.length - 1)), source, undefined, BROWSE_FROM);
   };
 
   const handTo = (how: "open" | "select") => {
@@ -54,10 +55,10 @@ export function useRecordActions(album: AlbumRow | null): RecordActions {
     play: () => playFrom(0),
     playFrom,
     playNext: () => {
-      if (source && trackIds.length > 0) announceAfterBlock(playNext(trackIds, source));
+      if (source && trackIds.length > 0) announceAfterBlock(playNext(trackIds, source, undefined, BROWSE_FROM));
     },
     addToQueue: () => {
-      if (source && trackIds.length > 0) addToQueue(trackIds, source);
+      if (source && trackIds.length > 0) addToQueue(trackIds, source, undefined, BROWSE_FROM);
     },
     open: () => handTo("open"),
     select: () => handTo("select"),

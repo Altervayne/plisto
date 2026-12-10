@@ -14,7 +14,7 @@ use std::time::Instant;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 // The latest schema version. user_version below this triggers the migrations up to it.
-const LATEST_VERSION: i64 = 28;
+const LATEST_VERSION: i64 = 29;
 
 // Version 1: the sole `tracks` table plus a single-row `meta` holding the active workspace.
 // No tag-column indexes; UNIQUE(source_path) is the only one and doubles as the upsert key.
@@ -644,6 +644,61 @@ const MIGRATION_V28: &str = "
 CREATE INDEX IF NOT EXISTS file_write_undo_track ON file_write_undo(track_id);
 ";
 
+// Version 29: listening detail for the year review. Eight `plays` columns, all NULL on the rows already
+// logged, since nothing stored says when those listens began or how long they sounded: `started_at` is the
+// unix second the listen first sounded, `listened_secs` the seconds heard (pauses and seeks excluded),
+// `tz_offset_min` the local offset from UTC when it was recorded, `source_kind` and `source_id` where the
+// play came from (no CHECK on the kind, so a new kind needs no rebuild), `shuffled` whether shuffle was on,
+// `visualizer_kind` the scene on screen for most of the listened time (NULL when none showed) and
+// `karaoke_secs` the seconds the karaoke view showed. `skips` logs a listen ended by hand before its half
+// mark, kept apart so every count over `plays` stays as it is. `play_resets` stamps each whole-log
+// reset. `rating_events` logs each heart, un-heart and star change, a stars event carrying the stars
+// shown after it (0 for none). The only backfill is one heart event per current heart at its own stamp,
+// which is exactly what the stored row says. Track FKs CASCADE. Every existing row is untouched.
+const MIGRATION_V29: &str = "
+ALTER TABLE plays ADD COLUMN started_at      INTEGER;
+ALTER TABLE plays ADD COLUMN listened_secs   INTEGER;
+ALTER TABLE plays ADD COLUMN tz_offset_min   INTEGER;
+ALTER TABLE plays ADD COLUMN source_kind     TEXT;
+ALTER TABLE plays ADD COLUMN source_id       INTEGER;
+ALTER TABLE plays ADD COLUMN shuffled        INTEGER CHECK (shuffled IN (0, 1));
+ALTER TABLE plays ADD COLUMN visualizer_kind TEXT;
+ALTER TABLE plays ADD COLUMN karaoke_secs    INTEGER;
+
+CREATE TABLE play_resets (
+    id       INTEGER PRIMARY KEY,
+    reset_at INTEGER NOT NULL
+);
+
+CREATE TABLE skips (
+    id            INTEGER PRIMARY KEY,
+    track_id      INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+    started_at    INTEGER NOT NULL,
+    ended_at      INTEGER NOT NULL,
+    listened_secs INTEGER NOT NULL,
+    tz_offset_min INTEGER,
+    source_kind   TEXT,
+    source_id     INTEGER,
+    shuffled      INTEGER CHECK (shuffled IN (0, 1))
+);
+CREATE INDEX idx_skips_ended_at ON skips(ended_at);
+CREATE INDEX idx_skips_track    ON skips(track_id);
+
+CREATE TABLE rating_events (
+    id       INTEGER PRIMARY KEY,
+    track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+    at       INTEGER NOT NULL,
+    kind     TEXT NOT NULL CHECK (kind IN ('heart', 'unheart', 'stars')),
+    stars    INTEGER CHECK (stars BETWEEN 0 AND 5),
+    CHECK ((kind = 'stars') = (stars IS NOT NULL))
+);
+CREATE INDEX idx_rating_events_at    ON rating_events(at);
+CREATE INDEX idx_rating_events_track ON rating_events(track_id);
+
+INSERT INTO rating_events (track_id, at, kind)
+SELECT track_id, favourite_at, 'heart' FROM track_ratings WHERE favourite = 1 ORDER BY track_id;
+";
+
 // The whole-database copy written beside the file before a schema bump.
 const PRE_MIGRATION_BACKUP: &str = "plisto.pre-migration-backup.sqlite";
 
@@ -709,6 +764,7 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<MigrationReport> {
             25 => migrate_v26(conn)?,
             26 => migrate_v27(conn)?,
             27 => migrate_v28(conn)?,
+            28 => migrate_v29(conn)?,
             _ => unreachable!("no migration defined for user_version {version}"),
         }
         version += 1;
@@ -845,6 +901,15 @@ fn migrate_v28(conn: &Connection) -> rusqlite::Result<()> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     tx.execute_batch(MIGRATION_V28)?;
     tx.pragma_update(None, "user_version", 28)?;
+    tx.commit()
+}
+
+/// Adds the listening columns and tables and backfills the heart events in one transaction, so a failed
+/// step leaves the v28 schema whole and the version unbumped.
+fn migrate_v29(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(MIGRATION_V29)?;
+    tx.pragma_update(None, "user_version", 29)?;
     tx.commit()
 }
 
@@ -2506,19 +2571,19 @@ mod tests {
 
     // ---- v27 pinned boxes ----
 
-    // Every row of the tables a v26 library already holds, in a fixed order.
+    // Every row of the tables a v26 library already holds, in a fixed order, by the columns v26 knew.
     fn v26_dump(conn: &Connection) -> Vec<String> {
         let mut out = Vec::new();
-        for (table, key) in [
-            ("tracks", "id"),
-            ("albums", "id"),
-            ("album_tracks", "album_id, track_id"),
-            ("playlists", "id"),
-            ("playlist_tracks", "id"),
-            ("plays", "id"),
+        for (table, columns, key) in [
+            ("tracks", "*", "id"),
+            ("albums", "*", "id"),
+            ("album_tracks", "*", "album_id, track_id"),
+            ("playlists", "*", "id"),
+            ("playlist_tracks", "*", "id"),
+            ("plays", "id, track_id, played_at, completed", "id"),
         ] {
             let mut stmt = conn
-                .prepare(&format!("SELECT * FROM {table} ORDER BY {key}"))
+                .prepare(&format!("SELECT {columns} FROM {table} ORDER BY {key}"))
                 .unwrap();
             let columns = stmt.column_count();
             let rows = stmt
@@ -2663,7 +2728,7 @@ mod tests {
         conn.execute_batch("DROP INDEX file_write_undo_track;").unwrap();
         conn.pragma_update(None, "user_version", 27).unwrap();
 
-        migrate(&conn).unwrap();
+        migrate_v28(&conn).unwrap();
         assert_eq!(user_version(&conn), 28);
         assert_eq!(
             count(
@@ -2672,6 +2737,196 @@ mod tests {
             ),
             1
         );
+    }
+
+    // ---- v29 listening detail ----
+
+    // A v28 library with foreign keys on: four tracks, three plays and four rating rows, two of them
+    // hearted.
+    fn v28_db_with_plays_and_ratings() -> Connection {
+        let conn = v23_db_with_batches();
+        for step in [
+            migrate_v24,
+            migrate_v25,
+            migrate_v26,
+            migrate_v27,
+            migrate_v28,
+        ] {
+            step(&conn).unwrap();
+        }
+        for id in 2..=4 {
+            insert_track(&conn, id, None);
+        }
+        conn.execute_batch(
+            "INSERT INTO plays (id, track_id, played_at, completed) VALUES
+                (5, 1, 100, 1), (6, 1, 200, 0), (9, 2, 150, 1);
+             INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at) VALUES
+                (1, 4, 1, 1000, 1100), (2, NULL, 1, 900, 900), (3, 3, 0, NULL, 800), (4, 0, 0, NULL, 700);",
+        )
+        .unwrap();
+        conn
+    }
+
+    // Every row a v28 library holds in the tables v29 touches or reads, by the columns v28 knew.
+    fn v28_dump(conn: &Connection) -> Vec<String> {
+        let mut out = Vec::new();
+        for sql in [
+            "SELECT * FROM tracks ORDER BY id",
+            "SELECT id, track_id, played_at, completed FROM plays ORDER BY id",
+            "SELECT * FROM track_ratings ORDER BY track_id",
+        ] {
+            let mut stmt = conn.prepare(sql).unwrap();
+            let columns = stmt.column_count();
+            let rows = stmt
+                .query_map([], |r| {
+                    let values = (0..columns)
+                        .map(|i| {
+                            r.get::<_, rusqlite::types::Value>(i)
+                                .map(|v| format!("{v:?}"))
+                        })
+                        .collect::<rusqlite::Result<Vec<_>>>()?;
+                    Ok(values.join(", "))
+                })
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .unwrap();
+            out.extend(rows);
+        }
+        out
+    }
+
+    /// A v28 library keeps every track, play and rating row as it was. The new play columns read NULL on
+    /// the old plays, the skip and reset logs start empty, and each current heart gets exactly one event
+    /// at its own stamp: no event for a star rating, and none for a row without a heart.
+    #[test]
+    fn v28_db_keeps_every_play_and_rating_and_backfills_hearts_only() {
+        let conn = v28_db_with_plays_and_ratings();
+        let before = v28_dump(&conn);
+
+        let report = migrate(&conn).unwrap();
+
+        assert_eq!((report.from, report.to), (28, LATEST_VERSION));
+        assert_eq!(
+            v28_dump(&conn),
+            before,
+            "every track, play and rating survives"
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM plays WHERE started_at IS NULL AND listened_secs IS NULL
+                   AND tz_offset_min IS NULL AND source_kind IS NULL AND source_id IS NULL
+                   AND shuffled IS NULL AND visualizer_kind IS NULL AND karaoke_secs IS NULL"
+            ),
+            3,
+            "no old play gets an invented value"
+        );
+        let events: Vec<(i64, i64, String, Option<i64>)> = conn
+            .prepare("SELECT track_id, at, kind, stars FROM rating_events ORDER BY track_id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(
+            events,
+            vec![
+                (1, 1000, "heart".to_string(), None),
+                (2, 900, "heart".to_string(), None)
+            ]
+        );
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM skips"), 0);
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM play_resets"), 0);
+        let integrity: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(integrity, "ok");
+
+        // A second run changes nothing.
+        let again = migrate(&conn).unwrap();
+        assert_eq!((again.from, again.to), (LATEST_VERSION, LATEST_VERSION));
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM rating_events"), 2);
+    }
+
+    /// The v29 CHECKs refuse a bad event, a bad shuffle flag and an unknown track, and a track's skips
+    /// and rating events cascade with it.
+    #[test]
+    fn v29_checks_and_cascades_hold() {
+        let conn = v28_db_with_plays_and_ratings();
+        migrate(&conn).unwrap();
+
+        let event = |kind: &str, stars: Option<i64>| {
+            conn.execute(
+                "INSERT INTO rating_events (track_id, at, kind, stars) VALUES (3, 5, ?1, ?2)",
+                rusqlite::params![kind, stars],
+            )
+        };
+        assert!(event("love", None).is_err(), "an unknown kind is refused");
+        assert!(event("heart", Some(3)).is_err(), "a heart carries no stars");
+        assert!(
+            event("stars", None).is_err(),
+            "a stars event carries its value"
+        );
+        assert!(event("stars", Some(6)).is_err(), "six stars are refused");
+        event("stars", Some(0)).unwrap();
+        event("unheart", None).unwrap();
+
+        assert!(conn
+            .execute("UPDATE plays SET shuffled = 2 WHERE id = 5", [])
+            .is_err());
+        let skip = |track: i64| {
+            conn.execute(
+                "INSERT INTO skips (track_id, started_at, ended_at, listened_secs) VALUES (?1, 10, 20, 9)",
+                rusqlite::params![track],
+            )
+        };
+        assert!(skip(99).is_err(), "an unknown track is refused");
+        skip(3).unwrap();
+        skip(1).unwrap();
+
+        conn.execute("DELETE FROM tracks WHERE id = 3", []).unwrap();
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM skips"),
+            1,
+            "track 3's skip cascades"
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM rating_events WHERE track_id = 3"
+            ),
+            0,
+            "track 3's events cascade"
+        );
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM rating_events"),
+            2,
+            "the hearts stay"
+        );
+    }
+
+    /// A v29 step that fails rolls back whole: the version stays 28, no play column is added, no heart
+    /// event is written and every row is as it was.
+    #[test]
+    fn v29_failure_leaves_v28_intact() {
+        let conn = v28_db_with_plays_and_ratings();
+        let before = v28_dump(&conn);
+        // A table already holding the name makes the CREATE fail after the column adds ran.
+        conn.execute_batch("CREATE TABLE rating_events (id INTEGER PRIMARY KEY);")
+            .unwrap();
+
+        assert!(migrate(&conn).is_err());
+
+        assert_eq!(user_version(&conn), 28);
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM pragma_table_info('plays') WHERE name = 'started_at'"
+            ),
+            0
+        );
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM rating_events"), 0);
+        assert_eq!(v28_dump(&conn), before);
     }
 
     /// A file-backed library behind the latest version gets a copy beside it holding the old rows.
@@ -2973,12 +3228,15 @@ mod tests {
             "home_pin_items",
             "home_pins",
             "meta",
+            "play_resets",
             "playlist_tracks",
             "playlists",
             "plays",
+            "rating_events",
             "roots",
             "scan_issues",
             "settings",
+            "skips",
             "sqlite_sequence",
             "track_covers",
             "track_edits",

@@ -44,6 +44,7 @@ import {
 } from "../../../state/preferences/store";
 import { usePlayerActions, usePlayerStatus, useSeatedStream } from "../../../state/player/store";
 import { useKaraoke } from "../../../state/player/useKaraoke";
+import { useScreenReport } from "../../../state/player/screenReport";
 import { useLyrics } from "../../../state/player/useLyrics";
 import { showsScrubber, waitingPhase } from "../../../state/player/streamView";
 import { coverTileEdge, coverTileMode, isDarkOnly, type VisualizerKind } from "../../../state/player/visualizerKind";
@@ -108,6 +109,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
   // Karaoke and the lyric box hold through the next track's lyrics loading, so the layout stays put.
   const lyricsLoading = useLyrics(trackId).shape === "loading";
   const karaoke = useHeldWhileLoading(useKaraoke(trackId).active, lyricsLoading);
+  useScreenReport("ambient", shown, karaoke);
   const position = useAmbientCoverPosition();
   const setPosition = useSetAmbientCoverPosition();
   const place = ambientPlace(position, karaoke);

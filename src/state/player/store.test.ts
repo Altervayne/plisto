@@ -51,7 +51,7 @@ describe("playNext", () => {
   it("inserts through the engine command when a track is loaded", () => {
     usePlayerStore.setState({ status: { ...usePlayerStore.getState().status, track_id: 7 } });
     usePlayerStore.getState().actions.playNext([1, 2], source);
-    expect(mocked.playerPlayNext).toHaveBeenCalledWith([1, 2], undefined);
+    expect(mocked.playerPlayNext).toHaveBeenCalledWith([1, 2], undefined, { kind: "tracks" });
     expect(mocked.playerPlayTracks).not.toHaveBeenCalled();
   });
 
@@ -75,7 +75,7 @@ describe("playNext", () => {
     it("inserts without starting anything and says where the tracks sit", () => {
       seat({ track_id: 7, secs: 3 });
       usePlayerStore.getState().actions.playNext([1], source);
-      expect(mocked.playerPlayNext).toHaveBeenCalledWith([1], undefined);
+      expect(mocked.playerPlayNext).toHaveBeenCalledWith([1], undefined, { kind: "tracks" });
       expect(mocked.playerPlayTracks).not.toHaveBeenCalled();
       expect(playsAfter).toHaveBeenCalledWith("Harbor Lights");
       expect(added).not.toHaveBeenCalled();
@@ -101,16 +101,27 @@ describe("blocks", () => {
   it("hands the spans to a play and an append", () => {
     loaded(0);
     usePlayerStore.getState().actions.play([1, 2, 3], 0, source, [[0, 2]]);
-    expect(mocked.playerPlayTracks).toHaveBeenCalledWith([1, 2, 3], 0, [[0, 2]]);
+    expect(mocked.playerPlayTracks).toHaveBeenCalledWith([1, 2, 3], 0, [[0, 2]], { kind: "tracks" });
     usePlayerStore.getState().actions.addToQueue([8, 9], source, [[0, 2]]);
-    expect(mocked.playerEnqueue).toHaveBeenCalledWith([8, 9], [[0, 2]]);
+    expect(mocked.playerEnqueue).toHaveBeenCalledWith([8, 9], [[0, 2]], { kind: "tracks" });
+  });
+
+  it("tags a play with where it came from, the caller's tag over the source's", () => {
+    loaded(0);
+    const album = { kind: "album", id: 4, label: "A" } as const;
+    usePlayerStore.getState().actions.play([1], 0, album);
+    expect(mocked.playerPlayTracks).toHaveBeenLastCalledWith([1], 0, undefined, { kind: "album", id: 4 });
+    usePlayerStore.getState().actions.play([1], 0, album, undefined, { kind: "spin" });
+    expect(mocked.playerPlayTracks).toHaveBeenLastCalledWith([1], 0, undefined, { kind: "spin" });
+    usePlayerStore.getState().actions.playNext([2], album, undefined, { kind: "finder" });
+    expect(mocked.playerPlayNext).toHaveBeenLastCalledWith([2], undefined, { kind: "finder" });
   });
 
   it("reports a play next from inside a block as placed after it", () => {
     loaded(2);
     const outcome = usePlayerStore.getState().actions.playNext([9], source, [[0, 1]]);
     expect(outcome).toEqual({ afterBlock: true });
-    expect(mocked.playerPlayNext).toHaveBeenCalledWith([9], [[0, 1]]);
+    expect(mocked.playerPlayNext).toHaveBeenCalledWith([9], [[0, 1]], { kind: "tracks" });
   });
 
   it("reports a play next from outside a block, or a cold start, as not after one", () => {

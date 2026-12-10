@@ -34,6 +34,7 @@ import { useCurrentTrackId, useIsStream, useStreamArtRev } from "../../state/pla
 import { coverTileEdge, coverTileMode, isDarkOnly } from "../../state/player/visualizerKind";
 import { usePluginDrawing } from "../../state/player/pluginVis/frameCache";
 import { useVisualizersAllowed } from "../../state/player/visualizerWarning";
+import { useScreenReport } from "../../state/player/screenReport";
 
 // -- Local Imports --
 import { panelScheme, useSchemeSwap } from "./panelScheme";
@@ -175,6 +176,7 @@ function PlayerStage({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const choice = useVisualizerChoice(coverSrc, artStatus, trackId, panelRef, "player");
   const { shown } = choice;
+  useScreenReport("player", shown, false);
   const easedAurora = auroraEased(useVisualizersAllowed(), usePlayerVisualizer(), usePlayerVisualizerReactivity());
   const coverPosition = usePlayerCoverPosition();
   const corner = coverPosition === "corner";

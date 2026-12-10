@@ -41,7 +41,7 @@ import { formatTotalLength, presentSeconds } from "../../lib/format";
 // -- Type Imports --
 import type { Crumb } from "../../state/files/folderTree";
 import type { GridSort } from "../../state/store";
-import type { PlaybackSource } from "../../types";
+import type { PlaybackSource, PlayFrom } from "../../types";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -50,6 +50,9 @@ import { useT } from "../../i18n";
 import styles from "./FavouritesView.module.css";
 
 const NEWEST_FIRST: GridSort = [{ id: "favourite_at", desc: true }];
+
+// Where a play from Favourites came from, for the play log.
+const FAVOURITES_FROM: PlayFrom = { kind: "favourites" };
 
 /**
  * The Favourites list opened like a playlist: a breadcrumb back to the list, a header with Play, Shuffle
@@ -98,7 +101,7 @@ export function FavouritesView({ onBack }: { onBack: () => void }) {
 
   const onShuffle = () => {
     actions.setShuffle(true);
-    actions.play(playableIds, shuffleStartIndex(playableIds.length), source);
+    actions.play(playableIds, shuffleStartIndex(playableIds.length), source, undefined, FAVOURITES_FROM);
   };
 
   const onSave = async () => {
@@ -158,7 +161,7 @@ export function FavouritesView({ onBack }: { onBack: () => void }) {
                 {playerEnabled ? (
                   <>
                     <PrimaryButton
-                      onClick={() => actions.play(playableIds, 0, source)}
+                      onClick={() => actions.play(playableIds, 0, source, undefined, FAVOURITES_FROM)}
                       disabled={nothingToPlay}
                     >
                       <Play size={15} strokeWidth={2} fill="currentColor" aria-hidden="true" />
@@ -200,6 +203,7 @@ export function FavouritesView({ onBack }: { onBack: () => void }) {
               columns={favouriteColumns}
               enableFacets={false}
               source={source}
+              from={FAVOURITES_FROM}
               sort={sort}
               onSortChange={setSort}
               search={search}

@@ -1090,7 +1090,8 @@ pub struct MergeAlbumStamp {
 /// Everything one duplicate merge wrote. It travels to the frontend and back, so the undo replays
 /// exactly these rows. `dismissed` holds only the pairs the merge inserted, not those already there.
 /// `inherited_visualizer` is the track default the keeper took from a discard, if any, and `ratings`
-/// the rating rows it changed; a receipt without either, or without `moved_pin_items`, reads as none.
+/// the rating rows it changed; a receipt without either, or without `moved_pin_items`, `moved_skips` or
+/// `moved_rating_events`, reads as none.
 /// Mirrors MergeReceipt in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeReceipt {
@@ -1107,6 +1108,10 @@ pub struct MergeReceipt {
     pub ratings: Option<MergeRatings>,
     #[serde(default)]
     pub moved_pin_items: Vec<MergeMovedRow>,
+    #[serde(default)]
+    pub moved_skips: Vec<MergeMovedRow>,
+    #[serde(default)]
+    pub moved_rating_events: Vec<MergeMovedRow>,
 }
 
 /// The rating rows a merge changed: the keeper's row before (None when it had none) and after, and every

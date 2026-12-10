@@ -51,6 +51,7 @@ export async function restoreResume(): Promise<void> {
     saved.secs,
     saved.index,
     saved.blocks,
+    { kind: "resume" },
   ).catch(() => false);
   if (!loaded) return;
 

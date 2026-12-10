@@ -43,9 +43,9 @@ describe("playbackOf", () => {
     playback.play();
     playback.playNext();
     playback.addToQueue();
-    expect(a.play).toHaveBeenCalledWith([9, 50, 51], 0, source, [[1, 2]]);
-    expect(a.playNext).toHaveBeenCalledWith([9, 50, 51], source, [[1, 2]]);
-    expect(a.addToQueue).toHaveBeenCalledWith([9, 50, 51], source, [[1, 2]]);
+    expect(a.play).toHaveBeenCalledWith([9, 50, 51], 0, source, [[1, 2]], undefined);
+    expect(a.playNext).toHaveBeenCalledWith([9, 50, 51], source, [[1, 2]], undefined);
+    expect(a.addToQueue).toHaveBeenCalledWith([9, 50, 51], source, [[1, 2]], undefined);
   });
 });
 

@@ -49,6 +49,8 @@ async function restore(status: Partial<PlayerStatus>, blob: Record<string, unkno
   return ipc;
 }
 
+const RESUME = { kind: "resume" };
+
 const seated = (parked: { track_id: number; secs: number } | null, parked_cleared: boolean) => ({
   track_id: -41,
   stream: { live: true, seekable: false, phase: "playing" as const, parked, parked_cleared },
@@ -62,17 +64,17 @@ describe("boot restore", () => {
 
   it("loads the saved queue when nothing plays", async () => {
     const ipc = await restore({});
-    expect(ipc.playerLoad).toHaveBeenCalledWith([3, 5, 8], 5, 12, undefined, undefined);
+    expect(ipc.playerLoad).toHaveBeenCalledWith([3, 5, 8], 5, 12, undefined, undefined, RESUME);
   });
 
   it("hands the saved blocks and current row to the load", async () => {
     const ipc = await restore({}, { blocks: [[1, 2]], index: 1 });
-    expect(ipc.playerLoad).toHaveBeenCalledWith([3, 5, 8], 5, 12, 1, [[1, 2]]);
+    expect(ipc.playerLoad).toHaveBeenCalledWith([3, 5, 8], 5, 12, 1, [[1, 2]], RESUME);
   });
 
   it("sends a blob without blocks or a row as an older build wrote it", async () => {
     const ipc = await restore({}, { blocks: undefined, index: undefined });
-    expect(ipc.playerLoad).toHaveBeenCalledWith([3, 5, 8], 5, 12, undefined, undefined);
+    expect(ipc.playerLoad).toHaveBeenCalledWith([3, 5, 8], 5, 12, undefined, undefined, RESUME);
   });
 
   it("leaves a playing library track alone", async () => {
@@ -82,7 +84,7 @@ describe("boot restore", () => {
 
   it("loads into the parked slot when a stream is seated with nothing parked and nothing cleared", async () => {
     const ipc = await restore(seated(null, false));
-    expect(ipc.playerLoad).toHaveBeenCalledWith([3, 5, 8], 5, 12, undefined, undefined);
+    expect(ipc.playerLoad).toHaveBeenCalledWith([3, 5, 8], 5, 12, undefined, undefined, RESUME);
   });
 
   it("skips when a stream is seated and a track is already parked", async () => {

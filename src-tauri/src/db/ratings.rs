@@ -3,13 +3,17 @@
  * `tracks.raw_rating`. `stars` NULL follows the file and 0 is a rating the user cleared, so a cleared file
  * rating stays cleared. A row that follows the file and holds no heart says nothing, so it is deleted.
  * Every write hands back each track's row before and after; an undo restores only the field the write
- * changed, so a later write to the other field survives it.
+ * changed, so a later write to the other field survives it. Each change, an undo's included, also logs a
+ * rating event.
  */
 
 // -- Library Imports --
 use std::collections::HashSet;
 
 use rusqlite::{params, Connection, OptionalExtension};
+
+// -- Local Imports --
+use super::rating_events::append_event;
 
 // -- Type Imports --
 use crate::dto::{RatingField, RatingPrior, RatingRow, TrackRating, Unratable};
@@ -117,6 +121,7 @@ pub fn restore_ratings(
             continue;
         }
         let mut row = rating_of(&tx, p.track_id)?.unwrap_or_else(|| empty_row(p.track_id, now));
+        let was = row.clone();
         let before = p
             .prior
             .clone()
@@ -130,6 +135,7 @@ pub fn restore_ratings(
         }
         row.updated_at = now;
         store(&tx, &row)?;
+        append_event(&tx, p.field, &was, &row, now)?;
         written.push(row);
     }
     tx.commit()?;
@@ -201,6 +207,7 @@ fn write_each(
         let after = match change(&current) {
             Some(after) => {
                 store(&tx, &after)?;
+                append_event(&tx, field, &current, &after, now)?;
                 after
             }
             None => current,
@@ -477,6 +484,71 @@ mod tests {
             "the rating survives"
         );
         assert_eq!(state(&conn, b), None, "a row left empty is deleted");
+    }
+
+    fn events(conn: &Connection) -> Vec<(i64, i64, String, Option<i64>)> {
+        conn.prepare("SELECT track_id, at, kind, stars FROM rating_events ORDER BY id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn each_rating_change_and_its_undo_log_one_event() {
+        let conn = db::open_in_memory().unwrap();
+        let a = insert_track(&conn, "/m/a.mp3");
+        let b = insert_track(&conn, "/m/b.mp3");
+        conn.execute("UPDATE tracks SET raw_rating = 4 WHERE id = ?1", params![b])
+            .unwrap();
+
+        let hearts = set_favourite(&conn, &[a, b], true, 10).unwrap();
+        set_favourite(&conn, &[a], true, 11).unwrap();
+        let stars = set_stars(&conn, &[b], 2, 20).unwrap();
+        set_stars(&conn, &[b], 2, 21).unwrap();
+        // Unrated with no file rating: clearing it changes nothing shown.
+        set_stars(&conn, &[a], 0, 25).unwrap();
+        set_stars(&conn, &[b], 0, 30).unwrap();
+        restore_ratings(&conn, &stars, 40).unwrap();
+        restore_ratings(&conn, &hearts, 50).unwrap();
+
+        let e =
+            |id: i64, at: i64, kind: &str, stars: Option<i64>| (id, at, kind.to_string(), stars);
+        assert_eq!(
+            events(&conn),
+            vec![
+                e(a, 10, "heart", None),
+                e(b, 10, "heart", None),
+                e(b, 20, "stars", Some(2)),
+                // A cleared rating shows none.
+                e(b, 30, "stars", Some(0)),
+                // The undo hands the track back to its file's four stars.
+                e(b, 40, "stars", Some(4)),
+                e(a, 50, "unheart", None),
+                e(b, 50, "unheart", None),
+            ],
+            "an unchanged write logs nothing"
+        );
+    }
+
+    #[test]
+    fn a_rating_equal_to_the_file_logs_no_event() {
+        let conn = db::open_in_memory().unwrap();
+        let a = insert_track(&conn, "/m/a.mp3");
+        conn.execute("UPDATE tracks SET raw_rating = 4 WHERE id = ?1", params![a])
+            .unwrap();
+
+        let set = set_stars(&conn, &[a], 4, 10).unwrap();
+        assert_eq!(set[0].after.stars, Some(4), "the explicit rating is stored");
+        restore_ratings(&conn, &set, 20).unwrap();
+        set_stars(&conn, &[a], 3, 30).unwrap();
+
+        assert_eq!(
+            events(&conn),
+            vec![(a, 30, "stars".to_string(), Some(3))],
+            "only a change of the shown stars logs"
+        );
     }
 
     #[test]

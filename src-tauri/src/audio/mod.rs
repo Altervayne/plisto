@@ -117,6 +117,84 @@ pub struct QueueTrack {
     // Set on a member dragged out of its block in this order. It keeps its token, but plays and
     // shuffles as a loose track.
     pub detached: bool,
+    // Where the row was queued from, copied into the listen's report. None when the caller did not say.
+    pub from: Option<PlayFrom>,
+}
+
+/// The kinds of place a play can start from, the closed set the play log stores.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FromKind {
+    Album,
+    Single,
+    Playlist,
+    Favourites,
+    Pinned,
+    History,
+    Home,
+    Browse,
+    Spin,
+    Finder,
+    Tracks,
+    Queue,
+    Resume,
+}
+
+impl FromKind {
+    const ALL: [FromKind; 13] = [
+        FromKind::Album,
+        FromKind::Single,
+        FromKind::Playlist,
+        FromKind::Favourites,
+        FromKind::Pinned,
+        FromKind::History,
+        FromKind::Home,
+        FromKind::Browse,
+        FromKind::Spin,
+        FromKind::Finder,
+        FromKind::Tracks,
+        FromKind::Queue,
+        FromKind::Resume,
+    ];
+
+    /// The stored name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FromKind::Album => "album",
+            FromKind::Single => "single",
+            FromKind::Playlist => "playlist",
+            FromKind::Favourites => "favourites",
+            FromKind::Pinned => "pinned",
+            FromKind::History => "history",
+            FromKind::Home => "home",
+            FromKind::Browse => "browse",
+            FromKind::Spin => "spin",
+            FromKind::Finder => "finder",
+            FromKind::Tracks => "tracks",
+            FromKind::Queue => "queue",
+            FromKind::Resume => "resume",
+        }
+    }
+
+    /// The kind a stored or sent name names, None for any other string.
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|k| k.as_str() == name)
+    }
+}
+
+/// Where a play started: the kind of place and, for an album, single, playlist or pinned box, its id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlayFrom {
+    pub kind: FromKind,
+    pub id: Option<i64>,
+}
+
+/// What the window shows of the playing track, as the frontend last reported it: the visualizer kind on
+/// screen (None when no visualizer shows) and whether the karaoke view shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Screen {
+    pub kind: Option<String>,
+    pub karaoke: bool,
 }
 
 /// The queue as the windows read it: track ids in play order, and each block as a `[start, length]`
@@ -257,6 +335,9 @@ pub enum PlayerCmd {
     },
     // Empties the parked queue while a stream is seated; the stream plays on. Ignored with no stream.
     ClearParked,
+    // What the window now shows. Sent only when it changes; it counts toward the current listen from here
+    // on and changes nothing in playback.
+    SetScreen(Screen),
 }
 
 /// A stream ready to seat: a fresh ad-hoc id, the consumer half of its PCM queue and the controls
@@ -442,10 +523,37 @@ impl Default for PlayerStatus {
 /// One counted listen the engine emits on `player:played`, for the play-log listener to insert. The
 /// engine stays DB-free: it resolves each listen's verdict and emits, and a thin Rust listener does the
 /// write. `completed` is true for a full play to the end, false for a manual end past the halfway mark.
-#[derive(Clone, Copy, Serialize, Deserialize)]
+/// `started_at` is the unix second the listen first sounded, None when it never did (a file that held no
+/// frames). `listened_secs` counts the frames heard, so pauses and seeks add nothing.
+/// `visualizer_kind` is the kind on screen for most of that time, None when none showed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlayReport {
     pub track_id: i64,
     pub completed: bool,
+    #[serde(default)]
+    pub started_at: Option<i64>,
+    #[serde(default)]
+    pub listened_secs: Option<i64>,
+    #[serde(default)]
+    pub shuffled: Option<bool>,
+    #[serde(default)]
+    pub from: Option<PlayFrom>,
+    #[serde(default)]
+    pub visualizer_kind: Option<String>,
+    #[serde(default)]
+    pub karaoke_secs: Option<i64>,
+}
+
+/// A listen ended by hand before its half mark, emitted on `player:skipped` once it sounded at all. It
+/// counts as no play; the play-log listener logs it apart.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SkipReport {
+    pub track_id: i64,
+    pub started_at: i64,
+    pub listened_secs: i64,
+    pub shuffled: bool,
+    #[serde(default)]
+    pub from: Option<PlayFrom>,
 }
 
 /// The loudness of the playing audio, the payload on `player:level`, read from the same window as the

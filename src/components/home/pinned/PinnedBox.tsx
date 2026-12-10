@@ -88,6 +88,7 @@ export function PinnedBox({ onNavigate, box }: HomeBoxProps) {
   const hang = (kind: Hung["kind"], anchor: HTMLElement) =>
     setHung((prev) => (prev?.kind === kind && prev.anchor === anchor ? null : { kind, anchor }));
   const source = { kind: "single" as const, id: playable[0] ?? -1, label: pin.label };
+  const from = { kind: "pinned" as const, id: pin.id };
 
   const head = (
     <PinnedHead
@@ -105,10 +106,10 @@ export function PinnedBox({ onNavigate, box }: HomeBoxProps) {
         onAddFromPlaylist: (anchor) => hang("playlist", anchor),
         onEdit: () => setEditing(true),
         onRename: () => setRenaming(true),
-        onPlayAll: () => player.play(playable, 0, source),
+        onPlayAll: () => player.play(playable, 0, source, undefined, from),
         onShuffleAll: () => {
           player.setShuffle(true);
-          player.play(playable, shuffleStartIndex(playable.length), source);
+          player.play(playable, shuffleStartIndex(playable.length), source, undefined, from);
         },
         onRemove: () => requestRemoval(pin.id),
         onDone: () => {

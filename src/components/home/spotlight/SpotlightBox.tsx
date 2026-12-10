@@ -31,6 +31,7 @@ import { usePlayerActions, usePlayerEnabled } from "../../../state/player/store"
 
 // -- Type Imports --
 import type { HomeBoxProps } from "../boxRegistry";
+import type { PlayFrom } from "../../../types";
 import type { SpotlightKind } from "./spotlightTarget";
 import type { SpotlightView } from "./spotlightView";
 
@@ -45,6 +46,9 @@ import styles from "./Spotlight.module.css";
 
 /** The change popover's width. */
 const CHANGE_WIDTH = 380;
+
+/** Where a play from the box came from, for the play log. */
+const HOME_FROM: PlayFrom = { kind: "home" };
 
 /**
  * The track rows under a target, as many as `count` allows. A row plays the target from itself, or
@@ -117,12 +121,12 @@ export function SpotlightBox({ box, configure, remove, onNavigate }: HomeBoxProp
     const click = spotlightClick(view, plays, row);
     if (click.kind === "open") onNavigate(click.target);
     else if (click.kind === "reveal") revealTrack(click.trackId);
-    else if (click.kind === "play") player.play(view.ids, click.start, view.source, view.blocks);
+    else if (click.kind === "play") player.play(view.ids, click.start, view.source, view.blocks, HOME_FROM);
   };
   const shuffle = () => {
     if (!view || !playable) return;
     player.setShuffle(true);
-    player.play(view.ids, shuffleStartIndex(view.ids.length), view.source, view.blocks);
+    player.play(view.ids, shuffleStartIndex(view.ids.length), view.source, view.blocks, HOME_FROM);
   };
 
   const kind = target.kind;

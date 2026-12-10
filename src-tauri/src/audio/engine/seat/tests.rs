@@ -19,7 +19,9 @@ use crate::audio::source::{DecoderSource, StreamPackets, BAND_COUNT};
 use crate::audio::stream::{pcm_queue, PcmQueue, Seam, Segment, StreamControl};
 use crate::audio::tap::tests::tapped;
 use crate::audio::tap::{HeapRegion, TapSlot};
-use crate::audio::{AudioSpec, PcmChunk, QueueMirror, QueueTrack, RepeatMode, EVENT_QUEUE_STATE};
+use crate::audio::{
+    AudioSpec, PcmChunk, QueueMirror, QueueTrack, RepeatMode, Screen, EVENT_QUEUE_STATE,
+};
 use crate::scan::progress::ProgressThrottle;
 
 const RATE: u32 = 8_000;
@@ -157,6 +159,8 @@ fn rig() -> Rig {
         preload_tried: None,
         played_half: false,
         listen_recorded: false,
+        listen: Listen::default(),
+        screen: Screen::default(),
         stop_at_frame: None,
         snippet: None,
         status: Arc::default(),
@@ -232,6 +236,7 @@ impl Rig {
             album: None,
             block: None,
             detached: false,
+            from: None,
         }
     }
 
@@ -2493,3 +2498,6 @@ mod levelling;
 // Snippets: the enveloped preview, its fade, and the Play that continues it.
 mod lend;
 mod snippet;
+
+// The listen accounting: time heard, the screen, and skips.
+mod listen;

@@ -53,11 +53,13 @@ import { createSeedGuard } from "./seedGuard";
 import { snapshotQueueMeta } from "./queueMeta";
 import { added, playsAfter } from "./queueToast";
 import { nextStreamEnd } from "./streamEnd";
+import { playFromSource } from "./playFrom";
 import { resolveStream } from "./streamView";
 
 // -- Type Imports --
 import type {
   PlaybackSource,
+  PlayFrom,
   PlayerNotice,
   PlayerStatus,
   QueueBlock,
@@ -100,7 +102,8 @@ export interface PlayNextOutcome {
 
 /**
  * The transport actions, poking the engine and letting its event drive `status` back. `blocks` on a play
- * or an append are `[start, length]` spans over `trackIds` whose tracks stay together.
+ * or an append are `[start, length]` spans over `trackIds` whose tracks stay together. `from` names where
+ * the tracks came from for the play log when `source` alone does not tell (a Home box, Browse, the finder).
  */
 interface PlayerActions {
   play: (
@@ -108,6 +111,7 @@ interface PlayerActions {
     index: number,
     source: PlaybackSource,
     blocks?: QueueBlock[],
+    from?: PlayFrom,
   ) => void;
   // A play that opens the track at `index` at `secs`, ramping up from the snippet sounding under the
   // start count `expectSeq` over `rampMs`; with that snippet gone, the queue plays from its top.
@@ -118,6 +122,7 @@ interface PlayerActions {
     rampMs: number,
     expectSeq: number,
     source: PlaybackSource,
+    from?: PlayFrom,
   ) => void;
   toggle: () => void;
   pause: () => void;
@@ -127,13 +132,19 @@ interface PlayerActions {
   prev: () => void;
   jump: (index: number) => void;
   // Appends tracks to the queue, or starts a fresh play from `source` when nothing is loaded.
-  addToQueue: (trackIds: number[], source: PlaybackSource, blocks?: QueueBlock[]) => void;
+  addToQueue: (
+    trackIds: number[],
+    source: PlaybackSource,
+    blocks?: QueueBlock[],
+    from?: PlayFrom,
+  ) => void;
   // Inserts tracks right after the playing one (after its block when it is inside one), or starts a fresh
   // play from `source` when nothing is loaded.
   playNext: (
     trackIds: number[],
     source: PlaybackSource,
     blocks?: QueueBlock[],
+    from?: PlayFrom,
   ) => PlayNextOutcome;
   // Moves an up-next row, optimistically reordering the local queue ahead of the engine echo.
   reorderQueue: (from: number, to: number) => void;
@@ -261,19 +272,20 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   actions: {
     // Play records the frontend-only bits the engine cannot know: the source and a metadata snapshot of
     // the queued rows, resolved from the library cache.
-    play: (trackIds, index, source, blocks) => {
+    play: (trackIds, index, source, blocks, from) => {
       set({
         playingFrom: source,
         queueMeta: snapshotQueueMeta(trackIds, useAppStore.getState().tracks),
       });
-      void playerPlayTracks(trackIds, index, blocks).catch(() => {});
+      void playerPlayTracks(trackIds, index, blocks, from ?? playFromSource(source)).catch(() => {});
     },
-    playAt: (trackIds, index, secs, rampMs, expectSeq, source) => {
+    playAt: (trackIds, index, secs, rampMs, expectSeq, source, from) => {
       set({
         playingFrom: source,
         queueMeta: snapshotQueueMeta(trackIds, useAppStore.getState().tracks),
       });
-      void playerPlayTracksAt(trackIds, index, secs, rampMs, undefined, expectSeq).catch(() => {});
+      const tag = from ?? playFromSource(source);
+      void playerPlayTracksAt(trackIds, index, secs, rampMs, undefined, expectSeq, tag).catch(() => {});
     },
     toggle: () => void playerToggle().catch(() => {}),
     pause: () => void playerPause().catch(() => {}),
@@ -284,27 +296,27 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     jump: (index) => void playerJump(index).catch(() => {}),
     // Merge the appended rows' metadata so up-next has it, then start a fresh play when nothing is loaded
     // or append otherwise.
-    addToQueue: (trackIds, source, blocks) => {
+    addToQueue: (trackIds, source, blocks, from) => {
       const meta = snapshotQueueMeta(trackIds, useAppStore.getState().tracks);
       set((s) => ({ queueMeta: { ...s.queueMeta, ...meta } }));
       if (get().status.track_id == null) {
-        get().actions.play(trackIds, 0, source, blocks);
+        get().actions.play(trackIds, 0, source, blocks, from);
       } else {
-        void playerEnqueue(trackIds, blocks).catch(() => {});
+        void playerEnqueue(trackIds, blocks, from ?? playFromSource(source)).catch(() => {});
         // The append is silent otherwise; a cold start shows the mini-player instead, its own feedback.
         added(trackIds.length);
       }
     },
-    playNext: (trackIds, source, blocks) => {
+    playNext: (trackIds, source, blocks, from) => {
       const meta = snapshotQueueMeta(trackIds, useAppStore.getState().tracks);
       set((s) => ({ queueMeta: { ...s.queueMeta, ...meta } }));
       if (get().status.track_id == null) {
-        get().actions.play(trackIds, 0, source, blocks);
+        get().actions.play(trackIds, 0, source, blocks, from);
         return { afterBlock: false };
       }
       // The engine lands the tracks after the playing row's block, so a playing row inside one is the fact.
       const afterBlock = blockAt(get().queueBlocks, get().status.queue_index) >= 0;
-      void playerPlayNext(trackIds, blocks).catch(() => {});
+      void playerPlayNext(trackIds, blocks, from ?? playFromSource(source)).catch(() => {});
       // With a stream seated nothing starts: say where the tracks sit, when a parked track is named.
       const parkedTitle = parkedTrackTitle(get());
       if (parkedTitle) playsAfter(parkedTitle);

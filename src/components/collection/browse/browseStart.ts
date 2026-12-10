@@ -15,7 +15,7 @@ import { decideStart } from "./linger/decideStart";
 import { LINGER } from "./linger/lingerTiming";
 
 // -- Type Imports --
-import type { PlaybackSource } from "../../../types";
+import type { PlaybackSource, PlayFrom } from "../../../types";
 
 /**
  * A start under way: `cancel` drops it while it still waits on the tracks. A start of anything else
@@ -35,8 +35,11 @@ function playOrder(albumId: number): number[] | null {
     .map((r) => r.track_id);
 }
 
+/** Where a play from Browse came from, for the play log. */
+export const BROWSE_FROM: PlayFrom = { kind: "browse" };
+
 function playFirst(order: number[], source: PlaybackSource): void {
-  if (order.length > 0) usePlayerStore.getState().actions.play(order, 0, source);
+  if (order.length > 0) usePlayerStore.getState().actions.play(order, 0, source, undefined, BROWSE_FROM);
 }
 
 /**
@@ -52,7 +55,7 @@ export function startBrowseAlbum(albumId: number, source: PlaybackSource, now: n
     // An engine whose snippet is gone by the time this lands plays from track 1 instead.
     usePlayerStore
       .getState()
-      .actions.playAt(order, choice.index, choice.secs, LINGER.continueRampMs, snippet.startSeq, source);
+      .actions.playAt(order, choice.index, choice.secs, LINGER.continueRampMs, snippet.startSeq, source, BROWSE_FROM);
     return { cancel: () => {} };
   }
   cutBrowseSnippet();

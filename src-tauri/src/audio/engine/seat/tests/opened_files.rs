@@ -38,6 +38,7 @@ impl Rig {
             album: None,
             block: None,
             detached: false,
+            from: None,
         }
     }
 
@@ -279,6 +280,7 @@ fn a_forged_opened_file_is_skipped_with_the_file_notice_and_the_host_lives() {
             album: None,
             block: None,
             detached: false,
+            from: None,
         },
         r.opened(-2),
     ];
@@ -389,6 +391,7 @@ fn an_opened_file_with_no_audio_played_by_the_user_gives_the_notice_once() {
         album: None,
         block: None,
         detached: false,
+        from: None,
     }];
     r.handle(PlayerCmd::Play { queue, index: 0 });
     assert_eq!(r.status().track_id, None);

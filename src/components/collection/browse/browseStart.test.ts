@@ -22,6 +22,7 @@ vi.mock("../../../lib/ipc", async (original) => ({
 }));
 
 const SOURCE = { kind: "album", id: 1, name: "Salt Meridian" } as unknown as PlaybackSource;
+const BROWSE = { kind: "browse" };
 
 const row = (album_id: number, track_id: number, track_no: number): AlbumTrackRow => ({
   album_id,
@@ -84,6 +85,7 @@ describe("startBrowseAlbum", () => {
       LINGER.continueRampMs,
       undefined,
       3,
+      BROWSE,
     );
     expect(vi.mocked(playerPlayTracksAt).mock.calls[0][2]).toBeCloseTo(70 + 2, 0);
     expect(playerPreviewStop).not.toHaveBeenCalled();
@@ -92,11 +94,11 @@ describe("startBrowseAlbum", () => {
 
   it("starts from track 1 with no snippet, or one of another album, and cuts the snippet", () => {
     startBrowseAlbum(1, SOURCE, performance.now());
-    expect(playerPlayTracks).toHaveBeenLastCalledWith([10, 11], 0, undefined);
+    expect(playerPlayTracks).toHaveBeenLastCalledWith([10, 11], 0, undefined, BROWSE);
     sounding();
     startBrowseAlbum(2, SOURCE, performance.now());
     expect(playerPreviewStop).toHaveBeenCalledWith(3);
-    expect(playerPlayTracks).toHaveBeenLastCalledWith([20], 0, undefined);
+    expect(playerPlayTracks).toHaveBeenLastCalledWith([20], 0, undefined, BROWSE);
     expect(playerPlayTracksAt).not.toHaveBeenCalled();
   });
 
@@ -104,7 +106,7 @@ describe("startBrowseAlbum", () => {
     sounding();
     startBrowseAlbum(1, SOURCE, performance.now() + 60_000);
     expect(playerPlayTracksAt).not.toHaveBeenCalled();
-    expect(playerPlayTracks).toHaveBeenLastCalledWith([10, 11], 0, undefined);
+    expect(playerPlayTracks).toHaveBeenLastCalledWith([10, 11], 0, undefined, BROWSE);
   });
 
   it("starts from track 1 when the engine started anything since the snippet, without stopping it", () => {
@@ -113,7 +115,7 @@ describe("startBrowseAlbum", () => {
     startBrowseAlbum(1, SOURCE, performance.now());
     expect(playerPlayTracksAt).not.toHaveBeenCalled();
     expect(playerPreviewStop).not.toHaveBeenCalled();
-    expect(playerPlayTracks).toHaveBeenLastCalledWith([10, 11], 0, undefined);
+    expect(playerPlayTracks).toHaveBeenLastCalledWith([10, 11], 0, undefined, BROWSE);
   });
 
   it("holds a start until the tracks load, and a cancel drops it", () => {
@@ -124,7 +126,7 @@ describe("startBrowseAlbum", () => {
     expect(playerPlayTracks).not.toHaveBeenCalled();
     useOrganizeStore.setState({ orgReady: true });
     expect(playerPlayTracks).toHaveBeenCalledTimes(1);
-    expect(playerPlayTracks).toHaveBeenCalledWith([10, 11], 0, undefined);
+    expect(playerPlayTracks).toHaveBeenCalledWith([10, 11], 0, undefined, BROWSE);
   });
 
   it("drops a waiting start once anything else starts", () => {

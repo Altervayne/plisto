@@ -18,7 +18,7 @@ use std::sync::Arc;
 use rodio::Sink;
 
 // -- Local Imports --
-use super::{Engine, SourceHandles};
+use super::{Engine, Listen, SourceHandles};
 use crate::audio::envelope::{Shape, ShapeCtl, Shaped};
 use crate::audio::feed::FeedCause;
 use crate::audio::source::{self, Cut, DecoderSource, Packets};
@@ -43,6 +43,7 @@ pub(super) struct Lent {
     album_ctx: bool,
     played_half: bool,
     listen_recorded: bool,
+    listen: Listen,
 }
 
 /// The library track the feed reports: the lent one while a snippet has the sink.
@@ -145,6 +146,7 @@ impl Engine {
         let Some(track_id) = self.cur_track_id else {
             return;
         };
+        self.count_listen();
         self.lent = Some(Lent {
             track_id,
             block: self.cur_block,
@@ -155,6 +157,7 @@ impl Engine {
             album_ctx: self.cur_album_ctx,
             played_half: self.played_half,
             listen_recorded: self.listen_recorded,
+            listen: self.listen.clone(),
         });
     }
 
@@ -227,6 +230,8 @@ impl Engine {
         self.begin_listen(self.index, lent.track_id, lent.album_ctx);
         self.played_half = lent.played_half;
         self.listen_recorded = lent.listen_recorded;
+        // The mark is set from the reopened source by the seat below.
+        self.listen = lent.listen;
         self.seat(SourceHandles::of(&src));
         if let Some(sink) = &self.sink {
             sink.clear();
@@ -258,6 +263,7 @@ impl Engine {
         self.cur_album_ctx = lent.album_ctx;
         self.played_half = lent.played_half;
         self.listen_recorded = lent.listen_recorded;
+        self.listen = lent.listen;
     }
 
     /// The library track for the feed: a lent one reads as paused where it stood.

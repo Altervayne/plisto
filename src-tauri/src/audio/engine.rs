@@ -33,20 +33,22 @@ use super::source::{
 };
 use super::tap::{TapSlot, TapWriter};
 use super::{
-    feed_hub, spectrum, AudioSpec, LevelFrame, PlayReport, PlayerCmd, PlayerNotice, PlayerStatus, QueueMirror,
-    QueueTrack, RepeatMode,
+    feed_hub, spectrum, AudioSpec, LevelFrame, PlayerCmd, PlayerNotice, PlayerStatus, QueueMirror,
+    QueueTrack, RepeatMode, Screen,
 };
 use crate::adhoc::is_ad_hoc;
 use crate::scan::progress::ProgressThrottle;
 
 // -- Module Declarations --
 mod events;
+mod listen;
 mod opened;
 mod seat;
 mod snippet;
 mod wave;
 
 use events::AppEvents;
+use listen::Listen;
 use opened::OpenedSource;
 use snippet::{append_shaped, Lent, Opening};
 use wave::{Waveform, WAVE_LEN};
@@ -163,6 +165,10 @@ struct Engine {
     played_half: bool,
     // Guards the play-log emit to at most once per listen. Reset by begin_listen.
     listen_recorded: bool,
+    // The current listen's start, time heard and screen time. Reset by begin_listen.
+    listen: Listen,
+    // What the window shows, as last reported.
+    screen: Screen,
     // Set only while a preview is auditioning: the frame the current source stops at. `tick` ends the
     // preview when the play head reaches it. None for ordinary library playback, which runs to the
     // track's natural end and advances the queue.
@@ -490,10 +496,12 @@ impl Engine {
         self.snippet = None;
         self.played_half = false;
         self.listen_recorded = false;
+        self.listen = Listen::new(self.queue.get(i).and_then(|t| t.from));
     }
 
     /// Points the position, spectrum and end reads at a new source.
     fn seat(&mut self, h: SourceHandles) {
+        self.listen.mark = h.frames.load(Ordering::Relaxed);
         self.cur_frames = Some(h.frames);
         self.cur_spectrum = Some(h.spectrum);
         self.wave.reset();
@@ -630,6 +638,8 @@ impl Engine {
         self.preload_tried = None;
         self.begin_listen(p.slot, p.id, p.album_ctx);
         self.seat(p.handles);
+        // The sink crossed into the preload before this tick, and a preload always opens at its start.
+        self.listen.mark = 0;
         self.feed(FeedCause::Gapless);
         self.emit(true);
     }
@@ -674,20 +684,31 @@ impl Engine {
             _ => return,
         };
         self.listen_recorded = true;
-        let _ = self.app.emit(
-            "player:played",
-            PlayReport {
-                track_id: id,
-                completed,
-            },
-        );
+        self.count_listen();
+        let _ = self
+            .app
+            .emit("player:played", self.play_report(id, completed));
     }
 
-    /// Records a partial play when a listen is ended by hand - a skip, a stop, a new Play - but only
-    /// once the head crossed the half mark. Before half, a manual end counts nothing.
+    /// Records a partial play when a listen is ended by hand - a skip, a stop, a new Play - once the head
+    /// crossed the half mark. Before half it counts no play, and emits `player:skipped` when the listen
+    /// sounded at all, under the same guards as a play.
     fn record_manual_end(&mut self) {
         if self.played_half {
             self.record_play(false);
+            return;
+        }
+        if self.listen_recorded {
+            return;
+        }
+        let id = match self.cur_track_id {
+            Some(id) if !is_ad_hoc(id) => id,
+            _ => return,
+        };
+        self.count_listen();
+        if let Some(skip) = self.skip_report(id) {
+            self.listen_recorded = true;
+            let _ = self.app.emit("player:skipped", skip);
         }
     }
 
@@ -832,6 +853,8 @@ impl Engine {
         let cut = self.outgoing();
         // Inside the window the next tick re-arms the preload this drops.
         self.clear_pending();
+        // What played up to the seek counts; the jump itself does not.
+        self.count_listen();
         self.seat(SourceHandles::of(&src));
         if let Some(sink) = &self.sink {
             sink.clear();
@@ -969,7 +992,15 @@ impl Engine {
     }
 
     /// Applies one transport command, then emits a forced status since every command changes state.
-    fn handle(&mut self, mut cmd: PlayerCmd) {
+    fn handle(&mut self, cmd: PlayerCmd) {
+        // A screen report touches no playback state, so it takes none of the routing below.
+        let mut cmd = match cmd {
+            PlayerCmd::SetScreen(screen) => {
+                self.set_screen(screen);
+                return;
+            }
+            other => other,
+        };
         // Tokens are minted here, before a seated stream routes a queue to the parked code, so every
         // intake draws from the one counter.
         if let PlayerCmd::Play { queue, .. }
@@ -1241,6 +1272,7 @@ impl Engine {
             } => self.stream_facts(id, live, seekable, duration_secs),
             PlayerCmd::StreamEpoch { id, pcm, control } => self.stream_epoch(id, pcm, control),
             PlayerCmd::ClearParked => self.clear_parked(),
+            PlayerCmd::SetScreen(screen) => self.set_screen(screen),
         }
     }
 
@@ -1265,6 +1297,7 @@ impl Engine {
         }
         self.promote();
         self.sweep_retired();
+        self.count_listen();
         // Latch the half-play mark while audio genuinely advances through the source, so a manual end
         // past it counts and a seek alone never does. The latch only sets; record_play gates the id.
         if self.is_audible()
@@ -1422,6 +1455,8 @@ fn run(
         preload_tried: None,
         played_half: false,
         listen_recorded: false,
+        listen: Listen::default(),
+        screen: Screen::default(),
         stop_at_frame: None,
         snippet: None,
         status,

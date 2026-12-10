@@ -32,6 +32,7 @@ import type { HomeItem } from "../items/homeItem";
 import type { LeaveHandle } from "./leaveForPlayer";
 import type { SpinKind } from "./spinKinds";
 import type { SpinItem } from "./spinPool";
+import type { PlayFrom } from "../../../types";
 
 // -- i18n Imports --
 import { useT } from "../../../i18n";
@@ -42,6 +43,9 @@ import styles from "./Spin.module.css";
 
 /** How many recent plays a draw steers away from. */
 const RECENT_WINDOW = 50;
+
+/** Where a play from the box came from, for the play log. */
+const SPIN_FROM: PlayFrom = { kind: "spin" };
 
 /** An album or single pick as the Home item a click acts on. */
 function asHomeItem(item: SpinItem): HomeItem {
@@ -84,7 +88,7 @@ export function SpinBox({ box, configure, onNavigate, preview = false }: HomeBox
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const heldKey = preview ? previewKey : sessionKey;
   const held = heldKey != null ? (byKey.get(heldKey) ?? null) : null;
-  const playlist = usePlayPlaylist(held?.kind === "playlist" ? held.id : -1);
+  const playlist = usePlayPlaylist(held?.kind === "playlist" ? held.id : -1, SPIN_FROM);
 
   // The draw keeps a pick that is still in the library. It waits for the library and the recent plays,
   // and a pick that left the library mid-run is redrawn once the run has landed.
@@ -128,7 +132,7 @@ export function SpinBox({ box, configure, onNavigate, preview = false }: HomeBox
     }
     run.skip();
     if (!held) return;
-    if (held.kind !== "playlist") actions.activate(asHomeItem(held));
+    if (held.kind !== "playlist") actions.activate(asHomeItem(held), SPIN_FROM);
     else if (actions.plays) playlist.play();
     else onNavigate({ playlist: held.id });
     // The Player takes over only when something started playing.

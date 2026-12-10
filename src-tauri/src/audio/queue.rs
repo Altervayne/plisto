@@ -598,6 +598,7 @@ mod tests {
             album: None,
             block: None,
             detached: false,
+            from: None,
         }
     }
 

@@ -1,10 +1,11 @@
 /*
  * The possible-duplicates writer: the dismissed-pair set, and the merge of duplicate tracks into one
  * keeper with its exact undo. A merge moves only what hangs off a track id - playlist slots, plays,
- * pinned Home items and album membership - and records the group's dismissals; covers, genres, edits
- * and the track rows themselves stay put. A keeper with no visualizer default inherits one from the
- * discards, and the discards' ratings fold into the keeper's. Every check runs before the first write,
- * so a refused merge or undo leaves the database untouched. Albums are never created or deleted here.
+ * skips, rating events, pinned Home items and album membership - and records the group's dismissals;
+ * covers, genres, edits and the track rows themselves stay put. A keeper with no visualizer default
+ * inherits one from the discards, and the discards' ratings fold into the keeper's. Every check runs
+ * before the first write, so a refused merge or undo leaves the database untouched. Albums are never
+ * created or deleted here.
  */
 
 // -- Library Imports --
@@ -24,6 +25,8 @@ use crate::dto::{
 // The track-id tables a merge re-points, each keyed on its own row id.
 pub(super) const SLOTS: &str = "playlist_tracks";
 pub(super) const PLAYS: &str = "plays";
+pub(super) const SKIPS: &str = "skips";
+pub(super) const RATING_EVENTS: &str = "rating_events";
 pub(super) const PIN_ITEMS: &str = "home_pin_items";
 
 /// Why a merge or its undo was refused. Nothing is written in any case.
@@ -122,10 +125,11 @@ pub fn list_duplicate_dismissals(conn: &Connection) -> rusqlite::Result<Vec<Dism
     Ok(rows)
 }
 
-/// Folds the duplicates into the keeper in one transaction: re-points their playlist slots, plays and
-/// pinned items at it, resolves album membership under single membership, and dismisses every pair of
-/// the group. A playlist or a pinned box may end up holding the keeper twice. Refused, nothing changed,
-/// on a gone keeper, a bad discard list, or a membership the keeper cannot settle (see MergeError).
+/// Folds the duplicates into the keeper in one transaction: re-points their playlist slots, plays,
+/// skips, rating events and pinned items at it, resolves album membership under single membership,
+/// and dismisses every pair of the group. A playlist or a pinned box may end up holding the keeper
+/// twice. Refused, nothing changed, on a gone keeper, a bad discard list, or a membership the keeper
+/// cannot settle (see MergeError).
 pub fn merge_duplicates(
     conn: &mut Connection,
     keeper_id: i64,
@@ -188,6 +192,8 @@ pub fn merge_duplicates(
 
     let mut moved_slots = Vec::new();
     let mut moved_plays = Vec::new();
+    let mut moved_skips = Vec::new();
+    let mut moved_rating_events = Vec::new();
     let mut moved_pin_items = Vec::new();
     for &id in discard_ids {
         for row in repoint(&tx, SLOTS, id, keeper_id)? {
@@ -198,6 +204,8 @@ pub fn merge_duplicates(
             });
         }
         moved_plays.extend(repoint(&tx, PLAYS, id, keeper_id)?);
+        moved_skips.extend(repoint(&tx, SKIPS, id, keeper_id)?);
+        moved_rating_events.extend(repoint(&tx, RATING_EVENTS, id, keeper_id)?);
         moved_pin_items.extend(repoint(&tx, PIN_ITEMS, id, keeper_id)?);
     }
 
@@ -239,13 +247,15 @@ pub fn merge_duplicates(
         inherited_visualizer,
         ratings,
         moved_pin_items,
+        moved_skips,
+        moved_rating_events,
     })
 }
 
-/// Undoes a merge from its receipt: points the slots, plays and pinned items back at their former
-/// tracks, takes the keeper's added membership away, restores the removed memberships and album
-/// stamps, puts the rating rows back as they were, and clears only the pairs the merge dismissed.
-/// Refused with Stale, nothing changed, when any of those rows moved since.
+/// Undoes a merge from its receipt: points the slots, plays, skips, rating events and pinned items back
+/// at their former tracks, takes the keeper's added membership away, restores the removed memberships
+/// and album stamps, puts the rating rows back as they were, and clears only the pairs the merge
+/// dismissed. Refused with Stale, nothing changed, when any of those rows moved since.
 pub fn undo_merge_duplicates(
     conn: &mut Connection,
     receipt: &MergeReceipt,
@@ -266,6 +276,8 @@ pub fn undo_merge_duplicates(
     }
     for (table, rows) in [
         (PLAYS, &receipt.moved_plays),
+        (SKIPS, &receipt.moved_skips),
+        (RATING_EVENTS, &receipt.moved_rating_events),
         (PIN_ITEMS, &receipt.moved_pin_items),
     ] {
         for row in rows {
@@ -306,6 +318,8 @@ pub fn undo_merge_duplicates(
         .map(|s| (SLOTS, s.id, s.track_id));
     let rows = [
         (PLAYS, &receipt.moved_plays),
+        (SKIPS, &receipt.moved_skips),
+        (RATING_EVENTS, &receipt.moved_rating_events),
         (PIN_ITEMS, &receipt.moved_pin_items),
     ]
     .into_iter()
@@ -678,6 +692,8 @@ mod tests {
             dump(conn, "album_tracks", "track_id"),
             dump(conn, "playlist_tracks", "id"),
             dump(conn, "plays", "id"),
+            dump(conn, "skips", "id"),
+            dump(conn, "rating_events", "id"),
             dump(conn, "duplicate_dismissals", "track_lo, track_hi"),
             dump(conn, "track_ratings", "track_id"),
             dump(conn, "home_pin_items", "id"),
@@ -966,6 +982,86 @@ mod tests {
 
         undo_merge_duplicates(&mut conn, &receipt).unwrap();
         assert_eq!(untouchable(&conn), before);
+    }
+
+    // A skip and a rating event for `track_id`.
+    fn insert_listening(conn: &Connection, track_id: i64) {
+        conn.execute(
+            "INSERT INTO skips (track_id, started_at, ended_at, listened_secs) VALUES (?1, 5, 9, 4)",
+            params![track_id],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO rating_events (track_id, at, kind, stars) VALUES (?1, 6, 'stars', 3)",
+            params![track_id],
+        )
+        .unwrap();
+    }
+
+    fn rows_of(conn: &Connection, table: &str, track_id: i64) -> i64 {
+        conn.query_row(
+            &format!("SELECT COUNT(*) FROM {table} WHERE track_id = ?1"),
+            params![track_id],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_merge_moves_skips_and_rating_events_and_its_undo_moves_them_back() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let d1 = insert_track(&conn, "/m/1.mp3", false);
+        let d2 = insert_track(&conn, "/m/2.mp3", false);
+        insert_listening(&conn, keeper);
+        insert_listening(&conn, d1);
+        insert_listening(&conn, d2);
+        insert_listening(&conn, d2);
+        conn.execute(
+            "INSERT INTO track_ratings (track_id, stars, updated_at) VALUES (?1, 4, 1)",
+            params![d1],
+        )
+        .unwrap();
+        let before = index_state(&conn);
+
+        let receipt = merge_duplicates(&mut conn, keeper, &[d1, d2], 50).unwrap();
+        assert_eq!(receipt.moved_skips.len(), 3);
+        assert_eq!(receipt.moved_rating_events.len(), 3);
+        for table in ["skips", "rating_events"] {
+            assert_eq!(rows_of(&conn, table, keeper), 4, "{table} follow the plays");
+            assert_eq!(rows_of(&conn, table, d1) + rows_of(&conn, table, d2), 0);
+        }
+        assert_eq!(
+            rows_of(&conn, "rating_events", keeper),
+            4,
+            "the rating fold is no user action and logs nothing"
+        );
+
+        let wire = serde_json::to_string(&receipt).unwrap();
+        let back: MergeReceipt = serde_json::from_str(&wire).unwrap();
+        undo_merge_duplicates(&mut conn, &back).unwrap();
+        assert_eq!(index_state(&conn), before);
+    }
+
+    #[test]
+    fn undo_is_stale_when_a_moved_skip_is_gone() {
+        let mut conn = db::open_in_memory().unwrap();
+        let keeper = insert_track(&conn, "/m/k.mp3", false);
+        let dup = insert_track(&conn, "/m/1.mp3", false);
+        insert_listening(&conn, dup);
+        let receipt = merge_duplicates(&mut conn, keeper, &[dup], 50).unwrap();
+        db::reset_plays(&conn, None).unwrap();
+        let after_reset = index_state(&conn);
+
+        assert!(matches!(
+            undo_merge_duplicates(&mut conn, &receipt),
+            Err(MergeError::Stale)
+        ));
+        assert_eq!(
+            index_state(&conn),
+            after_reset,
+            "a refused undo writes nothing"
+        );
     }
 
     #[test]

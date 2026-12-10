@@ -1236,7 +1236,7 @@ export const fr: Dict = {
     playHistoryReset: "Réinitialiser...",
     playHistoryConfirmTitle: "Réinitialiser l'historique de lecture ?",
     playHistoryConfirmPrompt:
-      "Cela vide l'Historique (Écoutées récemment et Les plus écoutées) et les blocs d'écoute de l'accueil. Action irréversible. Les visualiseurs par défaut, les playlists et les tags ne sont pas affectés.",
+      "Cela vide l'Historique (Écoutées récemment et Les plus écoutées), les blocs d'écoute de l'accueil, les pistes passées que Plisto a relevées et l'historique de vos cœurs et de vos notes. Action irréversible. Vos cœurs et vos étoiles restent, et les visualiseurs par défaut, les playlists et les tags ne sont pas affectés.",
     playHistoryConfirmAction: "Réinitialiser l'historique",
     playHistoryDone: "Historique de lecture effacé.",
     playHistoryFailed: "Impossible de réinitialiser l'historique de lecture",

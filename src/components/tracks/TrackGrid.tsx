@@ -90,6 +90,7 @@ import type {
   AlbumRow,
   HistoryStat,
   PlaybackSource,
+  PlayFrom,
   TrackEditFields,
   TrackRow as TrackRowData,
 } from "../../types";
@@ -144,6 +145,7 @@ export function TrackGrid({
   albumIndex = EMPTY_INDEX,
   historyIndex = EMPTY_HISTORY,
   source = { kind: "files" },
+  from,
   sort,
   onSortChange,
   search,
@@ -174,6 +176,8 @@ export function TrackGrid({
   // The play-log stat join for History; every other caller leaves it empty and its columns never show.
   historyIndex?: Map<number, HistoryStat>;
   source?: PlaybackSource;
+  // Where a play from the grid came from for the play log, when `source` alone does not tell.
+  from?: PlayFrom;
   sort: GridSort;
   onSortChange: (sort: GridSort) => void;
   search: string;
@@ -356,7 +360,7 @@ export function TrackGrid({
   const stampFiles = useStampFiles();
   // A flat list is not a container, so playing from it plays just that track; the source tag still
   // names where it came from.
-  const playTrack = (trackId: number) => play([trackId], 0, source);
+  const playTrack = (trackId: number) => play([trackId], 0, source, undefined, from);
   const [albumPickerTrack, setAlbumPickerTrack] = useState<number | null>(null);
   const [playlistPickerTrack, setPlaylistPickerTrack] = useState<number | null>(null);
 
@@ -402,14 +406,14 @@ export function TrackGrid({
             {
               icon: <ListStart size={16} strokeWidth={1.8} />,
               label: t((d) => d.player.playNext),
-              onSelect: () => announceAfterBlock(playNext([track.id], source)),
+              onSelect: () => announceAfterBlock(playNext([track.id], source, undefined, from)),
               disabled: track.missing_at != null,
               tooltip: track.missing_at != null ? t((d) => d.player.fileMissing) : undefined,
             } satisfies MenuEntry,
             {
               icon: <ListEnd size={16} strokeWidth={1.8} />,
               label: t((d) => d.player.addToQueue),
-              onSelect: () => addToQueue([track.id], source),
+              onSelect: () => addToQueue([track.id], source, undefined, from),
               disabled: track.missing_at != null,
               tooltip: track.missing_at != null ? t((d) => d.player.fileMissing) : undefined,
             } satisfies MenuEntry,

@@ -8,7 +8,7 @@ import { announceAfterBlock } from "../../state/player/queueToast";
 import { hasPlayableSlot } from "./playlistPlayback";
 
 // -- Type Imports --
-import type { PlaybackSource } from "../../types";
+import type { PlaybackSource, PlayFrom } from "../../types";
 import type { PlaylistExpansion } from "./playlistExpand";
 
 // -- i18n Imports --
@@ -22,22 +22,26 @@ export interface PlaylistPlayback {
   addToQueue: () => void;
 }
 
-/** The play controls over an expansion. Not ready is not playable and every action is a no-op. */
+/**
+ * The play controls over an expansion. Not ready is not playable and every action is a no-op. `from`
+ * names where the play came from when it is not the playlist itself.
+ */
 export function playbackOf(
   { entries, ids, blocks, ready }: PlaylistExpansion,
   actions: Pick<ReturnType<typeof usePlayerActions>, "play" | "playNext" | "addToQueue">,
   source: PlaybackSource,
+  from?: PlayFrom,
 ): PlaylistPlayback {
   return {
     playable: ready && hasPlayableSlot(entries),
     play: () => {
-      if (ready) actions.play(ids, 0, source, blocks);
+      if (ready) actions.play(ids, 0, source, blocks, from);
     },
     playNext: () => {
-      if (ready) announceAfterBlock(actions.playNext(ids, source, blocks));
+      if (ready) announceAfterBlock(actions.playNext(ids, source, blocks, from));
     },
     addToQueue: () => {
-      if (ready) actions.addToQueue(ids, source, blocks);
+      if (ready) actions.addToQueue(ids, source, blocks, from);
     },
   };
 }
@@ -48,7 +52,7 @@ export function playbackOf(
  * every playlist's rows, so no load runs here. While the album projection is loading the play is not
  * playable and the actions do nothing: a partial queue is never sent.
  */
-export function usePlayPlaylist(playlistId: number): PlaylistPlayback {
+export function usePlayPlaylist(playlistId: number, from?: PlayFrom): PlaylistPlayback {
   const expansion = usePlaylistExpansion(playlistId);
   const playlist = usePlaylist(playlistId);
   const actions = usePlayerActions();
@@ -60,5 +64,5 @@ export function usePlayPlaylist(playlistId: number): PlaylistPlayback {
     label: playlist?.name ?? t((d) => d.playlists.untitled),
   };
 
-  return playbackOf(expansion, actions, source);
+  return playbackOf(expansion, actions, source, from);
 }

@@ -19,10 +19,13 @@ import type { FinderEntry, SettingFinderEntry } from "./finderIndex";
 import type { NavTarget } from "../shell/navVisibility";
 import type { GridFacet } from "../tracks/trackFacets";
 import type { SettingsTarget } from "../settings/settingsTarget";
-import type { PlaybackSource } from "../../types";
+import type { PlaybackSource, PlayFrom } from "../../types";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
+
+// Where a play from the finder came from, for the play log.
+const FINDER_FROM: PlayFrom = { kind: "finder" };
 
 /** The shell's navigation, handed in because the open panes live in the shell's own state. */
 export interface FinderNav {
@@ -154,17 +157,17 @@ export function useFinderActions(nav: FinderNav): FinderActions {
     open,
     play: (entry) => {
       const source = sourceOf(entry);
-      if (source && entry.trackIds.length > 0) play(entry.trackIds, 0, source, blocksOf(entry));
+      if (source && entry.trackIds.length > 0) play(entry.trackIds, 0, source, blocksOf(entry), FINDER_FROM);
     },
     playNext: (entry) => {
       const source = sourceOf(entry);
       if (source && entry.trackIds.length > 0) {
-        announceAfterBlock(playNext(entry.trackIds, source, blocksOf(entry)));
+        announceAfterBlock(playNext(entry.trackIds, source, blocksOf(entry), FINDER_FROM));
       }
     },
     enqueue: (entry) => {
       const source = sourceOf(entry);
-      if (source && entry.trackIds.length > 0) addToQueue(entry.trackIds, source, blocksOf(entry));
+      if (source && entry.trackIds.length > 0) addToQueue(entry.trackIds, source, blocksOf(entry), FINDER_FROM);
     },
     // Only a track has lyrics of its own to edit.
     editLyrics: (entry) => {

@@ -1225,7 +1225,7 @@ export const en = {
     playHistoryReset: "Reset...",
     playHistoryConfirmTitle: "Reset play history?",
     playHistoryConfirmPrompt:
-      "This empties History (Recently and Most played) and the play boxes on Home. It cannot be undone. Visualizer defaults, playlists and tags are not affected.",
+      "This empties History (Recently and Most played), the play boxes on Home, the skipped tracks Plisto noted and the history of your hearts and ratings. It cannot be undone. Your hearts and stars themselves stay, and visualizer defaults, playlists and tags are not affected.",
     playHistoryConfirmAction: "Reset history",
     playHistoryDone: "Play history cleared.",
     playHistoryFailed: "Couldn't reset play history",

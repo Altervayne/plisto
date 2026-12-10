@@ -86,6 +86,7 @@ import type {
   PluginVisKindState,
   PluginVisMark,
   PluginVisTheme,
+  PlayFrom,
   PlaylistM3uSummary,
   PlaylistRow,
   PlaylistSnapshot,
@@ -1104,14 +1105,16 @@ export function getPlayerQueueState(): Promise<QueueState> {
 
 /**
  * Replaces the queue with `trackIds` and starts playback at `index` (default the first). `blocks` are
- * `[start, length]` spans over `trackIds` whose tracks play together.
+ * `[start, length]` spans over `trackIds` whose tracks play together; `from` names where the queue came
+ * from for the play log.
  */
 export function playerPlayTracks(
   trackIds: number[],
   index = 0,
   blocks?: QueueBlock[],
+  from?: PlayFrom,
 ): Promise<void> {
-  return invoke("player_play_tracks", { trackIds, index, blocks });
+  return invoke("player_play_tracks", { trackIds, index, blocks, from });
 }
 
 /**
@@ -1127,8 +1130,9 @@ export function playerPlayTracksAt(
   rampMs: number,
   blocks?: QueueBlock[],
   expectSeq?: number,
+  from?: PlayFrom,
 ): Promise<void> {
-  return invoke("player_play_tracks_at", { trackIds, index, secs, rampMs, blocks, expectSeq });
+  return invoke("player_play_tracks_at", { trackIds, index, secs, rampMs, blocks, expectSeq, from });
 }
 
 /**
@@ -1142,8 +1146,9 @@ export function playerLoad(
   secs: number,
   index?: number,
   blocks?: QueueBlock[],
+  from?: PlayFrom,
 ): Promise<boolean> {
-  return invoke<boolean>("player_load", { trackIds, currentId, secs, index, blocks });
+  return invoke<boolean>("player_load", { trackIds, currentId, secs, index, blocks, from });
 }
 
 /** Plays a file straight off disk, with no library row, naming it from its own tags. Rejects when the
@@ -1222,13 +1227,13 @@ export function playerJump(index: number): Promise<void> {
 }
 
 /** Appends `trackIds` to the end of the queue, resolved to files on the backend. `blocks` as in a play. */
-export function playerEnqueue(trackIds: number[], blocks?: QueueBlock[]): Promise<void> {
-  return invoke("player_enqueue", { trackIds, blocks });
+export function playerEnqueue(trackIds: number[], blocks?: QueueBlock[], from?: PlayFrom): Promise<void> {
+  return invoke("player_enqueue", { trackIds, blocks, from });
 }
 
 /** Inserts `trackIds` right after the playing track (or its block), resolved to files on the backend. */
-export function playerPlayNext(trackIds: number[], blocks?: QueueBlock[]): Promise<void> {
-  return invoke("player_play_next", { trackIds, blocks });
+export function playerPlayNext(trackIds: number[], blocks?: QueueBlock[], from?: PlayFrom): Promise<void> {
+  return invoke("player_play_next", { trackIds, blocks, from });
 }
 
 /** Moves the queue item at `from` to `to`, like a drag in the up-next list. */
@@ -1310,6 +1315,14 @@ export function playerSetShuffle(on: boolean): Promise<void> {
  */
 export function playerSetFineSpectrum(on: boolean): Promise<void> {
   return invoke("player_set_fine_spectrum", { on });
+}
+
+/**
+ * Tells the engine what the window shows of the playing track: the visualizer `kind` on screen (null when
+ * none shows) and whether the karaoke view shows. The play log counts it per listen; send it only on a change.
+ */
+export function playerSetScreen(kind: string | null, karaoke: boolean): Promise<void> {
+  return invoke("player_set_screen", { kind, karaoke });
 }
 
 /**

@@ -20,7 +20,7 @@ use std::sync::Arc;
 use crossbeam_channel::Sender;
 
 // -- Local Imports --
-use super::{Engine, SourceHandles};
+use super::{Engine, Listen, SourceHandles};
 use crate::audio::feed::{FeedCause, FeedSource};
 use crate::audio::queue::Anchor;
 use crate::audio::source::{self, EdgeCell};
@@ -471,6 +471,7 @@ impl Engine {
         self.stop_at_frame = None;
         self.played_half = false;
         self.listen_recorded = false;
+        self.listen = Listen::default();
         self.playing = true;
         self.paused = seat.phase != StreamPhase::Playing;
         self.emit_spectrum_rest();

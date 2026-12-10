@@ -730,6 +730,8 @@ export interface MergeReceipt {
   inherited_visualizer: string | null;
   ratings: MergeRatings | null;
   moved_pin_items: MergeMovedRow[];
+  moved_skips: MergeMovedRow[];
+  moved_rating_events: MergeMovedRow[];
 }
 
 /**
@@ -1252,6 +1254,31 @@ export type PlaybackSource =
   | { kind: "unsorted" }
   | { kind: "history" }
   | { kind: "single"; id: number; label: string };
+
+/** The kinds of place a play can start from, as the play log stores them. Mirrors FromKind in audio/mod.rs. */
+export type PlayFromKind =
+  | "album"
+  | "single"
+  | "playlist"
+  | "favourites"
+  | "pinned"
+  | "history"
+  | "home"
+  | "browse"
+  | "spin"
+  | "finder"
+  | "tracks"
+  | "queue"
+  | "resume";
+
+/**
+ * Where a queue came from, for the play log: the kind of place and, for an album, single, playlist or
+ * pinned box, its id. Mirrors PlayFrom in audio/mod.rs.
+ */
+export interface PlayFrom {
+  kind: PlayFromKind;
+  id?: number;
+}
 
 /**
  * One track's play-log aggregate for the History surface: its most recent play (unix seconds), its

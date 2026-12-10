@@ -1383,7 +1383,18 @@ mod tests {
                  ALTER TABLE tracks DROP COLUMN lyrics_tags;
                  ALTER TABLE tracks DROP COLUMN lyrics_sidecar;
                  ALTER TABLE tracks DROP COLUMN lyrics_sidecar_size;
-                 ALTER TABLE tracks DROP COLUMN lyrics_sidecar_mtime;",
+                 ALTER TABLE tracks DROP COLUMN lyrics_sidecar_mtime;
+                 DROP TABLE skips;
+                 DROP TABLE play_resets;
+                 DROP TABLE rating_events;
+                 ALTER TABLE plays DROP COLUMN started_at;
+                 ALTER TABLE plays DROP COLUMN listened_secs;
+                 ALTER TABLE plays DROP COLUMN tz_offset_min;
+                 ALTER TABLE plays DROP COLUMN source_kind;
+                 ALTER TABLE plays DROP COLUMN source_id;
+                 ALTER TABLE plays DROP COLUMN shuffled;
+                 ALTER TABLE plays DROP COLUMN visualizer_kind;
+                 ALTER TABLE plays DROP COLUMN karaoke_secs;",
             )
             .unwrap();
             conn.pragma_update(None, "user_version", 23).unwrap();
