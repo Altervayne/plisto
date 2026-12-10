@@ -46,6 +46,9 @@ pub use peaks::{compute_peaks, Peak, PeakAccumulator};
 pub(crate) use queue::{index_of_id, preload_target};
 pub use silence::{find_silence, SilenceDetector, SilenceSpan};
 
+/// The event the engine emits when the queue changes, listened to by the plugin events hub.
+pub const EVENT_QUEUE_STATE: &str = "player:queue_state";
+
 // ---- Audio feed for out-of-process readers ----
 
 static FEED: LazyLock<FeedHub> = LazyLock::new(FeedHub::new);

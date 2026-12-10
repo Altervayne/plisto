@@ -19,7 +19,7 @@ use crate::audio::source::{DecoderSource, StreamPackets, BAND_COUNT};
 use crate::audio::stream::{pcm_queue, PcmQueue, Seam, Segment, StreamControl};
 use crate::audio::tap::tests::tapped;
 use crate::audio::tap::{HeapRegion, TapSlot};
-use crate::audio::{AudioSpec, PcmChunk, QueueMirror, QueueTrack, RepeatMode};
+use crate::audio::{AudioSpec, PcmChunk, QueueMirror, QueueTrack, RepeatMode, EVENT_QUEUE_STATE};
 use crate::scan::progress::ProgressThrottle;
 
 const RATE: u32 = 8_000;
@@ -2476,7 +2476,7 @@ fn the_mirror_matches_the_queue_after_every_command() {
         let [(state_event, state)] = queue_events.as_slice() else {
             panic!("a queue change emits once: {queue_events:?}");
         };
-        assert_eq!(state_event, "player:queue_state");
+        assert_eq!(state_event, EVENT_QUEUE_STATE);
         assert_eq!(*state, serde_json::to_value(&want).unwrap());
     }
     assert_eq!(mirror(&r).blocks, vec![[1, 3]]);

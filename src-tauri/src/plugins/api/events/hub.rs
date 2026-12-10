@@ -22,7 +22,7 @@ use tauri::{AppHandle, Listener, Manager};
 use super::compose::{self, library_track, now_playing, playback_state, queue, NowPlaying};
 use super::subs::{Delivery, Side};
 use super::{bits, ChildDelivery, Input, Topic};
-use crate::audio::PlayerStatus;
+use crate::audio::{PlayerStatus, EVENT_QUEUE_STATE};
 use crate::plugins::api::app::{
     resolve_app_mode, resolve_locale, resolve_theme, SETTING_APP_MODE, SETTING_LOCALE,
     SETTING_PLAYER_ENABLED, SETTING_THEME,
@@ -304,7 +304,7 @@ fn listen(app: &AppHandle, api: &ApiState) {
         move |_: tauri::Event| api.events().feed(input())
     };
     app.listen("player:status", feed(|| Input::Status));
-    app.listen("player:queue_state", feed(|| Input::Queue));
+    app.listen(EVENT_QUEUE_STATE, feed(|| Input::Queue));
     app.listen("player:stream", feed(|| Input::Stream));
 }
 
