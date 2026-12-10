@@ -1251,7 +1251,7 @@ export const fr: Dict = {
       "Quand vous vous êtes attardé sur un album, quelques secondes d'une piste se lancent, un peu moins fort que d'habitude. Seulement quand rien n'est chargé dans le lecteur (en lecture ou en pause) et que l'éditeur de paroles est fermé.",
     browseDust: "Laisser la poussière se poser sur les albums que vous n'écoutez pas",
     browseDustHelper:
-      "Dans Parcourir, un album que vous n'avez pas écouté depuis trois mois prend un peu de poussière, davantage après un an. L'écouter l'essuie. Seul l'aspect change : vos fichiers ne sont jamais modifiés.",
+      "Dans Parcourir, un album que vous n'avez pas écouté depuis trois mois prend un peu de poussière, davantage après un an. L'écouter suffit à l'épousseter. Seul l'aspect change : vos fichiers ne sont jamais modifiés.",
     browseDustPlayed: "Écouté récemment",
     browseDustLight: "3 mois",
     browseDustHeavy: "Un an ou plus",
@@ -1388,7 +1388,7 @@ export const fr: Dict = {
     playHistory: ["réinitialiser", "écoutes", "effacer"],
     browseRecordSlide: ["parcourir", "disque", "vinyle", "sortir", "attarder", "animation", "étagère"],
     browseSnippet: ["parcourir", "aperçu", "extrait", "échantillon", "attarder", "écouter", "survol", "son"],
-    browseDust: ["poussière", "oublié", "jamais écouté", "délaissé", "ancien", "parcourir", "étagère"],
+    browseDust: ["poussière", "oublié", "non écouté", "jamais écouté", "délaissé", "négligé", "ancien", "vieux", "parcourir", "étagère"],
     equalizer: ["eq", "basses", "aigus"],
     preset: ["neutre", "basses", "voix"],
     preamp: ["gain", "amplification", "marge"],

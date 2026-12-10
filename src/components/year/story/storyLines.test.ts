@@ -141,3 +141,68 @@ describe("describeStep", () => {
     expect(step("library", review({ albums_played: 212 })).line).toBe("Every last one. Not a dusty corner on the shelf.");
   });
 });
+
+describe("every line variant", () => {
+  const day = { year: 2027, month: 4, day: 3 };
+  const hours = (quiet: number) => Array.from({ length: 24 }, (_, h) => (h === 5 ? quiet : 10));
+  const decades = (rows: [number | null, number][]) => rows.map(([decade, percent]) => ({ decade, plays: percent, percent }));
+  const SPECS: StepSpec[] = [
+    { kind: "opening", plays: 1102, since: { kind: "year", at: at(2027, 1, 1) }, from: at(2027, 1, 1), to: NOW },
+    { kind: "opening", plays: 1, since: { kind: "first", at: at(2027, 9, 12) }, from: at(2027, 9, 12), to: NOW },
+    { kind: "opening", plays: 950, since: { kind: "reset", at: at(2027, 3, 3) }, from: at(2027, 3, 3), to: NOW },
+    { kind: "months", plays: [50, 0, 160], albumIds: [], peak: 2, quiet: 0, week: { start: day, plays: 90 } },
+    { kind: "months", plays: [0, 1, 0], albumIds: [], peak: 1, quiet: null, week: { start: day, plays: 1 } },
+    { kind: "months", plays: [5, 1, 0], albumIds: [], peak: 0, quiet: 1, week: null },
+    { kind: "clock", hours: hours(0), peak: 23, quiet: 5, lateShare: 0.34 },
+    { kind: "clock", hours: hours(1), peak: 7, quiet: 5, lateShare: 0.05 },
+    { kind: "clock", hours: hours(4), peak: 19, quiet: 5, lateShare: 0.1 },
+    { kind: "clock", hours: hours(4), peak: 14, quiet: null, lateShare: 0.1 },
+    { kind: "decades", rows: decades([[2020, 60], [2010, 30], [null, 10]]), untaggedPercent: 3 },
+    { kind: "decades", rows: decades([[1970, 70], [1960, 30]]), untaggedPercent: 0 },
+    { kind: "decades", rows: decades([[1990, 100]]), untaggedPercent: 0 },
+    { kind: "topAlbum", albumId: 1, plays: 315, share: 0.4, runnerUp: 90, members: 11, minMemberPlays: 9 },
+    { kind: "topAlbum", albumId: 1, plays: 1, share: 0.4, runnerUp: 0, members: 11, minMemberPlays: 1 },
+    { kind: "topAlbum", albumId: 1, plays: 100, share: 0.1, runnerUp: 85, members: 11, minMemberPlays: 0 },
+    { kind: "topAlbum", albumId: 99, plays: 1, share: 0.1, runnerUp: 0, members: 11, minMemberPlays: 0 },
+    { kind: "topAlbum", albumId: 1, plays: 100, share: 0.1, runnerUp: 0, members: 11, minMemberPlays: 2 },
+    { kind: "onRepeat", trackId: 8, albumId: 3, plays: 58, bestDay: day, bestDayPlays: 9 },
+    { kind: "onRepeat", trackId: 8, albumId: null, plays: 1, bestDay: day, bestDayPlays: 1 },
+    { kind: "longestNight", albumId: 3, startAt: at(2027, 3, 13, 21, 40), endAt: at(2027, 3, 14, 2, 55), tracks: 71, estimated: true },
+    { kind: "longestNight", albumId: null, startAt: at(2027, 3, 13, 21, 40), endAt: at(2027, 3, 13, 23, 0), tracks: 1, estimated: false },
+    { kind: "hearts", hearts: 46, stars: [2, 5, 22, 61, 38], rated: 128 },
+    { kind: "hearts", hearts: 1, stars: [2, 5, 22, 61, 1], rated: 1 },
+    { kind: "hearts", hearts: 40, stars: [0, 0, 0, 0, 0], rated: 0 },
+    { kind: "hearts", hearts: 0, stars: [0, 0, 0, 0, 1], rated: 1 },
+    { kind: "hearts", hearts: 0, stars: [0, 1, 2, 0, 0], rated: 3 },
+    { kind: "firstAdded", albumId: 1, createdAt: at(2027, 1, 4), sameDay: 1, albumsAdded: 1 },
+    { kind: "firstAdded", albumId: 1, createdAt: at(2027, 1, 4), sameDay: 12, albumsAdded: 12 },
+    { kind: "firstAdded", albumId: 1, createdAt: at(2027, 1, 4), sameDay: 1, albumsAdded: 2 },
+    { kind: "firstAdded", albumId: 1, createdAt: at(2027, 1, 4), sameDay: 1, albumsAdded: 23 },
+    { kind: "rediscovered", albumId: 3, backAt: at(2027, 8, 2), gapMonths: 14, monthPlays: 52 },
+    { kind: "rediscovered", albumId: 3, backAt: at(2027, 8, 2), gapMonths: 1, monthPlays: 0 },
+    { kind: "rediscovered", albumId: 3, backAt: at(2027, 8, 2), gapMonths: 1, monthPlays: 3 },
+    { kind: "rediscovered", albumId: 3, backAt: at(2027, 8, 2), gapMonths: 6, monthPlays: 0 },
+    { kind: "visualizer", visualizerKind: "ridge", plays: 120, secs: 36_000 },
+    { kind: "visualizer", visualizerKind: "plugin", plays: 1, secs: 240 },
+    { kind: "karaoke", plays: 31, tracks: 12, secs: 6_000 },
+    { kind: "karaoke", plays: 1, tracks: 1, secs: 200 },
+    { kind: "library", played: 164, total: 212 },
+    { kind: "library", played: 211, total: 212 },
+    { kind: "library", played: 212, total: 212 },
+  ];
+
+  for (const locale of ["en", "fr"] as const) {
+    it(`renders in full in ${locale}, with every slot filled`, () => {
+      const local: NoteContext = { ...ctx, t: createT(locale), locale };
+      for (const spec of SPECS) {
+        const view = describeStep(spec, 2027, local);
+        const texts = [view.kicker, view.big, view.line, view.data ?? "", view.count?.render(1) ?? "", view.count?.render(1102) ?? ""];
+        for (const text of texts) {
+          expect(text, spec.kind).not.toMatch(/[{}]|TO COMPLETE/);
+        }
+        expect(view.kicker.length, spec.kind).toBeGreaterThan(0);
+        expect(view.line.length, spec.kind).toBeGreaterThan(0);
+      }
+    });
+  }
+});
