@@ -5,6 +5,7 @@
  */
 
 // -- Library Imports --
+import { join, pictureDir } from "@tauri-apps/api/path";
 import { open, save } from "@tauri-apps/plugin-dialog";
 
 /** Opens the folder picker, resolving with the chosen path or null when nothing is picked. */
@@ -81,6 +82,28 @@ export async function pickCoverSavePath(defaultName: string): Promise<string | n
     const selected = await save({
       defaultPath: defaultName,
       filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png", "webp"] }],
+    });
+    return typeof selected === "string" ? selected : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Opens the save-file picker for a PNG image, seeded with `defaultName` in the Pictures folder (or the
+ * picker's own folder when there is none), resolving with the path or null.
+ */
+export async function pickImageSavePath(defaultName: string): Promise<string | null> {
+  let defaultPath = defaultName;
+  try {
+    defaultPath = await join(await pictureDir(), defaultName);
+  } catch {
+    // No Pictures folder: the picker opens where it last was.
+  }
+  try {
+    const selected = await save({
+      defaultPath,
+      filters: [{ name: "PNG", extensions: ["png"] }],
     });
     return typeof selected === "string" ? selected : null;
   } catch {

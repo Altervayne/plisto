@@ -1248,6 +1248,235 @@ pub struct PlayEvent {
     pub completed: bool,
 }
 
+// ---- Year review ----
+
+/// A calendar day in local time, `month` and `day` from 1. Mirrors LocalDay in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct LocalDay {
+    pub year: i32,
+    pub month: u32,
+    pub day: u32,
+}
+
+/// Why a year's play count starts where it does: the whole year, the first play the log holds, or the
+/// last whole-log reset inside the year. Mirrors YearSinceKind in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum YearSinceKind {
+    Year,
+    First,
+    Reset,
+}
+
+/// Where a year's play count starts (unix seconds) and why. Mirrors YearSince in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct YearSince {
+    pub kind: YearSinceKind,
+    pub at: i64,
+}
+
+/// The year's first play: its track and when it began, or when it counted for an older play. Mirrors
+/// YearFirstPlay in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearFirstPlay {
+    pub track_id: i64,
+    pub at: i64,
+}
+
+/// One month of the year: its plays and the album played most in it. Mirrors YearMonth in types.ts.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct YearMonth {
+    pub plays: i64,
+    pub album_id: Option<i64>,
+}
+
+/// The week (Monday to Sunday, local time) with the most plays. Mirrors YearWeek in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearWeek {
+    pub start: LocalDay,
+    pub plays: i64,
+}
+
+/// The plays of the tracks whose resolved year falls in one decade (1990 for the 1990s). Mirrors
+/// YearDecade in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearDecade {
+    pub decade: i32,
+    pub plays: i64,
+}
+
+/// The album played most. `min_member_plays` is the fewest plays of any member once every member was
+/// played, else 0. Mirrors YearTopAlbum in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearTopAlbum {
+    pub album_id: i64,
+    pub plays: i64,
+    pub members: i64,
+    pub members_played: i64,
+    pub min_member_plays: i64,
+}
+
+/// The track played most, and the local day it was played most. Mirrors YearRepeat in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearRepeat {
+    pub track_id: i64,
+    pub album_id: Option<i64>,
+    pub plays: i64,
+    pub best_day: LocalDay,
+    pub best_day_plays: i64,
+}
+
+/// The longest listening session touching the evening or the night (unix seconds). `estimated` is set
+/// when a play in it has no recorded start or heard time. Mirrors YearNight in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearNight {
+    pub start_at: i64,
+    pub end_at: i64,
+    pub tracks: i64,
+    pub album_id: Option<i64>,
+    pub estimated: bool,
+}
+
+/// The first album filed in the year, and how many were filed the same local day. Mirrors
+/// YearFirstAdded in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearFirstAdded {
+    pub album_id: i64,
+    pub created_at: i64,
+    pub same_day: i64,
+}
+
+/// The album back after the longest silence: its last play before the gap, the play that ended it, the
+/// plays from that one on, and its plays in that month. Mirrors YearRediscovered in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearRediscovered {
+    pub album_id: i64,
+    pub last_before: i64,
+    pub back_at: i64,
+    pub plays_after: i64,
+    pub month_plays: i64,
+}
+
+/// One visualizer kind's plays and heard seconds. Mirrors YearVisualizer in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearVisualizer {
+    pub kind: String,
+    pub plays: i64,
+    pub secs: i64,
+}
+
+/// The plays the karaoke view showed for at least half of, their distinct tracks and karaoke seconds.
+/// Mirrors YearKaraoke in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearKaraoke {
+    pub plays: i64,
+    pub tracks: i64,
+    pub secs: i64,
+}
+
+/// One album's plays in the year and its busiest month (1 to 12). Mirrors YearAlbumPlays in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearAlbumPlays {
+    pub album_id: i64,
+    pub plays: i64,
+    pub peak_month: u32,
+    pub peak_month_plays: i64,
+}
+
+/// One track's plays in the year. Mirrors YearTrackPlays in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearTrackPlays {
+    pub track_id: i64,
+    pub plays: i64,
+}
+
+/// Every figure of one year in review. Plays count by when they counted (`played_at`), in local time.
+/// `listened_secs` is exact only when `listened_exact`; older plays fall back to their track's length.
+/// `hours` buckets by the hour a listen began when recorded. `hearts` and `stars` (index 0 is one star)
+/// cover the whole year whatever the resets; `stars` counts tracks last rated in the year. Lists come
+/// most first. Mirrors YearReview in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearReview {
+    pub year: i32,
+    pub plays: i64,
+    pub since: YearSince,
+    pub log_start: Option<i64>,
+    pub resets: Vec<i64>,
+    pub first_play: Option<YearFirstPlay>,
+    pub listened_secs: i64,
+    pub listened_exact: bool,
+    pub months: Vec<YearMonth>,
+    pub busiest_week: Option<YearWeek>,
+    pub hours: Vec<i64>,
+    pub peak_hour: Option<u32>,
+    pub quiet_hour: Option<u32>,
+    pub decades: Vec<YearDecade>,
+    pub untagged_plays: i64,
+    pub top_album: Option<YearTopAlbum>,
+    pub on_repeat: Option<YearRepeat>,
+    pub longest_night: Option<YearNight>,
+    pub hearts: i64,
+    pub stars: Vec<i64>,
+    pub first_added: Option<YearFirstAdded>,
+    pub albums_added: i64,
+    pub rediscovered: Option<YearRediscovered>,
+    pub albums_total: i64,
+    pub albums_played: i64,
+    pub visualizers: Vec<YearVisualizer>,
+    pub karaoke: Option<YearKaraoke>,
+    pub albums: Vec<YearAlbumPlays>,
+    pub top_tracks: Vec<YearTrackPlays>,
+}
+
+/// One year with plays (or the current year) and its play count. Mirrors YearSummary in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearSummary {
+    pub year: i32,
+    pub plays: i64,
+}
+
+/// One album's latest play. Mirrors AlbumLastPlayed in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AlbumLastPlayed {
+    pub album_id: i64,
+    pub last_played_at: i64,
+}
+
+/// Every played album's latest play, with the oldest play in the log and the last whole-log reset, the
+/// floors under how long a record can have gone unplayed. Mirrors AlbumRecency in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AlbumRecency {
+    pub albums: Vec<AlbumLastPlayed>,
+    pub log_start: Option<i64>,
+    pub last_reset: Option<i64>,
+}
+
+/// One play of the On this day album. Mirrors OnThisDayPlay in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct OnThisDayPlay {
+    pub track_id: i64,
+    pub played_at: i64,
+    pub started_at: Option<i64>,
+}
+
+/// The album played most in the day window, with its plays there, oldest first. Mirrors
+/// OnThisDayPlayed in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct OnThisDayPlayed {
+    pub album_id: i64,
+    pub plays: Vec<OnThisDayPlay>,
+}
+
+/// What the day window a year ago holds: the album played most, else the first album filed (with how
+/// many were filed in the window), and the log floors for the empty line. Mirrors OnThisDay in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct OnThisDay {
+    pub played: Option<OnThisDayPlayed>,
+    pub added: Option<YearFirstAdded>,
+    pub log_start: Option<i64>,
+    pub last_reset: Option<i64>,
+}
+
 /// One album's stored visualizer default. Mirrors AlbumVisualizer in types.ts.
 #[derive(Debug, Clone, Serialize)]
 pub struct AlbumVisualizer {

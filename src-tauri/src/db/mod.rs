@@ -30,6 +30,9 @@ pub(crate) mod restore_points;
 pub(crate) mod scan_issues;
 mod tag_albums;
 mod visualizer_defaults;
+pub(crate) mod year_review;
+#[cfg(test)]
+mod year_review_tests;
 
 pub use album_merge::{
     check_album_merges, merge_albums, preview_album_merge, undo_merge_albums,

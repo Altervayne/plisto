@@ -34,6 +34,7 @@ mod tags;
 mod tray;
 mod webview_guard;
 mod window_fit;
+mod year_stats;
 
 // -- Library Imports --
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -698,6 +699,12 @@ pub fn run() {
             commands::plays::get_most_played_rows,
             commands::plays::get_rediscover_rows,
             commands::plays::get_play_timeline,
+            commands::year::get_year_review,
+            commands::year::get_year_list,
+            commands::year::get_album_last_played,
+            commands::year::get_on_this_day,
+            commands::year::read_album_cover_bytes,
+            commands::year::save_year_image,
             commands::splice::splice_run,
             commands::splice::splice_cancel,
             commands::splice::splice_analyze,

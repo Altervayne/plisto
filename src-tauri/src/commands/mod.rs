@@ -62,6 +62,7 @@ pub mod stream;
 pub mod trim_replace;
 pub mod visualizer;
 pub mod window;
+pub mod year;
 
 // -- Library Imports --
 use std::collections::HashMap;

@@ -18,6 +18,7 @@ import type {
   AlbumMergeReceipt,
   AlbumMergeRequest,
   AlbumPair,
+  AlbumRecency,
   AlbumRow,
   AnalyzeProgress,
   AppliedResult,
@@ -57,6 +58,7 @@ import type {
   LyricsView,
   MergeExportTarget,
   MergeReceipt,
+  OnThisDay,
   OrganizationSnapshot,
   OutputDeviceInfo,
   PinCopyResult,
@@ -134,6 +136,8 @@ import type {
   TrackRow,
   VisualizerDefaults,
   WaveformAnalysis,
+  YearReview,
+  YearSummary,
 } from "../types";
 
 /** Wraps a progress callback in a fresh channel the scan streams ticks over. */
@@ -1400,6 +1404,46 @@ export function getRediscoverRows(
  */
 export function getPlayTimeline(limit?: number): Promise<PlayEvent[]> {
   return invoke<PlayEvent[]>("get_play_timeline", { limit });
+}
+
+/** Every figure of `year`'s review. */
+export function getYearReview(year: number): Promise<YearReview> {
+  return invoke<YearReview>("get_year_review", { year });
+}
+
+/** Every year with plays, oldest first, plus the current year. */
+export function getYearList(): Promise<YearSummary[]> {
+  return invoke<YearSummary[]>("get_year_list");
+}
+
+/** Every played album's latest play, with the log's oldest play and last reset. */
+export function getAlbumLastPlayed(): Promise<AlbumRecency> {
+  return invoke<AlbumRecency>("get_album_last_played");
+}
+
+/** What the day window `[from, to)` (unix seconds, a local day a year ago) holds. */
+export function getOnThisDay(from: number, to: number): Promise<OnThisDay> {
+  return invoke<OnThisDay>("get_on_this_day", { from, to });
+}
+
+/**
+ * An album's cached cover as image bytes, or null when it has none. Bytes rather than an asset URL, so a
+ * canvas that draws them stays exportable.
+ */
+export async function readAlbumCoverBytes(albumId: number, size: CoverSize): Promise<ArrayBuffer | null> {
+  const bytes = await invoke<ArrayBuffer>("read_album_cover_bytes", { albumId, size });
+  return bytes.byteLength > 0 ? bytes : null;
+}
+
+/**
+ * Writes an exported year image to `path`. The PNG is the raw body; the path travels as base64 of its
+ * UTF-8 in a header, so any character survives. Rejects with a YearSaveError, `inside_library` for a path
+ * under a music folder.
+ */
+export function saveYearImage(path: string, png: Uint8Array): Promise<void> {
+  let binary = "";
+  for (const byte of new TextEncoder().encode(path)) binary += String.fromCharCode(byte);
+  return invoke<void>("save_year_image", png, { headers: { "x-path": btoa(binary) } });
 }
 
 /** Reads every stored visualizer default, albums and tracks. */

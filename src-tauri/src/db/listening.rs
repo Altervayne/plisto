@@ -54,6 +54,28 @@ pub(super) fn insert_play_reset(conn: &Connection, now: i64) -> rusqlite::Result
     Ok(())
 }
 
+/// The oldest play still in the log, or None for an empty log. After a whole-log reset this is the
+/// first play since it.
+pub fn play_log_start(conn: &Connection) -> rusqlite::Result<Option<i64>> {
+    conn.query_row("SELECT MIN(played_at) FROM plays", [], |r| r.get(0))
+}
+
+/// The whole-log resets stamped in `[from, to)`, oldest first.
+pub fn resets_between(conn: &Connection, from: i64, to: i64) -> rusqlite::Result<Vec<i64>> {
+    let mut stmt = conn.prepare(
+        "SELECT reset_at FROM play_resets WHERE reset_at >= ?1 AND reset_at < ?2 ORDER BY reset_at",
+    )?;
+    let rows = stmt
+        .query_map(params![from, to], |r| r.get(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+/// The latest whole-log reset, or None when the log was never reset.
+pub fn last_reset(conn: &Connection) -> rusqlite::Result<Option<i64>> {
+    conn.query_row("SELECT MAX(reset_at) FROM play_resets", [], |r| r.get(0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,5 +130,33 @@ mod tests {
             "a real UTC offset: {offset}"
         );
         assert_eq!((row.5.as_str(), row.6, row.7), ("playlist", 4, true));
+    }
+
+    #[test]
+    fn the_log_start_and_resets_read_back() {
+        let conn = open_in_memory().unwrap();
+        assert_eq!(play_log_start(&conn).unwrap(), None);
+        assert_eq!(last_reset(&conn).unwrap(), None);
+        conn.execute(
+            "INSERT INTO tracks (id, source_path, filename, ext, size_bytes, mtime, scanned_at)
+             VALUES (1, '/music/1.mp3', 'f.mp3', 'mp3', 1, 2, 3)",
+            [],
+        )
+        .unwrap();
+        for at in [500, 300, 900] {
+            conn.execute(
+                "INSERT INTO plays (track_id, played_at, completed) VALUES (1, ?1, 1)",
+                params![at],
+            )
+            .unwrap();
+        }
+        for at in [100, 200, 400] {
+            insert_play_reset(&conn, at).unwrap();
+        }
+
+        assert_eq!(play_log_start(&conn).unwrap(), Some(300));
+        assert_eq!(resets_between(&conn, 200, 400).unwrap(), vec![200], "the end is open");
+        assert_eq!(resets_between(&conn, 0, 1000).unwrap(), vec![100, 200, 400]);
+        assert_eq!(last_reset(&conn).unwrap(), Some(400));
     }
 }

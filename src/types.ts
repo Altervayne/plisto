@@ -1311,6 +1311,200 @@ export interface PlayEvent {
   completed: boolean;
 }
 
+/** A calendar day in local time, `month` and `day` from 1. Mirrors LocalDay in dto.rs. */
+export interface LocalDay {
+  year: number;
+  month: number;
+  day: number;
+}
+
+/** Why a year's play count starts where it does. Mirrors YearSinceKind in dto.rs. */
+export type YearSinceKind = "year" | "first" | "reset";
+
+/** Where a year's play count starts (unix seconds) and why. Mirrors YearSince in dto.rs. */
+export interface YearSince {
+  kind: YearSinceKind;
+  at: number;
+}
+
+/** The year's first play: its track and when it began. Mirrors YearFirstPlay in dto.rs. */
+export interface YearFirstPlay {
+  track_id: number;
+  at: number;
+}
+
+/** One month of the year: its plays and the album played most in it. Mirrors YearMonth in dto.rs. */
+export interface YearMonth {
+  plays: number;
+  album_id: number | null;
+}
+
+/** The week (Monday to Sunday) with the most plays. Mirrors YearWeek in dto.rs. */
+export interface YearWeek {
+  start: LocalDay;
+  plays: number;
+}
+
+/** The plays of the tracks from one decade (1990 for the 1990s). Mirrors YearDecade in dto.rs. */
+export interface YearDecade {
+  decade: number;
+  plays: number;
+}
+
+/** The album played most; `min_member_plays` is 0 unless every member was played. Mirrors YearTopAlbum in dto.rs. */
+export interface YearTopAlbum {
+  album_id: number;
+  plays: number;
+  members: number;
+  members_played: number;
+  min_member_plays: number;
+}
+
+/** The track played most and its best local day. Mirrors YearRepeat in dto.rs. */
+export interface YearRepeat {
+  track_id: number;
+  album_id: number | null;
+  plays: number;
+  best_day: LocalDay;
+  best_day_plays: number;
+}
+
+/** The longest session touching 18:00 to 06:00 (unix seconds). Mirrors YearNight in dto.rs. */
+export interface YearNight {
+  start_at: number;
+  end_at: number;
+  tracks: number;
+  album_id: number | null;
+  estimated: boolean;
+}
+
+/** The first album filed in a window and how many were filed that day. Mirrors YearFirstAdded in dto.rs. */
+export interface YearFirstAdded {
+  album_id: number;
+  created_at: number;
+  same_day: number;
+}
+
+/** The album back after the longest silence. Mirrors YearRediscovered in dto.rs. */
+export interface YearRediscovered {
+  album_id: number;
+  last_before: number;
+  back_at: number;
+  plays_after: number;
+  month_plays: number;
+}
+
+/** One visualizer kind's plays and heard seconds. Mirrors YearVisualizer in dto.rs. */
+export interface YearVisualizer {
+  kind: string;
+  plays: number;
+  secs: number;
+}
+
+/** Plays the karaoke view showed for at least half of. Mirrors YearKaraoke in dto.rs. */
+export interface YearKaraoke {
+  plays: number;
+  tracks: number;
+  secs: number;
+}
+
+/** One album's plays in the year and its busiest month (1 to 12). Mirrors YearAlbumPlays in dto.rs. */
+export interface YearAlbumPlays {
+  album_id: number;
+  plays: number;
+  peak_month: number;
+  peak_month_plays: number;
+}
+
+/** One track's plays in the year. Mirrors YearTrackPlays in dto.rs. */
+export interface YearTrackPlays {
+  track_id: number;
+  plays: number;
+}
+
+/**
+ * Every figure of one year in review. `listened_secs` is exact only when `listened_exact`; `hours` has
+ * 24 entries, `months` 12, `stars` 5 (index 0 is one star). Lists come most first. Mirrors YearReview in
+ * dto.rs.
+ */
+export interface YearReview {
+  year: number;
+  plays: number;
+  since: YearSince;
+  log_start: number | null;
+  resets: number[];
+  first_play: YearFirstPlay | null;
+  listened_secs: number;
+  listened_exact: boolean;
+  months: YearMonth[];
+  busiest_week: YearWeek | null;
+  hours: number[];
+  peak_hour: number | null;
+  quiet_hour: number | null;
+  decades: YearDecade[];
+  untagged_plays: number;
+  top_album: YearTopAlbum | null;
+  on_repeat: YearRepeat | null;
+  longest_night: YearNight | null;
+  hearts: number;
+  stars: number[];
+  first_added: YearFirstAdded | null;
+  albums_added: number;
+  rediscovered: YearRediscovered | null;
+  albums_total: number;
+  albums_played: number;
+  visualizers: YearVisualizer[];
+  karaoke: YearKaraoke | null;
+  albums: YearAlbumPlays[];
+  top_tracks: YearTrackPlays[];
+}
+
+/** One year with plays (or the current year). Mirrors YearSummary in dto.rs. */
+export interface YearSummary {
+  year: number;
+  plays: number;
+}
+
+/** One album's latest play. Mirrors AlbumLastPlayed in dto.rs. */
+export interface AlbumLastPlayed {
+  album_id: number;
+  last_played_at: number;
+}
+
+/** Every played album's latest play, with the log's floors. Mirrors AlbumRecency in dto.rs. */
+export interface AlbumRecency {
+  albums: AlbumLastPlayed[];
+  log_start: number | null;
+  last_reset: number | null;
+}
+
+/** One play of the On this day album. Mirrors OnThisDayPlay in dto.rs. */
+export interface OnThisDayPlay {
+  track_id: number;
+  played_at: number;
+  started_at: number | null;
+}
+
+/** The album played most in the day window, with its plays there. Mirrors OnThisDayPlayed in dto.rs. */
+export interface OnThisDayPlayed {
+  album_id: number;
+  plays: OnThisDayPlay[];
+}
+
+/** What the day window a year ago holds. Mirrors OnThisDay in dto.rs. */
+export interface OnThisDay {
+  played: OnThisDayPlayed | null;
+  added: YearFirstAdded | null;
+  log_start: number | null;
+  last_reset: number | null;
+}
+
+/** Why a year image was not saved. Mirrors YearSaveError in commands/year.rs. */
+export interface YearSaveError {
+  code: "inside_library" | "invalid" | "io";
+  message: string;
+}
+
 /** One album's stored visualizer default. Mirrors AlbumVisualizer in dto.rs. */
 export interface AlbumVisualizer {
   album_id: number;
