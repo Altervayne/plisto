@@ -36,7 +36,8 @@ function barColors(palette: Palette | null | undefined): { foot: string; tip: st
  * month's most played album, with the record peeking out behind and its label in the busiest month's
  * colour. A month with no plays keeps a stub, so a short year shows where it began. `sealed` is the
  * year with no plays: no record, a sheen over the plastic. Like cover art, the sleeve keeps its own dark
- * ground in both themes.
+ * ground in both themes. `slide` plays the record out of the sleeve each time it turns on, to a wider
+ * peek than the resting one; under reduced motion the record shows at that peek without moving.
  */
 export function YearSleeve({
   months,
@@ -44,12 +45,14 @@ export function YearSleeve({
   size,
   palettes,
   sealed = false,
+  slide,
 }: {
   months: readonly MonthBar[];
   year: number;
   size: number;
   palettes: ReadonlyMap<number, Palette | null>;
   sealed?: boolean;
+  slide?: boolean;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -64,7 +67,7 @@ export function YearSleeve({
   const frame = { "--sleeve-size": `${size}px`, "--sleeve-radius": `${radius}px` } as CSSProperties;
 
   return (
-    <div className={`${styles.sleeve} ${sealed ? styles.sealed : ""}`} style={frame} role="img" aria-label={t((d) => d.year.sleeve.label, { year })}>
+    <div className={`${styles.sleeve} ${sealed ? styles.sealed : ""} ${slide ? styles.slide : ""}`} style={frame} role="img" aria-label={t((d) => d.year.sleeve.label, { year })}>
       {sealed || glyph ? null : (
         <div className={styles.disc}>
           <i style={{ background: labelColor }} />

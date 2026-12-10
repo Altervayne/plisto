@@ -52,6 +52,27 @@
     radial-gradient(circle closest-side, var(--record) 0 93%, var(--record-rim) 97%);
 }
 
+/* The record slides out of the sleeve once, to a pose a host can widen through --disc-out. */
+.slide .disc {
+  animation: disc-out 1.1s var(--ease-cover) 0.4s both;
+}
+
+@keyframes disc-out {
+  from {
+    transform: translateX(0) rotate(0);
+  }
+  to {
+    transform: var(--disc-out, translateX(26%) rotate(120deg));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide .disc {
+    animation: none;
+    transform: var(--disc-out, translateX(26%) rotate(120deg));
+  }
+}
+
 /* The label, in the busiest month's colour, with the spindle hole. */
 .disc i {
   position: absolute;

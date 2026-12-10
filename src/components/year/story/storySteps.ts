@@ -287,6 +287,15 @@ export function storySteps(review: YearReview, nowSecs: number): StepSpec[] {
   return STEP_ORDER.map((kind) => BUILDERS[kind](review, nowSecs)).filter((s): s is StepSpec => s != null);
 }
 
+/**
+ * The kinds of step a review tells, in story order: the one rule for which figures a year has, read by
+ * every surface that offers them.
+ */
+export function storyKinds(review: YearReview): StepKind[] {
+  // The clock only bounds the opening's date range, never whether a step is told.
+  return storySteps(review, 0).map((step) => step.kind);
+}
+
 /** The album whose colours bloom behind a step, or null for the accent's. */
 export function bloomAlbum(step: StepSpec): number | null {
   switch (step.kind) {

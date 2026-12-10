@@ -1,8 +1,8 @@
 /*
  * The year invitation card: fixed in the lower left over the sidebar foot, on the toast material like the
  * update card but larger and lit. The year's sleeve rises once on a bloom in the year's own album colours
- * (the --glow-N properties), with a slow sheen across the sleeve and a cyan rim on the card. Nothing
- * moves under reduced motion.
+ * (the --glow-N properties) and slides its record out wide, with a slow sheen across the sleeve and a cyan
+ * rim on the card. Nothing moves under reduced motion.
  */
 .card {
   position: fixed;
@@ -86,6 +86,7 @@
   position: relative;
   margin-right: 38px;
   border-radius: 9px;
+  --disc-out: translateX(34%) rotate(140deg);
   animation: sleeve-rise 0.8s 0.12s var(--ease-cover) both;
 }
 

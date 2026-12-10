@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { CSSProperties } from "react";
 
 // -- Icon Imports --
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ImageDown } from "lucide-react";
 
 // -- Component Imports --
 import { PlistoLogo } from "../../common/PlistoLogo";
@@ -38,7 +38,8 @@ const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"
 /**
  * The year told one step a window: scroll, the wheel, the trackpad or the arrow keys move between snapped
  * steps, and a step animates each time it arrives. Dots on the right jump to a step, and a live region
- * names the step on show. Skip to the page, Escape and the last step's button land on the year's page.
+ * names the step on show. Skip to the page, Escape and the last step's button land on the year's page;
+ * its Save as image lands there with the image sheet open.
  */
 export function YearStory({
   year,
@@ -47,6 +48,7 @@ export function YearStory({
   months,
   palettes,
   onLand,
+  onSave,
   onReplay,
 }: {
   year: number;
@@ -55,6 +57,7 @@ export function YearStory({
   months: readonly MonthBar[];
   palettes: ReadonlyMap<number, Palette | null>;
   onLand: () => void;
+  onSave: () => void;
   onReplay: () => void;
 }) {
   const t = useT();
@@ -192,6 +195,10 @@ export function YearStory({
                   <>
                     <PrimaryButton onClick={onLand}>{t((d) => d.year.story.seePage)}</PrimaryButton>
                     <QuietButton onClick={onReplay}>{t((d) => d.year.story.replay)}</QuietButton>
+                    <QuietButton onClick={onSave}>
+                      <ImageDown size={15} strokeWidth={1.8} aria-hidden="true" />
+                      {t((d) => d.year.export.open)}
+                    </QuietButton>
                   </>
                 ) : null
               }

@@ -16,6 +16,8 @@ import {
 } from "./exportChoices";
 import type { ExportItem } from "./exportChoices";
 
+import { STEP_ORDER, storyKinds } from "../story/storySteps";
+
 // -- State Imports --
 import { noPlays, review } from "../../../state/year/reviewFixtures";
 
@@ -90,13 +92,37 @@ describe("availableItems", () => {
   });
 
   it("needs most plays tagged and two buckets for the decades", () => {
+    const two = [{ decade: 1990, plays: 300 }, { decade: 2000, plays: 100 }];
     expect(availableItems(review({ decades: [{ decade: 1990, plays: 900 }] })).has("decades")).toBe(false);
-    expect(
-      availableItems(review({ decades: [{ decade: 1990, plays: 300 }, { decade: 2000, plays: 100 }] })).has("decades"),
-    ).toBe(false);
-    expect(
-      availableItems(review({ decades: [{ decade: 1990, plays: 500 }, { decade: 2000, plays: 100 }] })).has("decades"),
-    ).toBe(true);
+    expect(availableItems(review({ decades: two, untagged_plays: 500 })).has("decades")).toBe(false);
+    expect(availableItems(review({ decades: two, untagged_plays: 10 })).has("decades")).toBe(true);
+  });
+});
+
+describe("one rule with the story", () => {
+  /** The story's told steps as image items. */
+  const told = (r: Parameters<typeof storyKinds>[0]) =>
+    storyKinds(r)
+      .filter((kind) => kind !== "opening")
+      .map((kind) => (kind === "hearts" ? "heartsStars" : kind));
+
+  it("lists the story's steps past the opening, in the story's order", () => {
+    expect([...EXPORT_ITEMS]).toEqual(STEP_ORDER.filter((k) => k !== "opening").map((k) => (k === "hearts" ? "heartsStars" : k)));
+  });
+
+  it("offers exactly the items whose step the story tells", () => {
+    const years = [
+      review({ decades: [{ decade: 1990, plays: 600 }, { decade: 2000, plays: 300 }] }),
+      review(),
+      review({ plays: 19, decades: [{ decade: 1990, plays: 10 }, { decade: 2000, plays: 5 }] }),
+      review({ months: Array.from({ length: 12 }, (_, i) => ({ plays: i === 4 ? 30 : 0, album_id: 1 })) }),
+      review({ hearts: 0, stars: [0, 0, 0, 0, 0], karaoke: { plays: 1, tracks: 1, secs: 60 } }),
+      review({ albums_total: 0, albums_played: 0, first_added: null, rediscovered: null }),
+      noPlays(),
+    ];
+    for (const year of years) {
+      expect(EXPORT_ITEMS.filter((item) => availableItems(year).has(item))).toEqual(told(year));
+    }
   });
 });
 

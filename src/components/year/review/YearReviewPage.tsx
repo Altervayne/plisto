@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 // -- Icon Imports --
 import { ChevronLeft, GalleryHorizontal, ImageDown, Play, RotateCcw } from "lucide-react";
@@ -23,6 +23,7 @@ import { useAlbumIndex } from "../../../state/organize/store";
 import { usePlayerActions } from "../../../state/player/store";
 import { useSetHistoryYear, useSetYearStory } from "../../../state/shell/store";
 import { useOpenYearBrowse } from "../../../state/year/yearBrowse";
+import { useCloseYearExport, useOpenYearExport, useYearExportOpen } from "../../../state/year/yearExport";
 import { hasPlays, playTheYear, reviewPage } from "../../../state/year/reviewModel";
 import { useMonthPalettes } from "../../../state/year/useMonthPalettes";
 import { useYearList, useYearReview } from "../../../state/year/useYearReview";
@@ -63,7 +64,9 @@ export function YearReviewPage({ year }: { year: number }) {
   const lookups = useYearLookups();
   const albumIndex = useAlbumIndex();
   const { play } = usePlayerActions();
-  const [exporting, setExporting] = useState(false);
+  const exporting = useYearExportOpen(year);
+  const openExport = useOpenYearExport();
+  const closeExport = useCloseYearExport();
 
   const page = useMemo(() => (review ? reviewPage(review, Math.floor(yearNow().getTime() / 1000)) : null), [review]);
   const palettes = useMonthPalettes(page?.months.map((m) => m.albumId) ?? []);
@@ -93,7 +96,7 @@ export function YearReviewPage({ year }: { year: number }) {
           <GalleryHorizontal size={15} strokeWidth={1.8} aria-hidden="true" />
           {t((d) => d.year.browse.open)}
         </QuietButton>
-        <QuietButton disabled={!page || !hasPlays(page)} onClick={() => setExporting(true)}>
+        <QuietButton disabled={!page || !hasPlays(page)} onClick={() => openExport(year)}>
           <ImageDown size={15} strokeWidth={1.8} aria-hidden="true" />
           {t((d) => d.year.export.open)}
         </QuietButton>
@@ -151,7 +154,7 @@ export function YearReviewPage({ year }: { year: number }) {
         </div>
       </ScrollArea>
       {exporting ? (
-        <YearExportModal review={review} page={page} noteContext={ctx} palettes={palettes} onClose={() => setExporting(false)} />
+        <YearExportModal review={review} page={page} noteContext={ctx} palettes={palettes} onClose={closeExport} />
       ) : null}
     </div>
   );

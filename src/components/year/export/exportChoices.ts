@@ -1,38 +1,31 @@
 /*
- * What the year image holds: the items it can carry in the story's order, the three layouts and how many
- * items each takes, the shape and the look, and the choices remembered from the last save. Pure, so the
- * chip rules and the stored shape are tested without a sheet.
+ * What the year image holds: the items it can carry, the three layouts and how many items each takes, the
+ * shape and the look, and the choices remembered from the last save. The items are the story's steps
+ * past the opening, in the story's order, and an item has data exactly when its step is told. Pure, so
+ * the chip rules and the stored shape are tested without a sheet.
  */
 
 // -- Local Imports --
-import {
-  MIN_KARAOKE_PLAYS,
-  MIN_NIGHT_SECS,
-  MIN_REPEAT_PLAYS,
-  MIN_TOP_ALBUM_PLAYS,
-  MIN_VISUALIZER_PLAYS,
-} from "../../../state/year/yearThresholds";
+import { STEP_ORDER, storyKinds } from "../story/storySteps";
 
 // -- Type Imports --
+import type { StepKind } from "../story/storySteps";
 import type { YearReview } from "../../../types";
 
-/** Every item the image can carry, in the story's order. */
-export const EXPORT_ITEMS = [
-  "months",
-  "clock",
-  "decades",
-  "topAlbum",
-  "onRepeat",
-  "longestNight",
-  "heartsStars",
-  "firstAdded",
-  "rediscovered",
-  "visualizer",
-  "karaoke",
-  "library",
-] as const;
+/** An item on the image: a story step other than the opening, hearts named for its stars too. */
+export type ExportItem = Exclude<StepKind, "opening" | "hearts"> | "heartsStars";
 
-export type ExportItem = (typeof EXPORT_ITEMS)[number];
+/** The item a story step puts on the image, or null for the opening, which the image's title carries. */
+function itemOf(kind: StepKind): ExportItem | null {
+  if (kind === "opening") return null;
+  return kind === "hearts" ? "heartsStars" : kind;
+}
+
+const itemsOf = (kinds: readonly StepKind[]): ExportItem[] =>
+  kinds.map(itemOf).filter((item): item is ExportItem => item != null);
+
+/** Every item the image can carry, in the story's order. */
+export const EXPORT_ITEMS: readonly ExportItem[] = itemsOf(STEP_ORDER);
 export type ExportLayout = "liner" | "chart" | "grid";
 export type ExportShape = "tall" | "square";
 export type ExportLook = "light" | "dark";
@@ -57,9 +50,6 @@ export const DEFAULT_PICKS: Record<ExportLayout, readonly ExportItem[]> = {
   chart: ["clock", "topAlbum", "onRepeat", "longestNight"],
   grid: ["months", "topAlbum", "heartsStars", "library"],
 };
-
-/** The plays the hour clock and the decades need before they say anything. */
-export const CHART_MIN_PLAYS = 20;
 
 export interface ExportChoices {
   layout: ExportLayout;
@@ -111,26 +101,9 @@ export function parseExportChoices(raw: string | undefined): ExportChoices {
 
 export const serializeExportChoices = (choices: ExportChoices): string => JSON.stringify(choices);
 
-/** The items this year has enough behind to draw. The cut-offs match the page's notes and the story's steps. */
+/** The items this year has data for: those whose story step is told. */
 export function availableItems(review: YearReview): ReadonlySet<ExportItem> {
-  const out = new Set<ExportItem>();
-  if (review.plays === 0) return out;
-  if (review.months.filter((m) => m.plays > 0).length >= 2) out.add("months");
-  if (review.plays >= CHART_MIN_PLAYS && review.peak_hour != null) out.add("clock");
-  const tagged = review.decades.reduce((sum, d) => sum + d.plays, 0);
-  if (review.plays >= CHART_MIN_PLAYS && review.decades.length >= 2 && tagged * 2 >= review.plays) out.add("decades");
-  if (review.top_album && review.top_album.plays >= MIN_TOP_ALBUM_PLAYS) out.add("topAlbum");
-  if (review.on_repeat && review.on_repeat.plays >= MIN_REPEAT_PLAYS) out.add("onRepeat");
-  const night = review.longest_night;
-  if (night && night.end_at - night.start_at >= MIN_NIGHT_SECS) out.add("longestNight");
-  if (review.hearts > 0 || review.stars.some((n) => n > 0)) out.add("heartsStars");
-  if (review.first_added) out.add("firstAdded");
-  if (review.rediscovered) out.add("rediscovered");
-  const seen = review.visualizers.find((v) => v.kind !== "off");
-  if (seen && seen.plays >= MIN_VISUALIZER_PLAYS) out.add("visualizer");
-  if (review.karaoke && review.karaoke.plays >= MIN_KARAOKE_PLAYS) out.add("karaoke");
-  if (review.albums_total > 0) out.add("library");
-  return out;
+  return new Set(itemsOf(storyKinds(review)));
 }
 
 /**

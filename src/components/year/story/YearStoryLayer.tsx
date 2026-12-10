@@ -14,6 +14,7 @@ import { useYearLookups } from "../../../state/year/useYearLookups";
 import { useYearReview } from "../../../state/year/useYearReview";
 import { visualizerFamily } from "../../../state/year/visualizerFamily";
 import { yearNow } from "../../../state/year/yearClock";
+import { useOpenYearExport } from "../../../state/year/yearExport";
 import { useMarkStorySeen, useYearEnabled } from "../../../state/year/yearPrefs";
 
 // -- Utils Imports --
@@ -30,7 +31,7 @@ import type { VisualizerKind } from "../../../state/player/visualizerKind";
 import { useLocale, useT } from "../../../i18n";
 
 /** The open story for one year, once its review is in hand. */
-function StoryFor({ year, onLand }: { year: number; onLand: () => void }) {
+function StoryFor({ year, onLand }: { year: number; onLand: (save: boolean) => void }) {
   const t = useT();
   const locale = useLocale();
   const setYearStory = useSetYearStory();
@@ -78,7 +79,8 @@ function StoryFor({ year, onLand }: { year: number; onLand: () => void }) {
       views={steps.map((step) => describeStep(step, year, ctx))}
       months={months}
       palettes={palettes}
-      onLand={onLand}
+      onLand={() => onLand(false)}
+      onSave={() => onLand(true)}
       onReplay={() => setReplays((n) => n + 1)}
     />
   );
@@ -86,26 +88,36 @@ function StoryFor({ year, onLand }: { year: number; onLand: () => void }) {
 
 /**
  * The year's story over the whole shell, while one is open. Landing (Skip, Escape, the last step) closes
- * it onto the year's page in History. Switching Year in Plisto off closes it.
+ * it onto the year's page in History; Save as image lands with the page's image sheet open. Switching
+ * Year in Plisto off closes it.
  */
 export function YearStoryLayer({ onShowHistory }: { onShowHistory: () => void }) {
   const year = useYearStory();
   const setYearStory = useSetYearStory();
   const setHistoryYear = useSetHistoryYear();
+  const openExport = useOpenYearExport();
   const enabled = useYearEnabled();
 
   useEffect(() => {
     if (!enabled && year != null) setYearStory(null);
   }, [enabled, year, setYearStory]);
 
-  const land = useCallback(() => {
-    if (year == null) return;
-    setHistoryYear(year);
-    setYearStory(null);
-    onShowHistory();
-    // History puts itself back on its lists as it mounts, so the year is set again once it stands.
-    window.setTimeout(() => setHistoryYear(year), 0);
-  }, [year, setHistoryYear, setYearStory, onShowHistory]);
+  const land = useCallback(
+    (save: boolean) => {
+      if (year == null) return;
+      setHistoryYear(year);
+      if (save) openExport(year);
+      setYearStory(null);
+      onShowHistory();
+      // History puts itself back on its lists as it mounts, so the year and the sheet are set again once
+      // it stands.
+      window.setTimeout(() => {
+        setHistoryYear(year);
+        if (save) openExport(year);
+      }, 0);
+    },
+    [year, setHistoryYear, openExport, setYearStory, onShowHistory],
+  );
 
   if (year == null || !enabled) return null;
   return <StoryFor key={year} year={year} onLand={land} />;

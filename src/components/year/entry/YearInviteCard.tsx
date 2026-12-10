@@ -52,9 +52,9 @@ const NO_MONTHS: MonthBar[] = Array.from({ length: 12 }, () => ({ plays: 0, albu
 
 /**
  * The invitation to look back, a larger sibling of the update card: the year's sleeve rises on a glow
- * in its own album colours. Mount once in the main window; it shows from 21 December and decides for
- * itself when, so outside the season it reads nothing. `onOpen` lands on the year's page. Static under
- * reduced motion.
+ * in its own album colours and slides its record out. Mount once in the main window; it shows from 21
+ * December and decides for itself when, so outside the season it reads nothing. `onOpen` lands on the
+ * year's page. Static under reduced motion.
  */
 export function YearInviteCard({
   onOpen,
@@ -125,7 +125,7 @@ function InviteSurface({
       <div className={styles.stage}>
         <div className={styles.bloom} aria-hidden="true" />
         <div className={styles.sleeve}>
-          <YearSleeve months={months} year={show.year} size={SLEEVE_SIZE} palettes={palettes} />
+          <YearSleeve months={months} year={show.year} size={SLEEVE_SIZE} palettes={palettes} slide />
           <span className={styles.sheen} aria-hidden="true" />
         </div>
         <div className={styles.close}>

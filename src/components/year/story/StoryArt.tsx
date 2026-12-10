@@ -134,7 +134,7 @@ export function StoryArt({
       case "opening":
         return (
           <div className={styles.rise}>
-            <YearSleeve months={months} year={year} size={340} palettes={palettes} />
+            <YearSleeve months={months} year={year} size={340} palettes={palettes} slide={arrived} />
           </div>
         );
       case "months":

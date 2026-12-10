@@ -26,6 +26,7 @@ import { useHistory, usePlayTimeline } from "../../state/player/playHistory";
 import { useHistoryYear, useSetHistoryYear } from "../../state/shell/store";
 import { useYearEnabled } from "../../state/year/yearPrefs";
 import { useCloseYearBrowse, useYearBrowseYear } from "../../state/year/yearBrowse";
+import { useCloseYearExport } from "../../state/year/yearExport";
 
 // -- Utils Imports --
 import { historyMostColumns, historyRecentColumns } from "./trackColumns";
@@ -105,12 +106,14 @@ export function HistoryView({
   // Leaving History puts it back on its lists.
   const browseYear = useYearBrowseYear();
   const closeYearBrowse = useCloseYearBrowse();
+  const closeYearExport = useCloseYearExport();
   useEffect(
     () => () => {
       setHistoryYear(null);
       closeYearBrowse();
+      closeYearExport();
     },
-    [setHistoryYear, closeYearBrowse],
+    [setHistoryYear, closeYearBrowse, closeYearExport],
   );
 
   const [search, setSearch] = useState("");

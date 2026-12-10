@@ -1,6 +1,7 @@
 /*
- * The charts on the year image, painted from their geometry: month bars in their albums' colours, the hour
- * clock, decade bars and the library dots.
+ * The charts on the year image, painted from the story's chart geometry in chart units through each
+ * chart's placement: month bars in their albums' colours, the hour clock, decade bars and the library
+ * grid. Type sizes follow the story's charts; weights stay a step heavier, for an image seen small.
  */
 
 // -- Utils Imports --
@@ -8,100 +9,120 @@ import { formatCount } from "../../../lib/format";
 
 // -- Local Imports --
 import { roundRect, setFont } from "./canvasKit";
-import { clockSpokes, decadeRows, libraryDots, monthBars } from "./exportCharts";
+import { placeClock, placeDecades, placeLibrary, placeMonths } from "./exportCharts";
 
 // -- Type Imports --
-import type { Box } from "./exportCharts";
+import type { Box, Placement } from "./exportCharts";
 import type { ExportContent } from "./exportContent";
 import type { ChartItem } from "./exportLayout";
 import type { Look } from "./exportLooks";
 
+/** Runs `draw` in chart units at `at`, leaving the context as it was. */
+function inChartUnits(ctx: CanvasRenderingContext2D, at: Placement, draw: () => void): void {
+  ctx.save();
+  ctx.translate(at.x, at.y);
+  ctx.scale(at.scale, at.scale);
+  draw();
+  ctx.restore();
+}
+
 function paintMonths(ctx: CanvasRenderingContext2D, box: Box, content: ExportContent, look: Look, family: string): void {
-  const geo = monthBars(content.months.map((m) => m.plays), box);
-  geo.bars.forEach((bar, i) => {
-    const month = content.months[i];
-    if (bar.stub || !month) {
-      ctx.fillStyle = look.faint;
-    } else {
-      const fill = ctx.createLinearGradient(0, bar.y + bar.h, 0, bar.y);
-      fill.addColorStop(0, month.foot);
-      fill.addColorStop(1, month.tip);
-      ctx.fillStyle = fill;
-    }
-    roundRect(ctx, bar.x, bar.y, bar.w, bar.h, bar.r);
-    ctx.fill();
-    if (bar.peak && month) {
-      setFont(ctx, geo.labelSize, 650, family);
-      ctx.textAlign = "center";
-      ctx.fillStyle = look.inks.ink2;
-      ctx.fillText(formatCount(month.plays), bar.cx, bar.y - geo.labelSize * 0.5);
-    }
+  const { layout, at } = placeMonths(
+    content.months.map((m) => m.plays),
+    box,
+  );
+  inChartUnits(ctx, at, () => {
+    ctx.textAlign = "center";
+    layout.bars.forEach((bar, i) => {
+      const month = content.months[i];
+      if (bar.stub || !month) {
+        ctx.fillStyle = look.faint;
+      } else {
+        const fill = ctx.createLinearGradient(0, bar.y + bar.h, 0, bar.y);
+        fill.addColorStop(0, month.foot);
+        fill.addColorStop(1, month.tip);
+        ctx.fillStyle = fill;
+      }
+      roundRect(ctx, bar.x, bar.y, bar.w, bar.h, bar.rx);
+      ctx.fill();
+      if (bar.peak && month) {
+        setFont(ctx, layout.fontSize + 1, 650, family);
+        ctx.fillStyle = look.inks.ink2;
+        ctx.fillText(formatCount(month.plays), bar.cx, bar.y - layout.fontSize * 0.5);
+      }
+    });
+    setFont(ctx, layout.fontSize, 600, family);
+    ctx.fillStyle = look.inks.ink3;
+    layout.bars.forEach((bar, i) => ctx.fillText(content.monthLetters[i] ?? "", bar.cx, layout.labelY));
   });
-  setFont(ctx, geo.labelSize * 0.85, 600, family);
-  ctx.textAlign = "center";
-  ctx.fillStyle = look.inks.ink3;
-  geo.bars.forEach((bar, i) => ctx.fillText(content.monthLetters[i] ?? "", bar.cx, geo.labelY));
 }
 
 function paintClock(ctx: CanvasRenderingContext2D, box: Box, content: ExportContent, look: Look, family: string): void {
-  const geo = clockSpokes(content.hours, box);
-  ctx.strokeStyle = look.faint;
-  ctx.lineWidth = Math.max(1, geo.width * 0.3);
-  ctx.setLineDash([geo.width * 0.3, geo.width * 0.9]);
-  ctx.beginPath();
-  ctx.arc(geo.cx, geo.cy, geo.ring - geo.width, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.lineCap = "round";
-  ctx.lineWidth = geo.width;
-  for (const spoke of geo.spokes) {
-    ctx.strokeStyle = look.inks.accent;
-    ctx.globalAlpha = spoke.peak ? 1 : 0.45;
+  const { layout, at } = placeClock(content.hours, box);
+  const { c } = layout;
+  const size = c * 2;
+  inChartUnits(ctx, at, () => {
+    ctx.strokeStyle = look.faint;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(spoke.x1, spoke.y1);
-    ctx.lineTo(spoke.x2, spoke.y2);
+    ctx.arc(c, c, layout.ring, 0, Math.PI * 2);
     ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-  ctx.lineCap = "butt";
-  if (content.peakHour) {
-    setFont(ctx, geo.ring * 0.4, 650, family);
+    ctx.fillStyle = look.inks.accent;
+    for (const seg of layout.segments) {
+      ctx.save();
+      ctx.translate(c, c);
+      ctx.rotate((seg.angle * Math.PI) / 180);
+      ctx.translate(-c, -c);
+      ctx.globalAlpha = seg.hot ? 1 : 0.45;
+      roundRect(ctx, seg.x, seg.y, seg.w, seg.h, seg.rx);
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.textAlign = "center";
-    ctx.fillStyle = look.inks.ink;
-    ctx.fillText(content.peakHour, geo.cx, geo.cy + geo.ring * 0.14);
-  }
-  setFont(ctx, geo.labelSize, 600, family);
-  ctx.fillStyle = look.inks.ink3;
-  for (const label of geo.labels) ctx.fillText(label.text, label.x, label.y);
+    if (content.peakHour) {
+      setFont(ctx, size * 0.06, 650, family);
+      ctx.fillStyle = look.inks.ink;
+      ctx.fillText(content.peakHour, c, c + size * 0.02);
+    }
+    setFont(ctx, layout.fontSize, 600, family);
+    ctx.fillStyle = look.inks.ink3;
+    for (const label of layout.labels) ctx.fillText(label.text, label.x, label.y);
+  });
 }
 
 function paintDecades(ctx: CanvasRenderingContext2D, box: Box, content: ExportContent, look: Look, family: string): void {
-  const labelW = Math.min(170, box.w * 0.24);
-  const geo = decadeRows(content.decades.map((d) => d.plays), box, labelW);
-  geo.forEach((bar, i) => {
-    const decade = content.decades[i];
-    if (!decade) return;
-    ctx.fillStyle = look.inks.accent;
-    ctx.globalAlpha = bar.lead ? 1 : 0.4;
-    roundRect(ctx, bar.x, bar.y, bar.w, bar.h, bar.r);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    setFont(ctx, bar.h * 0.62, 600, family);
+  const { marks, at } = placeDecades(
+    content.decades.map((d) => d.plays),
+    box,
+  );
+  inChartUnits(ctx, at, () => {
     ctx.textAlign = "left";
-    ctx.fillStyle = look.inks.ink2;
-    ctx.fillText(decade.label, bar.labelX, bar.textY);
-    ctx.fillStyle = look.inks.ink3;
-    ctx.fillText(decade.share, bar.valueX, bar.textY);
+    marks.forEach((bar, i) => {
+      const decade = content.decades[i];
+      if (!decade) return;
+      ctx.fillStyle = look.inks.accent;
+      ctx.globalAlpha = bar.lead ? 1 : 0.4;
+      roundRect(ctx, bar.x, bar.y, bar.w, bar.h, bar.rx);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      setFont(ctx, 13, 600, family);
+      ctx.fillStyle = look.inks.ink2;
+      ctx.fillText(decade.label, 0, bar.textY);
+      setFont(ctx, 12, 600, family);
+      ctx.fillStyle = look.inks.ink3;
+      ctx.fillText(decade.share, bar.valueX, bar.textY);
+    });
   });
 }
 
 function paintLibrary(ctx: CanvasRenderingContext2D, box: Box, content: ExportContent, look: Look): void {
-  const geo = libraryDots(content.library.total, content.library.played, box);
-  geo.dots.forEach((dot, i) => {
-    ctx.fillStyle = i < geo.played ? look.inks.accent : look.faint;
-    ctx.beginPath();
-    ctx.arc(dot.x, dot.y, geo.radius, 0, Math.PI * 2);
-    ctx.fill();
+  const { layout, at } = placeLibrary(content.library.total, content.library.played, box);
+  inChartUnits(ctx, at, () => {
+    for (const cell of layout.cells) {
+      ctx.fillStyle = cell.lit ? look.inks.accent : look.faint;
+      roundRect(ctx, cell.x, cell.y, cell.w, cell.h, cell.rx);
+      ctx.fill();
+    }
   });
 }
 
