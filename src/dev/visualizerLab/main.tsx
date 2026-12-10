@@ -181,7 +181,7 @@ async function runView() {
 }
 
 // The kinds whose flash measure also checks saturated-red changes: a colour split, or a family that ships
-// without a "Can flash" mark (Liminal).
+// without a "Can flash" mark (Liminal, Clockwork).
 const RED_CHECKED = [
   "neon-highway",
   "hologram",
@@ -190,6 +190,11 @@ const RED_CHECKED = [
   "doorway",
   "metamorphosis",
   "perpetual-aqueduct",
+  "gear-train",
+  "tourbillon",
+  "music-box",
+  "orrery",
+  "rattrapante",
 ];
 
 /** Whether a kind draws from the fine spectrum: the registry says for a kind; fine=1 says for an unregistered scene. */
