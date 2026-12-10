@@ -1,7 +1,14 @@
 /*
  * Which way each story line leans: a night owl or an early riser, a runaway favourite or a close race,
- * a generous critic or a strict one. Pure choices over the step figures, tested apart from the copy.
+ * a generous critic or a strict one, a long afternoon or a day and a night. Pure choices over the step
+ * figures, tested apart from the copy.
  */
+
+// -- Utils Imports --
+import { localHour } from "../charts/nightLayout";
+
+// -- State Imports --
+import { sameLocalDay } from "../../../state/year/yearDates";
 
 // -- Type Imports --
 import type { DecadeRow } from "./storySteps";
@@ -14,6 +21,12 @@ export const CLOSE_RACE = 0.8;
 export const LATE_SHARE = 0.3;
 /** The share of five-star ratings from which the critic reads as generous. */
 export const GENEROUS_SHARE = 0.25;
+/** A marathon this long reads as a day and a night, wherever it started. */
+export const DAY_AND_NIGHT_SECS = 18 * 3600;
+/** A daytime marathon that ends after this hour, or on a later day, ran into the night. */
+const INTO_NIGHT_HOUR = 20;
+/** A morning marathon that ends before this hour stayed a morning. */
+const MORNING_END_HOUR = 15;
 /** A top decade at most this many years before the year reads as recent music. */
 const RECENT_YEARS = 10;
 
@@ -51,6 +64,19 @@ export type AddedVariant = "only" | "allOneDay" | "first";
 export function addedVariant(albumsAdded: number, sameDay: number): AddedVariant {
   if (albumsAdded <= 1) return "only";
   return sameDay >= albumsAdded ? "allOneDay" : "first";
+}
+
+export type MarathonVariant = "dayAndNight" | "night" | "morning" | "daylong" | "afternoon" | "intoNight";
+
+/** How the marathon reads: by its length first, then by when it started and ended. */
+export function marathonVariant(startAt: number, endAt: number): MarathonVariant {
+  if (endAt - startAt >= DAY_AND_NIGHT_SECS) return "dayAndNight";
+  const from = localHour(startAt);
+  if (from >= 18 || from < 6) return "night";
+  const to = localHour(endAt);
+  if (!sameLocalDay(startAt, endAt) || to > INTO_NIGHT_HOUR) return "intoNight";
+  if (from >= 12) return "afternoon";
+  return to < MORNING_END_HOUR ? "morning" : "daylong";
 }
 
 /** Whether the year's top decade is recent music for that year. */

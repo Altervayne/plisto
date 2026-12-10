@@ -1369,8 +1369,24 @@ export interface YearRepeat {
   best_day_plays: number;
 }
 
-/** The longest stretch of a session inside one 18:00-to-06:00 night (unix seconds). Mirrors YearNight in dto.rs. */
+/**
+ * The longest stretch of a session inside one 18:00-to-06:00 night (unix seconds). `session_start_at` and
+ * `session_end_at` bound the whole session; `clipped` is set when it runs past the night on either side.
+ * Mirrors YearNight in dto.rs.
+ */
 export interface YearNight {
+  start_at: number;
+  end_at: number;
+  tracks: number;
+  album_id: number | null;
+  estimated: boolean;
+  session_start_at: number;
+  session_end_at: number;
+  clipped: boolean;
+}
+
+/** The year's longest session at any hour, when it lasts long enough to be a marathon. Mirrors YearSession in dto.rs. */
+export interface YearSession {
   start_at: number;
   end_at: number;
   tracks: number;
@@ -1446,6 +1462,7 @@ export interface YearReview {
   top_album: YearTopAlbum | null;
   on_repeat: YearRepeat | null;
   longest_night: YearNight | null;
+  marathon: YearSession | null;
   hearts: number;
   stars: number[];
   first_added: YearFirstAdded | null;

@@ -9,6 +9,19 @@ import { at, noPlays, review } from "../../../state/year/reviewFixtures";
 
 const NOW = at(2027, 12, 10);
 const kinds = (r: ReturnType<typeof review>) => storySteps(r, NOW).map((s) => s.kind);
+/** A longest night, cut from a session that runs from `from` to `to` when they are given. */
+const night = (start: number, end: number, from = start, to = end) => ({
+  start_at: start,
+  end_at: end,
+  tracks: 40,
+  album_id: 3,
+  estimated: false,
+  session_start_at: from,
+  session_end_at: to,
+  clipped: from < start || to > end,
+});
+const run = (from: number, to: number) => ({ start_at: from, end_at: to, tracks: 531, album_id: 3, estimated: false });
+const nightStep = (r: ReturnType<typeof review>) => storySteps(r, NOW).find((s) => s.kind === "longestNight");
 const twoDecades = [
   { decade: 2020, plays: 600 },
   { decade: 2010, plays: 300 },
@@ -38,7 +51,8 @@ describe("storySteps", () => {
       decades: twoDecades,
       top_album: { album_id: 1, plays: 4, members: 10, members_played: 3, min_member_plays: 0 },
       on_repeat: { track_id: 8, album_id: 1, plays: 2, best_day: { year: 2027, month: 11, day: 20 }, best_day_plays: 2 },
-      longest_night: { start_at: at(2027, 11, 20, 22), end_at: at(2027, 11, 20, 22, 30), tracks: 6, album_id: 1, estimated: true },
+      longest_night: night(at(2027, 11, 20, 22), at(2027, 11, 20, 22, 30)),
+      marathon: null,
       hearts: 0,
       stars: [0, 0, 0, 0, 0],
       first_added: null,
@@ -47,6 +61,38 @@ describe("storySteps", () => {
       karaoke: { plays: 1, tracks: 1, secs: 100 },
     });
     expect(kinds(thin)).toEqual(["opening", "library"]);
+  });
+
+  it("tells a night cut from the marathon as its night shift, right before it", () => {
+    const from = at(2027, 12, 5, 7, 22);
+    const to = at(2027, 12, 6, 12, 13);
+    const r = review({ longest_night: night(at(2027, 12, 5, 18), at(2027, 12, 6, 6), from, to), marathon: run(from, to) });
+    const steps = kinds(r);
+    expect(steps.indexOf("marathon")).toBe(steps.indexOf("longestNight") + 1);
+    const shift = nightStep(r);
+    expect(shift?.kind === "longestNight" ? [shift.run, shift.runStartAt, shift.runEndAt] : null).toEqual(["marathon", from, to]);
+  });
+
+  it("skips the night when it is the marathon, or most of it", () => {
+    const whole = night(at(2027, 3, 13, 21), at(2027, 3, 14, 3));
+    const same = kinds(review({ longest_night: whole, marathon: run(whole.start_at, whole.end_at) }));
+    expect(same).toContain("marathon");
+    expect(same).not.toContain("longestNight");
+    const most = night(at(2027, 3, 13, 18), at(2027, 3, 14, 6), at(2027, 3, 13, 14), at(2027, 3, 14, 6));
+    expect(kinds(review({ longest_night: most, marathon: run(at(2027, 3, 13, 14), at(2027, 3, 14, 6)) }))).not.toContain("longestNight");
+  });
+
+  it("keeps a night of its own beside another day's marathon", () => {
+    const step = nightStep(review());
+    expect(step?.kind === "longestNight" ? step.run : null).toBe("own");
+  });
+
+  it("calls a night cut from a session shorter than a marathon part of a longer run", () => {
+    const evening = night(at(2027, 6, 6, 18), at(2027, 6, 6, 19, 30), at(2027, 6, 6, 16, 30), at(2027, 6, 6, 19, 30));
+    const r = review({ longest_night: evening, marathon: null });
+    expect(kinds(r)).not.toContain("marathon");
+    const step = nightStep(r);
+    expect(step?.kind === "longestNight" ? step.run : null).toBe("longer");
   });
 
   it("needs two months with plays for the months step", () => {

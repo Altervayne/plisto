@@ -1328,9 +1328,25 @@ pub struct YearRepeat {
 
 /// The longest stretch of a listening session inside one 18:00-to-06:00 night (unix seconds), with the
 /// plays that overlap it. `estimated` is set when one of them has no recorded start or heard time.
-/// Mirrors YearNight in types.ts.
+/// `session_start_at` and `session_end_at` bound the whole session; `clipped` is set when it runs past
+/// the night on either side. Mirrors YearNight in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct YearNight {
+    pub start_at: i64,
+    pub end_at: i64,
+    pub tracks: i64,
+    pub album_id: Option<i64>,
+    pub estimated: bool,
+    pub session_start_at: i64,
+    pub session_end_at: i64,
+    pub clipped: bool,
+}
+
+/// The year's marathon: its longest listening session at any hour, when it lasts long enough (unix
+/// seconds), with its plays and the album played most in it. `estimated` is set when a play in it has no
+/// recorded start or heard time. Mirrors YearSession in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct YearSession {
     pub start_at: i64,
     pub end_at: i64,
     pub tracks: i64,
@@ -1416,6 +1432,7 @@ pub struct YearReview {
     pub top_album: Option<YearTopAlbum>,
     pub on_repeat: Option<YearRepeat>,
     pub longest_night: Option<YearNight>,
+    pub marathon: Option<YearSession>,
     pub hearts: i64,
     pub stars: Vec<i64>,
     pub first_added: Option<YearFirstAdded>,

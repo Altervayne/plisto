@@ -361,6 +361,91 @@ fn a_session_across_two_evenings_keeps_its_longer_night() {
     );
 }
 
+// `count` back-to-back plays spread over `from` to `to`, with no silence between them.
+fn spread(from: i64, to: i64, count: i64) -> Vec<YearPlay> {
+    (0..count)
+        .map(|n| {
+            let start = from + (to - from) * n / count;
+            let end = from + (to - from) * (n + 1) / count;
+            heard(n, Some(if n % 4 == 0 { 2 } else { 6 }), start, end - start)
+        })
+        .collect()
+}
+
+#[test]
+fn a_day_and_a_night_without_a_break_is_one_marathon() {
+    let (from, to) = (at(12, 5, 7, 22), at(12, 6, 12, 13));
+    let mut plays = spread(from, to, 531);
+    plays.push(heard(900, Some(3), at(12, 1, 20, 0), 3 * 3600));
+    let review = year_review(&input(plays));
+    let marathon = review.marathon.unwrap();
+    assert_eq!((marathon.start_at, marathon.end_at), (from, to));
+    assert_eq!(marathon.end_at - marathon.start_at, 28 * 3600 + 51 * 60);
+    assert_eq!(
+        (marathon.tracks, marathon.album_id, marathon.estimated),
+        (531, Some(6), false)
+    );
+
+    let night = review.longest_night.unwrap();
+    assert_eq!(
+        (night.start_at, night.end_at),
+        (at(12, 5, 18, 0), at(12, 6, 6, 0))
+    );
+    assert!(night.clipped, "the night is one stretch of the marathon");
+    assert_eq!((night.session_start_at, night.session_end_at), (from, to));
+}
+
+#[test]
+fn a_normal_evening_is_no_marathon() {
+    let review = year_review(&input(nonstop(at(4, 10, 19, 30), at(4, 10, 22, 30), 600)));
+    assert!(review.marathon.is_none(), "three hours is an evening");
+    let night = review.longest_night.unwrap();
+    assert!(!night.clipped);
+
+    let afternoon = nonstop(at(4, 11, 12, 0), at(4, 11, 16, 0), 600);
+    let marathon = year_review(&input(afternoon)).marathon.unwrap();
+    assert_eq!(
+        (marathon.start_at, marathon.end_at, marathon.tracks),
+        (at(4, 11, 12, 0), at(4, 11, 16, 0), 24),
+        "four hours at any hour is one"
+    );
+}
+
+#[test]
+fn a_night_clipped_from_a_longer_session_says_so() {
+    let night = year_review(&input(nonstop(at(7, 4, 22, 0), at(7, 5, 9, 0), 600)))
+        .longest_night
+        .unwrap();
+    assert!(night.clipped);
+    assert_eq!(
+        (night.session_start_at, night.session_end_at),
+        (at(7, 4, 22, 0), at(7, 5, 9, 0))
+    );
+
+    let evening = year_review(&input(nonstop(at(7, 6, 16, 30), at(7, 6, 19, 30), 600)))
+        .longest_night
+        .unwrap();
+    assert_eq!(evening.start_at, at(7, 6, 18, 0));
+    assert!(evening.clipped, "the listening began before 18:00");
+}
+
+#[test]
+fn a_session_inside_the_night_is_not_clipped() {
+    let review = year_review(&input(nonstop(at(10, 2, 21, 0), at(10, 3, 2, 0), 600)));
+    let night = review.longest_night.unwrap();
+    assert!(!night.clipped);
+    assert_eq!(
+        (night.session_start_at, night.session_end_at),
+        (night.start_at, night.end_at)
+    );
+    let marathon = review.marathon.unwrap();
+    assert_eq!(
+        (marathon.start_at, marathon.end_at),
+        (night.start_at, night.end_at),
+        "the same session"
+    );
+}
+
 #[test]
 fn a_play_at_23_59_on_31_december_counts_in_december() {
     let review = year_review(&input(vec![old(1, Some(3), at(12, 31, 23, 59))]));

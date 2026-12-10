@@ -12,6 +12,7 @@ import { YearSleeve } from "../YearSleeve";
 import { ClockChart } from "../charts/ClockChart";
 import { HBarChart } from "../charts/HBarChart";
 import { LibraryGrid } from "../charts/LibraryGrid";
+import { MarathonChart } from "../charts/MarathonChart";
 import { MonthChart } from "../charts/MonthChart";
 import { NightChart } from "../charts/NightChart";
 import { RepeatTicks } from "../charts/RepeatTicks";
@@ -168,6 +169,8 @@ export function StoryArt({
         );
       case "longestNight":
         return <NightChart startAt={step.startAt} endAt={step.endAt} tracks={step.tracks} width={520} {...motion} />;
+      case "marathon":
+        return <MarathonChart startAt={step.startAt} endAt={step.endAt} tracks={step.tracks} width={520} {...motion} />;
       case "hearts":
         return step.rated > 0 ? (
           <HBarChart

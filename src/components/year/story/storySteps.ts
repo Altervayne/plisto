@@ -7,12 +7,12 @@
 // -- State Imports --
 import {
   MIN_KARAOKE_PLAYS,
-  MIN_NIGHT_SECS,
   MIN_REPEAT_PLAYS,
   MIN_TOP_ALBUM_PLAYS,
   MIN_VISUALIZER_PLAYS,
 } from "../../../state/year/yearThresholds";
-import { gapMonths } from "../../../state/year/reviewModel";
+import { gapMonths, toldNight } from "../../../state/year/reviewModel";
+import type { NightRun } from "../../../state/year/reviewModel";
 
 // -- Type Imports --
 import type { LocalDay, YearReview, YearWeek } from "../../../types";
@@ -68,7 +68,18 @@ export type StepSpec =
       bestDay: LocalDay;
       bestDayPlays: number;
     }
-  | { kind: "longestNight"; albumId: number | null; startAt: number; endAt: number; tracks: number; estimated: boolean }
+  | {
+      kind: "longestNight";
+      albumId: number | null;
+      startAt: number;
+      endAt: number;
+      tracks: number;
+      estimated: boolean;
+      run: NightRun;
+      runStartAt: number;
+      runEndAt: number;
+    }
+  | { kind: "marathon"; albumId: number | null; startAt: number; endAt: number; tracks: number; estimated: boolean }
   | { kind: "hearts"; hearts: number; stars: number[]; rated: number }
   | { kind: "firstAdded"; albumId: number; createdAt: number; sameDay: number; albumsAdded: number }
   | { kind: "rediscovered"; albumId: number; backAt: number; gapMonths: number; monthPlays: number }
@@ -87,6 +98,7 @@ export const STEP_ORDER: readonly StepKind[] = [
   "topAlbum",
   "onRepeat",
   "longestNight",
+  "marathon",
   "hearts",
   "firstAdded",
   "rediscovered",
@@ -205,8 +217,9 @@ function onRepeat(review: YearReview): StepSpec | null {
 }
 
 function longestNight(review: YearReview): StepSpec | null {
-  const night = review.longest_night;
-  if (!night || night.end_at - night.start_at < MIN_NIGHT_SECS) return null;
+  const told = toldNight(review);
+  if (!told) return null;
+  const { night, run } = told;
   return {
     kind: "longestNight",
     albumId: night.album_id,
@@ -214,7 +227,16 @@ function longestNight(review: YearReview): StepSpec | null {
     endAt: night.end_at,
     tracks: night.tracks,
     estimated: night.estimated,
+    run,
+    runStartAt: night.session_start_at,
+    runEndAt: night.session_end_at,
   };
+}
+
+function marathon(review: YearReview): StepSpec | null {
+  const m = review.marathon;
+  if (!m) return null;
+  return { kind: "marathon", albumId: m.album_id, startAt: m.start_at, endAt: m.end_at, tracks: m.tracks, estimated: m.estimated };
 }
 
 function hearts(review: YearReview): StepSpec | null {
@@ -273,6 +295,7 @@ const BUILDERS: Record<StepKind, (review: YearReview, nowSecs: number) => StepSp
   topAlbum,
   onRepeat,
   longestNight,
+  marathon,
   hearts,
   firstAdded,
   rediscovered,
@@ -304,6 +327,7 @@ export function bloomAlbum(step: StepSpec): number | null {
     case "topAlbum":
     case "onRepeat":
     case "longestNight":
+    case "marathon":
     case "firstAdded":
     case "rediscovered":
       return step.albumId;

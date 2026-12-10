@@ -13,6 +13,12 @@ export const MIN_REPEAT_PLAYS = 5;
 /** The longest night needs at least this long a session. */
 export const MIN_NIGHT_SECS = 45 * 60;
 
+/**
+ * A longest night cut from the marathon is told beside it only when it is at most this share of the
+ * marathon; any more and the marathon already tells it.
+ */
+export const MAX_NIGHT_SHARE_OF_MARATHON = 0.5;
+
 /** The most-watched visualizer needs this many plays seen with it, and karaoke this many sung along. */
 export const MIN_VISUALIZER_PLAYS = 5;
 export const MIN_KARAOKE_PLAYS = 3;

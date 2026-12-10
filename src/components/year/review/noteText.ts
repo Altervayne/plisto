@@ -8,7 +8,15 @@
 import { formatClockTime, formatCount, formatTotalLength } from "../../../lib/format";
 
 // -- State Imports --
-import { dayMonth, dayMonthShort, localDayLabel, nightEvening } from "../../../state/year/yearDates";
+import {
+  dayMonth,
+  dayMonthShort,
+  localDayLabel,
+  nightEvening,
+  sameLocalDay,
+  weekdayDayMonth,
+  weekdayName,
+} from "../../../state/year/yearDates";
 import type { NoteSpec } from "../../../state/year/reviewModel";
 
 // -- Type Imports --
@@ -51,7 +59,7 @@ function trackTitle(track: TrackRow | undefined, t: Translate): string {
   return track ? (track.title_edit ?? track.raw_title ?? track.filename) : t((d) => d.albums.untitled);
 }
 
-function albumTitle(album: AlbumRow | undefined, t: Translate): string {
+export function albumTitle(album: AlbumRow | undefined, t: Translate): string {
   return album?.title ?? t((d) => d.albums.untitled);
 }
 
@@ -64,6 +72,16 @@ function lead(who: string, rest: string, t: Translate): string {
 function hoursMinutes(secs: number): string {
   const minutes = Math.round(secs / 60);
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** When a run went, with its day and times: "Saturday 5 December, 07:22 to Sunday, 12:13". */
+export function runWhen(startAt: number, endAt: number, t: Translate, locale: Locale): string {
+  const day = weekdayDayMonth(startAt, locale);
+  const from = formatClockTime(startAt);
+  const to = formatClockTime(endAt);
+  return sameLocalDay(startAt, endAt)
+    ? t((d) => d.year.notes.marathonDay, { day, from, to })
+    : t((d) => d.year.notes.marathonAcross, { day, from, endDay: weekdayName(endAt, locale), to });
 }
 
 const base = { right: null, art: null, night: null, quiet: false, line: null } as const;
@@ -132,6 +150,7 @@ export function describeNote(spec: NoteSpec, ctx: NoteContext): NoteView {
       const span = spec.estimated ? t((d) => d.year.notes.about, { text: length }) : length;
       const tracks = t((d) => d.year.notes.nightTracks, { n: spec.tracks });
       const mostly = spec.albumId != null ? ctx.album(spec.albumId)?.title : null;
+      const run = formatTotalLength(spec.runEndAt - spec.runStartAt, t);
       return {
         ...base,
         key: spec.kind,
@@ -141,12 +160,33 @@ export function describeNote(spec: NoteSpec, ctx: NoteContext): NoteView {
           from: formatClockTime(spec.startAt),
           to: formatClockTime(spec.endAt),
         }),
+        line:
+          spec.run !== "own"
+            ? t((d) => d.year.notes.nightShift, { span, run, tracks })
+            : mostly
+              ? t((d) => d.year.notes.nightMostly, { span, tracks, album: mostly })
+              : t((d) => d.year.notes.nightLine, { span, tracks }),
+        right: hoursMinutes(secs),
+        art: { kind: "album", albumId: spec.albumId },
+        night: { startAt: spec.startAt, endAt: spec.endAt, tracks: spec.tracks },
+      };
+    }
+    case "marathon": {
+      const secs = spec.endAt - spec.startAt;
+      const length = formatTotalLength(secs, t);
+      const span = spec.estimated ? t((d) => d.year.notes.about, { text: length }) : length;
+      const tracks = t((d) => d.year.notes.nightTracks, { n: spec.tracks });
+      const mostly = spec.albumId != null ? ctx.album(spec.albumId)?.title : null;
+      return {
+        ...base,
+        key: spec.kind,
+        label: t((d) => d.year.notes.marathon),
+        what: runWhen(spec.startAt, spec.endAt, t, locale),
         line: mostly
           ? t((d) => d.year.notes.nightMostly, { span, tracks, album: mostly })
           : t((d) => d.year.notes.nightLine, { span, tracks }),
         right: hoursMinutes(secs),
         art: { kind: "album", albumId: spec.albumId },
-        night: { startAt: spec.startAt, endAt: spec.endAt, tracks: spec.tracks },
       };
     }
     case "firstAdded": {

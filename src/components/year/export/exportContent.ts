@@ -133,6 +133,8 @@ export function exportContent(review: YearReview, page: ReviewPage, ctx: Content
   if (repeat) entries.onRepeat = repeat;
   const night = fromNote(note("longestNight"), ctx, () => null);
   if (night) entries.longestNight = { ...night, figure: night.right, sub: night.what, albumId: null };
+  const marathon = fromNote(note("marathon"), ctx, () => null);
+  if (marathon) entries.marathon = { ...marathon, figure: marathon.right, sub: marathon.what, albumId: null };
   const added = fromNote(note("firstAdded"), ctx, () => null);
   if (added) entries.firstAdded = { ...added, sub: added.right };
   const back = fromNote(note("rediscovered"), ctx, () => null);

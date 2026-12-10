@@ -7,6 +7,7 @@
 
 // -- Local Imports --
 import {
+  MAX_NIGHT_SHARE_OF_MARATHON,
   MIN_KARAOKE_PLAYS,
   MIN_NIGHT_SECS,
   MIN_REPEAT_PLAYS,
@@ -16,7 +17,7 @@ import {
 } from "./yearThresholds";
 
 // -- Type Imports --
-import type { LocalDay, YearReview } from "../../types";
+import type { LocalDay, YearNight, YearReview } from "../../types";
 
 /** Which kind of year this is: it picks the sealed sleeve, the liner line and the first-year extras. */
 export type PageState = "none" | "first" | "thin" | "reset" | "full";
@@ -39,6 +40,12 @@ export interface Listened {
   n: number;
   exact: boolean;
 }
+
+/**
+ * What the longest night was cut from: a session of its own, the marathon, or another session longer than
+ * the night.
+ */
+export type NightRun = "own" | "marathon" | "longer";
 
 /** One liner note, by the figures it shows. The page resolves names and covers from the ids. */
 export type NoteSpec =
@@ -65,7 +72,11 @@ export type NoteSpec =
       endAt: number;
       tracks: number;
       estimated: boolean;
+      run: NightRun;
+      runStartAt: number;
+      runEndAt: number;
     }
+  | { kind: "marathon"; albumId: number | null; startAt: number; endAt: number; tracks: number; estimated: boolean }
   | { kind: "firstAdded"; albumId: number; createdAt: number; sameDay: number; albumsAdded: number }
   | {
       kind: "rediscovered";
@@ -125,6 +136,21 @@ export function gapMonths(from: number, to: number): number {
   return Math.max(1, Math.round((to - from) / MONTH_SECS));
 }
 
+/**
+ * The longest night as it is told, with what it was cut from; null when it is too short, or when it is
+ * most of the marathon, which then tells it. The page and the story read this one rule.
+ */
+export function toldNight(review: YearReview): { night: YearNight; run: NightRun } | null {
+  const night = review.longest_night;
+  if (!night || night.end_at - night.start_at < MIN_NIGHT_SECS) return null;
+  const m = review.marathon;
+  const marathon = m && m.start_at === night.session_start_at && m.end_at === night.session_end_at ? m : null;
+  const length = night.end_at - night.start_at;
+  if (marathon && length > MAX_NIGHT_SHARE_OF_MARATHON * (marathon.end_at - marathon.start_at)) return null;
+  const run: NightRun = !night.clipped ? "own" : marathon ? "marathon" : "longer";
+  return { night, run };
+}
+
 /** The liner notes in order; one that has no data, or too little, is not in the list. */
 export function notesOf(review: YearReview, state: PageState, nowSecs: number): NoteSpec[] {
   const notes: NoteSpec[] = [];
@@ -152,8 +178,9 @@ export function notesOf(review: YearReview, state: PageState, nowSecs: number): 
       bestDayPlays: repeat.best_day_plays,
     });
   }
-  const night = review.longest_night;
-  if (night && night.end_at - night.start_at >= MIN_NIGHT_SECS) {
+  const told = toldNight(review);
+  if (told) {
+    const { night, run } = told;
     notes.push({
       kind: "longestNight",
       albumId: night.album_id,
@@ -161,6 +188,20 @@ export function notesOf(review: YearReview, state: PageState, nowSecs: number): 
       endAt: night.end_at,
       tracks: night.tracks,
       estimated: night.estimated,
+      run,
+      runStartAt: night.session_start_at,
+      runEndAt: night.session_end_at,
+    });
+  }
+  const marathon = review.marathon;
+  if (marathon) {
+    notes.push({
+      kind: "marathon",
+      albumId: marathon.album_id,
+      startAt: marathon.start_at,
+      endAt: marathon.end_at,
+      tracks: marathon.tracks,
+      estimated: marathon.estimated,
     });
   }
   if (review.first_added) {

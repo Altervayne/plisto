@@ -61,12 +61,57 @@ describe("describeNote", () => {
 
   it("estimates the longest night and keeps its strip", () => {
     const note = describeNote(
-      { kind: "longestNight", albumId: 1, startAt: at(2027, 3, 13, 21, 40), endAt: at(2027, 3, 14, 2, 55), tracks: 71, estimated: true },
+      {
+        kind: "longestNight",
+        albumId: 1,
+        startAt: at(2027, 3, 13, 21, 40),
+        endAt: at(2027, 3, 14, 2, 55),
+        tracks: 71,
+        estimated: true,
+        run: "own",
+        runStartAt: at(2027, 3, 13, 21, 40),
+        runEndAt: at(2027, 3, 14, 2, 55),
+      },
       ctx,
     );
     expect(note.line).toBe("About 5 h 15 min, 71 tracks, mostly Concrete Orchard");
     expect(note.right).toBe("5:15");
     expect(note.night?.tracks).toBe(71);
+  });
+
+  it("calls a night cut from a longer run its night shift, with the run's length", () => {
+    const note = describeNote(
+      {
+        kind: "longestNight",
+        albumId: 1,
+        startAt: at(2027, 12, 5, 18),
+        endAt: at(2027, 12, 6, 6),
+        tracks: 220,
+        estimated: false,
+        run: "marathon",
+        runStartAt: at(2027, 12, 5, 7, 22),
+        runEndAt: at(2027, 12, 6, 12, 13),
+      },
+      ctx,
+    );
+    expect(note.what).toBe("Sunday 5 December, 18:00 to 06:00");
+    expect(note.line).toBe("12 h of a 28 h 51 min run, 220 tracks");
+  });
+
+  it("dates a marathon across two days, and one inside a day", () => {
+    const across = describeNote(
+      { kind: "marathon", albumId: 1, startAt: at(2027, 12, 5, 7, 22), endAt: at(2027, 12, 6, 12, 13), tracks: 531, estimated: false },
+      ctx,
+    );
+    expect(across.what).toBe("Sunday 5 December, 07:22 to Monday, 12:13");
+    expect(across.line).toBe("28 h 51 min, 531 tracks, mostly Concrete Orchard");
+    expect(across.right).toBe("28:51");
+    const day = describeNote(
+      { kind: "marathon", albumId: null, startAt: at(2027, 8, 7, 13, 10), endAt: at(2027, 8, 7, 18, 40), tracks: 80, estimated: true },
+      ctx,
+    );
+    expect(day.what).toBe("Saturday 7 August, 13:10 to 18:40");
+    expect(day.line).toBe("About 5 h 30 min, 80 tracks");
   });
 
   it("says when the whole library arrived on one day", () => {

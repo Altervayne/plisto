@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
 import { describeStep } from "./storyLines";
-import { addedVariant, clockVariant, heartsVariant, leadingDecades, recentDecade, topAlbumVariant } from "./storyVariants";
+import {
+  addedVariant,
+  clockVariant,
+  heartsVariant,
+  leadingDecades,
+  marathonVariant,
+  recentDecade,
+  topAlbumVariant,
+} from "./storyVariants";
 import { storySteps } from "./storySteps";
 import type { NoteContext } from "../review/noteText";
 import type { StepSpec } from "./storySteps";
@@ -43,6 +51,16 @@ const step = (kind: StepSpec["kind"], r = review({ decades: [{ decade: 2020, pla
 };
 
 describe("variant choices", () => {
+  it("reads a marathon by its length, then by when it started and ended", () => {
+    expect(marathonVariant(at(2027, 12, 5, 7, 22), at(2027, 12, 6, 12, 13))).toBe("dayAndNight");
+    expect(marathonVariant(at(2027, 3, 13, 21), at(2027, 3, 14, 3))).toBe("night");
+    expect(marathonVariant(at(2027, 3, 13, 8), at(2027, 3, 13, 12, 30))).toBe("morning");
+    expect(marathonVariant(at(2027, 3, 13, 9), at(2027, 3, 13, 18))).toBe("daylong");
+    expect(marathonVariant(at(2027, 3, 13, 13), at(2027, 3, 13, 18))).toBe("afternoon");
+    expect(marathonVariant(at(2027, 3, 13, 15), at(2027, 3, 13, 23))).toBe("intoNight");
+    expect(marathonVariant(at(2027, 3, 13, 15), at(2027, 3, 14, 1))).toBe("intoNight");
+  });
+
   it("reads the clock as a night owl's from the late share or a late peak", () => {
     expect(clockVariant(21, 0.34)).toBe("late");
     expect(clockVariant(23, 0)).toBe("late");
@@ -131,6 +149,29 @@ describe("describeStep", () => {
     expect(view.line).toContain("Ultramarine Static took the late shift.");
   });
 
+  it("says the night was a shift of the marathon, and the marathon's real hours", () => {
+    const from = at(2027, 12, 5, 7, 22);
+    const to = at(2027, 12, 6, 12, 13);
+    const r = review({
+      longest_night: {
+        start_at: at(2027, 12, 5, 18),
+        end_at: at(2027, 12, 6, 6),
+        tracks: 220,
+        album_id: 3,
+        estimated: false,
+        session_start_at: from,
+        session_end_at: to,
+        clipped: true,
+      },
+      marathon: { start_at: from, end_at: to, tracks: 531, album_id: 3, estimated: false },
+    });
+    expect(step("longestNight", r).line).toBe("Sunday 5 December, 18:00 to 06:00, was only the night shift. The whole run is next.");
+    const marathon = step("marathon", r);
+    expect(marathon.big).toBe("28 h 51 min.");
+    expect(marathon.line).toContain("The sun went down and came back up");
+    expect(marathon.data).toBe("Sunday 5 December, 07:22 to Monday, 12:13. 531 tracks, mostly Ultramarine Static");
+  });
+
   it("leads with hearts, or with ratings when no heart was given", () => {
     expect(step("hearts").big).toBe("40 new hearts.");
     expect(step("hearts", review({ hearts: 0, stars: [0, 1, 2, 0, 3] })).big).toBe("6 tracks rated.");
@@ -145,6 +186,25 @@ describe("describeStep", () => {
 describe("every line variant", () => {
   const day = { year: 2027, month: 4, day: 3 };
   const hours = (quiet: number) => Array.from({ length: 24 }, (_, h) => (h === 5 ? quiet : 10));
+  const night = (startAt: number, endAt: number): StepSpec & { kind: "longestNight" } => ({
+    kind: "longestNight",
+    albumId: null,
+    startAt,
+    endAt,
+    tracks: 40,
+    estimated: false,
+    run: "own",
+    runStartAt: startAt,
+    runEndAt: endAt,
+  });
+  const marathon = (startAt: number, endAt: number, albumId: number | null): StepSpec & { kind: "marathon" } => ({
+    kind: "marathon",
+    albumId,
+    startAt,
+    endAt,
+    tracks: 300,
+    estimated: false,
+  });
   const decades = (rows: [number | null, number][]) => rows.map(([decade, percent]) => ({ decade, plays: percent, percent }));
   const SPECS: StepSpec[] = [
     { kind: "opening", plays: 1102, since: { kind: "year", at: at(2027, 1, 1) }, from: at(2027, 1, 1), to: NOW },
@@ -167,8 +227,17 @@ describe("every line variant", () => {
     { kind: "topAlbum", albumId: 1, plays: 100, share: 0.1, runnerUp: 0, members: 11, minMemberPlays: 2 },
     { kind: "onRepeat", trackId: 8, albumId: 3, plays: 58, bestDay: day, bestDayPlays: 9 },
     { kind: "onRepeat", trackId: 8, albumId: null, plays: 1, bestDay: day, bestDayPlays: 1 },
-    { kind: "longestNight", albumId: 3, startAt: at(2027, 3, 13, 21, 40), endAt: at(2027, 3, 14, 2, 55), tracks: 71, estimated: true },
-    { kind: "longestNight", albumId: null, startAt: at(2027, 3, 13, 21, 40), endAt: at(2027, 3, 13, 23, 0), tracks: 1, estimated: false },
+    { ...night(at(2027, 3, 13, 21, 40), at(2027, 3, 14, 2, 55)), albumId: 3, tracks: 71, estimated: true },
+    { ...night(at(2027, 3, 13, 21, 40), at(2027, 3, 13, 23, 0)), tracks: 1 },
+    { ...night(at(2027, 12, 5, 18), at(2027, 12, 6, 6)), run: "marathon", runStartAt: at(2027, 12, 5, 7, 22), runEndAt: at(2027, 12, 6, 12, 13) },
+    { ...night(at(2027, 6, 6, 18), at(2027, 6, 6, 19, 30)), run: "longer", runStartAt: at(2027, 6, 6, 16, 30), runEndAt: at(2027, 6, 6, 19, 30) },
+    marathon(at(2027, 12, 5, 7, 22), at(2027, 12, 6, 12, 13), 3),
+    marathon(at(2027, 3, 13, 21), at(2027, 3, 14, 3), null),
+    marathon(at(2027, 3, 13, 8), at(2027, 3, 13, 12, 30), 3),
+    marathon(at(2027, 3, 13, 9), at(2027, 3, 13, 18), 3),
+    marathon(at(2027, 3, 13, 13), at(2027, 3, 13, 18), null),
+    marathon(at(2027, 3, 13, 15), at(2027, 3, 14, 1), 99),
+    { ...marathon(at(2027, 3, 13, 15), at(2027, 3, 13, 23), 3), tracks: 1, estimated: true },
     { kind: "hearts", hearts: 46, stars: [2, 5, 22, 61, 38], rated: 128 },
     { kind: "hearts", hearts: 1, stars: [2, 5, 22, 61, 1], rated: 1 },
     { kind: "hearts", hearts: 40, stars: [0, 0, 0, 0, 0], rated: 0 },

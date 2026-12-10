@@ -12,8 +12,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 // -- Local Imports --
 use crate::dto::{
     LocalDay, YearAlbumPlays, YearDecade, YearFirstAdded, YearFirstPlay, YearKaraoke, YearMonth,
-    YearNight, YearRediscovered, YearRepeat, YearReview, YearSince, YearSinceKind, YearTopAlbum,
-    YearTrackPlays, YearVisualizer, YearWeek,
+    YearNight, YearRediscovered, YearRepeat, YearReview, YearSession, YearSince, YearSinceKind,
+    YearTopAlbum, YearTrackPlays, YearVisualizer, YearWeek,
 };
 
 #[cfg(test)]
@@ -25,6 +25,8 @@ pub const SESSION_GAP_SECS: i64 = 30 * 60;
 /// A night's window: from 18:00 to 06:00 the next morning, local time.
 const NIGHT_FROM_SECS: i64 = 18 * 3600;
 const NIGHT_TO_SECS: i64 = 30 * 3600;
+/// The shortest session that counts as a marathon.
+pub const MARATHON_SECS: i64 = 4 * 3600;
 /// The silence an album must break to count as rediscovered, and the plays it needs from then on.
 pub const REDISCOVER_GAP_SECS: i64 = 182 * DAY_SECS;
 pub const REDISCOVER_MIN_PLAYS: i64 = 5;
@@ -97,6 +99,8 @@ pub fn year_review(input: &YearInput) -> YearReview {
     let hours = hours(plays);
     let (decades, untagged_plays) = decades(input);
     let albums = album_plays(&album_months);
+    let spans = spans(input, &heard);
+    let sessions = sessions(&spans);
 
     YearReview {
         year: input.year,
@@ -119,7 +123,8 @@ pub fn year_review(input: &YearInput) -> YearReview {
         untagged_plays,
         top_album: top_album(input),
         on_repeat: on_repeat(plays),
-        longest_night: longest_night(input, &heard),
+        longest_night: longest_night(&sessions),
+        marathon: marathon(&sessions),
         hearts: input.hearts,
         stars: input.stars.to_vec(),
         first_added: first_added(&input.added),
@@ -367,11 +372,9 @@ struct Span<'a> {
     exact: bool,
 }
 
-/// The longest stretch of listening inside one night, 18:00 to 06:00. A session runs from its first
-/// listen's start to its last listen's end; a silence of `SESSION_GAP_SECS` or more between two listens
-/// starts a new one. Each session is clipped to every night it overlaps, and each clip is a candidate. A
-/// play with no recorded start is placed its estimated heard time before it counted.
-fn longest_night(input: &YearInput, heard: &[(i64, bool)]) -> Option<YearNight> {
+// Every play placed on the timeline, in start order. A play with no recorded start is placed its
+// estimated heard time before it counted.
+fn spans<'a>(input: &'a YearInput, heard: &[(i64, bool)]) -> Vec<Span<'a>> {
     let mut spans: Vec<Span> = input
         .plays
         .iter()
@@ -385,8 +388,13 @@ fn longest_night(input: &YearInput, heard: &[(i64, bool)]) -> Option<YearNight> 
         })
         .collect();
     spans.sort_by_key(|s| (s.start, s.end));
+    spans
+}
 
-    let mut best: Option<YearNight> = None;
+/// The listening sessions: a session runs from its first listen's start to its last listen's end, and a
+/// silence of `SESSION_GAP_SECS` or more between two listens starts a new one.
+fn sessions<'s, 'a>(spans: &'s [Span<'a>]) -> Vec<&'s [Span<'a>]> {
+    let mut sessions = Vec::new();
     let mut i = 0;
     while i < spans.len() {
         let mut end = spans[i].end;
@@ -395,15 +403,67 @@ fn longest_night(input: &YearInput, heard: &[(i64, bool)]) -> Option<YearNight> 
             end = end.max(spans[j].end);
             j += 1;
         }
-        for night in night_clips(&spans[i..j]) {
-            let longer = best
-                .as_ref()
-                .is_none_or(|b| night.end_at - night.start_at > b.end_at - b.start_at);
-            if longer {
-                best = Some(night);
-            }
-        }
+        sessions.push(&spans[i..j]);
         i = j;
+    }
+    sessions
+}
+
+// A session's start and end; its spans are in start order.
+fn bounds(session: &[Span]) -> (i64, i64) {
+    let end = session
+        .iter()
+        .map(|s| s.end)
+        .max()
+        .unwrap_or(session[0].start);
+    (session[0].start, end)
+}
+
+// The album played most across some spans.
+fn top_album_of<'a>(spans: impl Iterator<Item = &'a Span<'a>>) -> Option<i64> {
+    let mut albums: HashMap<i64, i64> = HashMap::new();
+    for s in spans {
+        if let Some(album) = s.play.album_id {
+            *albums.entry(album).or_default() += 1;
+        }
+    }
+    top_count(&albums).map(|(id, _)| id)
+}
+
+/// The longest session of the year at any hour, when it lasts `MARATHON_SECS` or more; the earliest wins
+/// a tie.
+fn marathon(sessions: &[&[Span]]) -> Option<YearSession> {
+    let session = sessions.iter().max_by(|a, b| {
+        let (a_start, a_end) = bounds(a);
+        let (b_start, b_end) = bounds(b);
+        (a_end - a_start)
+            .cmp(&(b_end - b_start))
+            .then(b_start.cmp(&a_start))
+    })?;
+    let (start_at, end_at) = bounds(session);
+    if end_at - start_at < MARATHON_SECS {
+        return None;
+    }
+    Some(YearSession {
+        start_at,
+        end_at,
+        tracks: session.len() as i64,
+        album_id: top_album_of(session.iter()),
+        estimated: session.iter().any(|s| !s.exact),
+    })
+}
+
+/// The longest stretch of listening inside one night, 18:00 to 06:00. Each session is clipped to every
+/// night it overlaps, and each clip is a candidate.
+fn longest_night(sessions: &[&[Span]]) -> Option<YearNight> {
+    let mut best: Option<YearNight> = None;
+    for night in sessions.iter().flat_map(|session| night_clips(session)) {
+        let longer = best
+            .as_ref()
+            .is_none_or(|b| night.end_at - night.start_at > b.end_at - b.start_at);
+        if longer {
+            best = Some(night);
+        }
     }
     best
 }
@@ -419,6 +479,7 @@ fn night_clips(session: &[Span]) -> Vec<YearNight> {
     ) else {
         return Vec::new();
     };
+    let (session_start_at, session_end_at) = bounds(session);
     (first.div_euclid(DAY_SECS) - 1..=last.div_euclid(DAY_SECS))
         .filter_map(|day| {
             let from = day * DAY_SECS + NIGHT_FROM_SECS;
@@ -432,26 +493,25 @@ fn night_clips(session: &[Span]) -> Vec<YearNight> {
                 .collect();
             let head = inside.iter().min_by_key(|s| local(s).0)?;
             let tail = inside.iter().max_by_key(|s| local(s).1)?;
-            let mut albums: HashMap<i64, i64> = HashMap::new();
-            for s in &inside {
-                if let Some(album) = s.play.album_id {
-                    *albums.entry(album).or_default() += 1;
-                }
-            }
+            let start_at = if local(head).0 < from {
+                from - head.offset
+            } else {
+                head.start
+            };
+            let end_at = if local(tail).1 > to {
+                to - tail.offset
+            } else {
+                tail.end
+            };
             Some(YearNight {
-                start_at: if local(head).0 < from {
-                    from - head.offset
-                } else {
-                    head.start
-                },
-                end_at: if local(tail).1 > to {
-                    to - tail.offset
-                } else {
-                    tail.end
-                },
+                start_at,
+                end_at,
                 tracks: inside.len() as i64,
-                album_id: top_count(&albums).map(|(id, _)| id),
+                album_id: top_album_of(inside.iter().copied()),
                 estimated: inside.iter().any(|s| !s.exact),
+                session_start_at,
+                session_end_at,
+                clipped: start_at > session_start_at || end_at < session_end_at,
             })
         })
         .collect()

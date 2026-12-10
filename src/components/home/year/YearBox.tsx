@@ -19,7 +19,7 @@ import { yearNow } from "../../../state/year/yearClock";
 import { doorModel } from "../../../state/year/yearWindow";
 
 // -- Utils Imports --
-import { formatClockTime } from "../../../lib/format";
+import { formatClockTime, formatTotalLength } from "../../../lib/format";
 
 // -- Type Imports --
 import type { HomeBoxProps } from "../boxRegistry";
@@ -73,8 +73,11 @@ export function YearBox({ onNavigate, box, remove }: HomeBoxProps) {
       if (note.kind === "topAlbum") {
         const title = lookups.album(note.albumId)?.title;
         if (title) lines.push(t((d) => d.year.box.topAlbum, { album: title }));
-      } else if (note.kind === "longestNight") {
+      } else if (note.kind === "longestNight" && note.run === "own") {
         lines.push(t((d) => d.year.box.longestNight, { time: formatClockTime(note.endAt) }));
+      } else if (note.kind === "marathon" && !page.notes.some((n) => n.kind === "longestNight" && n.run === "own")) {
+        // A night cut from a longer run did not end at its clip's edge, so the run's length stands in for it.
+        lines.push(t((d) => d.year.box.marathon, { length: formatTotalLength(note.endAt - note.startAt, t) }));
       }
     }
   } else if (sealed) {

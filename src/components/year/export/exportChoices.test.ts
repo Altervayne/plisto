@@ -77,6 +77,7 @@ describe("availableItems", () => {
       top_album: { album_id: 1, plays: 4, members: 3, members_played: 2, min_member_plays: 0 },
       on_repeat: null,
       longest_night: null,
+      marathon: null,
       hearts: 0,
       stars: [0, 0, 0, 0, 0],
       rediscovered: null,
@@ -84,7 +85,7 @@ describe("availableItems", () => {
       karaoke: null,
     });
     const items = availableItems(thin);
-    for (const item of ["months", "clock", "decades", "topAlbum", "onRepeat", "longestNight", "heartsStars", "visualizer", "karaoke"]) {
+    for (const item of ["months", "clock", "decades", "topAlbum", "onRepeat", "longestNight", "marathon", "heartsStars", "visualizer", "karaoke"]) {
       expect(items.has(item as ExportItem)).toBe(false);
     }
     expect(items.has("library")).toBe(true);

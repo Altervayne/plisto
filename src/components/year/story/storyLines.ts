@@ -5,13 +5,14 @@
  */
 
 // -- Utils Imports --
-import { formatClockTime, formatTotalLength } from "../../../lib/format";
+import { formatTotalLength } from "../../../lib/format";
 
 // -- Local Imports --
 import { addedVariant, clockVariant, heartsVariant, leadingDecades, recentDecade, topAlbumVariant } from "./storyVariants";
+import { describeMarathon, describeNight } from "./storyRunLines";
 
 // -- State Imports --
-import { dayMonth, localDayLabel, nightEvening } from "../../../state/year/yearDates";
+import { dayMonth, localDayLabel } from "../../../state/year/yearDates";
 
 // -- Type Imports --
 import type { NoteContext } from "../review/noteText";
@@ -194,26 +195,10 @@ export function describeStep(spec: StepSpec, year: number, ctx: NoteContext): St
         data,
       };
     }
-    case "longestNight": {
-      const length = formatTotalLength(spec.endAt - spec.startAt, t);
-      const album = spec.albumId != null ? ctx.album(spec.albumId) : undefined;
-      const when = {
-        day: nightEvening(spec.startAt, locale),
-        from: formatClockTime(spec.startAt),
-        to: formatClockTime(spec.endAt),
-      };
-      const line = album
-        ? t((d) => d.year.story.night.lineAlbum, { ...when, album: albumTitle(album, t) })
-        : t((d) => d.year.story.night.lineBare, when);
-      return {
-        key: spec.kind,
-        kicker: t((d) => d.year.story.night.kicker),
-        big: spec.estimated ? t((d) => d.year.story.night.bigAbout, { length }) : t((d) => d.year.story.night.big, { length }),
-        count: null,
-        line,
-        data: t((d) => d.year.story.night.data, { n: spec.tracks }),
-      };
-    }
+    case "longestNight":
+      return describeNight(spec, ctx);
+    case "marathon":
+      return describeMarathon(spec, ctx);
     case "hearts": {
       const variant = heartsVariant(spec.stars);
       const five = spec.stars[4] ?? 0;
