@@ -7,6 +7,7 @@
 // -- Library Imports --
 use std::fmt;
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 
 // -- Local Imports --
@@ -73,13 +74,27 @@ pub fn check_icon(plugin_dir: &Path, rel: &str) -> Result<(), IconError> {
     if meta.len() > MAX_ICON_BYTES {
         return Err(IconError::TooLarge(meta.len()));
     }
-    let bytes = fs::read(&real).map_err(|_| IconError::Unreadable)?;
+    let bytes = read_capped(&real)?;
 
     if rel.to_ascii_lowercase().ends_with(".png") {
         check_png(&bytes)
     } else {
         check_svg(&bytes)
     }
+}
+
+/// Reads the file and re-applies the size cap to the bytes actually read, so a file that grew after the
+/// metadata check cannot slip past it. The read stops one byte over the cap.
+fn read_capped(path: &Path) -> Result<Vec<u8>, IconError> {
+    let file = fs::File::open(path).map_err(|_| IconError::Unreadable)?;
+    let mut bytes = Vec::new();
+    file.take(MAX_ICON_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| IconError::Unreadable)?;
+    if bytes.len() as u64 > MAX_ICON_BYTES {
+        return Err(IconError::TooLarge(bytes.len() as u64));
+    }
+    Ok(bytes)
 }
 
 fn check_png(bytes: &[u8]) -> Result<(), IconError> {
@@ -274,6 +289,21 @@ mod tests {
             Err(IconError::TooLarge(MAX_ICON_BYTES + 1))
         );
         assert_eq!(check_icon(&d.0, "edge.png"), Ok(()));
+    }
+
+    #[test]
+    fn read_applies_the_cap_to_the_bytes_read() {
+        let d = Dir::new();
+        d.write("grew.png", &vec![0; MAX_ICON_BYTES as usize + 10]);
+        d.write("edge.png", &vec![0; MAX_ICON_BYTES as usize]);
+        assert_eq!(
+            read_capped(&d.0.join("grew.png")),
+            Err(IconError::TooLarge(MAX_ICON_BYTES + 1))
+        );
+        assert_eq!(
+            read_capped(&d.0.join("edge.png")).map(|b| b.len() as u64),
+            Ok(MAX_ICON_BYTES)
+        );
     }
 
     #[test]
