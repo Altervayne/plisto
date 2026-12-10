@@ -31,7 +31,7 @@ const KINDS = [
   "silk", "pond", "glass", "train", "record", "snowfall", "latte", "fireflies", "window", "lake",
   "neon-highway", "server-room", "circuit-board", "oscilloscope", "hologram", "gravitational-waves",
   "ringed-planet", "station", "solar-flare", "event-horizon", "endless-stair", "three-gravities", "doorway",
-  "metamorphosis", "perpetual-aqueduct", "gear-train", "tourbillon", "orrery", "rattrapante",
+  "metamorphosis", "perpetual-aqueduct", "gear-train", "tourbillon", "music-box", "orrery", "rattrapante",
 ];
 
 // What a scene carries only for the lab, which a plugin has no use for.

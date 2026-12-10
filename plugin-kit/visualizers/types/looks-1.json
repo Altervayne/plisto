@@ -208,6 +208,15 @@
         "dark ambient": "3039e7112d05c116c0fa3251a23ee4e6f2197bd0480149cd4296220c0806f9ae"
       }
     },
+    "music-box": {
+      "fixture": "4794dd62145712c20a9dfaa4010c6871053f3e1cec715f751ff69ef9a860804b",
+      "rows": {
+        "light player": "2e128bfc49064281120233886494acb4aa69c8d600e0d244251bfc37f3a44f71",
+        "light ambient": "f0871d876f81e3fd07c5909964ac28b6c35e8d100640b7fa0571f7c9821e2889",
+        "dark player": "9930d193b6d3fc095ca0e90818e32ddf0ccb3a6342b197fb8a52496d142cd212",
+        "dark ambient": "f02a3326dd366c12180f4d9477aa48ad423e912be3b2c3582580a67daf3bdda6"
+      }
+    },
     "nebula": {
       "fixture": "96ecc34cf82fe794bf8ac5a5ffc0b2db8ff64b649d0ae4552f57710dd15fb2b7",
       "rows": {

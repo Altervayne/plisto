@@ -22,6 +22,7 @@ import { createLatte } from "./gl/latte";
 import { createLiquid } from "./gl/liquid";
 import { createMercury } from "./gl/mercury";
 import { createMetamorphosis } from "./gl/metamorphosis";
+import { createMusicBox } from "./gl/musicBox";
 import { createNebula } from "./gl/nebula";
 import { createNeonHighway } from "./gl/neonHighway";
 import { createOrrery } from "./gl/orrery";
@@ -87,6 +88,7 @@ describe("VISUALIZER_VIEWS", () => {
       "perpetual-aqueduct": createPerpetualAqueduct,
       "gear-train": createGearTrain,
       tourbillon: createTourbillon,
+      "music-box": createMusicBox,
       orrery: createOrrery,
       rattrapante: createRattrapante,
     };

@@ -53,6 +53,7 @@ describe("blendFor", () => {
     "perpetual-aqueduct": ["normal", "normal"],
     "gear-train": ["normal", "normal"],
     tourbillon: ["normal", "normal"],
+    "music-box": ["normal", "normal"],
     orrery: ["normal", "normal"],
     rattrapante: ["normal", "normal"],
   };
@@ -109,6 +110,7 @@ describe("fillsStage", () => {
       "perpetual-aqueduct",
       "gear-train",
       "tourbillon",
+      "music-box",
       "orrery",
       "rattrapante",
     ]);

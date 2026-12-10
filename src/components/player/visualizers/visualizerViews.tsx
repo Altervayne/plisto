@@ -27,6 +27,7 @@ import { createLatte, LATTE_PROGRAMS } from "./gl/latte";
 import { createLiquid, LIQUID_PROGRAMS } from "./gl/liquid";
 import { createMercury, MERCURY_PROGRAMS } from "./gl/mercury";
 import { createMetamorphosis, METAMORPHOSIS_PROGRAMS } from "./gl/metamorphosis";
+import { createMusicBox, MUSIC_BOX_PROGRAMS } from "./gl/musicBox";
 import { createNebula, NEBULA_PROGRAMS } from "./gl/nebula";
 import { createNeonHighway, NEON_HIGHWAY_PROGRAMS } from "./gl/neonHighway";
 import { createOrrery, ORRERY_PROGRAMS } from "./gl/orrery";
@@ -552,6 +553,22 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createTourbillon,
     programs: TOURBILLON_PROGRAMS,
+  },
+  "music-box": {
+    label: (d) => d.player.visualizerMusicBox,
+    glyph: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="2.8" opacity={0.7} />
+        <path d="M14.8 12 H21" strokeWidth={2.4} />
+        <path d="M15.6 12.6 V16.6 M17.6 12.6 V17.4 M19.6 12.6 V18.2" opacity={0.6} />
+        <circle cx="7.4" cy="7.6" r="0.9" fill="currentColor" />
+        <circle cx="6.2" cy="14.6" r="0.9" fill="currentColor" />
+        <circle cx="11.2" cy="5.4" r="0.9" fill="currentColor" />
+      </>
+    ),
+    factory: createMusicBox,
+    programs: MUSIC_BOX_PROGRAMS,
   },
   orrery: {
     label: (d) => d.player.visualizerOrrery,
