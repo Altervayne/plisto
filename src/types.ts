@@ -1369,7 +1369,7 @@ export interface YearRepeat {
   best_day_plays: number;
 }
 
-/** The longest session touching 18:00 to 06:00 (unix seconds). Mirrors YearNight in dto.rs. */
+/** The longest stretch of a session inside one 18:00-to-06:00 night (unix seconds). Mirrors YearNight in dto.rs. */
 export interface YearNight {
   start_at: number;
   end_at: number;

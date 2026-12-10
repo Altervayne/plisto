@@ -1326,8 +1326,9 @@ pub struct YearRepeat {
     pub best_day_plays: i64,
 }
 
-/// The longest listening session touching the evening or the night (unix seconds). `estimated` is set
-/// when a play in it has no recorded start or heard time. Mirrors YearNight in types.ts.
+/// The longest stretch of a listening session inside one 18:00-to-06:00 night (unix seconds), with the
+/// plays that overlap it. `estimated` is set when one of them has no recorded start or heard time.
+/// Mirrors YearNight in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct YearNight {
     pub start_at: i64,

@@ -8,7 +8,7 @@
 import { formatClockTime, formatCount, formatTotalLength } from "../../../lib/format";
 
 // -- State Imports --
-import { dayMonth, dayMonthShort, localDayLabel, weekdayDayMonth } from "../../../state/year/yearDates";
+import { dayMonth, dayMonthShort, localDayLabel, nightEvening } from "../../../state/year/yearDates";
 import type { NoteSpec } from "../../../state/year/reviewModel";
 
 // -- Type Imports --
@@ -137,7 +137,7 @@ export function describeNote(spec: NoteSpec, ctx: NoteContext): NoteView {
         key: spec.kind,
         label: t((d) => d.year.notes.longestNight),
         what: t((d) => d.year.notes.nightWhat, {
-          day: weekdayDayMonth(spec.startAt, locale),
+          day: nightEvening(spec.startAt, locale),
           from: formatClockTime(spec.startAt),
           to: formatClockTime(spec.endAt),
         }),

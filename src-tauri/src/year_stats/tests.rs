@@ -310,6 +310,57 @@ fn only_a_session_touching_the_night_counts() {
     assert_eq!(night.start_at, at(6, 3, 5, 0), "05:00 is still the night");
 }
 
+// Back-to-back plays of `len` seconds from `from` until `to`, with no silence between them.
+fn nonstop(from: i64, to: i64, len: i64) -> Vec<YearPlay> {
+    (0..(to - from) / len)
+        .map(|n| heard(n, Some(if n % 3 == 0 { 9 } else { 4 }), from + n * len, len))
+        .collect()
+}
+
+#[test]
+fn a_29_hour_session_counts_one_night_at_most() {
+    let plays = nonstop(at(12, 5, 7, 22), at(12, 6, 12, 22), 300);
+    let total = plays.len() as i64;
+    let night = year_review(&input(plays)).longest_night.unwrap();
+    assert_eq!(
+        (night.start_at, night.end_at),
+        (at(12, 5, 18, 0), at(12, 6, 6, 0)),
+        "held to the window"
+    );
+    assert_eq!(night.tracks, 145, "the plays that overlap 18:00 to 06:00");
+    assert!(night.tracks < total);
+    assert_eq!(night.album_id, Some(4));
+}
+
+#[test]
+fn a_daytime_session_is_no_night() {
+    let review = year_review(&input(nonstop(at(7, 4, 8, 0), at(7, 4, 17, 0), 600)));
+    assert!(review.longest_night.is_none());
+}
+
+#[test]
+fn a_session_into_the_morning_is_clipped_at_six() {
+    let night = year_review(&input(nonstop(at(7, 4, 22, 0), at(7, 5, 9, 0), 600)))
+        .longest_night
+        .unwrap();
+    assert_eq!(
+        (night.start_at, night.end_at, night.tracks),
+        (at(7, 4, 22, 0), at(7, 5, 6, 0), 48)
+    );
+}
+
+#[test]
+fn a_session_across_two_evenings_keeps_its_longer_night() {
+    let night = year_review(&input(nonstop(at(9, 1, 23, 0), at(9, 3, 5, 0), 600)))
+        .longest_night
+        .unwrap();
+    assert_eq!(
+        (night.start_at, night.end_at, night.tracks),
+        (at(9, 2, 18, 0), at(9, 3, 5, 0), 66),
+        "18:00 to 05:00 beats 23:00 to 06:00"
+    );
+}
+
 #[test]
 fn a_play_at_23_59_on_31_december_counts_in_december() {
     let review = year_review(&input(vec![old(1, Some(3), at(12, 31, 23, 59))]));

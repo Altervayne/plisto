@@ -22,7 +22,7 @@ mod tests;
 const DAY_SECS: i64 = 86_400;
 /// A silence this long or longer ends a listening session.
 pub const SESSION_GAP_SECS: i64 = 30 * 60;
-/// The night window a longest night must touch: from 18:00 to 06:00 the next morning.
+/// A night's window: from 18:00 to 06:00 the next morning, local time.
 const NIGHT_FROM_SECS: i64 = 18 * 3600;
 const NIGHT_TO_SECS: i64 = 30 * 3600;
 /// The silence an album must break to count as rediscovered, and the plays it needs from then on.
@@ -367,8 +367,9 @@ struct Span<'a> {
     exact: bool,
 }
 
-/// The longest session that touches 18:00 to 06:00. A session runs from its first listen's start to its
-/// last listen's end; a silence of `SESSION_GAP_SECS` or more between two listens starts a new one. A
+/// The longest stretch of listening inside one night, 18:00 to 06:00. A session runs from its first
+/// listen's start to its last listen's end; a silence of `SESSION_GAP_SECS` or more between two listens
+/// starts a new one. Each session is clipped to every night it overlaps, and each clip is a candidate. A
 /// play with no recorded start is placed its estimated heard time before it counted.
 fn longest_night(input: &YearInput, heard: &[(i64, bool)]) -> Option<YearNight> {
     let mut spans: Vec<Span> = input
@@ -394,26 +395,12 @@ fn longest_night(input: &YearInput, heard: &[(i64, bool)]) -> Option<YearNight> 
             end = end.max(spans[j].end);
             j += 1;
         }
-        let session = &spans[i..j];
-        let start = session[0].start;
-        if touches_night(start + session[0].offset, end + session[j - i - 1].offset) {
+        for night in night_clips(&spans[i..j]) {
             let longer = best
                 .as_ref()
-                .is_none_or(|b| end - start > b.end_at - b.start_at);
+                .is_none_or(|b| night.end_at - night.start_at > b.end_at - b.start_at);
             if longer {
-                let mut albums: HashMap<i64, i64> = HashMap::new();
-                for s in session {
-                    if let Some(album) = s.play.album_id {
-                        *albums.entry(album).or_default() += 1;
-                    }
-                }
-                best = Some(YearNight {
-                    start_at: start,
-                    end_at: end,
-                    tracks: session.len() as i64,
-                    album_id: top_count(&albums).map(|(id, _)| id),
-                    estimated: session.iter().any(|s| !s.exact),
-                });
+                best = Some(night);
             }
         }
         i = j;
@@ -421,15 +408,53 @@ fn longest_night(input: &YearInput, heard: &[(i64, bool)]) -> Option<YearNight> 
     best
 }
 
-// Whether local wall-clock span [start, end] overlaps any evening-to-morning window.
-fn touches_night(start: i64, end: i64) -> bool {
-    let first = start.div_euclid(DAY_SECS) - 1;
-    let last = end.div_euclid(DAY_SECS);
-    (first..=last).any(|day| {
-        let from = day * DAY_SECS + NIGHT_FROM_SECS;
-        let to = day * DAY_SECS + NIGHT_TO_SECS;
-        start < to && end > from
-    })
+// The session clipped to each evening-to-morning window it overlaps: the plays inside the window, from
+// the first one's start to the last one's end, held to the window's edges. An edge is local wall-clock
+// time, turned back into unix seconds with the offset of the play that crosses it.
+fn night_clips(session: &[Span]) -> Vec<YearNight> {
+    let local = |s: &Span| (s.start + s.offset, s.end + s.offset);
+    let (Some(first), Some(last)) = (
+        session.iter().map(|s| local(s).0).min(),
+        session.iter().map(|s| local(s).1).max(),
+    ) else {
+        return Vec::new();
+    };
+    (first.div_euclid(DAY_SECS) - 1..=last.div_euclid(DAY_SECS))
+        .filter_map(|day| {
+            let from = day * DAY_SECS + NIGHT_FROM_SECS;
+            let to = day * DAY_SECS + NIGHT_TO_SECS;
+            let inside: Vec<&Span> = session
+                .iter()
+                .filter(|s| {
+                    let (ls, le) = local(s);
+                    ls < to && (le > from || (ls == le && ls >= from))
+                })
+                .collect();
+            let head = inside.iter().min_by_key(|s| local(s).0)?;
+            let tail = inside.iter().max_by_key(|s| local(s).1)?;
+            let mut albums: HashMap<i64, i64> = HashMap::new();
+            for s in &inside {
+                if let Some(album) = s.play.album_id {
+                    *albums.entry(album).or_default() += 1;
+                }
+            }
+            Some(YearNight {
+                start_at: if local(head).0 < from {
+                    from - head.offset
+                } else {
+                    head.start
+                },
+                end_at: if local(tail).1 > to {
+                    to - tail.offset
+                } else {
+                    tail.end
+                },
+                tracks: inside.len() as i64,
+                album_id: top_count(&albums).map(|(id, _)| id),
+                estimated: inside.iter().any(|s| !s.exact),
+            })
+        })
+        .collect()
 }
 
 fn first_added(added: &[AddedAlbum]) -> Option<YearFirstAdded> {

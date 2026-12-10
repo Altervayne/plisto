@@ -23,9 +23,9 @@ export function dayMonthShort(secs: number, locale: Locale): string {
   return format(new Date(secs * 1000), locale, { day: "numeric", month: "short" });
 }
 
-/** "Saturday 13 March". */
-export function weekdayDayMonth(secs: number, locale: Locale): string {
-  return format(new Date(secs * 1000), locale, { weekday: "long", day: "numeric", month: "long" });
+/** The evening a night starting at `secs` belongs to, as "Saturday 13 March": 01:00 is the evening before. */
+export function nightEvening(secs: number, locale: Locale): string {
+  return format(new Date((secs - 6 * 3600) * 1000), locale, { weekday: "long", day: "numeric", month: "long" });
 }
 
 /** A local calendar day as "3 April". */

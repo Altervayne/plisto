@@ -11,7 +11,7 @@ import { formatClockTime, formatTotalLength } from "../../../lib/format";
 import { addedVariant, clockVariant, heartsVariant, leadingDecades, recentDecade, topAlbumVariant } from "./storyVariants";
 
 // -- State Imports --
-import { dayMonth, localDayLabel, weekdayDayMonth } from "../../../state/year/yearDates";
+import { dayMonth, localDayLabel, nightEvening } from "../../../state/year/yearDates";
 
 // -- Type Imports --
 import type { NoteContext } from "../review/noteText";
@@ -198,7 +198,7 @@ export function describeStep(spec: StepSpec, year: number, ctx: NoteContext): St
       const length = formatTotalLength(spec.endAt - spec.startAt, t);
       const album = spec.albumId != null ? ctx.album(spec.albumId) : undefined;
       const when = {
-        day: weekdayDayMonth(spec.startAt, locale),
+        day: nightEvening(spec.startAt, locale),
         from: formatClockTime(spec.startAt),
         to: formatClockTime(spec.endAt),
       };
