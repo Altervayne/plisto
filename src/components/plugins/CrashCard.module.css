@@ -38,6 +38,11 @@
   margin-top: 6px;
 }
 
+/* The shared buttons animate hover and press; the card stays static. */
+.actions button {
+  transition: none;
+}
+
 .detail {
   margin: 4px 0 0;
   padding: 8px 10px;
