@@ -43,6 +43,7 @@ import { createSolarFlare, SOLAR_FLARE_PROGRAMS } from "./gl/solarFlare";
 import { createStation, STATION_PROGRAMS } from "./gl/station";
 import { createTerrain, TERRAIN_PROGRAMS } from "./gl/terrain";
 import { createThreeGravities, THREE_GRAVITIES_PROGRAMS } from "./gl/threeGravities";
+import { createTourbillon, TOURBILLON_PROGRAMS } from "./gl/tourbillon";
 import { createTrain, TRAIN_PROGRAMS } from "./gl/train";
 import { createWarp, WARP_PROGRAMS } from "./gl/warp";
 import { createWindow, WINDOW_PROGRAMS } from "./gl/window";
@@ -537,6 +538,20 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createGearTrain,
     programs: GEAR_TRAIN_PROGRAMS,
+  },
+  tourbillon: {
+    label: (d) => d.player.visualizerTourbillon,
+    glyph: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="9" strokeWidth={2.2} strokeDasharray="0.8 2.3" opacity={0.6} />
+        <path d="M12 12 L12 5.6 M12 12 L17.5 15.2 M12 12 L6.5 15.2" />
+        <circle cx="12" cy="12" r="4.2" opacity={0.7} />
+        <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+      </>
+    ),
+    factory: createTourbillon,
+    programs: TOURBILLON_PROGRAMS,
   },
   orrery: {
     label: (d) => d.player.visualizerOrrery,

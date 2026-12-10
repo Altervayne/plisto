@@ -370,6 +370,15 @@
         "dark ambient": "fcbef9fb813bcd37a1c4d81cc9b99d456ec93f3fb5f3b9e210baaee599dfc740"
       }
     },
+    "tourbillon": {
+      "fixture": "8ea8cee00d66aad6e2621a31b594d055f6533fa0c3251f1e9cea24a09757bbab",
+      "rows": {
+        "light player": "2ad5b7081dce21ca7e966d5826711df95392629100669bfa2f7f9f9de37bc063",
+        "light ambient": "e265581e32080af613bb06e61abca255d8c1815341e39edba54570bf28937b1b",
+        "dark player": "27846778c7f612fbd9fbc9c6725a5a9ddc44ff4930fe2b832a95871fe9bfd9ed",
+        "dark ambient": "b1a7994857fbcbc00ffb5ef35f89ac71168e892033e6179836c40d832b9842f2"
+      }
+    },
     "train": {
       "fixture": "cc5d8d3bc25f529afc7f3058ec576f4aca8f0587bf99f2cd95ed76cadccfe130",
       "rows": {

@@ -284,7 +284,7 @@ describe("a stored value from before the liminal family", () => {
 });
 
 describe("a stored value from before the clockwork family", () => {
-  const clockwork = ["gear-train", "orrery", "rattrapante"];
+  const clockwork = ["gear-train", "tourbillon", "orrery", "rattrapante"];
   const older = catalog(["ink"], ["dots"]);
 
   it("offers the clockwork kinds, on and in registry order after the liminal kinds", () => {

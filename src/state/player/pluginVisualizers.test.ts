@@ -74,6 +74,7 @@ describe("built-in kinds", () => {
     ["metamorphosis", true, false, false, true, false, "ridge", "metamorphosis"],
     ["perpetual-aqueduct", true, false, false, true, false, "ridge", "perpetual-aqueduct"],
     ["gear-train", true, false, false, true, false, "ridge", "gear-train"],
+    ["tourbillon", true, false, true, true, false, "ridge", "ridge"],
     ["orrery", true, false, true, true, false, "ridge", "ridge"],
     ["rattrapante", true, false, false, true, false, "ridge", "rattrapante"],
     ["off", false, false, false, false, false, "off", "off"],
@@ -91,8 +92,8 @@ describe("built-in kinds", () => {
       effectiveVisualizerKind(k, { glFailed: false, coverPixels: false }),
     ]);
 
-  it("answers every predicate for all 39 kinds and Off as before", () => {
-    expect(VISUALIZER_KINDS).toHaveLength(40);
+  it("answers every predicate for all 40 kinds and Off as before", () => {
+    expect(VISUALIZER_KINDS).toHaveLength(41);
     expect(answers()).toEqual(before);
   });
 

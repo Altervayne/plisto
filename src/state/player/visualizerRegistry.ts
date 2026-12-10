@@ -447,6 +447,15 @@ export const VISUALIZER_DESCRIPTORS = [
     blend: { light: "normal", dark: "normal" },
   },
   {
+    id: "tourbillon",
+    group: "clockwork",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
     id: "orrery",
     group: "clockwork",
     engine: "gl",

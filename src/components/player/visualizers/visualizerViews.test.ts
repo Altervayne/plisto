@@ -38,6 +38,7 @@ import { createSolarFlare } from "./gl/solarFlare";
 import { createStation } from "./gl/station";
 import { createTerrain } from "./gl/terrain";
 import { createThreeGravities } from "./gl/threeGravities";
+import { createTourbillon } from "./gl/tourbillon";
 import { createTrain } from "./gl/train";
 import { createWarp } from "./gl/warp";
 import { createWindow } from "./gl/window";
@@ -85,6 +86,7 @@ describe("VISUALIZER_VIEWS", () => {
       metamorphosis: createMetamorphosis,
       "perpetual-aqueduct": createPerpetualAqueduct,
       "gear-train": createGearTrain,
+      tourbillon: createTourbillon,
       orrery: createOrrery,
       rattrapante: createRattrapante,
     };
