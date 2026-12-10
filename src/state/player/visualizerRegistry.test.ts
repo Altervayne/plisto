@@ -51,6 +51,7 @@ describe("blendFor", () => {
     doorway: ["normal", "normal"],
     metamorphosis: ["normal", "normal"],
     "perpetual-aqueduct": ["normal", "normal"],
+    "gear-train": ["normal", "normal"],
     orrery: ["normal", "normal"],
     rattrapante: ["normal", "normal"],
   };
@@ -105,6 +106,7 @@ describe("fillsStage", () => {
       "doorway",
       "metamorphosis",
       "perpetual-aqueduct",
+      "gear-train",
       "orrery",
       "rattrapante",
     ]);

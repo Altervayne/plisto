@@ -91,6 +91,15 @@
         "dark ambient": "de0d323c9b37c3d982ed1736ed307cb9cfd37e70769d3f0fafddfdfdd7a9e701"
       }
     },
+    "gear-train": {
+      "fixture": "f440f444e3938b258b461ee8b7c06c3406ee3e52b8ecc71628d206b40fb13e13",
+      "rows": {
+        "light player": "b2f3a0191d2ba19848e34c79e42504d8998ee648047d2ba9c7e23a59d76303c2",
+        "light ambient": "4db82e5c91b2561575c63e328952940b03933216432475bb64f6bcf409614de8",
+        "dark player": "18c5a9a02d0c224d1ce5f1f8bbc4699633435f116ee42db6c24d90b84efc81d0",
+        "dark ambient": "6ff5fb5da19c2929e30bfd150e0b3b7633f5658ee486455ca6faf55d265855d4"
+      }
+    },
     "glass": {
       "fixture": "5dbfe9ac461b43796146acb0a93a222a7ff54ea0f5a33dca3e4b15ca5db067f0",
       "rows": {

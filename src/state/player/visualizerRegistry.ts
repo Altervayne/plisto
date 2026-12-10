@@ -438,6 +438,15 @@ export const VISUALIZER_DESCRIPTORS = [
   },
   // The clockwork kinds are whole-stage mechanisms in brass and enamel, in both themes.
   {
+    id: "gear-train",
+    group: "clockwork",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
     id: "orrery",
     group: "clockwork",
     engine: "gl",

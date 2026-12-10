@@ -81,6 +81,7 @@ describe("visualizer descriptors", () => {
     ["doorway", "liminal", "gl", false, true, true, "normal", "normal", false],
     ["metamorphosis", "liminal", "gl", false, false, true, "normal", "normal", false],
     ["perpetual-aqueduct", "liminal", "gl", false, false, true, "normal", "normal", false],
+    ["gear-train", "clockwork", "gl", false, false, true, "normal", "normal", false],
     ["orrery", "clockwork", "gl", false, true, true, "normal", "normal", false],
     ["rattrapante", "clockwork", "gl", false, false, true, "normal", "normal", false],
   ];
@@ -329,6 +330,7 @@ describe("fillsStage", () => {
       "doorway",
       "metamorphosis",
       "perpetual-aqueduct",
+      "gear-train",
       "orrery",
       "rattrapante",
     ]);

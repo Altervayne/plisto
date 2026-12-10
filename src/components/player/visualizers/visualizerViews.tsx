@@ -16,6 +16,7 @@ import { createDotSpectrum, DOT_SPECTRUM_PROGRAMS } from "./gl/dotSpectrum";
 import { createEndlessStair, ENDLESS_STAIR_PROGRAMS } from "./gl/endlessStair";
 import { createEventHorizon, EVENT_HORIZON_PROGRAMS } from "./gl/eventHorizon";
 import { createFireflies, FIREFLIES_PROGRAMS } from "./gl/fireflies";
+import { createGearTrain, GEAR_TRAIN_PROGRAMS } from "./gl/gearTrain";
 import { createGlass, GLASS_PROGRAMS } from "./gl/glass";
 import { createGravitationalWaves, GRAVITATIONAL_WAVES_PROGRAMS } from "./gl/gravitationalWaves";
 import { createHalftone, HALFTONE_PROGRAMS } from "./gl/halftone";
@@ -522,6 +523,20 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createPerpetualAqueduct,
     programs: PERPETUAL_AQUEDUCT_PROGRAMS,
+  },
+  "gear-train": {
+    label: (d) => d.player.visualizerGearTrain,
+    glyph: (
+      <>
+        <circle cx="9" cy="14" r="4.6" />
+        <circle cx="9" cy="14" r="6.3" strokeWidth={2.4} strokeDasharray="1.9 1.9" opacity={0.6} />
+        <circle cx="17.4" cy="6.6" r="2.4" />
+        <circle cx="17.4" cy="6.6" r="3.9" strokeWidth={2.2} strokeDasharray="1.5 1.5" opacity={0.6} />
+        <circle cx="9" cy="14" r="1.3" fill="currentColor" />
+      </>
+    ),
+    factory: createGearTrain,
+    programs: GEAR_TRAIN_PROGRAMS,
   },
   orrery: {
     label: (d) => d.player.visualizerOrrery,

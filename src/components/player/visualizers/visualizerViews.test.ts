@@ -11,6 +11,7 @@ import { createDotSpectrum } from "./gl/dotSpectrum";
 import { createEndlessStair } from "./gl/endlessStair";
 import { createEventHorizon } from "./gl/eventHorizon";
 import { createFireflies } from "./gl/fireflies";
+import { createGearTrain } from "./gl/gearTrain";
 import { createGlass } from "./gl/glass";
 import { createGravitationalWaves } from "./gl/gravitationalWaves";
 import { createHalftone } from "./gl/halftone";
@@ -83,6 +84,7 @@ describe("VISUALIZER_VIEWS", () => {
       doorway: createDoorway,
       metamorphosis: createMetamorphosis,
       "perpetual-aqueduct": createPerpetualAqueduct,
+      "gear-train": createGearTrain,
       orrery: createOrrery,
       rattrapante: createRattrapante,
     };
