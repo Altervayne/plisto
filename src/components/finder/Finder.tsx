@@ -12,7 +12,7 @@ import { FinderResults } from "./FinderResults";
 // -- Hook Imports --
 import { useFinderActions, isPlayable } from "./useFinderActions";
 import { useFinderModel } from "./useFinderModel";
-import { dropsScope } from "./finderSettingsEntries";
+import { dropsScope, shiftScope } from "./finderSettingsEntries";
 import { useFinderMotion } from "./useFinderMotion";
 
 // -- State Imports --
@@ -97,14 +97,19 @@ export function Finder({
       ?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
+  const shift = (next: FinderScope | null) => {
+    const state = shiftScope(next);
+    setScope(state.scope);
+    setCursor(state.cursor);
+  };
+
   // A closing card ignores input, so a second press during the exit never acts twice.
   const activate = (index: number) => {
     const item = model.items[index];
     if (motion.closing || !item) return;
     if (item.type === "everything" || (item.type === "showAll" && item.target)) {
       // These stay in the palette: they only change the scope, keeping what was typed.
-      setScope(item.type === "everything" ? null : item.target ?? null);
-      setCursor(0);
+      shift(item.type === "everything" ? null : item.target ?? null);
       return;
     }
     if (item.type === "showAll") {
@@ -164,8 +169,7 @@ export function Finder({
       case "Backspace":
         if (dropsScope(scope, query, event.repeat)) {
           event.preventDefault();
-          setScope(null);
-          setCursor(0);
+          shift(null);
         }
         break;
       // Held here so a peek or drawer listening on the document underneath stays open.

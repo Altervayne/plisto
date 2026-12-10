@@ -149,6 +149,11 @@ export function dropsScope(scope: FinderScope | null, query: string, repeat = fa
   return scope != null && query === "" && !repeat;
 }
 
+/** The palette state after the scope changes: the new scope with the cursor back on the first row. */
+export function shiftScope(scope: FinderScope | null): { scope: FinderScope | null; cursor: number } {
+  return { scope, cursor: 0 };
+}
+
 /** The fewest characters of the group word a query must type before it names the whole group. */
 export const GROUP_WORD_MIN = 4;
 

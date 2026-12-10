@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 // -- Unit Imports --
 import {
   dropsScope,
+  shiftScope,
   namesGroup,
   scopedGroups,
   sectionEntries,
@@ -123,6 +124,11 @@ describe("scoped matching", () => {
     expect(dropsScope("settings", "d")).toBe(false);
     expect(dropsScope(null, "")).toBe(false);
     expect(dropsScope("settings", "", true)).toBe(false);
+  });
+
+  it("puts the cursor back on the first row whenever the scope changes", () => {
+    expect(shiftScope(null)).toEqual({ scope: null, cursor: 0 });
+    expect(shiftScope("settings")).toEqual({ scope: "settings", cursor: 0 });
   });
 });
 
