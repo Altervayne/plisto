@@ -15,6 +15,7 @@ import type { Reactivity } from "../visualizerKind";
 import { createSignalFollower } from "../visualSignal";
 import { acquireFineSpectrum, getLatestFineSpectrum, getLatestLevel, getLatestSpectrum } from "../spectrum";
 import { smoothBands } from "../smoothBands";
+import { createTrackSeq } from "../trackSeq";
 import { usePlayerStore } from "../store";
 import { waveHub, type WaveHub } from "./waveform";
 
@@ -72,8 +73,7 @@ export function createFeed(options: FeedOptions): Feed {
   let seq = 0;
   let last: number | null = null;
   let fine: number[] | null = null;
-  let trackSeq = 0;
-  let trackKey: string | null = null;
+  const trackSeqOf = createTrackSeq();
   let beatAt: number | null = null;
   let releaseFine: (() => void) | null = null;
   let releaseWave: (() => void) | null = null;
@@ -94,12 +94,7 @@ export function createFeed(options: FeedOptions): Feed {
       const dt = last === null ? FIRST_STEP_SECS : Math.max(0, (nowMs - last) / 1000);
       last = nowMs;
       const status = src.status();
-      // A new item starting, even the same track again, bumps the sequence.
-      const key = `${status.track_id}:${status.start_seq}`;
-      if (key !== trackKey) {
-        if (trackKey !== null) trackSeq += 1;
-        trackKey = key;
-      }
+      const trackSeq = trackSeqOf(status);
       const bands = src.bands();
       const level = src.level();
       const live = follower.step(Math.min(MAX_STEP_SECS, dt), {

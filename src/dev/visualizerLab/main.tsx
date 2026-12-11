@@ -28,7 +28,8 @@
  * (.ai/lab-tracks/<name>.json) in place of the song: from and for then read track seconds, and the animated
  * view (anim=1) plays it from its start. fine=1 marks a scene= module as drawing from the 128-band spectrum,
  * which the registry cannot say for it. bench takes ref=<kind> to time the kinds under the song's drop with
- * the track playing, as a ratio to that kind.
+ * the track playing, as a ratio to that kind. In the animated view, the n key bumps the frame's trackSeq, as a
+ * track change does.
  */
 
 // -- Local Imports --
@@ -164,13 +165,17 @@ async function runView() {
     const reactivity = pickReactivity(params.get("react"), "balanced");
     const track = await pickTrack();
     const song = track ? createLabReplay(track.dump, reactivity) : params.get("song") === "1" ? createLabSong(0, reactivity) : null;
+    let trackSeq = frame.trackSeq;
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "n") trackSeq += 1;
+    });
     let last = 0;
     const loop = (now: number) => {
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
       last = now;
       const m = song ? song.step(dt) : null;
       const fine = m && needsFineOf(kind) ? m.fine : null;
-      renderer.render(kind, { ...frame, sig: m ? m.sig : frame.sig, fine, t: now / 1000, dt, still: false });
+      renderer.render(kind, { ...frame, sig: m ? m.sig : frame.sig, fine, t: now / 1000, dt, still: false, trackSeq });
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);

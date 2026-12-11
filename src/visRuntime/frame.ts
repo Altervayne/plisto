@@ -19,7 +19,6 @@ export interface VisFrame extends Frame {
   nBeats: number;
   // The playback position in seconds of the latest beat, or null before any.
   beatAt: number | null;
-  trackSeq: number;
   pointer: VisPointer | null;
   wave: Float32Array | null;
   colors: VisColors;

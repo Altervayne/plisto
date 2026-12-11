@@ -21,6 +21,7 @@ import {
 } from "../../../state/player/spectrum";
 import { createSignalFollower, restSignal } from "../../../state/player/visualSignal";
 import { createTileFollow } from "../../../state/player/tileFollow";
+import { createTrackSeq } from "../../../state/player/trackSeq";
 import {
   coverTileMode,
   needsFineSpectrum,
@@ -189,6 +190,7 @@ export function GlVisualizer({
       const { position_secs, duration_secs } = usePlayerStore.getState().status;
       return duration_secs > 0 ? clamp01(position_secs / duration_secs) : null;
     };
+    const trackSeqOf = createTrackSeq();
     const frameOf = (
       t: number,
       dt: number,
@@ -209,6 +211,7 @@ export function GlVisualizer({
       backing,
       ground,
       progress: progressOf(),
+      trackSeq: trackSeqOf(usePlayerStore.getState().status),
     });
 
     const teardown = () => {

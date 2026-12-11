@@ -59,6 +59,8 @@ export interface Frame {
   ground: [number, number, number];
   // The track position over its duration in 0..1, or null when unknown.
   progress?: number | null;
+  // Bumps when a new item starts, the same track again included; a seek leaves it.
+  trackSeq: number;
 }
 
 /** The feedback a trail candidate applies to the previous frame. */

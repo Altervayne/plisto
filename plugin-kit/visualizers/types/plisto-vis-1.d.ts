@@ -67,6 +67,8 @@ declare namespace plistoVis {
     ground: [number, number, number];
     // The track position over its duration in 0..1, or null when unknown.
     progress?: number | null;
+    // Bumps on a track change.
+    trackSeq: number;
   }
 
   /** The frame a runtime kind draws: the built-in kinds' frame, plus what only the feed knows. */
@@ -77,8 +79,6 @@ declare namespace plistoVis {
     nBeats: number;
     // The playback position in seconds of the latest beat, or null before any.
     beatAt: number | null;
-    // Bumps on a track change.
-    trackSeq: number;
     // The pointer over the stage, normalized to 0..1, when the kind asks for it.
     pointer: VisPointer | null;
     wave: Float32Array | null;

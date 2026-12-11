@@ -374,5 +374,6 @@ export function labFrame(theme: LabTheme, layout: LabLayoutId, cover: ImageBitma
     mirrored: false,
     backing: tokenRgb(theme === "light" ? "--surface-2" : "--sunken"),
     ground: groundOf(layout),
+    trackSeq: 0,
   };
 }
