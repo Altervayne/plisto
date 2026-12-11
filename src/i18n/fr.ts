@@ -5,6 +5,7 @@
  */
 
 // -- Local Imports --
+import { coverLibraryFr } from "./coverLibraryFr";
 import { yearFr } from "./yearFr";
 
 // -- Type Imports --
@@ -1394,7 +1395,7 @@ export const fr: Dict = {
     preamp: ["gain", "amplification", "marge"],
     levelLoudness: ["replaygain", "volume", "normalisation"],
     levellingMode: ["gain d'album", "replaygain album", "auto", "gain de piste"],
-    visualizerCatalog: ["visualiseur", "visualisation", "classiques", "points", "fluides", "cosy", "cyber", "cosmique", "liminal", "horlogerie", "masquer", "désactiver", "sélecteur"],
+    visualizerCatalog: ["visualiseur", "visualisation", "classiques", "points", "fluides", "cosy", "cyber", "cosmique", "liminal", "horlogerie", "brutaliste", "masquer", "désactiver", "sélecteur"],
     visualizerStopFlashing: ["flash", "photosensible", "épilepsie", "plugin", "arrêter", "crise"],
     theme: ["mode sombre", "mode clair", "couleur", "apparence"],
     language: ["anglais", "français", "traduction"],
@@ -1825,11 +1826,20 @@ export const fr: Dict = {
     visualizerMusicBox: "Boîte à musique",
     visualizerOrrery: "Planétaire",
     visualizerRattrapante: "Rattrapante",
+    visualizerShadowPlan: "Plan d'ombres",
+    visualizerDeadLoad: "Poids mort",
+    visualizerLightCannons: "Canons à lumière",
+    visualizerFaultLine: "Ligne de faille",
+    visualizerCantilever: "Porte-à-faux",
+    visualizerMonument: "Monument",
+    visualizerInterchange: "Échangeur",
+    visualizerOculus: "Oculus",
     visualizerGroupCozy: "Cosy",
     visualizerGroupCyber: "Cyber",
     visualizerGroupCosmic: "Cosmique",
     visualizerGroupLiminal: "Liminal",
     visualizerGroupClockwork: "Horlogerie",
+    visualizerGroupBrutalist: "Brutaliste",
     visualizerUseAlbum: "Utiliser pour cet album",
     visualizerUseTrack: "Utiliser pour ce titre",
     visualizerClearDefault: "Effacer le défaut",
@@ -3453,4 +3463,5 @@ export const fr: Dict = {
   },
 
   year: yearFr,
+  coverLibrary: coverLibraryFr,
 };

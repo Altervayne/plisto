@@ -56,6 +56,9 @@ describe("blendFor", () => {
     "music-box": ["normal", "normal"],
     orrery: ["normal", "normal"],
     rattrapante: ["normal", "normal"],
+    "shadow-plan": ["normal", "normal"],
+    "dead-load": ["normal", "normal"],
+    "light-cannons": ["normal", "normal"],
   };
 
   it("gives every GL kind the blend the renderer composites in each theme", () => {
@@ -113,6 +116,9 @@ describe("fillsStage", () => {
       "music-box",
       "orrery",
       "rattrapante",
+      "shadow-plan",
+      "dead-load",
+      "light-cannons",
     ]);
   });
 });

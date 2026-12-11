@@ -86,6 +86,9 @@ describe("visualizer descriptors", () => {
     ["music-box", "clockwork", "gl", false, false, true, "normal", "normal", false],
     ["orrery", "clockwork", "gl", false, true, true, "normal", "normal", false],
     ["rattrapante", "clockwork", "gl", false, false, true, "normal", "normal", false],
+    ["shadow-plan", "brutalist", "gl", false, false, true, "normal", "normal", false],
+    ["dead-load", "brutalist", "gl", false, false, true, "normal", "normal", false],
+    ["light-cannons", "brutalist", "gl", false, false, true, "normal", "normal", false],
   ];
 
   it("holds every kind's traits, in picker order", () => {
@@ -303,7 +306,7 @@ describe("needsCoverPixels", () => {
 });
 
 describe("fillsStage", () => {
-  it("holds for the fluid, cozy, cyber, cosmic, liminal and clockwork kinds, which paint the whole stage", () => {
+  it("holds for the fluid, cozy, cyber, cosmic, liminal, clockwork and brutalist kinds, which paint the whole stage", () => {
     expect(VISUALIZER_KINDS.filter(fillsStage)).toEqual([
       "liquid",
       "ink",
@@ -338,6 +341,9 @@ describe("fillsStage", () => {
       "music-box",
       "orrery",
       "rattrapante",
+      "shadow-plan",
+      "dead-load",
+      "light-cannons",
     ]);
   });
 });

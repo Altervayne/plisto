@@ -208,7 +208,7 @@ describe("families", () => {
 
   it("offeredGroups drops a family with no offered kind and keeps registry order", () => {
     const c = catalog(kindsOf("dots"), ["fluid"]);
-    expect(offeredGroups(c).map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork"]);
+    expect(offeredGroups(c).map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]);
     expect(offeredGroups(c)[0].kinds).toEqual(kindsOf("classic"));
   });
 });
@@ -222,7 +222,7 @@ describe("a stored value from before the cyber family", () => {
     expect(kindsOf("cyber")).toEqual(cyber);
     const cozyEnd = older.offeredKinds.indexOf("lake") + 1;
     expect(older.offeredKinds.slice(cozyEnd, cozyEnd + cyber.length)).toEqual(cyber);
-    expect(offeredGroups(older).map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork"]);
+    expect(offeredGroups(older).map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]);
     expect(familyState(older, "cyber")).toEqual({ state: "on", offered: cyber.length, total: cyber.length });
   });
 
@@ -290,9 +290,23 @@ describe("a stored value from before the clockwork family", () => {
   it("offers the clockwork kinds, on and in registry order after the liminal kinds", () => {
     for (const id of clockwork) expect(isOffered(older, id)).toBe(true);
     expect(kindsOf("clockwork")).toEqual(clockwork);
-    expect(older.offeredKinds.slice(-clockwork.length)).toEqual(clockwork);
+    const liminalEnd = older.offeredKinds.indexOf("perpetual-aqueduct") + 1;
+    expect(older.offeredKinds.slice(liminalEnd, liminalEnd + clockwork.length)).toEqual(clockwork);
     expect(older.offeredKinds.indexOf("perpetual-aqueduct")).toBe(older.offeredKinds.indexOf(clockwork[0]) - 1);
     expect(familyState(older, "clockwork")).toEqual({ state: "on", offered: clockwork.length, total: clockwork.length });
+  });
+});
+
+describe("a stored value from before the brutalist family", () => {
+  const brutalist = ["shadow-plan", "dead-load", "light-cannons"];
+  const older = catalog(["ink"], ["dots"]);
+
+  it("offers the brutalist kinds, on and in registry order after the clockwork kinds", () => {
+    for (const id of brutalist) expect(isOffered(older, id)).toBe(true);
+    expect(kindsOf("brutalist")).toEqual(brutalist);
+    expect(older.offeredKinds.slice(-brutalist.length)).toEqual(brutalist);
+    expect(older.offeredKinds.indexOf("rattrapante")).toBe(older.offeredKinds.indexOf(brutalist[0]) - 1);
+    expect(familyState(older, "brutalist")).toEqual({ state: "on", offered: brutalist.length, total: brutalist.length });
   });
 });
 
@@ -306,7 +320,7 @@ describe("last-on guard", () => {
 
   it("refuses to turn off the family holding the last kinds", () => {
     expect(toggleGroup(onlyRidge, "classic")).toBeNull();
-    const onlyCozy = catalog([], ["classic", "dots", "fluid", "cyber", "cosmic", "liminal", "clockwork"]);
+    const onlyCozy = catalog([], ["classic", "dots", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]);
     expect(toggleGroup(onlyCozy, "cozy")).toBeNull();
     expect(canTurnOff(onlyCozy, "group", "cozy")).toBe(false);
     expect(canTurnOff(onlyCozy, "kind", "train")).toBe(true);
@@ -351,7 +365,7 @@ describe("nextOfferedKind", () => {
   });
 
   it("ends at off and wraps", () => {
-    expect(nextOfferedKind(c, "rattrapante")).toBe("off");
+    expect(nextOfferedKind(c, "light-cannons")).toBe("off");
     expect(nextOfferedKind(c, "off")).toBe("ridge");
   });
 
@@ -435,7 +449,7 @@ describe("keepOnlyGroup", () => {
 
   it("turns the chosen family on when it was off", () => {
     const next = keepOnlyGroup(catalog([], ["cozy", "dots"]), "cozy");
-    expect(next?.groups).toEqual(["dots", "classic", "fluid", "cyber", "cosmic", "liminal", "clockwork"]);
+    expect(next?.groups).toEqual(["dots", "classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]);
   });
 
   it("leaves kinds and unknown ids as stored", () => {

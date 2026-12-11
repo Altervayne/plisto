@@ -283,7 +283,7 @@ describe("the card", () => {
 describe("the switches", () => {
   it("reflect the stored values", () => {
     seed({
-      [CATALOG]: serializeCatalog({ kinds: [], groups: ["classic", "dots", "fluid", "cyber", "cosmic", "liminal", "clockwork"] }),
+      [CATALOG]: serializeCatalog({ kinds: [], groups: ["classic", "dots", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist"] }),
       [REACT]: "calm",
       [KIND]: "off",
     });

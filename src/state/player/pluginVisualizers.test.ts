@@ -78,6 +78,9 @@ describe("built-in kinds", () => {
     ["music-box", true, false, false, true, false, "ridge", "music-box"],
     ["orrery", true, false, true, true, false, "ridge", "ridge"],
     ["rattrapante", true, false, false, true, false, "ridge", "rattrapante"],
+    ["shadow-plan", true, false, false, true, false, "ridge", "shadow-plan"],
+    ["dead-load", true, false, false, true, false, "ridge", "dead-load"],
+    ["light-cannons", true, false, false, true, false, "ridge", "light-cannons"],
     ["off", false, false, false, false, false, "off", "off"],
   ];
 
@@ -93,8 +96,8 @@ describe("built-in kinds", () => {
       effectiveVisualizerKind(k, { glFailed: false, coverPixels: false }),
     ]);
 
-  it("answers every predicate for all 41 kinds and Off as before", () => {
-    expect(VISUALIZER_KINDS).toHaveLength(42);
+  it("answers every predicate for all 44 kinds and Off as before", () => {
+    expect(VISUALIZER_KINDS).toHaveLength(45);
     expect(answers()).toEqual(before);
   });
 

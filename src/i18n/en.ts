@@ -7,6 +7,7 @@
  */
 
 // -- Local Imports --
+import { coverLibraryEn } from "./coverLibraryEn";
 import { yearEn } from "./yearEn";
 
 export const en = {
@@ -1378,7 +1379,7 @@ export const en = {
     preamp: ["gain", "headroom", "boost"],
     levelLoudness: ["replaygain", "volume", "normalise"],
     levellingMode: ["album gain", "replaygain album", "smart", "track gain"],
-    visualizerCatalog: ["visualizer", "visualization", "classic", "dots", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "hide", "turn off", "picker"],
+    visualizerCatalog: ["visualizer", "visualization", "classic", "dots", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "hide", "turn off", "picker"],
     visualizerStopFlashing: ["flash", "photosensitive", "epilepsy", "plugin", "stop", "seizure"],
     theme: ["dark mode", "light mode", "colour", "appearance"],
     language: ["english", "french", "locale"],
@@ -1809,11 +1810,20 @@ export const en = {
     visualizerMusicBox: "Music Box",
     visualizerOrrery: "Orrery",
     visualizerRattrapante: "Rattrapante",
+    visualizerShadowPlan: "Shadow Plan",
+    visualizerDeadLoad: "Dead Load",
+    visualizerLightCannons: "Light Cannons",
+    visualizerFaultLine: "Fault Line",
+    visualizerCantilever: "Cantilever",
+    visualizerMonument: "Monument",
+    visualizerInterchange: "Interchange",
+    visualizerOculus: "Oculus",
     visualizerGroupCozy: "Cozy",
     visualizerGroupCyber: "Cyber",
     visualizerGroupCosmic: "Cosmic",
     visualizerGroupLiminal: "Liminal",
     visualizerGroupClockwork: "Clockwork",
+    visualizerGroupBrutalist: "Brutalist",
     visualizerUseAlbum: "Use for this album",
     visualizerUseTrack: "Use for this track",
     visualizerClearDefault: "Clear default",
@@ -3408,6 +3418,7 @@ export const en = {
   },
 
   year: yearEn,
+  coverLibrary: coverLibraryEn,
 };
 
 /** The full dictionary shape, derived from the English source. The French scaffold is typed to it. */

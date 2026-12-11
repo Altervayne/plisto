@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 // -- Local Imports --
 import { createBloom, BLOOM_PROGRAMS } from "./gl/bloom";
 import { createCircuitBoard, CIRCUIT_BOARD_PROGRAMS } from "./gl/circuitBoard";
+import { createDeadLoad, DEAD_LOAD_PROGRAMS } from "./gl/deadLoad";
 import { createDoorway, DOORWAY_PROGRAMS } from "./gl/doorway";
 import { createDotCover, DOT_COVER_PROGRAMS } from "./gl/dotCover";
 import { createDotSpectrum, DOT_SPECTRUM_PROGRAMS } from "./gl/dotSpectrum";
@@ -24,6 +25,7 @@ import { createHologram, HOLOGRAM_PROGRAMS } from "./gl/hologram";
 import { createInk, INK_PROGRAMS } from "./gl/ink";
 import { createLake, LAKE_PROGRAMS } from "./gl/lake";
 import { createLatte, LATTE_PROGRAMS } from "./gl/latte";
+import { createLightCannons, LIGHT_CANNONS_PROGRAMS } from "./gl/lightCannons";
 import { createLiquid, LIQUID_PROGRAMS } from "./gl/liquid";
 import { createMercury, MERCURY_PROGRAMS } from "./gl/mercury";
 import { createMetamorphosis, METAMORPHOSIS_PROGRAMS } from "./gl/metamorphosis";
@@ -38,6 +40,7 @@ import { createRattrapante, RATTRAPANTE_PROGRAMS } from "./gl/rattrapante";
 import { createRecord, RECORD_PROGRAMS } from "./gl/record";
 import { createRingedPlanet, RINGED_PLANET_PROGRAMS } from "./gl/ringedPlanet";
 import { createServerRoom, SERVER_ROOM_PROGRAMS } from "./gl/serverRoom";
+import { createShadowPlan, SHADOW_PLAN_PROGRAMS } from "./gl/shadowPlan";
 import { createSilk, SILK_PROGRAMS } from "./gl/silk";
 import { createSnowfall, SNOWFALL_PROGRAMS } from "./gl/snowfall";
 import { createSolarFlare, SOLAR_FLARE_PROGRAMS } from "./gl/solarFlare";
@@ -594,6 +597,44 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createRattrapante,
     programs: RATTRAPANTE_PROGRAMS,
+  },
+  "shadow-plan": {
+    label: (d) => d.player.visualizerShadowPlan,
+    glyph: (
+      <>
+        <rect x="4" y="4" width="6.5" height="6.5" />
+        <path d="M10.5 4 L15 8.5 V15 H8.5 L4 10.5" opacity={0.6} />
+        <rect x="14.5" y="13.5" width="6" height="6.5" />
+        <path d="M20.5 13.5 L21.5 14.5 M14.5 20 L15.5 21" opacity={0.6} />
+      </>
+    ),
+    factory: createShadowPlan,
+    programs: SHADOW_PLAN_PROGRAMS,
+  },
+  "dead-load": {
+    label: (d) => d.player.visualizerDeadLoad,
+    glyph: (
+      <>
+        <path d="M5 3 V21 M19 3 V21 M5 5 H19" />
+        <path d="M9 5 V8 M15 5 V8" opacity={0.6} />
+        <rect x="8" y="9" width="8" height="6" />
+        <path d="M7 20 H17 M9 17.5 H15" />
+      </>
+    ),
+    factory: createDeadLoad,
+    programs: DEAD_LOAD_PROGRAMS,
+  },
+  "light-cannons": {
+    label: (d) => d.player.visualizerLightCannons,
+    glyph: (
+      <>
+        <path d="M3 4 H21 V8 H3 Z" />
+        <path d="M7 8 L5 20 M12 8 L10 20 M17 8 L15 20" opacity={0.6} />
+        <path d="M3 20 H21" />
+      </>
+    ),
+    factory: createLightCannons,
+    programs: LIGHT_CANNONS_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

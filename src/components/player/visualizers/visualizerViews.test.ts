@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { VISUALIZER_VIEWS, thumbFor } from "./visualizerViews";
 import { createBloom } from "./gl/bloom";
 import { createCircuitBoard } from "./gl/circuitBoard";
+import { createDeadLoad } from "./gl/deadLoad";
 import { createDoorway } from "./gl/doorway";
 import { createDotCover } from "./gl/dotCover";
 import { createDotSpectrum } from "./gl/dotSpectrum";
@@ -19,6 +20,7 @@ import { createHologram } from "./gl/hologram";
 import { createInk } from "./gl/ink";
 import { createLake } from "./gl/lake";
 import { createLatte } from "./gl/latte";
+import { createLightCannons } from "./gl/lightCannons";
 import { createLiquid } from "./gl/liquid";
 import { createMercury } from "./gl/mercury";
 import { createMetamorphosis } from "./gl/metamorphosis";
@@ -33,6 +35,7 @@ import { createRattrapante } from "./gl/rattrapante";
 import { createRecord } from "./gl/record";
 import { createRingedPlanet } from "./gl/ringedPlanet";
 import { createServerRoom } from "./gl/serverRoom";
+import { createShadowPlan } from "./gl/shadowPlan";
 import { createSilk } from "./gl/silk";
 import { createSnowfall } from "./gl/snowfall";
 import { createSolarFlare } from "./gl/solarFlare";
@@ -91,6 +94,9 @@ describe("VISUALIZER_VIEWS", () => {
       "music-box": createMusicBox,
       orrery: createOrrery,
       rattrapante: createRattrapante,
+      "shadow-plan": createShadowPlan,
+      "dead-load": createDeadLoad,
+      "light-cannons": createLightCannons,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);

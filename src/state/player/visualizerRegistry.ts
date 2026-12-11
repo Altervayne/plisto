@@ -12,7 +12,7 @@ import type { Translate } from "../../i18n";
 import type { Dict } from "../../i18n/en";
 
 /** The picker's labelled sections, in order. */
-export const GROUP_ORDER = ["classic", "dots", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork"] as const;
+export const GROUP_ORDER = ["classic", "dots", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist"] as const;
 
 export type VisualizerGroupId = (typeof GROUP_ORDER)[number];
 
@@ -26,6 +26,7 @@ export const GROUP_LABELS: Record<VisualizerGroupId, (d: Dict) => string> = {
   cosmic: (d) => d.player.visualizerGroupCosmic,
   liminal: (d) => d.player.visualizerGroupLiminal,
   clockwork: (d) => d.player.visualizerGroupClockwork,
+  brutalist: (d) => d.player.visualizerGroupBrutalist,
 };
 
 /** How a family tends to look: it can flash, or it is calmer. A family not listed carries no mark. */
@@ -476,6 +477,34 @@ export const VISUALIZER_DESCRIPTORS = [
   {
     id: "rattrapante",
     group: "clockwork",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  // The brutalist kinds are cast concrete under one light; the beat lands as weight, never as light.
+  {
+    id: "shadow-plan",
+    group: "brutalist",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "dead-load",
+    group: "brutalist",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "light-cannons",
+    group: "brutalist",
     engine: "gl",
     needs: { fine: false, cover: false },
     fillsStage: true,

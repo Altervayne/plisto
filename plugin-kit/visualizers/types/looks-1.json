@@ -37,6 +37,15 @@
         "dark ambient": "1c07ad08700108e3e3b9a962b3ccd97735efc01d2c7987a2a7f750244b4bf1e4"
       }
     },
+    "dead-load": {
+      "fixture": "77be6b1412765d1130a5cda20c706fc8c3a5fe6600cd579f460c65d515c9af2d",
+      "rows": {
+        "light player": "8828aed652e7a389b12364659dc44d6b7cbab43f00e11592efbe4101a9802edb",
+        "light ambient": "5928cc977afe6e241d2c910be01cc31c10af89905695bc0c6affa889ee71b85c",
+        "dark player": "a2005924947c36379b5e7e826f7c4779c2581a15a5000fc48684935de85bfaed",
+        "dark ambient": "f9fbed5861229b441bc5a4b151218de44fef4a5c18e8db1898540a343e987fc9"
+      }
+    },
     "doorway": {
       "fixture": "867b336fbbaa8e51a289f58676d6766743e552fdddbf6862b7ef8350c54d2ec1",
       "rows": {
@@ -181,6 +190,15 @@
         "dark ambient": "d4bac5929c54b44a83fc79cb3cb440c7a885ebca2ba43b1250659481af1f0ef1"
       }
     },
+    "light-cannons": {
+      "fixture": "ce44d339b6564da9eccf7bbfe6d9933a734129d62126daff59a1745acc5b4718",
+      "rows": {
+        "light player": "f45e081b4d57eaf588ac96d6dca141715839b409025ec5db541829f2befc5f24",
+        "light ambient": "999ba1ac95a11d5b96ad1f9805c8f22315f6be31f5ebd5b67b8169a3ff1be6fa",
+        "dark player": "ec337c67c53cd7a6b75cd533613ec946c5969b79fdf15546c7e53c0a164e8442",
+        "dark ambient": "89e995175507c8391aa94f3f7be82e74ba6b70a1601a04b4710749102d5b83b7"
+      }
+    },
     "liquid": {
       "fixture": "c7de7804e73de3e242672c60b4c9a4b8b1c21860ad0380056c276ee71eae0e19",
       "rows": {
@@ -314,6 +332,15 @@
         "light ambient": "0ced346c4d8c1a807658d308024a0b7b2a8742631c050ff01c18d4f91a93dd7c",
         "dark player": "3c987a8e2ecfc9a863166f6fe44789067aeed3b261d75615d12fcc35b43e41b6",
         "dark ambient": "41bc05d2a36d16c42679802a490a3d79714bbc4ba4be2626415d0ca08d8a39cf"
+      }
+    },
+    "shadow-plan": {
+      "fixture": "89b2ed38b92a4a186df43616bbe43971632b55ca594853a4d14313bab5b787b5",
+      "rows": {
+        "light player": "f86e245d8143e7f9c7fdeaf002eb7be5854b80d8d2b23b2c984db9ed37cbf7b2",
+        "light ambient": "f76cf122ef9b9581c2d71ed275906251c79585b9995696a8f8bbb6032fd6c772",
+        "dark player": "c6fb619dc25a99f93a45686f83c0b2e7be9274c06c73173415897fd6486d4e74",
+        "dark ambient": "6f2777829b39581f6ccc9edaa233f0ae1a52c1623613d20f4c120830192f75aa"
       }
     },
     "silk": {
