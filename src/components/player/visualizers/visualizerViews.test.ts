@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 // -- Unit Imports --
 import { VISUALIZER_VIEWS, thumbFor } from "./visualizerViews";
 import { createBloom } from "./gl/bloom";
+import { createCantilever } from "./gl/cantilever";
 import { createCircuitBoard } from "./gl/circuitBoard";
 import { createDeadLoad } from "./gl/deadLoad";
 import { createDoorway } from "./gl/doorway";
@@ -99,6 +100,7 @@ describe("VISUALIZER_VIEWS", () => {
       "dead-load": createDeadLoad,
       "light-cannons": createLightCannons,
       "fault-line": createFaultLine,
+      cantilever: createCantilever,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);

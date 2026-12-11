@@ -60,6 +60,7 @@ describe("blendFor", () => {
     "dead-load": ["normal", "normal"],
     "light-cannons": ["normal", "normal"],
     "fault-line": ["normal", "normal"],
+    cantilever: ["normal", "normal"],
   };
 
   it("gives every GL kind the blend the renderer composites in each theme", () => {
@@ -121,6 +122,7 @@ describe("fillsStage", () => {
       "dead-load",
       "light-cannons",
       "fault-line",
+      "cantilever",
     ]);
   });
 });

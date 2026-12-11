@@ -28,6 +28,15 @@
         "dark ambient": "b13c250f86fa618e390a9a0db7b34fa2ac3022879b59c6b6547b4b86d2e87c33"
       }
     },
+    "cantilever": {
+      "fixture": "3fd99e111b875e7079403b84e093e11de6d7fc52c5eb81a902e3d1a795d158df",
+      "rows": {
+        "light player": "95df90e951b2fd9e97e1d6f362b4d1a8985e304b932b706f7287c8d781d24d94",
+        "light ambient": "d5751dbddb2b5e95c367295153ea372000dd784d5cab38adad90673d03982344",
+        "dark player": "cbcd614bd60a006824705fecbb899c29d31066b80f15ef6ab7d5e7deda29418e",
+        "dark ambient": "1d0689edf50f9468ccf68fd8207c1005684b32def0194416524f66eb3fa99a87"
+      }
+    },
     "circuit-board": {
       "fixture": "475bd0264e323c87b6a39eb0aa9bf5de8dce980d928e7ba52126417f87eecdfe",
       "rows": {

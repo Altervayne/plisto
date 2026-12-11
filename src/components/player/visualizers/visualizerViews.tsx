@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 
 // -- Local Imports --
 import { createBloom, BLOOM_PROGRAMS } from "./gl/bloom";
+import { createCantilever, CANTILEVER_PROGRAMS } from "./gl/cantilever";
 import { createCircuitBoard, CIRCUIT_BOARD_PROGRAMS } from "./gl/circuitBoard";
 import { createDeadLoad, DEAD_LOAD_PROGRAMS } from "./gl/deadLoad";
 import { createDoorway, DOORWAY_PROGRAMS } from "./gl/doorway";
@@ -648,6 +649,18 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createFaultLine,
     programs: FAULT_LINE_PROGRAMS,
+  },
+  cantilever: {
+    label: (d) => d.player.visualizerCantilever,
+    glyph: (
+      <>
+        <path d="M10 3 H14 V21 H10 Z" />
+        <path d="M3 6.5 H12 V10 H3 Z" opacity={0.6} />
+        <path d="M12 12.5 H21 V16 H12 Z" opacity={0.6} />
+      </>
+    ),
+    factory: createCantilever,
+    programs: CANTILEVER_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

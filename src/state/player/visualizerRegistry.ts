@@ -520,6 +520,15 @@ export const VISUALIZER_DESCRIPTORS = [
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
   },
+  {
+    id: "cantilever",
+    group: "brutalist",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
 ] as const satisfies readonly VisualizerDescriptor[];
 
 /** A kind the registry describes: every kind but Off. */

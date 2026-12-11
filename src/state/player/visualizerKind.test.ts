@@ -90,6 +90,7 @@ describe("visualizer descriptors", () => {
     ["dead-load", "brutalist", "gl", false, false, true, "normal", "normal", false],
     ["light-cannons", "brutalist", "gl", false, false, true, "normal", "normal", false],
     ["fault-line", "brutalist", "gl", false, false, true, "normal", "normal", false],
+    ["cantilever", "brutalist", "gl", false, false, true, "normal", "normal", false],
   ];
 
   it("holds every kind's traits, in picker order", () => {
@@ -346,6 +347,7 @@ describe("fillsStage", () => {
       "dead-load",
       "light-cannons",
       "fault-line",
+      "cantilever",
     ]);
   });
 });
