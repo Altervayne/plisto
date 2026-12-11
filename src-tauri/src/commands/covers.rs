@@ -15,7 +15,7 @@ use rusqlite::Connection;
 use tauri::State;
 
 // -- Local Imports --
-use super::album_covers::write_back_keys;
+use super::album_covers::{finish, plan_track_entry, write_back_keys};
 use crate::adhoc::{is_ad_hoc, AdHocCover};
 use crate::audio::stream::isolate::inspect::InspectedCover;
 use crate::covers::{
@@ -588,44 +588,35 @@ pub(super) async fn resolve_at(
     max_edge: u32,
     keep_own: bool,
 ) -> Result<Option<CoverRef>, String> {
-    let resolution = {
+    let settings = state.auto_covers.settings();
+    let plan = {
         let conn = state
             .db
             .lock()
             .map_err(|_| "index is unavailable".to_string())?;
-        prepare_resolution(&conn, &state.covers_dir, track_id, max_edge, keep_own)
+        plan_track_entry(&conn, &state.covers_dir, &settings, track_id, max_edge, keep_own)
             .map_err(|e| e.to_string())?
     };
+    let Some(plan) = plan else {
+        return Ok(None);
+    };
 
-    match resolution {
-        Resolution::None => Ok(None),
-        Resolution::Folder(cover) | Resolution::Embedded(cover) => Ok(Some(cover)),
-        Resolution::Dynamic {
-            source_path,
-            has_embedded,
-            fallback,
-            backfill,
-        } => {
-            let covers_dir = state.covers_dir.clone();
-            let guard = Arc::clone(&state.covers_in_flight);
-            let generated = tauri::async_runtime::spawn_blocking(move || {
-                generate_dynamic(&covers_dir, &guard, &source_path, has_embedded, max_edge)
-            })
-            .await
-            .map_err(|_| "cover task failed to run".to_string())?;
-
-            if let (Some(stamp), Some((_, Some(key)))) = (backfill, &generated) {
-                write_back_keys(state, vec![(track_id, stamp, key.clone())]);
-            }
-            // Own art wins; the folder cover stands in only when the keep-own track has none.
-            Ok(generated.map(|(own, _)| own).or(fallback))
-        }
-    }
+    let covers_dir = state.covers_dir.clone();
+    let guard = Arc::clone(&state.covers_in_flight);
+    let auto = Arc::clone(&state.auto_covers);
+    let (cover, writeback) = tauri::async_runtime::spawn_blocking(move || {
+        finish(plan, &covers_dir, &guard, &auto, max_edge)
+    })
+    .await
+    .map_err(|_| "cover task failed to run".to_string())?;
+    write_back_keys(state, writeback.into_iter().collect());
+    Ok(cover)
 }
 
 /// Generates the resolved cover for a track with no folder cover: its embedded art if present,
 /// else the first adjacent image, else nothing. Returns None on any read or decode failure, so a
 /// broken source is quiet rather than a hard error on this passive path.
+#[cfg(test)]
 fn generate_dynamic_ref(
     covers_dir: &Path,
     guard: &InFlightGuard,
@@ -636,7 +627,9 @@ fn generate_dynamic_ref(
     generate_dynamic(covers_dir, guard, source_path, has_embedded, max_edge).map(|(cover, _)| cover)
 }
 
-/// generate_dynamic_ref, plus the key of the embedded art when that art is the cover it returns.
+/// The resolved own art of a track with no folder cover: its embedded art if present, else the first
+/// adjacent image, else nothing, plus the key of the embedded art when that art is the cover returned.
+/// None on any read or decode failure, so a broken source is quiet on this passive path.
 pub(super) fn generate_dynamic(
     covers_dir: &Path,
     guard: &InFlightGuard,
@@ -679,26 +672,19 @@ pub(super) fn generate_dynamic(
 /// art. Read-only over the music folder.
 #[cfg(windows)]
 pub(crate) fn resolve_cover_file(state: &AppState, track_id: i64) -> Option<String> {
-    let resolution = {
+    let settings = state.auto_covers.settings();
+    let plan = {
         let conn = state.db.lock().ok()?;
-        prepare_resolution(&conn, &state.covers_dir, track_id, DETAIL_EDGE, false).ok()?
+        plan_track_entry(&conn, &state.covers_dir, &settings, track_id, DETAIL_EDGE, false).ok()??
     };
-    match resolution {
-        Resolution::None => None,
-        Resolution::Folder(cover) | Resolution::Embedded(cover) => Some(cover.path),
-        Resolution::Dynamic {
-            source_path,
-            has_embedded,
-            ..
-        } => generate_dynamic_ref(
-            &state.covers_dir,
-            &state.covers_in_flight,
-            &source_path,
-            has_embedded,
-            DETAIL_EDGE,
-        )
-        .map(|cover| cover.path),
-    }
+    let (cover, _) = finish(
+        plan,
+        &state.covers_dir,
+        &state.covers_in_flight,
+        &state.auto_covers,
+        DETAIL_EDGE,
+    );
+    cover.map(|cover| cover.path)
 }
 
 // ---- Ad-hoc ----

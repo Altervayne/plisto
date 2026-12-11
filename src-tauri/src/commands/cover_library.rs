@@ -223,18 +223,24 @@ fn split_body<'a>(body: &'a [u8], lengths: &[usize]) -> Result<Vec<&'a [u8]>, St
     Ok(parts)
 }
 
-// Refuses any part that is not a whole JPEG exactly its edge square. The decoder accepts a cut file, so
-// the end-of-image marker is checked too.
+// Refuses any part that is not a whole JPEG exactly its edge square.
 fn check_parts(parts: &[&[u8]]) -> Result<(), String> {
     for (&edge, part) in BODY_EDGES.iter().zip(parts) {
-        if !part.ends_with(&[0xFF, 0xD9]) {
-            return Err(format!("the {edge} px part is not a whole JPEG"));
-        }
-        let image = image::load_from_memory_with_format(part, ImageFormat::Jpeg)
-            .map_err(|_| format!("the {edge} px part is not a readable JPEG"))?;
-        if image.width() != edge || image.height() != edge {
-            return Err(format!("the {edge} px part is not {edge} px square"));
-        }
+        check_render(part, edge)?;
+    }
+    Ok(())
+}
+
+/// Refuses a render that is not a whole JPEG exactly `edge` square. The decoder accepts a cut file, so
+/// the end-of-image marker is checked too.
+pub(super) fn check_render(part: &[u8], edge: u32) -> Result<(), String> {
+    if !part.ends_with(&[0xFF, 0xD9]) {
+        return Err(format!("the {edge} px part is not a whole JPEG"));
+    }
+    let image = image::load_from_memory_with_format(part, ImageFormat::Jpeg)
+        .map_err(|_| format!("the {edge} px part is not a readable JPEG"))?;
+    if image.width() != edge || image.height() != edge {
+        return Err(format!("the {edge} px part is not {edge} px square"));
     }
     Ok(())
 }

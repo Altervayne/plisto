@@ -166,6 +166,30 @@ pub fn store_thumb(
     Ok(thumb_cache_path(covers_dir, content_hash, max_edge))
 }
 
+/// The folder automatic cover renders live in, apart from content-hashed art, so pruning renders never
+/// touches real art.
+pub fn auto_dir(covers_dir: &Path) -> PathBuf {
+    covers_dir.join("auto")
+}
+
+/// The cache path for an automatic cover render of `key` at `edge`.
+pub fn auto_cover_path(covers_dir: &Path, key: &str, edge: u32) -> PathBuf {
+    auto_dir(covers_dir).join(format!("{key}_{edge}.jpg"))
+}
+
+/// Stores `encoded`, a JPEG already drawn at `edge`, as the automatic cover render of `key`.
+pub fn store_auto_render(
+    covers_dir: &Path,
+    key: &str,
+    edge: u32,
+    encoded: &[u8],
+) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(auto_dir(covers_dir)).map_err(|e| e.to_string())?;
+    let path = auto_cover_path(covers_dir, key, edge);
+    write_atomic(&path, encoded)?;
+    Ok(path)
+}
+
 /// `ensure_thumbs_from` for pixels already scaled to each edge, given as `(edge, pixels)`.
 pub fn ensure_scaled_thumbs(
     covers_dir: &Path,

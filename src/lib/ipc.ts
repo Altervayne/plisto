@@ -24,11 +24,13 @@ import type {
   AppliedResult,
   BulkEditResult,
   BulkSetFields,
+  AutoCoverRequest,
   CoverCandidate,
   CoverRef,
   CoverSize,
   CoverState,
   CoverTarget,
+  CoverlessSummary,
   CueSheet,
   DestinationCheck,
   DeviceTarget,
@@ -649,6 +651,32 @@ export function setCoverBinding(
 /** The binding of `target`, its kept art, and whether clearing it still leaves art showing. */
 export function coverState(target: CoverTarget): Promise<CoverState> {
   return invoke<CoverState>("cover_state", { target });
+}
+
+/** The event emitted when automatic cover renders are asked for; it carries no payload. */
+export const AUTO_COVERS_WANTED_EVENT = "auto-covers-wanted";
+
+/** The event a stored automatic cover render emits; its payload is AutoCoverReady. */
+export const AUTO_COVERS_READY_EVENT = "auto-covers-ready";
+
+/** The automatic cover renders asked for and not handed out yet, oldest first. */
+export function takeAutoCoverRequests(): Promise<AutoCoverRequest[]> {
+  return invoke<AutoCoverRequest[]>("take_auto_cover_requests");
+}
+
+/**
+ * Stores one automatic cover render: `jpeg` drawn at `edge` px for `key`, sent as a raw body. Refused
+ * unless the render is still asked for.
+ */
+export function storeAutoCoverRender(key: string, edge: number, jpeg: Uint8Array): Promise<void> {
+  return invoke<void>("store_auto_cover_render", jpeg, {
+    headers: { "x-key": key, "x-edge": String(edge) },
+  });
+}
+
+/** The albums, singles and tracks with no art, with up to six samples and the Plisto cover each would wear. */
+export function coverlessSummary(): Promise<CoverlessSummary> {
+  return invoke<CoverlessSummary>("coverless_summary");
 }
 
 // Base64 of a string's UTF-8, so any character survives a header.

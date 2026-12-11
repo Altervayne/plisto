@@ -44,6 +44,7 @@ use serde::Serialize;
 use tauri::{Manager, WindowEvent};
 
 // -- State Imports --
+use covers::auto::{AutoCoverState, AutoSettings};
 use covers::InFlightGuard;
 use dto::{ExportStatus, LibrarySyncStatus, WriteRecovery};
 use library_sync::SyncCmd;
@@ -239,9 +240,12 @@ pub fn run() {
             // folder. The webview reads thumbnails back through the asset protocol scoped here.
             let covers_dir = data_dir.join("covers");
             std::fs::create_dir_all(&covers_dir)?;
+            std::fs::create_dir_all(covers::auto_dir(&covers_dir))?;
             // The configured scope names the regular app data folder only.
             if profile::dir().is_some() {
                 app.asset_protocol_scope().allow_directory(&covers_dir, false)?;
+                app.asset_protocol_scope()
+                    .allow_directory(covers::auto_dir(&covers_dir), false)?;
             }
 
             let covers_in_flight = Arc::new(InFlightGuard::default());
@@ -308,6 +312,15 @@ pub fn run() {
                 != Some("0");
             let (sync_tx, sync_rx) = crossbeam_channel::unbounded::<SyncCmd>();
 
+            // The automatic cover settings, seeded from the kv like the mirrors above.
+            let auto_setting = |key: &str| db::get_setting(&conn, key).ok().flatten();
+            let auto_settings = AutoSettings::from_values(
+                auto_setting(covers::auto::SETTING_COVER_AUTO).as_deref(),
+                auto_setting(covers::auto::SETTING_COVER_AUTO_STYLES).as_deref(),
+                auto_setting(plugins::api::app::SETTING_LOCALE).as_deref(),
+            );
+            let (nudge_tx, nudge_rx) = crossbeam_channel::bounded::<()>(1);
+
             // The loudness worker measures only while levelling is on, so it starts from the `sound`
             // blob seeded into the player above.
             let (loudness_tx, loudness_rx) = crossbeam_channel::unbounded::<LoudnessCmd>();
@@ -366,6 +379,7 @@ pub fn run() {
                 loudness: loudness_tx,
                 covers_dir,
                 covers_in_flight,
+                auto_covers: Arc::new(AutoCoverState::new(auto_settings, nudge_tx)),
                 export_cancel: Arc::new(AtomicBool::new(false)),
                 export_running: AtomicBool::new(false),
                 splice_cancel: Arc::new(AtomicBool::new(false)),
@@ -398,6 +412,11 @@ pub fn run() {
             });
             // The launch report goes through the reported set like every later one.
             app.state::<AppState>().note_write_recovery(write_recovery);
+
+            // Automatic cover requests reach the front end through the nudge thread; renders no item
+            // wears now are pruned once.
+            commands::auto_covers::spawn_nudges(app.handle().clone(), nudge_rx);
+            commands::auto_covers::prune_at_boot(app.handle());
 
             // Plugin streams reach the engine, the stash and the windows through the managed state,
             // so the hub is connected once it exists.
@@ -528,6 +547,9 @@ pub fn run() {
             commands::cover_library::import_library_cover,
             commands::cover_library::set_cover_binding,
             commands::cover_library::cover_state,
+            commands::auto_covers::take_auto_cover_requests,
+            commands::auto_covers::store_auto_cover_render,
+            commands::auto_covers::coverless_summary,
             commands::discovery::discover_library_images,
             commands::discovery::cancel_discovery,
             commands::duplicates::dismiss_duplicates,

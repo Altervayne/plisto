@@ -8,9 +8,11 @@
 
 // -- Module Declarations --
 mod adjacent;
+pub mod auto;
 mod cache;
 mod embedded;
 mod inspected;
+pub mod library;
 mod thumbnail;
 
 // -- Type Imports --
@@ -18,8 +20,8 @@ use crate::model::{ArtKey, CoverRecord};
 
 pub use adjacent::{discover_adjacent_images, is_adjacent_image};
 pub use cache::{
-    ensure_full_res, ensure_thumb, ensure_thumbs_from, full_res_cache_path, read_full_res_blob,
-    store_thumb, thumb_cache_path, InFlightGuard,
+    auto_cover_path, auto_dir, ensure_full_res, ensure_thumb, ensure_thumbs_from, full_res_cache_path,
+    read_full_res_blob, store_auto_render, store_thumb, thumb_cache_path, InFlightGuard,
 };
 #[cfg(test)]
 pub(crate) use embedded::test_support;

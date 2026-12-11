@@ -12,6 +12,7 @@ mod album_refs;
 mod album_merge_tests;
 mod album_numbering;
 mod album_twin_dismissals;
+mod auto_covers;
 mod cover_bindings;
 mod duplicates;
 mod export_ledger;
@@ -40,6 +41,10 @@ pub use album_merge::{
 };
 pub use album_twin_dismissals::{
     dismiss_album_twins, list_album_twin_dismissals, undismiss_album_twins,
+};
+pub use auto_covers::{
+    album_auto_title, auto_cover_items, coverless_candidates, covered_folders, index_stamp,
+    track_album, track_auto_title, AutoCoverItems, CoverlessCandidate,
 };
 pub use cover_bindings::{
     cover_binding, insert_library_cover, library_cover_id, set_cover_binding, valid_library_id,

@@ -16,6 +16,7 @@ use rusqlite::Connection;
 // -- Local Imports --
 use crate::adhoc::AdHocTrack;
 use crate::audio::{PlayerCmd, PlayerNotice, PlayerStatus, QueueMirror};
+use crate::covers::auto::AutoCoverState;
 use crate::covers::InFlightGuard;
 use crate::dto::{ExportStatus, LibrarySyncStatus, WriteRecovery};
 use crate::library_sync::SyncCmd;
@@ -58,6 +59,8 @@ pub struct AppState {
     pub covers_dir: PathBuf,
     /// Collapses identical concurrent thumbnail generations to a single decode.
     pub covers_in_flight: Arc<InFlightGuard>,
+    /// The automatic cover tier: its settings mirror, the renders it waits for, and their nudge.
+    pub auto_covers: Arc<AutoCoverState>,
     pub export_cancel: Arc<AtomicBool>,
     pub export_running: AtomicBool,
     pub splice_cancel: Arc<AtomicBool>,
@@ -158,6 +161,7 @@ impl AppState {
             loudness,
             covers_dir,
             covers_in_flight: Arc::new(crate::covers::InFlightGuard::default()),
+            auto_covers: Arc::new(AutoCoverState::for_test(false)),
             export_cancel: Arc::new(AtomicBool::new(false)),
             export_running: AtomicBool::new(false),
             splice_cancel: Arc::new(AtomicBool::new(false)),

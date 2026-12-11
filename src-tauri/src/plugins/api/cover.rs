@@ -64,14 +64,15 @@ fn read_cover(ctx: &CallCtx<'_>, args: &Map<String, Value>) -> Result<Value, Api
     let edge = max_edge(size_arg(args)?);
     let app = app_state(ctx)?;
     let covers_dir = &app.covers_dir;
+    let settings = app.auto_covers.settings();
     let plan = with_conn(ctx, |conn| match kind {
         Kind::Track => {
             let keep_own = db(track_keeps_own_cover(conn, id))?.ok_or_else(ApiError::not_found)?;
-            db(plan_track(conn, covers_dir, id, edge, keep_own))
+            db(plan_track(conn, covers_dir, &settings, id, edge, keep_own))
         }
         Kind::Album => {
             db(album(conn, id))?.ok_or_else(ApiError::not_found)?;
-            let mut plans = db(plan_albums(conn, covers_dir, &[id], edge))?;
+            let mut plans = db(plan_albums(conn, covers_dir, &settings, &[id], edge))?;
             plans
                 .pop()
                 .map(|(_, plan)| plan)
@@ -83,7 +84,7 @@ fn read_cover(ctx: &CallCtx<'_>, args: &Map<String, Value>) -> Result<Value, Api
         }
     })?;
     // The decode runs with the database unlocked.
-    let (found, writeback) = finish(plan, covers_dir, &app.covers_in_flight, edge);
+    let (found, writeback) = finish(plan, covers_dir, &app.covers_in_flight, &app.auto_covers, edge);
     write_back_keys(app, writeback.into_iter().collect());
     let bytes = found.and_then(|cover| std::fs::read(cover.path).ok());
     let Some(bytes) = bytes.filter(|b| b.starts_with(&[0xFF, 0xD8, 0xFF])) else {

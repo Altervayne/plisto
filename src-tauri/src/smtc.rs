@@ -6,7 +6,8 @@
  * while audio plays behind the tray. A dedicated `plisto-smtc` thread owns the WinRT handles and diffs
  * each transition against the last, so the frequent position ticks never touch the OS. A seated plugin
  * stream takes the card over from `player:stream`: its text, status and skip buttons come from the
- * stream's snapshot, and its rev refreshes the card without a track change. All
+ * stream's snapshot, and its rev refreshes the card without a track change. A card pushed without a cover
+ * is pushed again when an automatic cover render lands, since it may be the one it lacked. All
  * best-effort: a failed WinRT call logs and the app plays on. Non-Windows gets no-op stubs.
  */
 
@@ -66,6 +67,7 @@ mod win {
     enum Input {
         Status { track_id: Option<i64>, playing: bool },
         Stream(Option<StreamCard>),
+        CoverReady,
     }
 
     /// The fields of `player:status` the card reads. serde ignores the rest of the snapshot.
@@ -179,10 +181,14 @@ mod win {
                 });
             }
         });
+        let stream_tx = tx.clone();
         app.listen("player:stream", move |event| {
             if let Ok(stream) = serde_json::from_str::<Option<StreamCard>>(event.payload()) {
-                let _ = tx.send(Input::Stream(stream));
+                let _ = stream_tx.send(Input::Stream(stream));
             }
+        });
+        app.listen(crate::commands::auto_covers::READY_EVENT, move |_| {
+            let _ = tx.send(Input::CoverReady);
         });
     }
 
@@ -221,9 +227,18 @@ mod win {
         let mut status = (None, false);
         let mut stream: Option<StreamCard> = None;
         let mut ended: Option<i64> = None;
+        // Set while the card on show was pushed without a cover.
+        let mut coverless = false;
         while let Ok(input) = rx.recv() {
             match input {
                 Input::Status { track_id, playing } => status = (track_id, playing),
+                Input::CoverReady => {
+                    if let (true, Some(id)) = (coverless, last.and_then(|key| key.track_id)) {
+                        let card = seated(Some(id), stream.as_ref());
+                        coverless = !push_metadata(&app, &updater, id, card).unwrap_or(true);
+                    }
+                    continue;
+                }
                 Input::Stream(card) => {
                     ended = match (&stream, &card) {
                         (Some(old), None) => Some(old.item),
@@ -242,9 +257,10 @@ mod win {
             match (plan.metadata, plan.key.track_id) {
                 (Metadata::Refresh, Some(id)) => {
                     let card = seated(Some(id), stream.as_ref());
-                    let _ = push_metadata(&app, &updater, id, card);
+                    coverless = !push_metadata(&app, &updater, id, card).unwrap_or(true);
                 }
                 (Metadata::Clear, _) => {
+                    coverless = false;
                     let _ = clear_card(&updater);
                 }
                 _ => {}
@@ -256,13 +272,13 @@ mod win {
     /// Pushes the card's metadata for `track_id`: its title, artist and cover art, plus the album for
     /// a seated stream. Resolves the display fields and cover under the DB lock, then writes them to
     /// the updater. A track with no art clears the thumbnail via the reset, so a previous cover never
-    /// lingers.
+    /// lingers. True when the card shows a cover.
     fn push_metadata(
         app: &AppHandle,
         updater: &SystemMediaTransportControlsDisplayUpdater,
         track_id: i64,
         stream: Option<&StreamCard>,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let (title, artist, cover) = resolve_display(app, track_id);
         let (title, artist) = stream.map_or((title, artist), stream_lines);
         let album = stream.and_then(|card| card.album.clone());
@@ -277,12 +293,15 @@ mod win {
         if let Some(album) = album {
             music.SetAlbumTitle(&HSTRING::from(album))?;
         }
+        let mut shown = false;
         if let Some(path) = cover {
             if let Ok(reference) = thumbnail_reference(&path) {
                 updater.SetThumbnail(&reference)?;
+                shown = true;
             }
         }
-        updater.Update()
+        updater.Update()?;
+        Ok(shown)
     }
 
     /// Empties the card: ClearAll drops the title, artist and thumbnail, and Update pushes the empty

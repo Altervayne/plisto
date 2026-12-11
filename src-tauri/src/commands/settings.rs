@@ -82,6 +82,7 @@ fn apply_setting(state: &AppState, key: &str, value: &str) -> Result<(), String>
         state.keep_library_up_to_date.store(on, Ordering::Relaxed);
         let _ = state.library_sync.send(SyncCmd::SetEnabled(on));
     }
+    state.auto_covers.apply_setting(key, value);
     if key == "sound" {
         let sound = sound_settings::parse(value);
         let on = sound.levelling != Levelling::Off;

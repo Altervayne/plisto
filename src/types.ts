@@ -375,6 +375,44 @@ export interface LibraryCoverImport {
   cover: CoverRef;
 }
 
+/**
+ * One automatic cover render the front end is asked for: draw `library_id` from `seed` at `edge` px and
+ * store it under `key`. `title` is null when the cover draws no title or the item has none (draw the
+ * untitled word). Mirrors AutoCoverRequest in covers/auto.rs.
+ */
+export interface AutoCoverRequest {
+  key: string;
+  edge: number;
+  library_id: string;
+  version: number;
+  seed: string;
+  title: string | null;
+}
+
+/** The payload of the event a stored automatic cover render emits. Mirrors AutoCoverReady in auto_covers.rs. */
+export interface AutoCoverReady {
+  key: string;
+  edge: number;
+}
+
+/** One coverless item and the Plisto cover it would wear. Mirrors CoverlessSample in dto.rs. */
+export interface CoverlessSample {
+  kind: 'album' | 'single' | 'track';
+  id: number;
+  library_id: string;
+  version: number;
+  seed: string;
+  title: string | null;
+}
+
+/** The items with no art, counted by kind, with up to six samples. Mirrors CoverlessSummary in dto.rs. */
+export interface CoverlessSummary {
+  albums: number;
+  singles: number;
+  tracks: number;
+  samples: CoverlessSample[];
+}
+
 /** One album's entry in a batched cover read. Mirrors AlbumCoverEntry in album_covers.rs. */
 export interface AlbumCoverEntry {
   album_id: number;

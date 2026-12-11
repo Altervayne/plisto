@@ -621,7 +621,6 @@ pub enum CoverSource {
     Adjacent,
     Imported,
     Library,
-    #[allow(dead_code)]
     Automatic,
 }
 
@@ -669,6 +668,28 @@ pub struct CoverState {
 pub struct LibraryCoverImport {
     pub cover_id: i64,
     pub cover: CoverRef,
+}
+
+/// The items that have no art and would wear an automatic cover, counted by kind, with up to six of
+/// them to draw. Mirrors CoverlessSummary in types.ts.
+#[derive(Debug, Clone, Serialize)]
+pub struct CoverlessSummary {
+    pub albums: i64,
+    pub singles: i64,
+    pub tracks: i64,
+    pub samples: Vec<CoverlessSample>,
+}
+
+/// One coverless item and the Plisto cover it would wear under the chosen styles. `title` is None when
+/// the cover draws no title or the item has none. Mirrors CoverlessSample in types.ts.
+#[derive(Debug, Clone, Serialize)]
+pub struct CoverlessSample {
+    pub kind: &'static str,
+    pub id: i64,
+    pub library_id: String,
+    pub version: u32,
+    pub seed: String,
+    pub title: Option<String>,
 }
 
 /// One selectable art source for the cover picker: a generated thumb path plus its provenance.

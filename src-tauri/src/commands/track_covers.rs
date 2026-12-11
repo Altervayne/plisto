@@ -13,8 +13,8 @@ use serde::Serialize;
 use tauri::State;
 
 // -- Local Imports --
-use super::album_covers::{finish, write_back_keys, Plan};
-use super::covers::{max_edge, prepare_resolution, resolve_ad_hoc_cover, Resolution};
+use super::album_covers::{finish, plan_track_entry, write_back_keys};
+use super::covers::{max_edge, resolve_ad_hoc_cover};
 use crate::adhoc::is_ad_hoc;
 use crate::dto::{CoverRef, CoverSize};
 use crate::state::AppState;
@@ -45,33 +45,18 @@ pub(super) async fn resolve_tracks(
 ) -> Result<Vec<TrackCoverEntry>, String> {
     let mut entries = Vec::with_capacity(track_ids.len());
     let mut plans = Vec::with_capacity(track_ids.len());
+    let settings = state.auto_covers.settings();
     {
         let conn = state
             .db
             .lock()
             .map_err(|_| "index is unavailable".to_string())?;
         for &track_id in track_ids.iter().filter(|id| !is_ad_hoc(**id)) {
-            let plan = match prepare_resolution(&conn, &state.covers_dir, track_id, edge, false)
-                .map_err(|e| e.to_string())?
-            {
-                Resolution::None => continue,
-                Resolution::Folder(cover) | Resolution::Embedded(cover) => {
-                    Plan::Settled(Some(cover))
-                }
-                Resolution::Dynamic {
-                    source_path,
-                    has_embedded,
-                    fallback,
-                    backfill,
-                } => Plan::Dynamic {
-                    track_id,
-                    source_path,
-                    has_embedded,
-                    fallback,
-                    backfill,
-                },
-            };
-            plans.push((track_id, plan));
+            let plan = plan_track_entry(&conn, &state.covers_dir, &settings, track_id, edge, false)
+                .map_err(|e| e.to_string())?;
+            if let Some(plan) = plan {
+                plans.push((track_id, plan));
+            }
         }
     }
     for &track_id in track_ids.iter().filter(|id| is_ad_hoc(**id)) {
@@ -83,11 +68,12 @@ pub(super) async fn resolve_tracks(
 
     let covers_dir = state.covers_dir.clone();
     let guard = Arc::clone(&state.covers_in_flight);
+    let auto = Arc::clone(&state.auto_covers);
     let resolved = tauri::async_runtime::spawn_blocking(move || {
         plans
             .into_par_iter()
             .map(|(track_id, plan)| {
-                let (cover, writeback) = finish(plan, &covers_dir, &guard, edge);
+                let (cover, writeback) = finish(plan, &covers_dir, &guard, &auto, edge);
                 (TrackCoverEntry { track_id, cover }, writeback)
             })
             .collect::<Vec<_>>()

@@ -3,6 +3,8 @@
  * reads the DB under a single lock, then one blocking stage runs the decodes in parallel. A cover
  * served by hash (a bound album, track or folder cover) only has its 128 and 512 thumbs written at
  * import, so a missing grid thumb is derived from the 512 one here rather than returned as a dead path.
+ * The plans here are the one track and album resolver every cover read goes through: a track with no
+ * own art falls back to its album's cover, then to the automatic cover its seed picks.
  */
 
 // -- Library Imports --
@@ -19,9 +21,11 @@ use super::covers::{
     generate_dynamic, max_edge, path_to_string, prepare_album_cover, prepare_resolution,
     AlbumCover, Resolution, DETAIL_EDGE, GRID_EDGE,
 };
-use crate::covers::{ensure_thumb, thumb_cache_path, InFlightGuard};
+use crate::covers::auto::{AutoCoverState, AutoPick, AutoSettings};
+use crate::covers::library::{album_seed, track_seed};
+use crate::covers::{auto_cover_path, ensure_thumb, thumb_cache_path, InFlightGuard};
 use crate::db;
-use crate::dto::{CoverRef, CoverSize};
+use crate::dto::{CoverRef, CoverSize, CoverSource};
 use crate::model::ArtKey;
 use crate::state::AppState;
 
@@ -32,17 +36,33 @@ pub struct AlbumCoverEntry {
     pub cover: Option<CoverRef>,
 }
 
-/// What the DB read decided for one album or track: a cover settled by hash, or a track whose art
-/// still needs a decode.
+/// What the DB read decided for one album or track: a cover settled by hash, a track whose art still
+/// needs a decode, or only what stands in for art.
 pub(crate) enum Plan {
     Settled(Option<CoverRef>),
     Dynamic {
         track_id: i64,
         source_path: String,
         has_embedded: bool,
-        fallback: Option<CoverRef>,
+        fallback: Fallback,
         backfill: Option<(i64, i64)>,
     },
+    Fallback(Fallback),
+}
+
+/// What stands in for a track with no own art.
+pub(crate) enum Fallback {
+    None,
+    /// A cover settled by hash: a keep-own track's folder cover, the album's bound cover, or the album's
+    /// first member's own art.
+    Cover(CoverRef),
+    /// The album's first member, whose own art still needs a decode, then the album's automatic cover.
+    Member {
+        source_path: String,
+        has_embedded: bool,
+        then: Option<AutoPick>,
+    },
+    Automatic(AutoPick),
 }
 
 /// A decoded embedded-art key to write back against its row's file stamp.
@@ -65,21 +85,24 @@ pub(super) async fn resolve_albums(
     album_ids: &[i64],
     edge: u32,
 ) -> Result<Vec<AlbumCoverEntry>, String> {
+    let settings = state.auto_covers.settings();
     let plans = {
         let conn = state
             .db
             .lock()
             .map_err(|_| "index is unavailable".to_string())?;
-        plan_albums(&conn, &state.covers_dir, album_ids, edge).map_err(|e| e.to_string())?
+        plan_albums(&conn, &state.covers_dir, &settings, album_ids, edge)
+            .map_err(|e| e.to_string())?
     };
 
     let covers_dir = state.covers_dir.clone();
     let guard = Arc::clone(&state.covers_in_flight);
+    let auto = Arc::clone(&state.auto_covers);
     let resolved = tauri::async_runtime::spawn_blocking(move || {
         plans
             .into_par_iter()
             .map(|(album_id, plan)| {
-                let (cover, writeback) = finish(plan, &covers_dir, &guard, edge);
+                let (cover, writeback) = finish(plan, &covers_dir, &guard, &auto, edge);
                 (AlbumCoverEntry { album_id, cover }, writeback)
             })
             .collect::<Vec<_>>()
@@ -108,21 +131,25 @@ pub(crate) fn write_back_keys(state: &AppState, writebacks: Vec<KeyWriteback>) {
     });
 }
 
-/// Reads the DB to decide every album's cover at `edge`. A bound cover and a folder or track
-/// cover settle here; a member's embedded or adjacent art is left for the blocking stage. An unknown
-/// id plans as no cover. Sync: touches only the connection and cache paths.
+/// Reads the DB to decide every album's cover at `edge`: its bound cover, else its first member's own
+/// art, else its automatic cover. A bound cover and a folder or track cover settle here; a member's
+/// embedded or adjacent art is left for the blocking stage. An unknown id plans as no cover. Sync:
+/// touches only the connection and cache paths.
 pub(crate) fn plan_albums(
     conn: &Connection,
     covers_dir: &Path,
+    settings: &AutoSettings,
     album_ids: &[i64],
     edge: u32,
 ) -> rusqlite::Result<Vec<(i64, Plan)>> {
     let mut plans = Vec::with_capacity(album_ids.len());
     for &album_id in album_ids {
         let plan = match prepare_album_cover(conn, covers_dir, album_id, edge)? {
-            AlbumCover::None => Plan::Settled(None),
+            AlbumCover::None => Plan::Fallback(automatic(album_pick(conn, settings, album_id)?)),
             AlbumCover::Bound(cover) => Plan::Settled(Some(cover)),
-            AlbumCover::FromTrack(track_id) => plan_track(conn, covers_dir, track_id, edge, false)?,
+            AlbumCover::FromTrack(track_id) => {
+                plan_track(conn, covers_dir, settings, track_id, edge, false)?
+            }
         };
         plans.push((album_id, plan));
     }
@@ -133,35 +160,122 @@ pub(crate) fn plan_albums(
 pub(crate) fn plan_track(
     conn: &Connection,
     covers_dir: &Path,
+    settings: &AutoSettings,
     track_id: i64,
     edge: u32,
     keep_own: bool,
 ) -> rusqlite::Result<Plan> {
+    Ok(plan_track_entry(conn, covers_dir, settings, track_id, edge, keep_own)?
+        .unwrap_or(Plan::Settled(None)))
+}
+
+/// `plan_track`, None when no track has that id.
+pub(crate) fn plan_track_entry(
+    conn: &Connection,
+    covers_dir: &Path,
+    settings: &AutoSettings,
+    track_id: i64,
+    edge: u32,
+    keep_own: bool,
+) -> rusqlite::Result<Option<Plan>> {
     Ok(
         match prepare_resolution(conn, covers_dir, track_id, edge, keep_own)? {
-            Resolution::None => Plan::Settled(None),
-            Resolution::Folder(cover) | Resolution::Embedded(cover) => Plan::Settled(Some(cover)),
+            Resolution::None => None,
+            Resolution::Folder(cover) | Resolution::Embedded(cover) => {
+                Some(Plan::Settled(Some(cover)))
+            }
             Resolution::Dynamic {
                 source_path,
                 has_embedded,
                 fallback,
                 backfill,
-            } => Plan::Dynamic {
+            } => Some(Plan::Dynamic {
                 track_id,
                 source_path,
                 has_embedded,
-                fallback,
+                fallback: match fallback {
+                    Some(folder) => Fallback::Cover(folder),
+                    None => album_fallback(conn, covers_dir, settings, track_id, edge)?,
+                },
                 backfill,
-            },
+            }),
         },
     )
 }
 
-/// Turns one plan into its cover: a settled cover is checked for its file, a dynamic one decodes.
+// A member with no own art falls back to its album's bound cover, then to the own art of the album's
+// first member, then to the album's automatic cover; a track outside any album to its own.
+fn album_fallback(
+    conn: &Connection,
+    covers_dir: &Path,
+    settings: &AutoSettings,
+    track_id: i64,
+    edge: u32,
+) -> rusqlite::Result<Fallback> {
+    let Some(album_id) = db::track_album(conn, track_id)? else {
+        return Ok(automatic(track_pick(conn, settings, track_id)?));
+    };
+    let first = match prepare_album_cover(conn, covers_dir, album_id, edge)? {
+        AlbumCover::Bound(cover) => return Ok(Fallback::Cover(cover)),
+        AlbumCover::FromTrack(first) if first != track_id => Some(first),
+        _ => None,
+    };
+    let then = album_pick(conn, settings, album_id)?;
+    let Some(first) = first else {
+        return Ok(automatic(then));
+    };
+    Ok(match prepare_resolution(conn, covers_dir, first, edge, false)? {
+        Resolution::Folder(cover) | Resolution::Embedded(cover) => Fallback::Cover(cover),
+        Resolution::Dynamic {
+            source_path,
+            has_embedded,
+            ..
+        } => Fallback::Member {
+            source_path,
+            has_embedded,
+            then,
+        },
+        Resolution::None => automatic(then),
+    })
+}
+
+fn automatic(pick: Option<AutoPick>) -> Fallback {
+    pick.map_or(Fallback::None, Fallback::Automatic)
+}
+
+/// The automatic cover an album wears, None while the switch is off or when the album is unknown.
+pub(crate) fn album_pick(
+    conn: &Connection,
+    settings: &AutoSettings,
+    album_id: i64,
+) -> rusqlite::Result<Option<AutoPick>> {
+    if !settings.on {
+        return Ok(None);
+    }
+    Ok(db::album_auto_title(conn, album_id)?
+        .and_then(|title| settings.pick(album_seed(album_id), title.as_deref())))
+}
+
+// The automatic cover a track outside any album wears.
+fn track_pick(
+    conn: &Connection,
+    settings: &AutoSettings,
+    track_id: i64,
+) -> rusqlite::Result<Option<AutoPick>> {
+    if !settings.on {
+        return Ok(None);
+    }
+    Ok(db::track_auto_title(conn, track_id)?
+        .and_then(|title| settings.pick(track_seed(track_id), Some(&title))))
+}
+
+/// Turns one plan into its cover: a settled cover is checked for its file, a dynamic one decodes, and
+/// a track with no own art takes its fallback. A missing automatic render is asked of `auto`.
 pub(crate) fn finish(
     plan: Plan,
     covers_dir: &Path,
     guard: &InFlightGuard,
+    auto: &AutoCoverState,
     edge: u32,
 ) -> (Option<CoverRef>, Option<KeyWriteback>) {
     match plan {
@@ -169,6 +283,7 @@ pub(crate) fn finish(
             cover.and_then(|c| ensure_edge(c, covers_dir, guard, edge)),
             None,
         ),
+        Plan::Fallback(fallback) => (resolve_fallback(fallback, covers_dir, guard, auto, edge), None),
         Plan::Dynamic {
             track_id,
             source_path,
@@ -181,11 +296,54 @@ pub(crate) fn finish(
                 (Some((_, Some(key))), Some(stamp)) => Some((track_id, stamp, key.clone())),
                 _ => None,
             };
-            // Own art wins; the folder cover stands in only when the member has none.
-            let cover = generated.map(|(own, _)| own).or(fallback);
+            let cover = generated
+                .map(|(own, _)| own)
+                .or_else(|| resolve_fallback(fallback, covers_dir, guard, auto, edge));
             (cover, writeback)
         }
     }
+}
+
+fn resolve_fallback(
+    fallback: Fallback,
+    covers_dir: &Path,
+    guard: &InFlightGuard,
+    auto: &AutoCoverState,
+    edge: u32,
+) -> Option<CoverRef> {
+    match fallback {
+        Fallback::None => None,
+        Fallback::Cover(cover) => ensure_edge(cover, covers_dir, guard, edge),
+        Fallback::Member {
+            source_path,
+            has_embedded,
+            then,
+        } => generate_dynamic(covers_dir, guard, &source_path, has_embedded, edge)
+            .map(|(cover, _)| cover)
+            .or_else(|| then.and_then(|pick| automatic_cover(covers_dir, auto, &pick, edge))),
+        Fallback::Automatic(pick) => automatic_cover(covers_dir, auto, &pick, edge),
+    }
+}
+
+/// The render of `pick` at `edge` when it is cached; otherwise None, and the render is asked for.
+fn automatic_cover(
+    covers_dir: &Path,
+    auto: &AutoCoverState,
+    pick: &AutoPick,
+    edge: u32,
+) -> Option<CoverRef> {
+    let path = auto_cover_path(covers_dir, &pick.key, edge);
+    if !path.exists() {
+        auto.want(pick, edge);
+        return None;
+    }
+    Some(CoverRef {
+        path: path_to_string(&path),
+        width: edge as i64,
+        height: edge as i64,
+        source: CoverSource::Automatic,
+        library_id: Some(pick.library_id.clone()),
+    })
 }
 
 /// Makes sure a hash-served cover's file exists at `edge`. Only the grid size can be missing: it is
@@ -280,12 +438,13 @@ mod tests {
     /// Plans and finishes every album the way the command does, minus the async hop.
     fn run(conn: &Connection, covers_dir: &Path, ids: &[i64], edge: u32) -> Vec<AlbumCoverEntry> {
         let guard = InFlightGuard::default();
-        plan_albums(conn, covers_dir, ids, edge)
+        let auto = AutoCoverState::for_test(false);
+        plan_albums(conn, covers_dir, &auto.settings(), ids, edge)
             .unwrap()
             .into_iter()
             .map(|(album_id, plan)| AlbumCoverEntry {
                 album_id,
-                cover: finish(plan, covers_dir, &guard, edge).0,
+                cover: finish(plan, covers_dir, &guard, &auto, edge).0,
             })
             .collect()
     }
