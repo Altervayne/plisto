@@ -62,12 +62,16 @@
   min-height: 0;
 }
 
+/* The choices scroll on the app's own bar when a short window cannot hold them. */
+.fieldsArea {
+  flex: 1 1 auto;
+}
+
 .fields {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  min-height: 0;
-  overflow-y: auto;
+  padding-right: 10px;
 }
 
 .title {

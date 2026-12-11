@@ -8,6 +8,7 @@ import { Check } from "lucide-react";
 // -- Component Imports --
 import { PrimaryButton } from "../../common/PrimaryButton";
 import { QuietButton } from "../../common/QuietButton";
+import { ScrollArea } from "../../common/ScrollArea/ScrollArea";
 import { SegmentedControl } from "../../common/SegmentedControl";
 import { ExportPicker } from "./ExportPicker";
 import { ExportPreview } from "./ExportPreview";
@@ -118,7 +119,7 @@ export function YearExportModal({
           />
         </div>
         <div className={styles.side}>
-          <div className={styles.fields}>
+          <ScrollArea className={styles.fieldsArea} contentClassName={styles.fields} edgeFade>
             <div>
               <h2 id={titleId} className={styles.title}>
                 {t((d) => d.year.export.title)}
@@ -165,7 +166,7 @@ export function YearExportModal({
                 />
               </div>
             </div>
-          </div>
+          </ScrollArea>
           <div className={styles.outcome} role="status">
             {saved ? (
               <>
