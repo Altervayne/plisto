@@ -827,6 +827,8 @@ mod tests {
              DROP TABLE skips;
              DROP TABLE play_resets;
              DROP TABLE rating_events;
+             DROP TABLE library_covers;
+             DROP TABLE cover_kept_art;
              ALTER TABLE plays DROP COLUMN started_at;
              ALTER TABLE plays DROP COLUMN listened_secs;
              ALTER TABLE plays DROP COLUMN tz_offset_min;

@@ -330,15 +330,49 @@ export interface ListTracksResponse {
 /** The thumbnail size a cover command is asked for. Mirrors CoverSize in dto.rs. */
 export type CoverSize = 'thumb' | 'grid' | 'detail';
 
-/** Where a cover's art came from, for the provenance line. Mirrors CoverSource in dto.rs. */
-export type CoverSource = 'embedded' | 'adjacent' | 'imported';
+/**
+ * Where a cover's art came from, for the provenance line. `library` is a Plisto cover the user set,
+ * `automatic` one worn by an item that has no art. Mirrors CoverSource in dto.rs.
+ */
+export type CoverSource = 'embedded' | 'adjacent' | 'imported' | 'library' | 'automatic';
 
-/** The single resolved cover for a track. `path` is a cache file wrapped with convertFileSrc. */
+/**
+ * The single resolved cover for a track. `path` is a cache file wrapped with convertFileSrc.
+ * `library_id` names the Plisto cover for a library or automatic source.
+ */
 export interface CoverRef {
   path: string;
   width: number;
   height: number;
   source: CoverSource;
+  library_id?: string;
+}
+
+/** What a cover binding applies to. Mirrors CoverTarget in dto.rs. */
+export type CoverTarget =
+  | { kind: 'album'; id: number }
+  | { kind: 'playlist'; id: number }
+  | { kind: 'tracks'; ids: number[] }
+  | { kind: 'folder'; path: string };
+
+/**
+ * A target's cover binding as the picker reads it. `kept_art` is the user's own cover a library cover
+ * replaced; `own_art` is true when clearing the binding still leaves art showing. For a set of tracks
+ * the binding is the first track's. Mirrors CoverState in dto.rs.
+ */
+export interface CoverState {
+  cover_id: number | null;
+  source: CoverSource | null;
+  library_id: string | null;
+  kept_art_id: number | null;
+  kept_art: CoverRef | null;
+  own_art: boolean;
+}
+
+/** A rendered library cover stored in the manifest. Mirrors LibraryCoverImport in dto.rs. */
+export interface LibraryCoverImport {
+  cover_id: number;
+  cover: CoverRef;
 }
 
 /** One album's entry in a batched cover read. Mirrors AlbumCoverEntry in album_covers.rs. */

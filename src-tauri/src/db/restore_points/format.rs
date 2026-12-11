@@ -265,6 +265,11 @@ pub(super) const EXCLUDED_TABLES: &[(&str, &str)] = &[
     ("play_resets", "listening history, not organization"),
     ("settings", "preferences, not organization"),
     ("folder_covers", "bound to folders, not to the organization"),
+    ("library_covers", "describes manifest rows, which are never deleted"),
+    (
+        "cover_kept_art",
+        "a convenience behind a library binding; stale rows are ignored",
+    ),
     ("export_ledger", "describes files at a destination"),
     ("duplicate_dismissals", "scan-side review state"),
     ("scan_issues", "scan findings"),

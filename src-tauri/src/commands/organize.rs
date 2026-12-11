@@ -304,6 +304,7 @@ pub async fn set_album_cover(
         width,
         height,
         source: CoverSource::Imported,
+        library_id: None,
     })
 }
 

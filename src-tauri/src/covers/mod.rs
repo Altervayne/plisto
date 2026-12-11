@@ -19,7 +19,7 @@ use crate::model::{ArtKey, CoverRecord};
 pub use adjacent::{discover_adjacent_images, is_adjacent_image};
 pub use cache::{
     ensure_full_res, ensure_thumb, ensure_thumbs_from, full_res_cache_path, read_full_res_blob,
-    thumb_cache_path, InFlightGuard,
+    store_thumb, thumb_cache_path, InFlightGuard,
 };
 #[cfg(test)]
 pub(crate) use embedded::test_support;
@@ -29,15 +29,16 @@ pub use inspected::cache_scaled_cover;
 pub(crate) use inspected::scaled_cover_key;
 pub use thumbnail::{read_image_dimensions, scale_thumb};
 
-/// Where a cover came from, stored as a stable string on the manifest row. All three kinds are
-/// valid schema values; only imported art is written to the manifest, embedded and adjacent art
-/// are cached by hash without a manifest row.
+/// Where a cover came from, stored as a stable string on the manifest row. Only imported art and
+/// rendered library covers are written to the manifest; embedded and adjacent art are cached by hash
+/// without a manifest row.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoverSourceKind {
     Embedded,
     Adjacent,
     Imported,
+    Library,
 }
 
 impl CoverSourceKind {
@@ -46,6 +47,7 @@ impl CoverSourceKind {
             CoverSourceKind::Embedded => "embedded",
             CoverSourceKind::Adjacent => "adjacent",
             CoverSourceKind::Imported => "imported",
+            CoverSourceKind::Library => "library",
         }
     }
 }

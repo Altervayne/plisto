@@ -11,6 +11,7 @@ pub mod album_covers;
 pub mod track_covers;
 pub mod album_twins;
 pub mod bulk_edit;
+pub mod cover_library;
 pub mod covers;
 pub mod diagnostics;
 pub mod discovery;

@@ -185,6 +185,7 @@ pub async fn import_folder_cover(
         width,
         height,
         source: CoverSource::Imported,
+        library_id: None,
     })
 }
 
@@ -227,6 +228,7 @@ pub async fn import_folder_cover_by_path(
         width,
         height,
         source: CoverSource::Imported,
+        library_id: None,
     })
 }
 
@@ -311,6 +313,7 @@ pub async fn import_track_cover(
         width,
         height,
         source: CoverSource::Imported,
+        library_id: None,
     })
 }
 
@@ -462,13 +465,8 @@ pub(super) fn prepare_resolution(
     // cover and the keep-own path alike, whatever `keep_own` says. Resolved straight from its cached
     // thumbnail by hash, exactly like a bound folder cover, so no decode is left to the caller.
     if let Some(cover_id) = db::get_track_cover_id(conn, track_id)? {
-        if let Some((hash, kind, width, height)) = db::get_cover(conn, cover_id)? {
-            return Ok(Resolution::Folder(CoverRef {
-                path: path_to_string(&thumb_cache_path(covers_dir, &hash, max_edge)),
-                width,
-                height,
-                source: cover_source_from_kind(&kind),
-            }));
+        if let Some(cover) = bound_cover_ref(conn, covers_dir, cover_id, max_edge)? {
+            return Ok(Resolution::Folder(cover));
         }
     }
 
@@ -477,14 +475,7 @@ pub(super) fn prepare_resolution(
     // keep-own-cover member steps past it to its own art, keeping it only as the fallback for a
     // track with none - the same precedence export applies.
     let folder_cover = match db::get_folder_cover(conn, &folder)? {
-        Some(cover_id) => {
-            db::get_cover(conn, cover_id)?.map(|(hash, kind, width, height)| CoverRef {
-                path: path_to_string(&thumb_cache_path(covers_dir, &hash, max_edge)),
-                width,
-                height,
-                source: cover_source_from_kind(&kind),
-            })
-        }
+        Some(cover_id) => bound_cover_ref(conn, covers_dir, cover_id, max_edge)?,
         None => None,
     };
 
@@ -505,6 +496,7 @@ pub(super) fn prepare_resolution(
                 width: art.width,
                 height: art.height,
                 source: CoverSource::Embedded,
+                library_id: None,
             }));
         }
     }
@@ -536,14 +528,8 @@ pub(super) fn prepare_album_cover(
     max_edge: u32,
 ) -> rusqlite::Result<AlbumCover> {
     if let Some(cover_id) = db::get_album_cover_id(conn, album_id)? {
-        if let Some((hash, kind, width, height)) = db::get_cover(conn, cover_id)? {
-            let path = thumb_cache_path(covers_dir, &hash, max_edge);
-            return Ok(AlbumCover::Bound(CoverRef {
-                path: path_to_string(&path),
-                width,
-                height,
-                source: cover_source_from_kind(&kind),
-            }));
+        if let Some(cover) = bound_cover_ref(conn, covers_dir, cover_id, max_edge)? {
+            return Ok(AlbumCover::Bound(cover));
         }
     }
 
@@ -562,18 +548,35 @@ pub(crate) fn prepare_playlist_cover(
     playlist_id: i64,
     max_edge: u32,
 ) -> rusqlite::Result<Option<CoverRef>> {
-    if let Some(cover_id) = db::get_playlist_cover_id(conn, playlist_id)? {
-        if let Some((hash, kind, width, height)) = db::get_cover(conn, cover_id)? {
-            let path = thumb_cache_path(covers_dir, &hash, max_edge);
-            return Ok(Some(CoverRef {
-                path: path_to_string(&path),
-                width,
-                height,
-                source: cover_source_from_kind(&kind),
-            }));
-        }
+    match db::get_playlist_cover_id(conn, playlist_id)? {
+        Some(cover_id) => bound_cover_ref(conn, covers_dir, cover_id, max_edge),
+        None => Ok(None),
     }
-    Ok(None)
+}
+
+/// A manifest cover served from its cached thumbnail at `max_edge` by hash, with its library id when it
+/// is a library cover. None when the row is gone.
+pub(super) fn bound_cover_ref(
+    conn: &Connection,
+    covers_dir: &Path,
+    cover_id: i64,
+    max_edge: u32,
+) -> rusqlite::Result<Option<CoverRef>> {
+    let Some((hash, kind, width, height)) = db::get_cover(conn, cover_id)? else {
+        return Ok(None);
+    };
+    let source = cover_source_from_kind(&kind);
+    let library_id = match source {
+        CoverSource::Library => db::library_cover_id(conn, cover_id)?,
+        _ => None,
+    };
+    Ok(Some(CoverRef {
+        path: path_to_string(&thumb_cache_path(covers_dir, &hash, max_edge)),
+        width,
+        height,
+        source,
+        library_id,
+    }))
 }
 
 /// Resolves a track's cover, running any decode on a blocking thread. Shared by read_cover and
@@ -777,6 +780,7 @@ pub(super) fn resolve_ad_hoc_cover(state: &AppState, track_id: i64, max_edge: u3
         width: cover.width,
         height: cover.height,
         source: CoverSource::Embedded,
+        library_id: None,
     })
 }
 
@@ -817,6 +821,7 @@ fn keyed_cover_ref(
         width: key.width,
         height: key.height,
         source,
+        library_id: None,
     })
 }
 
@@ -1060,11 +1065,12 @@ pub(crate) fn max_edge(size: CoverSize) -> u32 {
 }
 
 /// A manifest's stored source-kind string mapped back to the IPC enum. An unknown value reads as
-/// imported, the only kind a folder cover is written with.
+/// imported.
 fn cover_source_from_kind(kind: &str) -> CoverSource {
     match kind {
         "embedded" => CoverSource::Embedded,
         "adjacent" => CoverSource::Adjacent,
+        "library" => CoverSource::Library,
         _ => CoverSource::Imported,
     }
 }

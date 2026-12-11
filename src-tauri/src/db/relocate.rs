@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 // -- Local Imports --
 use super::album_refs::{dissolve_album_refs, referenced_albums};
+use super::cover_bindings::move_folder_kept_art;
 use super::duplicates::member_count;
 use super::file_writes::{has_journal_under, repoint_undo_rows};
 use super::folder_moves::reid_folder_moves;
@@ -446,8 +447,8 @@ fn drop_location_issues(conn: &Connection, root_id: i64) -> rusqlite::Result<()>
     Ok(())
 }
 
-/// Re-keys every folder cover under `old_key` to the same folder under `new_root`. A cover already
-/// bound at the new key gives way: the rewritten root's own choice wins.
+/// Re-keys every folder cover under `old_key`, and its kept art, to the same folder under `new_root`. A
+/// cover already bound at the new key gives way: the rewritten root's own choice wins.
 fn rebase_folder_covers(conn: &Connection, old_key: &str, new_root: &Path) -> rusqlite::Result<()> {
     for folder in all_folder_cover_paths(conn)? {
         let Some(rel) = relative_under(Path::new(&folder), Path::new(old_key)) else {
@@ -465,6 +466,7 @@ fn rebase_folder_covers(conn: &Connection, old_key: &str, new_root: &Path) -> ru
             "UPDATE folder_covers SET folder_path = ?1 WHERE folder_path = ?2",
             params![new_key, folder],
         )?;
+        move_folder_kept_art(conn, &folder, &new_key)?;
     }
     Ok(())
 }
@@ -729,6 +731,34 @@ mod tests {
         );
         assert_eq!(folder_cover(&conn, &other_folder), Some(cover));
         assert_eq!(entry(&conn, root).unwrap().earlier, vec![OLD]);
+    }
+
+    #[test]
+    fn move_carries_a_folder_kept_art_row_with_its_cover() {
+        let mut conn = db::open_in_memory().unwrap();
+        let root = add_root(&conn, OLD);
+        let id = add_track(&conn, root, OLD, &["Album", "1.mp3"], 10);
+        let own = add_cover(&conn, "own");
+        let library = add_cover(&conn, "library");
+        let folder = cover_folder_of(&conn, id, library);
+        conn.execute(
+            "INSERT INTO cover_kept_art (folder_path, cover_id, kept_at) VALUES (?1, ?2, 1)",
+            params![folder, own],
+        )
+        .unwrap();
+
+        move_root(&mut conn, root, NEW).unwrap();
+
+        let moved = walked_folder(NEW, &["Album", "1.mp3"]);
+        assert_eq!(folder_cover(&conn, &moved), Some(library));
+        let kept: Vec<(String, i64)> = conn
+            .prepare("SELECT folder_path, cover_id FROM cover_kept_art")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(kept, vec![(moved, own)]);
     }
 
     #[cfg(windows)]

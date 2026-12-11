@@ -27,6 +27,8 @@ import type {
   CoverCandidate,
   CoverRef,
   CoverSize,
+  CoverState,
+  CoverTarget,
   CueSheet,
   DestinationCheck,
   DeviceTarget,
@@ -47,6 +49,7 @@ import type {
   KeptDiscardAllOutcome,
   KeptDiscardOutcome,
   LastFileWrite,
+  LibraryCoverImport,
   LibrarySyncStatus,
   ListTracksResponse,
   LocateFolderOutcome,
@@ -595,6 +598,64 @@ export function imageThumb(srcPath: string, size: CoverSize): Promise<CoverRef |
 /** Binds a picked image as the cover for a folder addressed by its path, returning the resolved cover. */
 export function importFolderCoverByPath(folderPath: string, srcPath: string): Promise<CoverRef> {
   return invoke<CoverRef>("import_folder_cover_by_path", { folderPath, srcPath });
+}
+
+/** What a library cover render was drawn from. */
+export interface LibraryCoverMeta {
+  libraryId: string;
+  seed: string;
+  /** The title the cover draws, empty when it draws none. */
+  title: string;
+  version: number;
+}
+
+/**
+ * Stores a rendered library cover in the manifest. `parts` are the 1200, 512, 256 and 128 px JPEGs in that
+ * order, sent as one raw body; the seed and title travel as base64 of their UTF-8 in headers. Binds nothing.
+ */
+export function importLibraryCover(
+  meta: LibraryCoverMeta,
+  parts: Uint8Array[],
+): Promise<LibraryCoverImport> {
+  const body = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    body.set(part, at);
+    at += part.length;
+  }
+  return invoke<LibraryCoverImport>("import_library_cover", body, {
+    headers: {
+      "x-library-id": meta.libraryId,
+      "x-seed": base64Utf8(meta.seed),
+      "x-title": base64Utf8(meta.title),
+      "x-version": String(meta.version),
+      "x-parts": parts.map((part) => part.length).join(","),
+    },
+  });
+}
+
+/**
+ * Binds `coverId` to `target`, or clears it with null. `keptArtId` keeps the user's own cover behind a
+ * library cover; any other bind or clear drops it.
+ */
+export function setCoverBinding(
+  target: CoverTarget,
+  coverId: number | null,
+  keptArtId: number | null,
+): Promise<void> {
+  return invoke("set_cover_binding", { target, coverId, keptArtId });
+}
+
+/** The binding of `target`, its kept art, and whether clearing it still leaves art showing. */
+export function coverState(target: CoverTarget): Promise<CoverState> {
+  return invoke<CoverState>("cover_state", { target });
+}
+
+// Base64 of a string's UTF-8, so any character survives a header.
+function base64Utf8(text: string): string {
+  let binary = "";
+  for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+  return btoa(binary);
 }
 
 /** Creates an album from `trackIds`, seeding fields from the caller and the cover from the backend. */

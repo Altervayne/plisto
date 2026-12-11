@@ -151,6 +151,21 @@ pub fn ensure_thumbs_from(
     })
 }
 
+/// Stores `encoded`, a JPEG already drawn at `max_edge`, as the thumbnail of `content_hash` at that edge.
+/// A warm file is left untouched.
+pub fn store_thumb(
+    covers_dir: &Path,
+    content_hash: &str,
+    max_edge: u32,
+    encoded: &[u8],
+    guard: &InFlightGuard,
+) -> Result<PathBuf, String> {
+    ensure_each(covers_dir, content_hash, &[max_edge], guard, |_| {
+        Ok(encoded.to_vec())
+    })?;
+    Ok(thumb_cache_path(covers_dir, content_hash, max_edge))
+}
+
 /// `ensure_thumbs_from` for pixels already scaled to each edge, given as `(edge, pixels)`.
 pub fn ensure_scaled_thumbs(
     covers_dir: &Path,

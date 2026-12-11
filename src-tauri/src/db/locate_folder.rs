@@ -16,6 +16,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 // -- Local Imports --
 use super::album_refs::{dissolve_album_refs, referenced_albums};
+use super::cover_bindings::move_folder_kept_art;
 use super::duplicates::member_count;
 use super::folder_moves::{record_folder_move, FolderMove};
 use super::relocate::{path_key, predict_emptied, rebase, rewrite_track, RelRow};
@@ -450,7 +451,7 @@ fn sort_batch(
 // ---- Folder covers ----
 
 /// Moves each folder cover at or under `folder_key` to the same place under `new_root` when a found
-/// track sat at or under its folder and no present track still sits directly in it. `found_rels` are
+/// track sat at or under its folder and no present track still sits directly in it. Its kept art moves with it. `found_rels` are
 /// the found tracks' folded places below `folder_key`. A cover already bound at the new place is kept,
 /// and the old one stays where it is.
 fn move_folder_covers(
@@ -484,6 +485,7 @@ fn move_folder_covers(
             "UPDATE folder_covers SET folder_path = ?1 WHERE folder_path = ?2",
             params![new_key, folder],
         )?;
+        move_folder_kept_art(conn, &folder, &new_key)?;
     }
     Ok(())
 }

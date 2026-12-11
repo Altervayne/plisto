@@ -14,7 +14,7 @@ use std::time::Instant;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 // The latest schema version. user_version below this triggers the migrations up to it.
-const LATEST_VERSION: i64 = 29;
+const LATEST_VERSION: i64 = 30;
 
 // Version 1: the sole `tracks` table plus a single-row `meta` holding the active workspace.
 // No tag-column indexes; UNIQUE(source_path) is the only one and doubles as the upsert key.
@@ -699,6 +699,34 @@ INSERT INTO rating_events (track_id, at, kind)
 SELECT track_id, favourite_at, 'heart' FROM track_ratings WHERE favourite = 1 ORDER BY track_id;
 ";
 
+// Version 30: Plisto library covers. `library_covers` names the library cover, seed, title and draw
+// version a `covers` row was rendered from, one row per rendered cover a user picked or kept.
+// `cover_kept_art` holds the user's own bound cover that a library cover replaced, for exactly one album,
+// playlist, track or folder, so it can be shown again; it is read only while that target is bound to a
+// library cover. New tables only, so every existing row is untouched.
+const MIGRATION_V30: &str = "
+CREATE TABLE library_covers (
+    cover_id     INTEGER PRIMARY KEY REFERENCES covers(id) ON DELETE CASCADE,
+    library_id   TEXT NOT NULL CHECK (length(library_id) BETWEEN 1 AND 64),
+    seed         TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    draw_version INTEGER NOT NULL,
+    created_at   INTEGER NOT NULL
+);
+
+CREATE TABLE cover_kept_art (
+    id          INTEGER PRIMARY KEY,
+    album_id    INTEGER UNIQUE REFERENCES albums(id) ON DELETE CASCADE,
+    playlist_id INTEGER UNIQUE REFERENCES playlists(id) ON DELETE CASCADE,
+    track_id    INTEGER UNIQUE REFERENCES tracks(id) ON DELETE CASCADE,
+    folder_path TEXT UNIQUE,
+    cover_id    INTEGER NOT NULL REFERENCES covers(id),
+    kept_at     INTEGER NOT NULL,
+    CHECK ((album_id IS NOT NULL) + (playlist_id IS NOT NULL)
+         + (track_id IS NOT NULL) + (folder_path IS NOT NULL) = 1)
+);
+";
+
 // The whole-database copy written beside the file before a schema bump.
 const PRE_MIGRATION_BACKUP: &str = "plisto.pre-migration-backup.sqlite";
 
@@ -765,6 +793,7 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<MigrationReport> {
             26 => migrate_v27(conn)?,
             27 => migrate_v28(conn)?,
             28 => migrate_v29(conn)?,
+            29 => migrate_v30(conn)?,
             _ => unreachable!("no migration defined for user_version {version}"),
         }
         version += 1;
@@ -910,6 +939,15 @@ fn migrate_v29(conn: &Connection) -> rusqlite::Result<()> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     tx.execute_batch(MIGRATION_V29)?;
     tx.pragma_update(None, "user_version", 29)?;
+    tx.commit()
+}
+
+/// Adds the library cover tables in one transaction, so a failed step leaves the v29 schema whole and
+/// the version unbumped.
+fn migrate_v30(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(MIGRATION_V30)?;
+    tx.pragma_update(None, "user_version", 30)?;
     tx.commit()
 }
 
@@ -2929,6 +2967,155 @@ mod tests {
         assert_eq!(v28_dump(&conn), before);
     }
 
+    // ---- v30 library covers ----
+
+    // A v29 library with foreign keys on and one cover bound to an album, a playlist, a track and a
+    // folder.
+    fn v29_db_with_bound_covers() -> Connection {
+        let conn = v28_db_with_plays_and_ratings();
+        migrate_v29(&conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO covers (id, content_hash, source_kind, origin_path, width, height, byte_len, created_at)
+                VALUES (1, 'aa', 'imported', '/pics/a.jpg', 600, 600, 10, 1),
+                       (2, 'bb', 'imported', NULL, 500, 500, 20, 2);
+             INSERT INTO albums (id, title, cover_id, created_at, updated_at) VALUES (7, 'A', 1, 1, 1);
+             INSERT INTO playlists (id, name, created_at, updated_at, cover_id) VALUES (8, 'P', 1, 1, 2);
+             INSERT INTO track_covers (track_id, cover_id, created_at) VALUES (2, 1, 3);
+             INSERT INTO folder_covers (folder_path, cover_id, set_at) VALUES ('/music/a', 2, 4);",
+        )
+        .unwrap();
+        conn
+    }
+
+    // Every row of the tables a v30 library binds covers through.
+    fn v29_dump(conn: &Connection) -> Vec<String> {
+        let mut out = Vec::new();
+        for sql in [
+            "SELECT * FROM covers ORDER BY id",
+            "SELECT * FROM albums ORDER BY id",
+            "SELECT * FROM playlists ORDER BY id",
+            "SELECT * FROM track_covers ORDER BY track_id",
+            "SELECT * FROM folder_covers ORDER BY folder_path",
+            "SELECT * FROM tracks ORDER BY id",
+        ] {
+            let mut stmt = conn.prepare(sql).unwrap();
+            let columns = stmt.column_count();
+            let rows = stmt
+                .query_map([], |r| {
+                    let values = (0..columns)
+                        .map(|i| {
+                            r.get::<_, rusqlite::types::Value>(i)
+                                .map(|v| format!("{v:?}"))
+                        })
+                        .collect::<rusqlite::Result<Vec<_>>>()?;
+                    Ok(values.join(", "))
+                })
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .unwrap();
+            out.push(format!("{sql}: {rows:?}"));
+        }
+        out
+    }
+
+    /// A stocked v29 library gains the two empty library cover tables and keeps every binding as it was.
+    #[test]
+    fn v29_db_with_bound_covers_gains_library_tables_with_nothing_lost() {
+        let conn = v29_db_with_bound_covers();
+        let before = v29_dump(&conn);
+
+        let report = migrate(&conn).unwrap();
+
+        assert_eq!((report.from, report.to), (29, LATEST_VERSION));
+        assert_eq!(v29_dump(&conn), before);
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM library_covers"), 0);
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM cover_kept_art"), 0);
+        let integrity: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(integrity, "ok");
+    }
+
+    /// A kept-art row names exactly one target, and it goes with its album, playlist or track. A library
+    /// row goes with its manifest row and refuses an empty or overlong id.
+    #[test]
+    fn v30_checks_and_cascades_hold() {
+        let conn = v29_db_with_bound_covers();
+        migrate(&conn).unwrap();
+
+        let keep = |album: Option<i64>, playlist: Option<i64>, track: Option<i64>, folder: Option<&str>| {
+            conn.execute(
+                "INSERT INTO cover_kept_art (album_id, playlist_id, track_id, folder_path, cover_id, kept_at)
+                 VALUES (?1, ?2, ?3, ?4, 1, 9)",
+                rusqlite::params![album, playlist, track, folder],
+            )
+        };
+        assert!(keep(None, None, None, None).is_err(), "no target is refused");
+        assert!(
+            keep(Some(7), None, Some(2), None).is_err(),
+            "two targets are refused"
+        );
+        assert!(
+            keep(None, None, None, Some("/music/a")).is_ok(),
+            "a folder alone passes"
+        );
+        keep(Some(7), None, None, None).unwrap();
+        keep(None, Some(8), None, None).unwrap();
+        keep(None, None, Some(2), None).unwrap();
+        assert!(
+            keep(Some(7), None, None, None).is_err(),
+            "one row per album"
+        );
+        assert!(keep(None, None, Some(99), None).is_err(), "an unknown track is refused");
+
+        conn.execute("DELETE FROM albums WHERE id = 7", []).unwrap();
+        conn.execute("DELETE FROM playlists WHERE id = 8", []).unwrap();
+        conn.execute("DELETE FROM tracks WHERE id = 2", []).unwrap();
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM cover_kept_art"),
+            1,
+            "only the folder row stays"
+        );
+
+        let library = |cover: i64, id: &str| {
+            conn.execute(
+                "INSERT INTO library_covers (cover_id, library_id, seed, title, draw_version, created_at)
+                 VALUES (?1, ?2, 'album:7', 'A', 1, 9)",
+                rusqlite::params![cover, id],
+            )
+        };
+        assert!(library(2, "").is_err(), "an empty id is refused");
+        assert!(library(2, &"x".repeat(65)).is_err(), "a long id is refused");
+        assert!(library(5, "session-pipes").is_err(), "an unknown cover is refused");
+        library(2, "session-pipes").unwrap();
+        conn.execute("DELETE FROM folder_covers", []).unwrap();
+        conn.execute("DELETE FROM cover_kept_art", []).unwrap();
+        conn.execute("UPDATE playlists SET cover_id = NULL", []).unwrap();
+        conn.execute("DELETE FROM covers WHERE id = 2", []).unwrap();
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM library_covers"), 0);
+    }
+
+    /// A v30 step that fails rolls back whole: the version stays 29 and no library table is left.
+    #[test]
+    fn v30_failure_leaves_v29_intact() {
+        let conn = v29_db_with_bound_covers();
+        let before = v29_dump(&conn);
+        conn.execute_batch("CREATE TABLE cover_kept_art (id INTEGER PRIMARY KEY);")
+            .unwrap();
+
+        assert!(migrate(&conn).is_err());
+
+        assert_eq!(user_version(&conn), 29);
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'library_covers'"
+            ),
+            0
+        );
+        assert_eq!(v29_dump(&conn), before);
+    }
+
     /// A file-backed library behind the latest version gets a copy beside it holding the old rows.
     #[test]
     fn a_bump_copies_the_old_database() {
@@ -3217,6 +3404,7 @@ mod tests {
             "album_tracks",
             "album_twin_dismissals",
             "albums",
+            "cover_kept_art",
             "covers",
             "duplicate_dismissals",
             "export_ledger",
@@ -3227,6 +3415,7 @@ mod tests {
             "genres",
             "home_pin_items",
             "home_pins",
+            "library_covers",
             "meta",
             "play_resets",
             "playlist_tracks",

@@ -47,7 +47,10 @@ function provenanceOf(cover: CoverView, candidates: CandidateView[], t: Translat
         : t((d) => d.cover.inFolderPlain);
     }
     case "imported":
+    case "library":
       return t((d) => d.cover.imported);
+    case "automatic":
+      return t((d) => d.coverLibrary.prov.automatic);
   }
 }
 

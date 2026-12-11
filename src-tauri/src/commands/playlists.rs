@@ -240,6 +240,7 @@ pub async fn set_playlist_cover(
         width,
         height,
         source: CoverSource::Imported,
+        library_id: None,
     })
 }
 

@@ -12,6 +12,7 @@ mod album_refs;
 mod album_merge_tests;
 mod album_numbering;
 mod album_twin_dismissals;
+mod cover_bindings;
 mod duplicates;
 mod export_ledger;
 pub(crate) mod file_writes;
@@ -39,6 +40,10 @@ pub use album_merge::{
 };
 pub use album_twin_dismissals::{
     dismiss_album_twins, list_album_twin_dismissals, undismiss_album_twins,
+};
+pub use cover_bindings::{
+    cover_binding, insert_library_cover, library_cover_id, set_cover_binding, valid_library_id,
+    LibraryCoverMeta,
 };
 pub use duplicates::{
     dismiss_duplicates, list_duplicate_dismissals, merge_duplicates, merge_rating_rows,
@@ -329,14 +334,15 @@ pub fn get_folder_cover(conn: &Connection, folder_path: &str) -> rusqlite::Resul
     })
 }
 
-/// Binds `cover_id` to `folder_path`, replacing any prior choice. A discrete user action, not
-/// part of a scan.
+/// Binds `cover_id` to `folder_path`, replacing any prior choice and dropping its kept art. A
+/// discrete user action, not part of a scan.
 pub fn set_folder_cover(
     conn: &Connection,
     folder_path: &str,
     cover_id: i64,
     set_at: i64,
 ) -> rusqlite::Result<()> {
+    cover_bindings::drop_kept_art(conn, "folder_path", &folder_path)?;
     conn.execute(
         "INSERT INTO folder_covers (folder_path, cover_id, set_at)
          VALUES (?1, ?2, ?3)
@@ -351,6 +357,7 @@ pub fn set_folder_cover(
 /// Removes the user's cover choice for `folder_path`, if any. A no-op when none is set. After
 /// this, the folder's tracks resolve to embedded or adjacent art again.
 pub fn remove_folder_cover(conn: &Connection, folder_path: &str) -> rusqlite::Result<()> {
+    cover_bindings::drop_kept_art(conn, "folder_path", &folder_path)?;
     conn.execute(
         "DELETE FROM folder_covers WHERE folder_path = ?1",
         params![folder_path],
@@ -386,6 +393,7 @@ pub fn set_track_cover(
 ) -> rusqlite::Result<()> {
     let tx = conn.transaction()?;
     for &track_id in track_ids {
+        cover_bindings::drop_kept_art(&tx, "track_id", &track_id)?;
         tx.execute(
             "INSERT INTO track_covers (track_id, cover_id, created_at)
              VALUES (?1, ?2, ?3)
@@ -403,6 +411,7 @@ pub fn set_track_cover(
 pub fn remove_track_cover(conn: &mut Connection, track_ids: &[i64]) -> rusqlite::Result<()> {
     let tx = conn.transaction()?;
     for &track_id in track_ids {
+        cover_bindings::drop_kept_art(&tx, "track_id", &track_id)?;
         tx.execute(
             "DELETE FROM track_covers WHERE track_id = ?1",
             params![track_id],
@@ -1932,6 +1941,7 @@ pub fn set_album_cover(
     cover_id: i64,
     updated_at: i64,
 ) -> rusqlite::Result<()> {
+    cover_bindings::drop_kept_art(conn, "album_id", &album_id)?;
     conn.execute(
         "UPDATE albums SET cover_id = ?1, updated_at = ?2 WHERE id = ?3",
         params![cover_id, updated_at, album_id],
@@ -1947,6 +1957,7 @@ pub fn remove_album_cover(
     album_id: i64,
     updated_at: i64,
 ) -> rusqlite::Result<()> {
+    cover_bindings::drop_kept_art(conn, "album_id", &album_id)?;
     conn.execute(
         "UPDATE albums SET cover_id = NULL, updated_at = ?1 WHERE id = ?2",
         params![updated_at, album_id],
@@ -2338,6 +2349,7 @@ pub fn set_playlist_cover(
     cover_id: i64,
     updated_at: i64,
 ) -> rusqlite::Result<()> {
+    cover_bindings::drop_kept_art(conn, "playlist_id", &id)?;
     conn.execute(
         "UPDATE playlists SET cover_id = ?1, updated_at = ?2 WHERE id = ?3",
         params![cover_id, updated_at, id],
@@ -2348,6 +2360,7 @@ pub fn set_playlist_cover(
 /// Clears a playlist's bound cover back to none and bumps `updated_at`. Unlike an album, a playlist
 /// has no member fallback, so a cleared cover leaves it with nothing rather than a member's art.
 pub fn remove_playlist_cover(conn: &Connection, id: i64, now: i64) -> rusqlite::Result<()> {
+    cover_bindings::drop_kept_art(conn, "playlist_id", &id)?;
     conn.execute(
         "UPDATE playlists SET cover_id = NULL, updated_at = ?1 WHERE id = ?2",
         params![now, id],
@@ -2751,7 +2764,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 29);
+        assert_eq!(version, 30);
 
         for table in [
             "tracks",
@@ -2849,7 +2862,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 29);
+        assert_eq!(version, 30);
     }
 
     #[test]

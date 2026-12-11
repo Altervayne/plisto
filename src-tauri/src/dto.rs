@@ -613,22 +613,62 @@ pub enum CoverSize {
 }
 
 /// Where a resolved cover's art came from, surfaced to the frontend for its provenance line.
+/// `Library` is a Plisto cover the user set; `Automatic` one worn by an item that has no art.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CoverSource {
     Embedded,
     Adjacent,
     Imported,
+    Library,
+    #[allow(dead_code)]
+    Automatic,
 }
 
 /// The single resolved cover for a track: a cache-file path the frontend wraps with
-/// `convertFileSrc`, the source art's pixel dimensions, and where it came from.
+/// `convertFileSrc`, the source art's pixel dimensions, and where it came from. `library_id` names
+/// the Plisto cover for a library or automatic source.
 #[derive(Debug, Clone, Serialize)]
 pub struct CoverRef {
     pub path: String,
     pub width: i64,
     pub height: i64,
     pub source: CoverSource,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub library_id: Option<String>,
+}
+
+/// What a cover binding applies to: one album, one playlist, a set of tracks, or one folder by path.
+/// Mirrors CoverTarget in types.ts.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum CoverTarget {
+    Album { id: i64 },
+    Playlist { id: i64 },
+    Tracks { ids: Vec<i64> },
+    Folder { path: String },
+}
+
+/// A target's cover binding as the picker reads it. `cover_id` and `source` describe the bound cover,
+/// None when nothing is bound; `kept_art` is the user's own cover a library cover replaced, present
+/// only while the binding is a library cover. `own_art` is true when clearing the binding still
+/// leaves art showing. Mirrors CoverState in types.ts.
+#[derive(Debug, Clone, Serialize)]
+pub struct CoverState {
+    pub cover_id: Option<i64>,
+    pub source: Option<CoverSource>,
+    pub library_id: Option<String>,
+    pub kept_art_id: Option<i64>,
+    pub kept_art: Option<CoverRef>,
+    pub own_art: bool,
+}
+
+/// A rendered library cover stored in the manifest: its cover id, for a binding, and its detail-size
+/// cover. Mirrors LibraryCoverImport in types.ts.
+#[derive(Debug, Clone, Serialize)]
+pub struct LibraryCoverImport {
+    pub cover_id: i64,
+    pub cover: CoverRef,
 }
 
 /// One selectable art source for the cover picker: a generated thumb path plus its provenance.
