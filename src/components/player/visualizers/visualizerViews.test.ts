@@ -11,6 +11,7 @@ import { createDotCover } from "./gl/dotCover";
 import { createDotSpectrum } from "./gl/dotSpectrum";
 import { createEndlessStair } from "./gl/endlessStair";
 import { createEventHorizon } from "./gl/eventHorizon";
+import { createFaultLine } from "./gl/faultLine";
 import { createFireflies } from "./gl/fireflies";
 import { createGearTrain } from "./gl/gearTrain";
 import { createGlass } from "./gl/glass";
@@ -97,6 +98,7 @@ describe("VISUALIZER_VIEWS", () => {
       "shadow-plan": createShadowPlan,
       "dead-load": createDeadLoad,
       "light-cannons": createLightCannons,
+      "fault-line": createFaultLine,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);

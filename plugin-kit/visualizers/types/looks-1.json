@@ -91,6 +91,15 @@
         "dark ambient": "9aee3ca8641d0932411c9aa11ab985f2a8b7d134e4230348eb95e47bc4aabfcb"
       }
     },
+    "fault-line": {
+      "fixture": "d7c73f1500005f39aea763030a695190be5a26de8d03f7e616020301b397cb3e",
+      "rows": {
+        "light player": "26e7603e9c58f68c959a0d800efa8cc11e88f80074e6c27634a81870d6dd21eb",
+        "light ambient": "60cfcd06b82d2ac1231b1a29ced86971f0d2baee44916817235af7f2470c8ca0",
+        "dark player": "e2ef6371f4a0cae3e4680a5ff5b2b5596c0de5f76f2c37e85a5a1e85919d06fe",
+        "dark ambient": "28359f7fe484ee718078f11867057ce49eab38076d9c6e7721189584034d6b36"
+      }
+    },
     "fireflies": {
       "fixture": "c451271eb52c6bf6740beb458816bc99e8fd629db2d958d838bf024377faeb27",
       "rows": {

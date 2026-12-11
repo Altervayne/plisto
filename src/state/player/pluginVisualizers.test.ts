@@ -81,6 +81,7 @@ describe("built-in kinds", () => {
     ["shadow-plan", true, false, false, true, false, "ridge", "shadow-plan"],
     ["dead-load", true, false, false, true, false, "ridge", "dead-load"],
     ["light-cannons", true, false, false, true, false, "ridge", "light-cannons"],
+    ["fault-line", true, false, false, true, false, "ridge", "fault-line"],
     ["off", false, false, false, false, false, "off", "off"],
   ];
 
@@ -97,7 +98,7 @@ describe("built-in kinds", () => {
     ]);
 
   it("answers every predicate for all 44 kinds and Off as before", () => {
-    expect(VISUALIZER_KINDS).toHaveLength(45);
+    expect(VISUALIZER_KINDS).toHaveLength(46);
     expect(answers()).toEqual(before);
   });
 

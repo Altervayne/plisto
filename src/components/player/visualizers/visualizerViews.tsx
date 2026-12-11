@@ -16,6 +16,7 @@ import { createDotCover, DOT_COVER_PROGRAMS } from "./gl/dotCover";
 import { createDotSpectrum, DOT_SPECTRUM_PROGRAMS } from "./gl/dotSpectrum";
 import { createEndlessStair, ENDLESS_STAIR_PROGRAMS } from "./gl/endlessStair";
 import { createEventHorizon, EVENT_HORIZON_PROGRAMS } from "./gl/eventHorizon";
+import { createFaultLine, FAULT_LINE_PROGRAMS } from "./gl/faultLine";
 import { createFireflies, FIREFLIES_PROGRAMS } from "./gl/fireflies";
 import { createGearTrain, GEAR_TRAIN_PROGRAMS } from "./gl/gearTrain";
 import { createGlass, GLASS_PROGRAMS } from "./gl/glass";
@@ -635,6 +636,18 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createLightCannons,
     programs: LIGHT_CANNONS_PROGRAMS,
+  },
+  "fault-line": {
+    label: (d) => d.player.visualizerFaultLine,
+    glyph: (
+      <>
+        <path d="M3 4.5 H10 V9.5 H3 Z M12 4.5 H21 V9.5 H12 Z" />
+        <path d="M3 11.5 H12.5 V16.5 H3 Z M15 11.5 H21 V16.5 H15 Z" />
+        <path d="M3 19.5 H21" opacity={0.6} />
+      </>
+    ),
+    factory: createFaultLine,
+    programs: FAULT_LINE_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

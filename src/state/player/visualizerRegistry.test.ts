@@ -59,6 +59,7 @@ describe("blendFor", () => {
     "shadow-plan": ["normal", "normal"],
     "dead-load": ["normal", "normal"],
     "light-cannons": ["normal", "normal"],
+    "fault-line": ["normal", "normal"],
   };
 
   it("gives every GL kind the blend the renderer composites in each theme", () => {
@@ -119,6 +120,7 @@ describe("fillsStage", () => {
       "shadow-plan",
       "dead-load",
       "light-cannons",
+      "fault-line",
     ]);
   });
 });

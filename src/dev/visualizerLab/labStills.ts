@@ -17,6 +17,7 @@ import {
   sceneTheme,
   setDpr,
   tileOf,
+  type LabLayout,
   type LabLayoutId,
   type LabTheme,
 } from "./labScene";
@@ -36,17 +37,11 @@ function tokenCss(token: string): string {
   return color;
 }
 
-/** The source label, title, artist and album lines, laid in the layout's first hush rect. */
-function paintWords(x: CanvasRenderingContext2D, layoutId: LabLayoutId): void {
-  const [left, top, , height] = LAB_LAYOUTS[layoutId].hush[0];
-  const big = layoutId === "ambient-side";
-  const title = big ? 46 : 26;
-  const lines: [string, number, number, string][] = [
-    ["PLAYING FROM ALBUM", 10.5, 600, "--ink-2"],
-    ["Paper Lanterns", title, 680, "--ink"],
-    ["Harbor Lights", 16, 400, "--ink-2"],
-    ["Low Tide - 2021", 13, 400, "--ink-3"],
-  ];
+type WordLine = [string, number, number, string];
+
+/** Lays lines top to bottom, centred in the height of a hush rect. */
+function paintLines(x: CanvasRenderingContext2D, rect: LabLayout["hush"][number], lines: WordLine[]): void {
+  const [left, top, , height] = rect;
   const gap = 6;
   const total = lines.reduce((s, [, size]) => s + size * 1.1, 0) + gap * (lines.length - 1);
   let y = top + Math.max(0, (height - total) / 2);
@@ -56,6 +51,27 @@ function paintWords(x: CanvasRenderingContext2D, layoutId: LabLayoutId): void {
     x.fillStyle = tokenCss(token);
     x.fillText(text, left, y);
     y += size * 1.1 + gap;
+  }
+}
+
+/**
+ * The words in the layout's hush rects, as the app measures them. One rect holds the whole block. Two rects are
+ * the Player's: a short first rect is the source line over a title-and-artist block, a taller one is the title over
+ * the artist.
+ */
+function paintWords(x: CanvasRenderingContext2D, layoutId: LabLayoutId): void {
+  const hush = LAB_LAYOUTS[layoutId].hush;
+  const label: WordLine = ["PLAYING FROM ALBUM", 10.5, 600, "--ink-2"];
+  const title: WordLine = ["Paper Lanterns", layoutId === "ambient-side" ? 46 : 26, 680, "--ink"];
+  const artist: WordLine = ["Harbor Lights", 16, 400, "--ink-2"];
+  const album: WordLine = ["Low Tide - 2021", 13, 400, "--ink-3"];
+  if (hush.length < 2) paintLines(x, hush[0], [label, title, artist, album]);
+  else if (hush[0][3] < 20) {
+    paintLines(x, hush[0], [label]);
+    paintLines(x, hush[1], [title, artist]);
+  } else {
+    paintLines(x, hush[0], [title]);
+    paintLines(x, hush[1], [artist]);
   }
 }
 
