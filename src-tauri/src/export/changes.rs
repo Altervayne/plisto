@@ -629,6 +629,128 @@ mod tests {
         );
     }
 
+    // A library cover row for `bytes`, its blob stored under its hash in `covers` unless `bytes` is
+    // empty (a row whose blob never landed).
+    fn library_cover(conn: &Connection, covers: &Path, bytes: &[u8]) -> i64 {
+        let hash = blake3::hash(bytes).to_hex().to_string();
+        if !bytes.is_empty() {
+            fs::write(crate::covers::full_res_cache_path(covers, &hash), bytes).unwrap();
+        }
+        let record = crate::model::CoverRecord {
+            content_hash: hash,
+            source_kind: "library".into(),
+            origin_path: None,
+            width: 8,
+            height: 8,
+            byte_len: bytes.len() as i64,
+            created_at: 1,
+        };
+        let id = db::upsert_cover(conn, &record).unwrap();
+        let meta = db::LibraryCoverMeta {
+            library_id: "quiet-01".into(),
+            seed: "album:1".into(),
+            title: String::new(),
+            draw_version: 1,
+        };
+        db::insert_library_cover(conn, id, &meta, 1).unwrap();
+        id
+    }
+
+    fn jpeg_bytes() -> Vec<u8> {
+        use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
+        let img = RgbImage::from_pixel(8, 8, Rgb([200, 40, 90]));
+        let mut buf = std::io::Cursor::new(Vec::new());
+        DynamicImage::ImageRgb8(img)
+            .write_to(&mut buf, ImageFormat::Jpeg)
+            .unwrap();
+        buf.into_inner()
+    }
+
+    fn bind_album(conn: &mut Connection, album: i64, cover: i64) {
+        db::set_cover_binding(conn, &crate::dto::CoverTarget::Album { id: album }, Some(cover), None, 1)
+            .unwrap();
+    }
+
+    #[test]
+    fn a_library_cover_bound_later_flips_only_its_container_and_then_stays_current() {
+        let mut fx = fixture();
+        let cfg = config(Path::new("/out"));
+        adopt_destination(&mut fx.conn, &cfg, 1).unwrap();
+        let before = current_prints(&fx.conn, &cfg);
+
+        let covers = TempDir::new("covers");
+        let lib = library_cover(&fx.conn, &covers.path, &jpeg_bytes());
+        bind_album(&mut fx.conn, fx.album_b, lib);
+        assert_eq!(changed_labels(&fx.conn, &cfg), labels(&[LABEL_B]));
+
+        let after = current_prints(&fx.conn, &cfg);
+        for (path, print) in &before {
+            let moved = path.starts_with("Albums/BB/");
+            assert_eq!(print != &after[path], moved, "{path}");
+        }
+
+        adopt_destination(&mut fx.conn, &cfg, 2).unwrap();
+        assert!(changed_labels(&fx.conn, &cfg).is_empty(), "the bound cover counts once");
+        assert_eq!(current_prints(&fx.conn, &cfg), after);
+    }
+
+    #[test]
+    fn an_album_with_only_an_automatic_cover_exports_the_same_prints_every_time() {
+        let fx = fixture();
+        let cfg = config(Path::new("/out"));
+        assert!(db::cover_binding(&fx.conn, &crate::dto::CoverTarget::Album { id: fx.album_b })
+            .unwrap()
+            .is_none());
+        assert_eq!(current_prints(&fx.conn, &cfg), current_prints(&fx.conn, &cfg));
+    }
+
+    #[test]
+    fn keeping_an_automatic_cover_adds_art_to_the_copies_and_a_missing_blob_reads_unavailable() {
+        let mut fx = fixture();
+        let dest = TempDir::new("dest");
+        let covers = TempDir::new("covers");
+        let mut cfg = config(&dest.path);
+        let run = |conn: &mut Connection, cfg: &ExportConfig| {
+            let fresh = !crate::export::dir_non_empty(&dest.path);
+            let planned = plan_run(conn, cfg, fresh).unwrap();
+            let cancel = Arc::new(AtomicBool::new(false));
+            let (summary, rows) = run_planned(&planned, &dest.path, &covers.path, &cancel, |_| {});
+            db::record_export_files(conn, &planned.dest_key, &rows, 100).unwrap();
+            summary
+        };
+        let has_art = |rel: &str| {
+            use lofty::prelude::TaggedFileExt;
+            let file = lofty::read_from_path(dest.path.join(rel)).unwrap();
+            file.primary_tag().is_some_and(|t| !t.pictures().is_empty())
+        };
+
+        // Automatic only: the copies carry no art and no cover file lands.
+        run(&mut fx.conn, &cfg);
+        assert!(!has_art("Albums/BB/Other/01 - B One.flac"));
+        assert!(!listing(&dest.path).iter().any(|f| f.ends_with("cover.jpg")));
+
+        // Keep it: the album is bound, only its copies are rewritten, and they now carry the art.
+        let lib = library_cover(&fx.conn, &covers.path, &jpeg_bytes());
+        bind_album(&mut fx.conn, fx.album_b, lib);
+        cfg.changed_only = true;
+        let kept = run(&mut fx.conn, &cfg);
+        assert_eq!(kept.exported, 2, "only the bound album is rewritten");
+        assert!(has_art("Albums/BB/Other/01 - B One.flac"));
+        assert!(listing(&dest.path).contains("Albums/BB/Other/cover.jpg"));
+        assert!(!listing(&dest.path).contains("Albums/AA/Rec/cover.jpg"));
+        assert_eq!(run(&mut fx.conn, &cfg).exported, 0, "the next run finds nothing to write");
+
+        // A cover whose blob never landed is reported, not embedded.
+        let gone = library_cover(&fx.conn, &covers.path, b"");
+        bind_album(&mut fx.conn, fx.album_a, gone);
+        let missing = run(&mut fx.conn, &cfg);
+        assert_eq!(missing.exported, 2);
+        assert!(missing
+            .items
+            .iter()
+            .all(|i| i.note.as_deref() == Some("cover art unavailable")));
+    }
+
     #[test]
     fn album_fields_flip_their_container() {
         let year = flips(|fx| {

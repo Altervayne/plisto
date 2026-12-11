@@ -472,4 +472,75 @@ mod tests {
         let result = export_track("/no/such/file.mp3", &dir.path, "x.mp3", &tags, None);
         assert_eq!(result, Err(ExportError::CopyFailed));
     }
+    // Stores `bytes` under its own hash and returns the plan that names it.
+    fn store(dir: &Path, bytes: &[u8]) -> CoverPlan {
+        let hash = blake3::hash(bytes).to_hex().to_string();
+        fs::write(full_res_cache_path(dir, &hash), bytes).unwrap();
+        CoverPlan::Store {
+            content_hash: hash,
+            byte_len: bytes.len() as i64,
+        }
+    }
+
+    #[test]
+    fn a_stored_library_blob_resolves_and_a_missing_or_failing_one_reads_unavailable() {
+        let dir = TempDir::new();
+        let jpeg = jpeg_bytes();
+        let plan = store(&dir.path, &jpeg);
+        assert!(cover_jpeg(&plan, &dir.path).is_some(), "an intact blob resolves");
+
+        let CoverPlan::Store { content_hash, byte_len } = &plan else {
+            unreachable!()
+        };
+        let path = full_res_cache_path(&dir.path, content_hash);
+
+        // Same length, other bytes: the hash check refuses it.
+        let mut swapped = jpeg.clone();
+        swapped[10] ^= 0xFF;
+        fs::write(&path, &swapped).unwrap();
+        assert!(cover_jpeg(&plan, &dir.path).is_none(), "a swapped blob is refused");
+
+        // Truncated: the length check refuses it.
+        fs::write(&path, &jpeg[..jpeg.len() / 2]).unwrap();
+        assert!(cover_jpeg(&plan, &dir.path).is_none(), "a truncated blob is refused");
+
+        fs::remove_file(&path).unwrap();
+        assert!(cover_jpeg(&plan, &dir.path).is_none(), "a missing blob is absent");
+
+        let unknown = CoverPlan::Store {
+            content_hash: "0".repeat(64),
+            byte_len: *byte_len,
+        };
+        assert!(cover_jpeg(&unknown, &dir.path).is_none());
+    }
+
+    #[test]
+    fn a_stored_cover_embeds_in_the_copy_and_no_cover_leaves_it_bare() {
+        let dir = TempDir::new();
+        let source = dir.path.join("in.flac");
+        fs::write(&source, minimal_flac()).unwrap();
+        let tags = TrackTags {
+            title: Some("T"),
+            artist: None,
+            album: None,
+            album_artist: None,
+            year: None,
+            genres: &[],
+            track_no: None,
+            disc_no: None,
+        };
+        let jpeg = cover_jpeg(&store(&dir.path, &jpeg_bytes()), &dir.path).unwrap();
+        let out_dir = dir.path.join("out");
+        fs::create_dir_all(&out_dir).unwrap();
+
+        let src = source.to_string_lossy();
+        export_track(&src, &out_dir, "with.flac", &tags, Some(&jpeg)).unwrap();
+        export_track(&src, &out_dir, "without.flac", &tags, None).unwrap();
+        let pics = |name: &str| {
+            let file = lofty::read_from_path(out_dir.join(name)).unwrap();
+            file.primary_tag().map_or(0, |t| t.pictures().len())
+        };
+        assert_eq!(pics("with.flac"), 1);
+        assert_eq!(pics("without.flac"), 0);
+    }
 }

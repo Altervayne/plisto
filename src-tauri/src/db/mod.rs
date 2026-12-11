@@ -2198,6 +2198,8 @@ pub struct PlaylistExportRow {
     // The `.lrc` beside the file as the last scan saw it; both None when there is none.
     pub lyrics_size: Option<i64>,
     pub lyrics_mtime: Option<i64>,
+    // The cover the user assigned to this track, if any; a loose track carries it into the Unsorted bag.
+    pub own_cover_id: Option<i64>,
 }
 
 // The playlist export projection of one track: its source cache and edit layer, plus a LEFT JOIN to
@@ -2210,9 +2212,10 @@ const PLAYLIST_EXPORT_SELECT: &str = "
            te.title, te.artist, te.album, te.album_artist, te.year,
            t.raw_album, t.raw_album_artist, t.raw_year,
            a.id IS NOT NULL, t.has_embedded_cover, t.size_bytes, t.mtime,
-           t.lyrics_sidecar_size, t.lyrics_sidecar_mtime
+           t.lyrics_sidecar_size, t.lyrics_sidecar_mtime, tc.cover_id
     FROM tracks t
     LEFT JOIN track_edits te ON te.track_id = t.id
+    LEFT JOIN track_covers tc ON tc.track_id = t.id
     LEFT JOIN album_tracks am ON am.track_id = t.id
     LEFT JOIN albums a ON a.id = am.album_id
     WHERE t.id = ?1";
@@ -2242,6 +2245,7 @@ fn playlist_export_row_from_sql(r: &rusqlite::Row<'_>) -> rusqlite::Result<Playl
         mtime: r.get(19)?,
         lyrics_size: r.get(20)?,
         lyrics_mtime: r.get(21)?,
+        own_cover_id: r.get(22)?,
     })
 }
 

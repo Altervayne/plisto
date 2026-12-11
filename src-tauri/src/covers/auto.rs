@@ -127,6 +127,8 @@ pub struct CoverlessCache {
     pub albums: i64,
     pub singles: i64,
     pub tracks: i64,
+    /// `(id, is_single, title)` of every coverless album and single.
+    pub albums_list: Vec<(i64, bool, Option<String>)>,
     /// `(kind, id, seed, title)` of each sample, kind being "album", "single" or "track".
     pub samples: Vec<(&'static str, i64, String, Option<String>)>,
 }

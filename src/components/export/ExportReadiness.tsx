@@ -1,13 +1,16 @@
 // -- Utils Imports --
 import { formatShortDate } from "../../lib/format";
 
+// -- Local Imports --
+import { autoCoverLine } from "./autoCoverOnly";
+
 // -- i18n Imports --
 import { useLocale, useT } from "../../i18n";
 import type { Translate } from "../../i18n";
 import type { Locale } from "../../i18n/types";
 
 // -- Type Imports --
-import type { ExportChangeSet } from "../../types";
+import type { AutoOnlyExport, ExportChangeSet } from "../../types";
 
 // -- Style Imports --
 import styles from "./ExportView.module.css";
@@ -15,8 +18,8 @@ import styles from "./ExportView.module.css";
 /**
  * The idle readiness line: a good-tone dot beside a disclosing summary of what a run would write.
  * Only non-zero parts show, mirroring the scan summary idiom. The unsorted clause carries warn tone
- * (it is excluded from export), and missing-source tracks fall to their own warn line beneath. With
- * `changes`, the summary counts only what a changed-only run would write instead of the whole library.
+ * (it is excluded from export), and missing-source tracks fall to their own warn line beneath. `autoOnly`
+ * counts the albums whose only cover is automatic; they export without art. With `changes`, the summary counts only what a changed-only run would write instead of the whole library.
  */
 export function ExportReadiness({
   albums,
@@ -24,6 +27,7 @@ export function ExportReadiness({
   singles,
   unsorted,
   missing,
+  autoOnly = null,
   changes,
 }: {
   albums: number;
@@ -31,10 +35,12 @@ export function ExportReadiness({
   singles: number;
   unsorted: number;
   missing: number;
+  autoOnly?: AutoOnlyExport | null;
   changes?: ExportChangeSet;
 }) {
   const t = useT();
   const locale = useLocale();
+  const coversLine = autoCoverLine(t, autoOnly);
 
   let normal: string;
   if (changes) {
@@ -67,6 +73,7 @@ export function ExportReadiness({
       {missing > 0 ? (
         <p className={styles.warn}>{t((d) => d.export.missing, { n: missing })}</p>
       ) : null}
+      {coversLine ? <p className={styles.hint}>{coversLine}</p> : null}
     </>
   );
 }

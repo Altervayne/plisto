@@ -19,6 +19,7 @@ import { ExportSections } from "./ExportSections";
 import { ProjectionPending } from "../organize/ProjectionPending";
 
 // -- Hook Imports --
+import { useAutoCoverOnly } from "./useAutoCoverOnly";
 import { useExportChanges } from "./useExportChanges";
 import { useExportSetup } from "./useExportSetup";
 
@@ -139,6 +140,9 @@ export function ExportView() {
       exportable: membership.length,
     };
   }, [albums, singles, membership, tracks]);
+
+  // The albums and singles an export writes whose only cover is an automatic one.
+  const autoOnly = useAutoCoverOnly(null, includeAlbums, includeSingles);
 
   // A dated device snapshot lands in a fresh folder every time, so it has nothing to diff against.
   const datedSnapshot = target?.kind === "device" && !deviceInPlace;
@@ -419,6 +423,7 @@ export function ExportView() {
           singles={counts.singles}
           unsorted={counts.unsorted}
           missing={counts.missing}
+          autoOnly={autoOnly}
           changes={changes && showsChangedCounts(scopeView) ? changes : undefined}
         />
       </div>

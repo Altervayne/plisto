@@ -30,6 +30,7 @@ import type {
   CoverSize,
   CoverState,
   CoverTarget,
+  AutoOnlyExport,
   CoverlessSummary,
   CueSheet,
   DestinationCheck,
@@ -677,6 +678,15 @@ export function storeAutoCoverRender(key: string, edge: number, jpeg: Uint8Array
 /** The albums, singles and tracks with no art, with up to six samples and the Plisto cover each would wear. */
 export function coverlessSummary(): Promise<CoverlessSummary> {
   return invoke<CoverlessSummary>("coverless_summary");
+}
+
+/** How many albums an export writes with only an automatic cover, and the first one's title. */
+export function autoOnlyExport(
+  albumIds: number[] | null,
+  albums: boolean,
+  singles: boolean,
+): Promise<AutoOnlyExport> {
+  return invoke<AutoOnlyExport>("auto_only_export", { albumIds, albums, singles });
 }
 
 // Base64 of a string's UTF-8, so any character survives a header.

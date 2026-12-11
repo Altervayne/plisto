@@ -269,4 +269,9 @@ fn the_summary_counts_items_with_no_art_and_lists_each_folder_once() {
     assert_eq!((cache.albums, cache.singles, cache.tracks), (1, 0, 1));
     let seeds: Vec<String> = cache.samples.iter().map(|s| s.2.clone()).collect();
     assert_eq!(seeds, vec![album_seed(coverless), track_seed(loose_bare)]);
+    assert_eq!(
+        cache.albums_list,
+        vec![(coverless, false, Some("No art".to_string()))],
+        "the albums with no art are listed for the export line"
+    );
 }

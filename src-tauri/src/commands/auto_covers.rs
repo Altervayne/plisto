@@ -20,7 +20,7 @@ use crate::covers::auto::{AutoCoverRequest, CoverlessCache};
 use crate::covers::library::{album_seed, prune, track_seed, valid_key};
 use crate::covers::{auto_dir, discover_adjacent_images, store_auto_render};
 use crate::db;
-use crate::dto::{CoverlessSample, CoverlessSummary};
+use crate::dto::{AutoOnlyExport, CoverlessSample, CoverlessSummary};
 use crate::normalize::folder_of;
 use crate::state::AppState;
 
@@ -97,7 +97,60 @@ pub async fn store_auto_cover_render(
 /// its album. The scan of the disk is kept until the index changes.
 #[tauri::command]
 pub async fn coverless_summary(state: State<'_, AppState>) -> Result<CoverlessSummary, String> {
+    let cache = coverless_cache(state.inner()).await?;
     let state = state.inner();
+    let settings = state.auto_covers.settings();
+    let samples = cache
+        .samples
+        .into_iter()
+        .filter_map(|(kind, id, seed, title)| {
+            let pick = settings.preview(seed, title.as_deref())?;
+            Some(CoverlessSample {
+                kind,
+                id,
+                library_id: pick.library_id,
+                version: pick.version,
+                seed: pick.seed,
+                title: pick.title,
+            })
+        })
+        .collect();
+    Ok(CoverlessSummary {
+        albums: cache.albums,
+        singles: cache.singles,
+        tracks: cache.tracks,
+        samples,
+    })
+}
+
+/// What an export of the albums (and singles) in play would write with only an automatic cover: how many
+/// there are and, for the first, its title. `album_ids` limits the count to a selection. Shares the scan
+/// the Covers summary keeps, so it costs one read per index change.
+#[tauri::command]
+pub async fn auto_only_export(
+    album_ids: Option<Vec<i64>>,
+    albums: bool,
+    singles: bool,
+    state: State<'_, AppState>,
+) -> Result<AutoOnlyExport, String> {
+    let cache = coverless_cache(state.inner()).await?;
+    let wanted: Option<HashSet<i64>> = album_ids.map(|ids| ids.into_iter().collect());
+    let mut hits = cache
+        .albums_list
+        .into_iter()
+        .filter(|(id, single, _)| {
+            (if *single { singles } else { albums })
+                && wanted.as_ref().is_none_or(|w| w.contains(id))
+        });
+    let first = hits.next();
+    Ok(AutoOnlyExport {
+        count: first.as_ref().map_or(0, |_| 1 + hits.count() as i64),
+        title: first.and_then(|(_, _, title)| title),
+    })
+}
+
+// The coverless counts for the index as it is now, read off the disk once per index change.
+async fn coverless_cache(state: &AppState) -> Result<CoverlessCache, String> {
     let (stamp, cached) = {
         let conn = state
             .db
@@ -138,28 +191,7 @@ pub async fn coverless_summary(state: State<'_, AppState>) -> Result<CoverlessSu
         }
     };
 
-    let settings = state.auto_covers.settings();
-    let samples = cache
-        .samples
-        .into_iter()
-        .filter_map(|(kind, id, seed, title)| {
-            let pick = settings.preview(seed, title.as_deref())?;
-            Some(CoverlessSample {
-                kind,
-                id,
-                library_id: pick.library_id,
-                version: pick.version,
-                seed: pick.seed,
-                title: pick.title,
-            })
-        })
-        .collect();
-    Ok(CoverlessSummary {
-        albums: cache.albums,
-        singles: cache.singles,
-        tracks: cache.tracks,
-        samples,
-    })
+    Ok(cache)
 }
 
 // Keeps the candidates with no art in a bound folder cover or beside them on disk. Each folder is listed
@@ -176,6 +208,7 @@ fn count_coverless(
         albums: 0,
         singles: 0,
         tracks: 0,
+        albums_list: Vec::new(),
         samples: Vec::new(),
     };
     for candidate in candidates {
@@ -197,10 +230,12 @@ fn count_coverless(
         let (kind, seed) = match candidate.album_kind.as_deref() {
             Some("single") => {
                 cache.singles += 1;
+                cache.albums_list.push((candidate.id, true, candidate.title.clone()));
                 ("single", album_seed(candidate.id))
             }
             Some(_) => {
                 cache.albums += 1;
+                cache.albums_list.push((candidate.id, false, candidate.title.clone()));
                 ("album", album_seed(candidate.id))
             }
             None => {

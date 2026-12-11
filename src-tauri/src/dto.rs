@@ -680,6 +680,14 @@ pub struct CoverlessSummary {
     pub samples: Vec<CoverlessSample>,
 }
 
+/// How many albums an export would write with only an automatic cover, and the first one's title (None
+/// when it has none). Mirrors AutoOnlyExport in types.ts.
+#[derive(Debug, Clone, Serialize)]
+pub struct AutoOnlyExport {
+    pub count: i64,
+    pub title: Option<String>,
+}
+
 /// One coverless item and the Plisto cover it would wear under the chosen styles. `title` is None when
 /// the cover draws no title or the item has none. Mirrors CoverlessSample in types.ts.
 #[derive(Debug, Clone, Serialize)]

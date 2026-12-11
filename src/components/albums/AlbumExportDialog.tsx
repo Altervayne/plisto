@@ -30,7 +30,11 @@ import {
 import { pickFolder } from "../../lib/dialog";
 import { openFolder } from "../../lib/opener";
 
+// -- Hook Imports --
+import { useAutoCoverOnly } from "../export/useAutoCoverOnly";
+
 // -- Local Imports --
+import { autoCoverLine } from "../export/autoCoverOnly";
 import { DEFAULT_PRESET, presetIdFor } from "../export/templates";
 
 // -- Type Imports --
@@ -75,6 +79,7 @@ export function AlbumExportDialog({
   const [deviceInPlace, setDeviceInPlace] = useState(false);
 
   const running = phase === "running";
+  const coversLine = autoCoverLine(t, useAutoCoverOnly(albumIds, true, true));
 
   // The template is the two persisted album patterns, shared with the Export screen; absent, the
   // Artist/Album default stands in. An empty folder is a real value (the Flat preset), so only a missing
@@ -347,6 +352,13 @@ export function AlbumExportDialog({
                 onCustomPatterns={onCustomPatterns}
               />
             </section>
+
+            {coversLine ? (
+              <section className={styles.section}>
+                <span className={styles.label}>{t((d) => d.coverLibrary.export.label)}</span>
+                <p className={styles.hint}>{coversLine}</p>
+              </section>
+            ) : null}
 
             <div className={styles.cta}>
               {confirming ? (

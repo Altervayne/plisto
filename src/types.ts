@@ -405,6 +405,12 @@ export interface CoverlessSample {
   title: string | null;
 }
 
+/** The albums an export writes with only an automatic cover: their count and the first one's title. Mirrors AutoOnlyExport in dto.rs. */
+export interface AutoOnlyExport {
+  count: number;
+  title: string | null;
+}
+
 /** The items with no art, counted by kind, with up to six samples. Mirrors CoverlessSummary in dto.rs. */
 export interface CoverlessSummary {
   albums: number;

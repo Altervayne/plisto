@@ -550,6 +550,7 @@ pub fn run() {
             commands::auto_covers::take_auto_cover_requests,
             commands::auto_covers::store_auto_cover_render,
             commands::auto_covers::coverless_summary,
+            commands::auto_covers::auto_only_export,
             commands::discovery::discover_library_images,
             commands::discovery::cancel_discovery,
             commands::duplicates::dismiss_duplicates,

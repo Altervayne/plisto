@@ -412,7 +412,8 @@ pub fn playlist_folder_plan(conn: &Connection, playlist_id: i64) -> rusqlite::Re
 /// each track's resolved album/album_artist/year ride along as its per-track override: the retag
 /// reads `override ?? container`, and with a null container that lands the track's own resolved value,
 /// so a loose track keeps its release tags. Numbering is dropped (a loose track has no album track
-/// number) and the container is art-less, since unrelated loose tracks share no cover. None when the
+/// number) and the container is art-less, since unrelated loose tracks share no cover; a track the user
+/// gave a cover carries it as its own. None when the
 /// playlist has no loose slots. Genres reuse the library-wide loader, in position order.
 fn unsorted_container(
     conn: &Connection,
@@ -457,12 +458,11 @@ fn unsorted_container(
             track_no: None,
             disc_no: None,
             has_embedded: slot.has_embedded,
-            // The Unsorted bag is already art-less and its loose tracks carry their own cover, so the
-            // album-scoped flag has no bearing here.
+            // The album-scoped flag has no bearing on a loose track.
             keep_own_cover: false,
-            // A loose track exports its own embedded/adjacent art directly, so no assigned-cover
-            // override rides along the bag.
-            own_cover: CoverPlan::None,
+            // A loose track carries the cover the user assigned it (a file or a Plisto cover); with
+            // none, the bag is art-less.
+            own_cover: store_cover(conn, slot.own_cover_id)?,
             lyrics: lyrics_plan(slot.lyrics_size, slot.lyrics_mtime),
             copy_audio: true,
         });
@@ -1019,4 +1019,194 @@ mod tests {
         );
     }
 
+    // A manifest cover row of the given kind keyed by `hash`; a library row also names its style.
+    fn cover_row(conn: &Connection, hash: &str, kind: &str) -> i64 {
+        let record = crate::model::CoverRecord {
+            content_hash: hash.into(),
+            source_kind: kind.into(),
+            origin_path: None,
+            width: 10,
+            height: 10,
+            byte_len: 42,
+            created_at: 1,
+        };
+        let id = db::upsert_cover(conn, &record).unwrap();
+        if kind == "library" {
+            let meta = db::LibraryCoverMeta {
+                library_id: "quiet-01".into(),
+                seed: "album:1".into(),
+                title: String::new(),
+                draw_version: 1,
+            };
+            db::insert_library_cover(conn, id, &meta, 1).unwrap();
+        }
+        id
+    }
+
+    fn bind(conn: &mut Connection, target: crate::dto::CoverTarget, cover: i64, kept: Option<i64>) {
+        db::set_cover_binding(conn, &target, Some(cover), kept, 1).unwrap();
+    }
+
+    fn store_hash(plan: &CoverPlan) -> Option<&str> {
+        match plan {
+            CoverPlan::Store { content_hash, .. } => Some(content_hash),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_picked_library_cover_on_an_album_plans_its_blob_and_a_keep_own_member_keeps_its_art() {
+        use crate::dto::CoverTarget;
+
+        let mut conn = db::open_in_memory().unwrap();
+        let a = insert_track(&conn, "/m/album/1.mp3", "One");
+        let b = insert_track(&conn, "/m/album/2.mp3", "Two");
+        let album =
+            db::create_album(&mut conn, None, None, None, None, None, &[a, b], "album", 1).unwrap();
+        db::set_track_keep_own_cover(&mut conn, album.id, &[b], true).unwrap();
+        let lib = cover_row(&conn, "11aa", "library");
+        bind(&mut conn, CoverTarget::Album { id: album.id }, lib, None);
+
+        let plan = build_plan(&conn).unwrap();
+        let c = &plan.containers[0];
+        assert_eq!(store_hash(&c.cover), Some("11aa"), "the container carries the library blob");
+        assert!(c.tracks.iter().all(|t| matches!(t.own_cover, CoverPlan::None)));
+        let keeper = c.tracks.iter().find(|t| t.track_id == b).unwrap();
+        assert!(keeper.keep_own_cover, "the keep-own member still takes its own art");
+        assert!(!c.tracks.iter().find(|t| t.track_id == a).unwrap().keep_own_cover);
+    }
+
+    #[test]
+    fn a_picked_cover_exports_on_a_single_a_track_and_a_playlist_like_any_cover() {
+        use crate::dto::CoverTarget;
+
+        let mut conn = db::open_in_memory().unwrap();
+        let s = insert_track(&conn, "/m/loose/hit.mp3", "Hit");
+        let t = insert_track(&conn, "/m/album/1.mp3", "One");
+        let single = db::create_single(&mut conn, s, 1).unwrap();
+        let album =
+            db::create_album(&mut conn, None, None, None, None, None, &[t], "album", 1).unwrap();
+        let lib = cover_row(&conn, "22bb", "library");
+        let file = cover_row(&conn, "33cc", "imported");
+        bind(&mut conn, CoverTarget::Album { id: single.id }, lib, None);
+        bind(&mut conn, CoverTarget::Tracks { ids: vec![t] }, lib, None);
+        let pl = db::create_playlist(&conn, Some("Mix".into()), 100).unwrap();
+        db::add_tracks_to_playlist(&mut conn, pl.id, &[s], 100).unwrap();
+        bind(&mut conn, CoverTarget::Playlist { id: pl.id }, file, None);
+
+        let plan = build_plan(&conn).unwrap();
+        let single_c = plan.containers.iter().find(|c| c.album_id == single.id).unwrap();
+        assert_eq!(store_hash(&single_c.cover), Some("22bb"));
+        let album_c = plan.containers.iter().find(|c| c.album_id == album.id).unwrap();
+        assert_eq!(store_hash(&album_c.tracks[0].own_cover), Some("22bb"), "a track cover rides its member");
+
+        let mimic = mimic_album_container(&conn, pl.id).unwrap().unwrap();
+        assert_eq!(store_hash(&mimic.cover), Some("33cc"), "a playlist cover covers its folder");
+    }
+
+    #[test]
+    fn an_album_with_only_an_automatic_cover_plans_no_blob_and_is_stable() {
+        let mut conn = db::open_in_memory().unwrap();
+        let t = insert_track(&conn, "/m/album/1.mp3", "One");
+        let album =
+            db::create_album(&mut conn, None, None, None, None, None, &[t], "album", 1).unwrap();
+
+        // An automatic cover has no binding and no manifest row, so the plan reads only the member.
+        let first = build_plan(&conn).unwrap();
+        let again = build_plan(&conn).unwrap();
+        assert!(db::cover_binding(&conn, &crate::dto::CoverTarget::Album { id: album.id })
+            .unwrap()
+            .is_none());
+        assert!(matches!(first.containers[0].cover, CoverPlan::Member { .. }));
+        assert_eq!(first.containers[0].cover, again.containers[0].cover);
+        assert!(matches!(first.containers[0].tracks[0].own_cover, CoverPlan::None));
+    }
+
+    #[test]
+    fn keeping_an_automatic_cover_turns_the_plan_into_a_store() {
+        use crate::dto::CoverTarget;
+
+        let mut conn = db::open_in_memory().unwrap();
+        let t = insert_track(&conn, "/m/album/1.mp3", "One");
+        let album =
+            db::create_album(&mut conn, None, None, None, None, None, &[t], "album", 1).unwrap();
+        assert!(matches!(build_plan(&conn).unwrap().containers[0].cover, CoverPlan::Member { .. }));
+
+        let lib = cover_row(&conn, "44dd", "library");
+        bind(&mut conn, CoverTarget::Album { id: album.id }, lib, None);
+        assert_eq!(store_hash(&build_plan(&conn).unwrap().containers[0].cover), Some("44dd"));
+    }
+
+    #[test]
+    fn a_library_cover_over_real_art_wins_and_the_kept_art_never_reaches_the_plan() {
+        use crate::dto::CoverTarget;
+
+        let mut conn = db::open_in_memory().unwrap();
+        let t = insert_track(&conn, "/m/album/1.mp3", "One");
+        let album =
+            db::create_album(&mut conn, None, None, None, None, None, &[t], "album", 1).unwrap();
+        let own = cover_row(&conn, "55ee", "imported");
+        bind(&mut conn, CoverTarget::Album { id: album.id }, own, None);
+        assert_eq!(store_hash(&build_plan(&conn).unwrap().containers[0].cover), Some("55ee"));
+
+        let lib = cover_row(&conn, "66ff", "library");
+        bind(&mut conn, CoverTarget::Album { id: album.id }, lib, Some(own));
+        let cover = build_plan(&conn).unwrap().containers.remove(0).cover;
+        assert_eq!(store_hash(&cover), Some("66ff"), "the library cover beats the kept art and the member");
+
+        // Showing the real art again binds it back, and the plan follows.
+        bind(&mut conn, CoverTarget::Album { id: album.id }, own, None);
+        assert_eq!(store_hash(&build_plan(&conn).unwrap().containers[0].cover), Some("55ee"));
+    }
+
+    #[test]
+    fn a_playlist_member_whose_album_has_a_picked_cover_embeds_it_like_any_album_cover() {
+        use crate::dto::CoverTarget;
+
+        let mut conn = db::open_in_memory().unwrap();
+        let a = insert_track(&conn, "/m/album/1.mp3", "One");
+        let b = insert_track(&conn, "/m/album/2.mp3", "Two");
+        let album =
+            db::create_album(&mut conn, None, None, None, None, None, &[a, b], "album", 1).unwrap();
+        let lib = cover_row(&conn, "77aa", "library");
+        bind(&mut conn, CoverTarget::Album { id: album.id }, lib, None);
+        let pl = db::create_playlist(&conn, Some("Mix".into()), 100).unwrap();
+        db::add_tracks_to_playlist(&mut conn, pl.id, &[a], 100).unwrap();
+
+        let plan = playlist_folder_plan(&conn, pl.id).unwrap();
+        assert_eq!(plan.containers.len(), 1);
+        assert_eq!(store_hash(&plan.containers[0].cover), Some("77aa"));
+        assert_eq!(plan.containers[0].tracks.len(), 1, "only the playlist member is staged");
+    }
+
+    #[test]
+    fn a_loose_tracks_own_cover_rides_the_unsorted_bag() {
+        use crate::dto::CoverTarget;
+
+        let mut conn = db::open_in_memory().unwrap();
+        let file = insert_track(&conn, "/m/loose/file.mp3", "File");
+        let plisto = insert_track(&conn, "/m/loose/plisto.mp3", "Plisto");
+        let bare = insert_track(&conn, "/m/loose/bare.mp3", "Bare");
+        let file_cover = cover_row(&conn, "88bb", "imported");
+        let plisto_cover = cover_row(&conn, "99cc", "library");
+        bind(&mut conn, CoverTarget::Tracks { ids: vec![file] }, file_cover, None);
+        bind(&mut conn, CoverTarget::Tracks { ids: vec![plisto] }, plisto_cover, None);
+        let pl = db::create_playlist(&conn, Some("Mix".into()), 100).unwrap();
+        db::add_tracks_to_playlist(&mut conn, pl.id, &[file, plisto, bare], 100).unwrap();
+
+        let plan = playlist_folder_plan(&conn, pl.id).unwrap();
+        let bag = plan.containers.iter().find(|c| c.kind == ContainerKind::Unsorted).unwrap();
+        let own = |id: i64| &bag.tracks.iter().find(|t| t.track_id == id).unwrap().own_cover;
+        assert_eq!(store_hash(own(file)), Some("88bb"));
+        assert_eq!(store_hash(own(plisto)), Some("99cc"));
+        assert!(matches!(own(bare), CoverPlan::None), "a track with no cover stays bare");
+        assert!(matches!(bag.cover, CoverPlan::None), "the bag itself stays art-less");
+
+        // The file shape bags the same loose tracks into the playlist folder, covers included.
+        let plan = build_export_plan(&conn, &cfg(false, false, true, "file")).unwrap();
+        let bag = &plan.containers[0];
+        let own = |id: i64| &bag.tracks.iter().find(|t| t.track_id == id).unwrap().own_cover;
+        assert_eq!(store_hash(own(file)), Some("88bb"));
+        assert_eq!(store_hash(own(plisto)), Some("99cc"));
+    }
 }
