@@ -8,8 +8,10 @@ import { trackCovers } from "../../lib/ipc";
 import {
   invalidateTrackCover,
   peekTrackCover,
+  refreshMissingTrackCovers,
   requestTrackCover,
   resetTrackCoverBatch,
+  trackCoverVersion,
 } from "./trackCoverBatch";
 
 vi.mock("../../lib/ipc", () => ({ trackCovers: vi.fn() }));
@@ -106,5 +108,20 @@ describe("trackCoverBatch", () => {
     await vi.runAllTimersAsync();
     expect(await fresh).toBe("asset:c1");
     expect(mocked).toHaveBeenCalledTimes(2);
+  });
+
+  it("forgets a cached no art on a refresh and keeps a cached cover", async () => {
+    mocked.mockImplementationOnce(async () => [{ track_id: 1, cover: null }, ...answer([2])]);
+    const both = [requestTrackCover(1, "thumb"), requestTrackCover(2, "thumb")];
+    await vi.runAllTimersAsync();
+    await Promise.all(both);
+    const two = trackCoverVersion(2);
+    refreshMissingTrackCovers();
+    expect(peekTrackCover(1, "thumb")).toBeUndefined();
+    expect(peekTrackCover(2, "thumb")).toBe("asset:c2");
+    expect(trackCoverVersion(2)).toBe(two);
+    const again = requestTrackCover(1, "thumb");
+    await vi.runAllTimersAsync();
+    expect(await again).toBe("asset:c1");
   });
 });

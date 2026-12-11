@@ -1,8 +1,14 @@
 // -- Framework Imports --
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 // -- Local Imports --
-import { invalidateTrackCover, peekTrackCover, requestTrackCover } from "./trackCoverBatch";
+import {
+  invalidateTrackCover,
+  peekTrackCover,
+  requestTrackCover,
+  subscribeTrackCover,
+  trackCoverVersion,
+} from "./trackCoverBatch";
 import { invalidateTrackPalette } from "./useCoverPalette";
 
 // -- Type Imports --
@@ -27,8 +33,10 @@ export async function loadCachedCover(trackId: number, size: CoverSize): Promise
  * Loads a track's resolved cover at one size, mirroring the album cover hook: IPC-only, a shared cache
  * hydrates a known resolution synchronously on mount, and a stale load from a fast change is discarded. Reads
  * the default source order (embedded, adjacent, then folder cover), so a track with no art shows the recess.
+ * A refresh of the batch reads again in place, as when an automatic cover lands.
  */
 export function useCachedCover(trackId: number, size: CoverSize): string | null {
+  const version = useSyncExternalStore(subscribeTrackCover, () => trackCoverVersion(trackId));
   const [src, setSrc] = useState<string | null>(() => peekTrackCover(trackId, size) ?? null);
   const requestId = useRef(0);
 
@@ -48,7 +56,7 @@ export function useCachedCover(trackId: number, size: CoverSize): string | null 
         if (id !== requestId.current) return;
         setSrc(null);
       });
-  }, [trackId, size]);
+  }, [trackId, size, version]);
 
   return src;
 }

@@ -24,6 +24,7 @@ import { waitWord } from "./streamWords";
 import { useTrackCover } from "../tracks/useTrackCover";
 import { useTrackDisplay } from "./useTrackDisplay";
 import { useWidgetFavourite } from "./useWidgetFavourite";
+import { listenAutoCoversReady } from "../covers/library/autoCoverEpoch";
 
 // -- State Imports --
 import { useLoadPreferences } from "../../state/preferences/store";
@@ -70,6 +71,8 @@ export function NowPlayingWidget() {
   useEffect(() => {
     document.documentElement.dataset.theme = "dark";
   }, []);
+  // The main window draws automatic covers; this one only rereads when one lands.
+  useEffect(() => listenAutoCoversReady(), []);
   usePlayerSync();
   useSpectrumSync();
   useSettlePosition();

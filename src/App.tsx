@@ -18,6 +18,9 @@ import { useExportNotifications } from "./hooks/useExportNotifications";
 import { useStartupBoot } from "./hooks/useStartupBoot";
 import { useStartupUpdateCheck } from "./hooks/useStartupUpdateCheck";
 
+// -- Service Imports --
+import { startAutoCoverService } from "./components/covers/library/autoCoverService";
+
 // -- Theme Imports --
 import { useApplyTheme } from "./theme";
 
@@ -44,6 +47,9 @@ function App() {
 
   // Notify on a finished or failed export while the window is hidden to tray.
   useExportNotifications();
+
+  // Draw the automatic covers the backend asks for; the satellite windows only follow the results.
+  useEffect(() => startAutoCoverService(), []);
 
   const boot = useStartupBoot();
   // Whether the standalone player has opened the library. One-way for the session; the standalone shell

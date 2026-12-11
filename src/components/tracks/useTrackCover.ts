@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 // -- Library Imports --
 import { convertFileSrc } from "@tauri-apps/api/core";
@@ -15,6 +15,11 @@ import {
 } from "../../lib/ipc";
 import { reportLibraryChange } from "../../state/plugins/libraryWatch";
 import { pickCoverSavePath, pickImageFile } from "../../lib/dialog";
+import {
+  autoCoverEpoch,
+  autoCoverResets,
+  subscribeAutoCoverEpoch,
+} from "../covers/library/autoCoverEpoch";
 
 // -- Type Imports --
 import type { CoverRef, CoverSource } from "../../types";
@@ -68,7 +73,8 @@ function toSrc(path: string): string {
  * Owns a track's cover: loads its resolved art and every candidate source on trackId change, and
  * exposes the import/use/remove actions, each reloading afterwards. All IPC lives here so the
  * cover surface stays presentational. A stale load from a fast track switch is discarded. `rev` reloads
- * the art when it changes under the same id, as a plugin stream's artwork does mid-item.
+ * the art when it changes under the same id, as a plugin stream's artwork does mid-item. A landed automatic
+ * cover reloads a track showing none, quietly, and a change of the automatic cover settings reloads any.
  */
 export function useTrackCover(trackId: number, keepOwn = false, rev = 0): TrackCover {
   const [cover, setCover] = useState<CoverView | null>(null);
@@ -84,10 +90,14 @@ export function useTrackCover(trackId: number, keepOwn = false, rev = 0): TrackC
   // it touches state.
   const latestTrackId = useRef(trackId);
   latestTrackId.current = trackId;
+  const epoch = useSyncExternalStore(subscribeAutoCoverEpoch, autoCoverEpoch);
+  const shown = useRef<CoverView | null>(null);
+  shown.current = cover;
 
-  const load = useCallback(async (): Promise<void> => {
+  // A quiet load keeps the loading flag down, so a reread of a missing cover does not flash the surface.
+  const load = useCallback(async (quiet = false): Promise<void> => {
     const id = ++requestId.current;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const [ref, cands] = await Promise.all([
@@ -128,6 +138,14 @@ export function useTrackCover(trackId: number, keepOwn = false, rev = 0): TrackC
   useEffect(() => {
     void load();
   }, [load, rev]);
+
+  const seen = useRef({ epoch, resets: autoCoverResets() });
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = { epoch, resets: autoCoverResets() };
+    if (epoch === was.epoch) return;
+    if (shown.current === null || seen.current.resets !== was.resets) void load(true);
+  }, [epoch, load]);
 
   // Switching tracks abandons any assign spinner from the previous one - the flag is hook-wide, so it must
   // not bleed onto the newly shown track.

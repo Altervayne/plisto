@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 // -- Utils Imports --
 import {
@@ -44,6 +44,9 @@ export function useAlbumCover(albumId: number, size: CoverSize = "thumb"): Album
   // before its effect runs; that render reads the first-render state instead.
   const key = `${albumId}:${size}`;
   const [stateKey, setStateKey] = useState(key);
+  // The key last fetched: a refetch of the same key, as after a landed automatic cover, keeps the loading
+  // flag where it is, so a cover still missing does not flash the loading state.
+  const fetchedKey = useRef<string | null>(null);
 
   // A cache hit paints from memory - synchronously on mount via the initial state, or here when the key
   // changes on a kept hook (the drawer swapping albums) - and skips the fetch. A miss joins the batch.
@@ -56,7 +59,8 @@ export function useAlbumCover(albumId: number, size: CoverSize = "thumb"): Album
       return;
     }
     let live = true;
-    setLoading(true);
+    if (fetchedKey.current !== `${albumId}:${size}`) setLoading(true);
+    fetchedKey.current = `${albumId}:${size}`;
     void requestAlbumCover(albumId, size).then((resolved) => {
       if (!live) return;
       setSrc(resolved);

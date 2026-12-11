@@ -2,7 +2,8 @@
  * The track cover loader behind useTrackThumb: coalesces every request made in one frame into a single
  * batched IPC per size, owns the resolved-src cache, and drops a track's entries on invalidation. A
  * response that lands after its track was invalidated is handed back but never cached. A failed call
- * rejects its waiters and caches nothing, so the next ask retries.
+ * rejects its waiters and caches nothing, so the next ask retries. A per-track version tells mounted
+ * hooks to read again when a cached "no art" may have gained an automatic cover.
  */
 
 // -- Library Imports --
@@ -27,6 +28,9 @@ const srcCache = new Map<string, string | null>();
 const queued = new Map<string, Waiter>();
 const inFlight = new Map<string, Promise<string | null>>();
 const versions = new Map<number, number>();
+// Added to every track's version, so one bump refetches every mounted cover.
+let allVersion = 0;
+const listeners = new Set<() => void>();
 let flushScheduled = false;
 
 const keyOf = (trackId: number, size: CoverSize) => `${size}:${trackId}`;
@@ -45,6 +49,19 @@ export function peekTrackCover(trackId: number, size: CoverSize): string | null 
   return srcCache.get(keyOf(trackId, size));
 }
 
+/** The track's invalidation count; a change tells a mounted hook to refetch. */
+export function trackCoverVersion(trackId: number): number {
+  return (versions.get(trackId) ?? 0) + allVersion;
+}
+
+/** Subscribes to refreshes; returns the unsubscribe. */
+export function subscribeTrackCover(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /** Drops a track's cached covers at every size; an answer still in flight for it is not cached. */
 export function invalidateTrackCover(trackId: number): void {
   for (const size of SIZES) {
@@ -54,6 +71,35 @@ export function invalidateTrackCover(trackId: number): void {
     if (!queued.has(key)) inFlight.delete(key);
   }
   versions.set(trackId, (versions.get(trackId) ?? 0) + 1);
+}
+
+/**
+ * Forgets every cached "no art" and bumps those tracks, so mounted hooks showing none read again. A read
+ * on the wire may have resolved before the render landed, so it is dropped too.
+ */
+export function refreshMissingTrackCovers(): void {
+  const missing = new Set<number>();
+  for (const [key, src] of srcCache) {
+    if (src !== null) continue;
+    srcCache.delete(key);
+    missing.add(Number(key.split(":")[1]));
+  }
+  for (const key of [...inFlight.keys()]) {
+    if (queued.has(key)) continue;
+    inFlight.delete(key);
+    missing.add(Number(key.split(":")[1]));
+  }
+  if (missing.size === 0) return;
+  for (const trackId of missing) versions.set(trackId, (versions.get(trackId) ?? 0) + 1);
+  listeners.forEach((listener) => listener());
+}
+
+/** Drops every cached cover, so every mounted hook refetches in place. */
+export function invalidateAllTrackCovers(): void {
+  srcCache.clear();
+  for (const key of [...inFlight.keys()]) if (!queued.has(key)) inFlight.delete(key);
+  allVersion++;
+  listeners.forEach((listener) => listener());
 }
 
 /**
@@ -103,7 +149,7 @@ function flush(): void {
     const ids = batch.get(size as CoverSize) ?? [];
     ids.push(trackId);
     batch.set(size as CoverSize, ids);
-    sent.set(key, { version: versions.get(trackId) ?? 0, waiter });
+    sent.set(key, { version: trackCoverVersion(trackId), waiter });
   }
   queued.clear();
 
@@ -125,7 +171,7 @@ function settle(trackId: number, size: CoverSize, sent: Map<string, Sent>, src: 
   const key = keyOf(trackId, size);
   const record = sent.get(key);
   if (!record) return;
-  if (record.version === (versions.get(trackId) ?? 0)) {
+  if (record.version === trackCoverVersion(trackId)) {
     srcCache.set(key, src);
     inFlight.delete(key);
   }
@@ -137,7 +183,7 @@ function fail(trackId: number, size: CoverSize, sent: Map<string, Sent>, error: 
   const key = keyOf(trackId, size);
   const record = sent.get(key);
   if (!record) return;
-  if (record.version === (versions.get(trackId) ?? 0)) inFlight.delete(key);
+  if (record.version === trackCoverVersion(trackId)) inFlight.delete(key);
   record.waiter.reject(error);
 }
 
@@ -147,5 +193,7 @@ export function resetTrackCoverBatch(): void {
   queued.clear();
   inFlight.clear();
   versions.clear();
+  listeners.clear();
+  allVersion = 0;
   flushScheduled = false;
 }

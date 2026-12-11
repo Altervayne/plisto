@@ -2,7 +2,8 @@
  * The album cover loader behind useAlbumCover: coalesces every request made in one frame into a single
  * batched IPC per size, owns the resolved-src cache, and keeps a per-album version that invalidation
  * bumps so mounted hooks refetch in place. A response that lands after its album was invalidated is
- * handed back but never cached, so a stale cover cannot outlive a cover set.
+ * handed back but never cached, so a stale cover cannot outlive a cover set. Albums last answered with no
+ * cover are remembered, so a landed automatic cover refetches only those.
  */
 
 // -- Library Imports --
@@ -25,6 +26,8 @@ const srcCache = new Map<string, string>();
 const queued = new Map<string, Resolve>();
 const inFlight = new Map<string, Promise<string | null>>();
 const versions = new Map<number, number>();
+// Albums whose last fresh answer at some size was no cover.
+const missing = new Set<number>();
 // Added to every album's version, so one bump refetches every mounted cover.
 let allVersion = 0;
 const listeners = new Set<() => void>();
@@ -72,6 +75,23 @@ export function invalidateAlbumCover(albumId: number): void {
     if (!queued.has(key)) inFlight.delete(key);
   }
   versions.set(albumId, albumCoverVersion(albumId) + 1);
+  listeners.forEach((listener) => listener());
+}
+
+/**
+ * Bumps every album last answered with no cover, and every album with a read on the wire that may have
+ * resolved before its render landed, so their mounted hooks read again.
+ */
+export function refreshMissingAlbumCovers(): void {
+  const bumped = new Set(missing);
+  missing.clear();
+  for (const key of [...inFlight.keys()]) {
+    if (queued.has(key)) continue;
+    inFlight.delete(key);
+    bumped.add(Number(key.split(":")[0]));
+  }
+  if (bumped.size === 0) return;
+  for (const albumId of bumped) versions.set(albumId, (versions.get(albumId) ?? 0) + 1);
   listeners.forEach((listener) => listener());
 }
 
@@ -160,6 +180,7 @@ function settle(
   const fresh = record.version === albumCoverVersion(albumId);
   if (fresh) {
     if (src !== null) srcCache.set(key, src);
+    else missing.add(albumId);
     inFlight.delete(key);
   }
   record.resolve(src);
@@ -171,6 +192,8 @@ export function resetAlbumCoverBatch(): void {
   queued.clear();
   inFlight.clear();
   versions.clear();
+  missing.clear();
   listeners.clear();
+  allVersion = 0;
   flushScheduled = false;
 }

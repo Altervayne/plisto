@@ -9,6 +9,7 @@ import {
   albumCoverVersion,
   invalidateAlbumCover,
   peekAlbumCover,
+  refreshMissingAlbumCovers,
   requestAlbumCover,
   resetAlbumCoverBatch,
 } from "./albumCoverBatch";
@@ -98,5 +99,24 @@ describe("albumCoverBatch", () => {
     await vi.runAllTimersAsync();
     expect(await fresh).toBe("asset:c1");
     expect(mocked).toHaveBeenCalledTimes(2);
+  });
+
+  it("bumps only the albums last answered with no cover on a refresh", async () => {
+    mocked.mockImplementationOnce(async () => [
+      { album_id: 1, cover: null },
+      ...answer([2]),
+    ]);
+    const both = [requestAlbumCover(1, "grid"), requestAlbumCover(2, "grid")];
+    await vi.runAllTimersAsync();
+    await Promise.all(both);
+    const [one, two] = [albumCoverVersion(1), albumCoverVersion(2)];
+    refreshMissingAlbumCovers();
+    expect(albumCoverVersion(1)).toBe(one + 1);
+    expect(albumCoverVersion(2)).toBe(two);
+    const again = requestAlbumCover(1, "grid");
+    await vi.runAllTimersAsync();
+    expect(await again).toBe("asset:c1");
+    refreshMissingAlbumCovers();
+    expect(albumCoverVersion(1)).toBe(one + 1);
   });
 });

@@ -13,6 +13,7 @@ import { Transport } from "../player/Transport";
 // -- Hook Imports --
 import { useTrackCover } from "../tracks/useTrackCover";
 import { useTrackDisplay } from "../player/useTrackDisplay";
+import { listenAutoCoversReady } from "../covers/library/autoCoverEpoch";
 
 // -- State Imports --
 import { useLoadPreferences } from "../../state/preferences/store";
@@ -53,6 +54,9 @@ export function TrayStatus() {
     void loadPreferences();
   }, [loadPreferences]);
   useApplyTheme();
+
+  // The main window draws automatic covers; this one only rereads when one lands.
+  useEffect(() => listenAutoCoversReady(), []);
 
   // Seed and follow the playback snapshot in this webview too, so the now-playing block names the
   // current track without the main window's library store.
