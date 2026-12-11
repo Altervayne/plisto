@@ -1,0 +1,345 @@
+{
+  "types": [
+    {
+      "id": "session",
+      "v": 1,
+      "covers": [
+        { "id": "session-spotlight", "name": "Spotlight", "usesTitle": true },
+        { "id": "session-pipes", "name": "Organ Pipes", "usesTitle": true },
+        { "id": "session-contact", "name": "Contact Sheet", "usesTitle": true },
+        { "id": "session-halfpast", "name": "Half Past", "usesTitle": true },
+        { "id": "session-slant", "name": "Yellow Slant", "usesTitle": true },
+        { "id": "session-voices", "name": "Three Voices", "usesTitle": true },
+        { "id": "session-steps", "name": "Steps", "usesTitle": true },
+        { "id": "session-column", "name": "Side Column", "usesTitle": true },
+        { "id": "session-pageone", "name": "Page One", "usesTitle": true },
+        { "id": "session-drop", "name": "The Drop", "usesTitle": true },
+        { "id": "session-quarter", "name": "Quarter Turn", "usesTitle": true },
+        { "id": "session-valves", "name": "Three Valves", "usesTitle": true },
+        { "id": "session-diagonal", "name": "Cut Time", "usesTitle": true }
+      ]
+    },
+    {
+      "id": "quiet",
+      "v": 1,
+      "covers": [
+        { "id": "quiet-greysea", "name": "Grey Sea", "usesTitle": true },
+        { "id": "quiet-oneline", "name": "Plumb Line", "usesTitle": true },
+        { "id": "quiet-snowfence", "name": "Snow Fence", "usesTitle": true },
+        { "id": "quiet-bluefield", "name": "Blue Field", "usesTitle": true },
+        { "id": "quiet-birch", "name": "Birches", "usesTitle": true },
+        { "id": "quiet-tidemarks", "name": "Tide Marks", "usesTitle": true },
+        { "id": "quiet-windowlight", "name": "Afternoon", "usesTitle": true },
+        { "id": "quiet-wire", "name": "Three Birds", "usesTitle": true },
+        { "id": "quiet-ember", "name": "Ember", "usesTitle": true },
+        { "id": "quiet-frost", "name": "Frost", "usesTitle": true },
+        { "id": "quiet-band", "name": "Dry Brush", "usesTitle": true },
+        { "id": "quiet-stone", "name": "One Stone", "usesTitle": true },
+        { "id": "quiet-poles", "name": "Mooring Poles", "usesTitle": true }
+      ]
+    },
+    {
+      "id": "twelveinch",
+      "v": 1,
+      "covers": [
+        { "id": "twelveinch-whitelabel", "name": "White Label", "usesTitle": true },
+        { "id": "twelveinch-kraft", "name": "Kraft Sleeve", "usesTitle": true },
+        { "id": "twelveinch-split", "name": "Split Label", "usesTitle": true },
+        { "id": "twelveinch-testpressing", "name": "Test Pressing", "usesTitle": true },
+        { "id": "twelveinch-rings", "name": "Rings", "usesTitle": true },
+        { "id": "twelveinch-discobag", "name": "Disco Bag", "usesTitle": true },
+        { "id": "twelveinch-oneline", "name": "One Line", "usesTitle": true },
+        { "id": "twelveinch-dotgrid", "name": "Dot Grid", "usesTitle": true },
+        { "id": "twelveinch-interference", "name": "Interference", "usesTitle": false },
+        { "id": "twelveinch-barcode", "name": "Bars", "usesTitle": true },
+        { "id": "twelveinch-offset", "name": "Offset Squares", "usesTitle": true },
+        { "id": "twelveinch-diagonal", "name": "Diagonal", "usesTitle": true },
+        { "id": "twelveinch-sticker", "name": "Promo Sticker", "usesTitle": true }
+      ]
+    },
+    {
+      "id": "gatefold",
+      "v": 1,
+      "covers": [
+        { "id": "gatefold-chromeball", "name": "Chrome Sphere", "usesTitle": false },
+        { "id": "gatefold-ringed", "name": "Ringed Giant", "usesTitle": false },
+        { "id": "gatefold-monolith", "name": "Two Suns", "usesTitle": false },
+        { "id": "gatefold-stairs", "name": "Stair to the Door", "usesTitle": false },
+        { "id": "gatefold-rainbow", "name": "Rainbow Road", "usesTitle": false },
+        { "id": "gatefold-crystal", "name": "Crystal Range", "usesTitle": false },
+        { "id": "gatefold-egg", "name": "The Egg", "usesTitle": false },
+        { "id": "gatefold-islands", "name": "Falling Water", "usesTitle": false },
+        { "id": "gatefold-eye", "name": "Watcher", "usesTitle": false },
+        { "id": "gatefold-pyramids", "name": "Three Moons", "usesTitle": false },
+        { "id": "gatefold-portal", "name": "Arches", "usesTitle": false },
+        { "id": "gatefold-skyship", "name": "Cloud Schooner", "usesTitle": false },
+        { "id": "gatefold-hourglass", "name": "Last Hour", "usesTitle": false }
+      ]
+    },
+    {
+      "id": "mixtape",
+      "v": 1,
+      "covers": [
+        { "id": "mixtape-sidea", "name": "Side A", "usesTitle": true },
+        { "id": "mixtape-chrome", "name": "Chrome", "usesTitle": true },
+        { "id": "mixtape-clearshell", "name": "Clear Shell", "usesTitle": true },
+        { "id": "mixtape-jcard", "name": "J-Card", "usesTitle": true },
+        { "id": "mixtape-spines", "name": "Shoebox", "usesTitle": true },
+        { "id": "mixtape-dymo", "name": "Label Maker", "usesTitle": true },
+        { "id": "mixtape-masking", "name": "Masking Tape", "usesTitle": true },
+        { "id": "mixtape-unspooled", "name": "Chewed Tape", "usesTitle": false },
+        { "id": "mixtape-tracklist", "name": "Track List", "usesTitle": true },
+        { "id": "mixtape-rewind", "name": "Pencil Rewind", "usesTitle": true },
+        { "id": "mixtape-ninety", "name": "Ninety Minutes", "usesTitle": true },
+        { "id": "mixtape-openreel", "name": "Open Reel", "usesTitle": true }
+      ]
+    },
+    {
+      "id": "headline",
+      "v": 1,
+      "covers": [
+        { "id": "headline-flyposter", "name": "Fly Poster", "usesTitle": true },
+        { "id": "headline-splitflap", "name": "Split Flap", "usesTitle": true },
+        { "id": "headline-initial", "name": "Drop Cap", "usesTitle": true },
+        { "id": "headline-echo", "name": "Echo", "usesTitle": true },
+        { "id": "headline-spine", "name": "Spine", "usesTitle": true },
+        { "id": "headline-rim", "name": "Label Rim", "usesTitle": true },
+        { "id": "headline-stencil", "name": "Crate Stencil", "usesTitle": true },
+        { "id": "headline-typewriter", "name": "Carbon Copy", "usesTitle": true },
+        { "id": "headline-dotmatrix", "name": "Dot Matrix", "usesTitle": true },
+        { "id": "headline-overprint", "name": "Two Colours", "usesTitle": true },
+        { "id": "headline-monogram", "name": "Monogram", "usesTitle": true },
+        { "id": "headline-staircase", "name": "Staircase", "usesTitle": true },
+        { "id": "headline-knockout", "name": "Knockout", "usesTitle": true },
+        { "id": "headline-ransom", "name": "Cut-Out Letters", "usesTitle": true }
+      ]
+    },
+    {
+      "id": "riso",
+      "v": 1,
+      "covers": [
+        { "id": "riso-eclipse", "name": "Eclipse", "usesTitle": false },
+        { "id": "riso-citrus", "name": "Citrus", "usesTitle": false },
+        { "id": "riso-lido", "name": "Lido", "usesTitle": false },
+        { "id": "riso-monstera", "name": "Windowsill", "usesTitle": false },
+        { "id": "riso-ridge", "name": "Ridge Walk", "usesTitle": false },
+        { "id": "riso-lookout", "name": "Lookout", "usesTitle": false },
+        { "id": "riso-bouquet", "name": "Bouquet", "usesTitle": false },
+        { "id": "riso-phases", "name": "Phases", "usesTitle": false },
+        { "id": "riso-moire", "name": "Two Screens", "usesTitle": false },
+        { "id": "riso-stairwell", "name": "Stairwell", "usesTitle": false },
+        { "id": "riso-shoal", "name": "Shoal", "usesTitle": false },
+        { "id": "riso-daybreak", "name": "Daybreak", "usesTitle": false },
+        { "id": "riso-stilllife", "name": "Still Life", "usesTitle": false },
+        { "id": "riso-crayon", "name": "Crayon Plate", "usesTitle": false }
+      ]
+    },
+    {
+      "id": "workshop",
+      "v": 1,
+      "covers": [
+        { "id": "workshop-homage", "name": "Nested Squares", "usesTitle": false },
+        { "id": "workshop-weave", "name": "Wall Hanging", "usesTitle": false },
+        { "id": "workshop-elevation", "name": "North Elevation", "usesTitle": false },
+        { "id": "workshop-lamp", "name": "Table Lamp", "usesTitle": false },
+        { "id": "workshop-stage", "name": "Stage Figure", "usesTitle": false },
+        { "id": "workshop-mobile", "name": "Mobile", "usesTitle": false },
+        { "id": "workshop-pointline", "name": "Point and Line", "usesTitle": false },
+        { "id": "workshop-photogram", "name": "Photogram", "usesTitle": false },
+        { "id": "workshop-chess", "name": "Chess Set", "usesTitle": false },
+        { "id": "workshop-quarters", "name": "Quarter Circles", "usesTitle": false },
+        { "id": "workshop-stairway", "name": "Stairway", "usesTitle": false },
+        { "id": "workshop-wheel", "name": "Colour Star", "usesTitle": false },
+        { "id": "workshop-teapot", "name": "Tea Infuser", "usesTitle": false },
+        { "id": "workshop-balance", "name": "Balance", "usesTitle": false }
+      ]
+    },
+    {
+      "id": "ink",
+      "v": 1,
+      "covers": [
+        { "id": "ink-enso", "name": "Enso", "usesTitle": false },
+        { "id": "ink-threestrokes", "name": "Three Strokes", "usesTitle": false },
+        { "id": "ink-bamboo", "name": "Bamboo", "usesTitle": false },
+        { "id": "ink-reeds", "name": "Reeds", "usesTitle": false },
+        { "id": "ink-blot", "name": "Folded Blot", "usesTitle": false },
+        { "id": "ink-mist", "name": "Mist Mountains", "usesTitle": false },
+        { "id": "ink-oneline", "name": "One Line", "usesTitle": false },
+        { "id": "ink-hatch", "name": "Hatched Stone", "usesTitle": false },
+        { "id": "ink-spill", "name": "Gold Spill", "usesTitle": false },
+        { "id": "ink-koi", "name": "Two Koi", "usesTitle": false },
+        { "id": "ink-downpour", "name": "Downpour", "usesTitle": false },
+        { "id": "ink-asemic", "name": "Unread Letter", "usesTitle": false },
+        { "id": "ink-tideline", "name": "Tide Lines", "usesTitle": false },
+        { "id": "ink-branch", "name": "Moon and Branch", "usesTitle": false }
+      ]
+    },
+    {
+      "id": "notebook",
+      "v": 1,
+      "covers": [
+        { "id": "notebook-cubes", "name": "Margin Cubes", "usesTitle": false },
+        { "id": "notebook-spirals", "name": "Spirals", "usesTitle": false },
+        { "id": "notebook-stars", "name": "Five Points", "usesTitle": false },
+        { "id": "notebook-titlepage", "name": "Title Page", "usesTitle": true },
+        { "id": "notebook-squares", "name": "Filled Squares", "usesTitle": false },
+        { "id": "notebook-plane", "name": "Paper Plane", "usesTitle": false },
+        { "id": "notebook-eye", "name": "Gel Pen Eye", "usesTitle": false },
+        { "id": "notebook-amp", "name": "Practice Amp", "usesTitle": false },
+        { "id": "notebook-orbits", "name": "Orbits", "usesTitle": false },
+        { "id": "notebook-scallops", "name": "Fineliner Scales", "usesTitle": false },
+        { "id": "notebook-arrows", "name": "This Way", "usesTitle": false },
+        { "id": "notebook-tally", "name": "Tally", "usesTitle": false },
+        { "id": "notebook-highlighter", "name": "Highlighted", "usesTitle": false }
+      ]
+    },
+    {
+      "id": "horizon",
+      "v": 1,
+      "covers": [
+        { "id": "horizon-bluehour", "name": "Blue Hour", "usesTitle": false },
+        { "id": "horizon-dunes", "name": "Erg", "usesTitle": false },
+        { "id": "horizon-aurora", "name": "Aurora", "usesTitle": false },
+        { "id": "horizon-thunderhead", "name": "Thunderhead", "usesTitle": false },
+        { "id": "horizon-terraces", "name": "Terraces", "usesTitle": false },
+        { "id": "horizon-saltflat", "name": "Salt Flat", "usesTitle": false },
+        { "id": "horizon-furrows", "name": "Furrows", "usesTitle": false },
+        { "id": "horizon-startrails", "name": "Star Trails", "usesTitle": false },
+        { "id": "horizon-fjord", "name": "Fjord", "usesTitle": false },
+        { "id": "horizon-mackerel", "name": "Mackerel Sky", "usesTitle": false },
+        { "id": "horizon-atoll", "name": "Atoll", "usesTitle": false },
+        { "id": "horizon-rainfront", "name": "Rain Front", "usesTitle": false },
+        { "id": "horizon-mesa", "name": "Mesa", "usesTitle": false }
+      ]
+    },
+    {
+      "id": "afterhours",
+      "v": 1,
+      "covers": [
+        { "id": "afterhours-openlate", "name": "Open Late", "usesTitle": false },
+        { "id": "afterhours-vacancy", "name": "No Vacancy", "usesTitle": false },
+        { "id": "afterhours-wetstreet", "name": "Wet Tarmac", "usesTitle": false },
+        { "id": "afterhours-towerblock", "name": "Tower Block", "usesTitle": false },
+        { "id": "afterhours-taillights", "name": "Tail Lights", "usesTitle": false },
+        { "id": "afterhours-laundromat", "name": "Launderette", "usesTitle": false },
+        { "id": "afterhours-nightcap", "name": "Nightcap", "usesTitle": false },
+        { "id": "afterhours-underpass", "name": "Underpass", "usesTitle": false },
+        { "id": "afterhours-kiosk", "name": "Kiosk", "usesTitle": false },
+        { "id": "afterhours-forecourt", "name": "Forecourt", "usesTitle": false },
+        { "id": "afterhours-sodium", "name": "Sodium Fog", "usesTitle": false },
+        { "id": "afterhours-pulse", "name": "Pulse", "usesTitle": false },
+        { "id": "afterhours-lasttrain", "name": "Last Train", "usesTitle": false }
+      ]
+    },
+    {
+      "id": "exposure",
+      "v": 1,
+      "covers": [
+        { "id": "exposure-blinds", "name": "Blinds", "usesTitle": false },
+        { "id": "exposure-lightleak", "name": "Light Leak", "usesTitle": false },
+        { "id": "exposure-trails", "name": "Light Trails", "usesTitle": false },
+        { "id": "exposure-prism", "name": "Prism", "usesTitle": false },
+        { "id": "exposure-condensation", "name": "Condensation", "usesTitle": false },
+        { "id": "exposure-caustics", "name": "Deep End", "usesTitle": false },
+        { "id": "exposure-flare", "name": "Flare", "usesTitle": false },
+        { "id": "exposure-sparkler", "name": "Sparkler", "usesTitle": false },
+        { "id": "exposure-multimoon", "name": "Nine Moons", "usesTitle": false },
+        { "id": "exposure-shallow", "name": "Shallow Focus", "usesTitle": false },
+        { "id": "exposure-windowseat", "name": "Window Seat", "usesTitle": false },
+        { "id": "exposure-tungsten", "name": "Bare Bulb", "usesTitle": false },
+        { "id": "exposure-pan", "name": "Panning Shot", "usesTitle": false }
+      ]
+    },
+    {
+      "id": "tile",
+      "v": 1,
+      "covers": [
+        { "id": "tile-azulejo", "name": "Azulejo", "usesTitle": false },
+        { "id": "tile-zellige", "name": "Zellige", "usesTitle": false },
+        { "id": "tile-seigaiha", "name": "Seigaiha", "usesTitle": false },
+        { "id": "tile-encaustic", "name": "Hallway Floor", "usesTitle": false },
+        { "id": "tile-metro", "name": "Station Wall", "usesTitle": false },
+        { "id": "tile-talavera", "name": "Talavera", "usesTitle": false },
+        { "id": "tile-hexfloor", "name": "Washroom Floor", "usesTitle": false },
+        { "id": "tile-terrazzo", "name": "Terrazzo", "usesTitle": false },
+        { "id": "tile-waxprint", "name": "Wax Print", "usesTitle": false },
+        { "id": "tile-quilt", "name": "Flying Geese", "usesTitle": false },
+        { "id": "tile-houndstooth", "name": "Houndstooth", "usesTitle": false },
+        { "id": "tile-sashiko", "name": "Sashiko", "usesTitle": false },
+        { "id": "tile-tumbling", "name": "Tumbling Blocks", "usesTitle": false },
+        { "id": "tile-fans", "name": "Foyer Fans", "usesTitle": false }
+      ]
+    },
+    {
+      "id": "surface",
+      "v": 1,
+      "covers": [
+        { "id": "surface-aluminium", "name": "Brushed Aluminium", "usesTitle": false },
+        { "id": "surface-walnut", "name": "Walnut", "usesTitle": false },
+        { "id": "surface-linen", "name": "Linen", "usesTitle": false },
+        { "id": "surface-marble", "name": "Marble", "usesTitle": false },
+        { "id": "surface-leather", "name": "Saddle Leather", "usesTitle": false },
+        { "id": "surface-cardboard", "name": "Corrugated", "usesTitle": false },
+        { "id": "surface-concrete", "name": "Board-Formed Concrete", "usesTitle": false },
+        { "id": "surface-denim", "name": "Selvedge Denim", "usesTitle": false },
+        { "id": "surface-patina", "name": "Copper Roof", "usesTitle": false },
+        { "id": "surface-velvet", "name": "Velvet", "usesTitle": false },
+        { "id": "surface-brass", "name": "Hammered Brass", "usesTitle": false },
+        { "id": "surface-lacquer", "name": "Lacquer", "usesTitle": false },
+        { "id": "surface-plywood", "name": "Plywood Edge", "usesTitle": false },
+        { "id": "surface-cork", "name": "Cork Board", "usesTitle": false }
+      ]
+    },
+    {
+      "id": "sprites",
+      "v": 1,
+      "covers": [
+        { "id": "sprites-heart", "name": "Last Heart", "usesTitle": false },
+        { "id": "sprites-invader", "name": "Third Wave", "usesTitle": false },
+        { "id": "sprites-house", "name": "Overworld", "usesTitle": false },
+        { "id": "sprites-handheld", "name": "Pocket Hills", "usesTitle": false },
+        { "id": "sprites-ship", "name": "Sector Nine", "usesTitle": false },
+        { "id": "sprites-sun", "name": "Coast Road", "usesTitle": false },
+        { "id": "sprites-castle", "name": "Keep", "usesTitle": false },
+        { "id": "sprites-blocks", "name": "Line Clear", "usesTitle": false },
+        { "id": "sprites-ghost", "name": "Dot Maze", "usesTitle": false },
+        { "id": "sprites-sword", "name": "Starter Sword", "usesTitle": false },
+        { "id": "sprites-floppy", "name": "Save File", "usesTitle": false },
+        { "id": "sprites-campfire", "name": "Save Point", "usesTitle": false },
+        { "id": "sprites-planet", "name": "World Three", "usesTitle": false },
+        { "id": "sprites-mushroom", "name": "One Up", "usesTitle": false },
+        { "id": "sprites-potion", "name": "Elixir", "usesTitle": false },
+        { "id": "sprites-cherry", "name": "Fruit Bonus", "usesTitle": false },
+        { "id": "sprites-gem", "name": "Rare Drop", "usesTitle": false },
+        { "id": "sprites-star", "name": "Bonus Stage", "usesTitle": false }
+      ]
+    },
+    {
+      "id": "standins",
+      "v": 1,
+      "covers": [
+        { "id": "standins-sun", "name": "Low Sun", "usesTitle": false },
+        { "id": "standins-stripes", "name": "Six Stripes", "usesTitle": false },
+        { "id": "standins-dots", "name": "Dot Field", "usesTitle": false },
+        { "id": "standins-arc", "name": "Two Arcs", "usesTitle": false },
+        { "id": "standins-rings", "name": "Target", "usesTitle": false },
+        { "id": "standins-blocks", "name": "Two Blocks", "usesTitle": false },
+        { "id": "standins-waves", "name": "Five Waves", "usesTitle": false },
+        { "id": "standins-water", "name": "Sun on Water", "usesTitle": false },
+        { "id": "standins-orbit", "name": "Night Orbit", "usesTitle": false },
+        { "id": "standins-poster", "name": "Primary Poster", "usesTitle": false },
+        { "id": "standins-months", "name": "Twelve Months", "usesTitle": false },
+        { "id": "standins-rays", "name": "Filament", "usesTitle": false },
+        { "id": "standins-fan", "name": "Sundial", "usesTitle": false },
+        { "id": "standins-lanes", "name": "Lanes", "usesTitle": false },
+        { "id": "standins-steps", "name": "Stairs", "usesTitle": false },
+        { "id": "standins-half", "name": "Half Past", "usesTitle": false },
+        { "id": "standins-peak", "name": "Northbound", "usesTitle": false },
+        { "id": "standins-crescent", "name": "Small Hours", "usesTitle": false },
+        { "id": "standins-pair", "name": "Second Helping", "usesTitle": false },
+        { "id": "standins-quarters", "name": "Four Quarters", "usesTitle": false },
+        { "id": "standins-slant", "name": "Parallel", "usesTitle": false }
+      ]
+    }
+  ]
+}
