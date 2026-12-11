@@ -139,6 +139,13 @@ describe("settings registry", () => {
     }
   });
 
+  it("files the automatic covers row under Appearance, found by its words in each language", () => {
+    expect(settingEntry("autoCovers")?.section).toBe("appearance");
+    const words = (dict: typeof en) => settingEntry("autoCovers")!.synonyms(dict).map((w) => w.toLowerCase());
+    expect(words(en)).toContain("placeholder");
+    expect(words(fr)).toContain("pochette");
+  });
+
   it("builds anchors and hub ids from one place", () => {
     expect(hubSettingId("tandem")).toBe("hub-tandem");
     expect(settingAnchorId("theme")).toBe("setting-theme");

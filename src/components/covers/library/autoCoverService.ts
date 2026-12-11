@@ -34,7 +34,7 @@ import type { AutoCoverRequest } from "../../../types";
 /** As many runners as the renderer has workers, so background renders never pile up in its line. */
 const RUNNERS = 2;
 // The kv keys the backend picks automatic covers from; the locale names an untitled item.
-const SETTING_KEYS = ["cover_auto", "cover_auto_styles", PREF_KEYS.locale];
+const SETTING_KEYS: string[] = [PREF_KEYS.coverAuto, PREF_KEYS.coverAutoStyles, PREF_KEYS.locale];
 const SETTLE_TRIES = 20;
 const SETTLE_STEP_MS = 50;
 

@@ -18,6 +18,7 @@ import { PlayHistoryRow } from "./PlayHistoryRow";
 import { BrowseListenRows } from "./BrowseListenRows";
 import { BrowseDustRow } from "./BrowseDustRow";
 import { YearSwitchRow } from "./YearSwitchRow";
+import { CoverLibraryRows } from "./CoverLibraryRows";
 import { SearchSettingsDoor } from "./SearchSettingsDoor";
 import { SettingRow } from "./SettingRow";
 import { SectionsMenu, SettingsRail } from "./SettingsRail";
@@ -345,6 +346,7 @@ export function SettingsView({
                   </span>
                 </div>
               </SettingRow>
+              <CoverLibraryRows />
             </section>
           </Page>
 

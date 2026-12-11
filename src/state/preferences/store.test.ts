@@ -14,7 +14,12 @@ import { catalogOf, toggleKind } from "../player/visualizerCatalog";
 // -- Unit Imports --
 import {
   PREF_KEYS,
+  normalizeCoverAuto,
+  normalizeCoverAutoStyles,
   normalizeCoverPosition,
+  serializeCoverAutoStyles,
+  useSetCoverAuto,
+  useSetCoverAutoStyles,
   normalizeAmbientCoverPosition,
   normalizeBrowseRecordSlide,
   normalizeKaraokeSweep,
@@ -374,5 +379,58 @@ describe("lyrics tuner fold preference", () => {
     expect(setSetting).toHaveBeenCalledWith("lyrics_tuner_folded", "1");
     setFolded(false);
     expect(setSetting).toHaveBeenLastCalledWith("lyrics_tuner_folded", "0");
+  });
+});
+
+describe("automatic cover preferences", () => {
+  const known = ["session", "quiet", "riso"];
+
+  beforeEach(() => {
+    vi.mocked(setSetting).mockReset();
+    vi.mocked(setSetting).mockResolvedValue(undefined);
+    usePreferencesStore.setState({ values: {}, failedKeys: new Set(), loaded: false });
+  });
+
+  it("keys sit beside the other prefs and read on when absent", () => {
+    expect(PREF_KEYS.coverAuto).toBe("cover_auto");
+    expect(PREF_KEYS.coverAutoStyles).toBe("cover_auto_styles");
+    expect(normalizeCoverAuto(undefined)).toBe(true);
+    expect(normalizeCoverAuto("1")).toBe(true);
+    expect(normalizeCoverAuto("0")).toBe(false);
+  });
+
+  it("reads styles in catalog order and drops unknown ones", () => {
+    expect(normalizeCoverAutoStyles(JSON.stringify(["riso", "ghost", "session"]), known)).toEqual(["session", "riso"]);
+  });
+
+  it("reads every style for an absent, empty, malformed or unknown choice", () => {
+    expect(normalizeCoverAutoStyles(undefined, known)).toBeNull();
+    expect(normalizeCoverAutoStyles("", known)).toBeNull();
+    expect(normalizeCoverAutoStyles("{not json", known)).toBeNull();
+    expect(normalizeCoverAutoStyles("\"riso\"", known)).toBeNull();
+    expect(normalizeCoverAutoStyles("[]", known)).toBeNull();
+    expect(normalizeCoverAutoStyles(JSON.stringify(["ghost"]), known)).toBeNull();
+  });
+
+  it("serializes a choice to a list and every style to an empty value", () => {
+    expect(serializeCoverAutoStyles(["quiet"])).toBe("[\"quiet\"]");
+    expect(serializeCoverAutoStyles(null)).toBe("");
+  });
+
+  it("persists the switch and the styles under their own keys", () => {
+    let setOn: (on: boolean) => void = () => {};
+    let setStyles: (styles: readonly string[] | null) => void = () => {};
+    function Probe() {
+      setOn = useSetCoverAuto();
+      setStyles = useSetCoverAutoStyles();
+      return null;
+    }
+    renderToStaticMarkup(createElement(Probe));
+    setOn(false);
+    expect(setSetting).toHaveBeenCalledWith("cover_auto", "0");
+    setStyles(["riso"]);
+    expect(setSetting).toHaveBeenCalledWith("cover_auto_styles", "[\"riso\"]");
+    setStyles(null);
+    expect(setSetting).toHaveBeenLastCalledWith("cover_auto_styles", "");
   });
 });

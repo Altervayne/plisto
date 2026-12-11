@@ -128,6 +128,10 @@ export const PREF_KEYS = {
   yearStorySeen: "year_story_seen",
   // The year image's last choices: layout, picks and shape per layout, and look. A JSON blob.
   yearExport: "year_export",
+  // Whether coverless items wear a Plisto cover: absent or "1" on, "0" off.
+  coverAuto: "cover_auto",
+  // The styles those covers are drawn from, as a JSON list of style ids; absent means every style.
+  coverAutoStyles: "cover_auto_styles",
 } as const;
 
 interface PreferencesStore {
@@ -220,6 +224,45 @@ export const usePreference = (key: string): string | undefined =>
 export const useLoadPreferences = () => usePreferencesStore((s) => s.loadPreferences);
 export const useSetPreference = () => usePreferencesStore((s) => s.setPreference);
 export const useRetryPreference = () => usePreferencesStore((s) => s.retryPreference);
+
+/** Whether the stored value turns automatic covers on. On by default: only an explicit "0" turns them off. */
+export const normalizeCoverAuto = (raw: string | undefined): boolean => raw !== "0";
+
+/** Whether coverless items wear a Plisto cover. */
+export const useCoverAuto = (): boolean => normalizeCoverAuto(usePreference(PREF_KEYS.coverAuto));
+
+/** Persists the automatic covers switch. Best-effort like every other pref. */
+export const useSetCoverAuto = (): ((on: boolean) => void) => {
+  const setPreference = useSetPreference();
+  return (on) => setPreference(PREF_KEYS.coverAuto, on ? "1" : "0");
+};
+
+/**
+ * The chosen automatic cover styles, in the order of `known`, or null for every style. An absent,
+ * malformed or empty value, or one naming no known style, reads as every style, as the backend does.
+ */
+export function normalizeCoverAutoStyles(raw: string | undefined, known: readonly string[]): string[] | null {
+  if (!raw) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  const chosen = known.filter((id) => parsed.includes(id));
+  return chosen.length > 0 ? chosen : null;
+}
+
+/** The stored form of a style choice: a JSON list, or an empty value for every style. */
+export const serializeCoverAutoStyles = (styles: readonly string[] | null): string =>
+  styles ? JSON.stringify(styles) : "";
+
+/** Persists the chosen automatic cover styles; null goes back to every style. */
+export const useSetCoverAutoStyles = (): ((styles: readonly string[] | null) => void) => {
+  const setPreference = useSetPreference();
+  return (styles) => setPreference(PREF_KEYS.coverAutoStyles, serializeCoverAutoStyles(styles));
+};
 
 /** Whether the trim-bar hint is still due: prefs have loaded and no drag has retired it. */
 export const useTrimHintDue = (): boolean => {

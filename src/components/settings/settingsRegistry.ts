@@ -40,6 +40,7 @@ export type SettingId =
   | "visualizerStopFlashing"
   | "theme"
   | "language"
+  | "autoCovers"
   | "closeBehavior"
   | "defaultApp"
   | "shortcuts"
@@ -256,6 +257,13 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     section: "appearance",
     label: (d) => d.settings.language,
     synonyms: (d) => d.settingsIndex.language,
+  },
+  {
+    id: "autoCovers",
+    section: "appearance",
+    label: (d) => d.coverLibrary.settings.autoLabel,
+    sublabel: (d) => d.coverLibrary.settings.autoHelper,
+    synonyms: (d) => d.coverLibrary.settingsIndex.autoCovers,
   },
   {
     id: "closeBehavior",
