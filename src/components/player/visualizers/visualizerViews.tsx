@@ -31,6 +31,7 @@ import { createLightCannons, LIGHT_CANNONS_PROGRAMS } from "./gl/lightCannons";
 import { createLiquid, LIQUID_PROGRAMS } from "./gl/liquid";
 import { createMercury, MERCURY_PROGRAMS } from "./gl/mercury";
 import { createMetamorphosis, METAMORPHOSIS_PROGRAMS } from "./gl/metamorphosis";
+import { createMonument, MONUMENT_PROGRAMS } from "./gl/monument";
 import { createMusicBox, MUSIC_BOX_PROGRAMS } from "./gl/musicBox";
 import { createNebula, NEBULA_PROGRAMS } from "./gl/nebula";
 import { createNeonHighway, NEON_HIGHWAY_PROGRAMS } from "./gl/neonHighway";
@@ -661,6 +662,19 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createCantilever,
     programs: CANTILEVER_PROGRAMS,
+  },
+  monument: {
+    label: (d) => d.player.visualizerMonument,
+    glyph: (
+      <>
+        <path d="M3 21 L7 5 L10 5 L9 21 Z" />
+        <path d="M21 21 L17 5 L14 5 L15 21 Z" />
+        <path d="M5 21 L5 12 L8 12 L8 21 Z" opacity={0.6} />
+        <path d="M19 21 L19 12 L16 12 L16 21 Z" opacity={0.6} />
+      </>
+    ),
+    factory: createMonument,
+    programs: MONUMENT_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

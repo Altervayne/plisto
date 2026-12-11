@@ -244,6 +244,15 @@
         "dark ambient": "3039e7112d05c116c0fa3251a23ee4e6f2197bd0480149cd4296220c0806f9ae"
       }
     },
+    "monument": {
+      "fixture": "7fae9f9d18ed81a5f832d41dd9a77af919f9f58cdb743598b375936694d443b9",
+      "rows": {
+        "light player": "95dbc8ba57c14aba589150a9b8a568a96601547c0918e733a8b3ca1af0ec4c1f",
+        "light ambient": "25189d658c6a2b14751f93c116ff0603695808c069785897455db0833b020fdc",
+        "dark player": "4d7f7ac2088ca1b556f8d4b89c2fc9389656b7b014236f6ff301a06520358d60",
+        "dark ambient": "9a13c752ff86e0b04cc3ed5d1eed0d993ff7eb9228c376f03df4e7fc3f1a5c29"
+      }
+    },
     "music-box": {
       "fixture": "4794dd62145712c20a9dfaa4010c6871053f3e1cec715f751ff69ef9a860804b",
       "rows": {

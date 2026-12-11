@@ -298,7 +298,7 @@ describe("a stored value from before the clockwork family", () => {
 });
 
 describe("a stored value from before the brutalist family", () => {
-  const brutalist = ["shadow-plan", "dead-load", "light-cannons", "fault-line", "cantilever"];
+  const brutalist = ["shadow-plan", "dead-load", "light-cannons", "fault-line", "cantilever", "monument"];
   const older = catalog(["ink"], ["dots"]);
 
   it("offers the brutalist kinds, on and in registry order after the clockwork kinds", () => {
@@ -365,7 +365,7 @@ describe("nextOfferedKind", () => {
   });
 
   it("ends at off and wraps", () => {
-    expect(nextOfferedKind(c, "cantilever")).toBe("off");
+    expect(nextOfferedKind(c, "monument")).toBe("off");
     expect(nextOfferedKind(c, "off")).toBe("ridge");
   });
 
