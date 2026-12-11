@@ -37,6 +37,7 @@ import { SelectionActionBar } from "../organize/SelectionActionBar";
 import { Finder } from "../finder/Finder";
 import { DuplicatesHost } from "../duplicates/DuplicatesHost";
 import { AlbumTwinsHost } from "../albumTwins/AlbumTwinsHost";
+import { CoverPickerHost } from "../covers/picker/CoverPickerHost";
 import { GoneHost } from "../gone/GoneHost";
 import { ScanIssuesHost } from "../scan/ScanIssuesHost";
 import { FileWritesHost } from "../fileWrites/FileWritesHost";
@@ -491,6 +492,7 @@ export function AppShell({
         {finder.finder ? <Finder nav={finderNav} {...finder.finder} /> : null}
         <DuplicatesHost />
         <AlbumTwinsHost />
+        <CoverPickerHost />
         <GoneHost
           onShowAll={() => {
             setLibraryGone(true);

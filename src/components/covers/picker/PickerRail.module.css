@@ -1,0 +1,81 @@
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.gap {
+  padding: 14px 8px 6px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.gap:first-child {
+  padding-top: 2px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--veil);
+}
+
+.row svg {
+  color: var(--ink-3);
+  flex: none;
+}
+
+.on {
+  background: var(--veil-2);
+  color: var(--ink);
+}
+
+.label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.count {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.foot {
+  flex: none;
+  padding: 8px 8px 2px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ink-3);
+  box-shadow: inset 0 1px 0 var(--edge);
+}

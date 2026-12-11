@@ -1,0 +1,64 @@
+.line {
+  flex: none;
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.details {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 550;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.pop {
+  position: absolute;
+  right: 0;
+  bottom: 30px;
+  z-index: 6;
+  width: 330px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop), 0 0 0 1px var(--veil);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  white-space: normal;
+}
+
+.pop p {
+  margin: 0 0 6px;
+}
+
+.pop p:last-child {
+  margin-bottom: 0;
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.title:hover {
+  color: var(--accent-text);
+}
+
+.title svg {
+  color: var(--ink-3);
+}
