@@ -62,6 +62,7 @@ describe("blendFor", () => {
     "fault-line": ["normal", "normal"],
     cantilever: ["normal", "normal"],
     monument: ["normal", "normal"],
+    interchange: ["normal", "normal"],
   };
 
   it("gives every GL kind the blend the renderer composites in each theme", () => {
@@ -125,6 +126,7 @@ describe("fillsStage", () => {
       "fault-line",
       "cantilever",
       "monument",
+      "interchange",
     ]);
   });
 });

@@ -92,6 +92,7 @@ describe("visualizer descriptors", () => {
     ["fault-line", "brutalist", "gl", false, false, true, "normal", "normal", false],
     ["cantilever", "brutalist", "gl", false, false, true, "normal", "normal", false],
     ["monument", "brutalist", "gl", false, false, true, "normal", "normal", false],
+    ["interchange", "brutalist", "gl", false, false, true, "normal", "normal", false],
   ];
 
   it("holds every kind's traits, in picker order", () => {
@@ -350,6 +351,7 @@ describe("fillsStage", () => {
       "fault-line",
       "cantilever",
       "monument",
+      "interchange",
     ]);
   });
 });

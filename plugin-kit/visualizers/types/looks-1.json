@@ -172,6 +172,15 @@
         "dark ambient": "36ef274fb508f4f017cee432fe29f55696d3bf7b10dd06886585c93a0262c9ec"
       }
     },
+    "interchange": {
+      "fixture": "6dfc80e11c7c230f07bce7524ec031bdb929662ce2e4a451e1cd75fe06fc431c",
+      "rows": {
+        "light player": "dc2c35013468f741b19fb8f888558496a64cf9b7c43db9124d8f45862d0a9fce",
+        "light ambient": "94124e9e1476f1fb6b6f309aea8d8a9f149b33151602016fcb6ed3cd06dbd5c0",
+        "dark player": "5eaaf5bd75f959154b5644ccb54d71bf66b0ad7dc861677aee2aba891b437f6c",
+        "dark ambient": "5a9d31d6b69a1e20786f58a013596289a8777d430f226f152ceb311d1dc8584f"
+      }
+    },
     "lake": {
       "fixture": "334bffde96752559086f09a10451f1128057f08e5cc400e6b5f6e1bc09b91ffa",
       "rows": {

@@ -31,6 +31,7 @@ import { createLightCannons, LIGHT_CANNONS_PROGRAMS } from "./gl/lightCannons";
 import { createLiquid, LIQUID_PROGRAMS } from "./gl/liquid";
 import { createMercury, MERCURY_PROGRAMS } from "./gl/mercury";
 import { createMetamorphosis, METAMORPHOSIS_PROGRAMS } from "./gl/metamorphosis";
+import { createInterchange, INTERCHANGE_PROGRAMS } from "./gl/interchange";
 import { createMonument, MONUMENT_PROGRAMS } from "./gl/monument";
 import { createMusicBox, MUSIC_BOX_PROGRAMS } from "./gl/musicBox";
 import { createNebula, NEBULA_PROGRAMS } from "./gl/nebula";
@@ -675,6 +676,19 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createMonument,
     programs: MONUMENT_PROGRAMS,
+  },
+  interchange: {
+    label: (d) => d.player.visualizerInterchange,
+    glyph: (
+      <>
+        <path d="M2 6 L22 4 L22 8 L2 10 Z" opacity={0.6} />
+        <path d="M2 13 L22 11 L22 15 L2 17 Z" />
+        <path d="M6 17 L6 21 L10 21 L10 17 Z" />
+        <path d="M14 15 L14 21 L18 21 L18 15 Z" />
+      </>
+    ),
+    factory: createInterchange,
+    programs: INTERCHANGE_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

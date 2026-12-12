@@ -26,6 +26,7 @@ import { createLightCannons } from "./gl/lightCannons";
 import { createLiquid } from "./gl/liquid";
 import { createMercury } from "./gl/mercury";
 import { createMetamorphosis } from "./gl/metamorphosis";
+import { createInterchange } from "./gl/interchange";
 import { createMonument } from "./gl/monument";
 import { createMusicBox } from "./gl/musicBox";
 import { createNebula } from "./gl/nebula";
@@ -103,6 +104,7 @@ describe("VISUALIZER_VIEWS", () => {
       "fault-line": createFaultLine,
       cantilever: createCantilever,
       monument: createMonument,
+      interchange: createInterchange,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);
