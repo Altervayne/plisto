@@ -10,6 +10,9 @@ import { VIS_API, VIS_INIT_TYPE } from "../lib/protocol.js";
 /** Three sRGB colors from a sunset-like cover, as the runtime takes a palette: 9 numbers in 0..1. */
 export const PALETTE = [224, 100, 79, 42, 138, 160, 246, 201, 138].map((v) => v / 255);
 
+/** The words a kind that declares `needs.words` gets: a sample title, artist and album. */
+export const WORDS = { title: "Slow Arithmetic", artist: "Harbour Street Trio", album: "Long Division" };
+
 export const THEMES = {
   dark: { ground: [0.063, 0.071, 0.086], backing: [0.09, 0.098, 0.118], ink: [0.93, 0.94, 0.96] },
   light: { ground: [0.957, 0.961, 0.969], backing: [0.929, 0.933, 0.945], ink: [0.09, 0.1, 0.12] },
@@ -189,6 +192,7 @@ export function buildContext(decl, controls, cover) {
     ambient: preset.ambient,
     reducedMotion: controls.reducedMotion,
     settings: { ...controls.settings },
+    words: decl.needs.words ? { ...WORDS } : null,
   };
 }
 
@@ -247,6 +251,9 @@ function settingsEq(a, b) {
   return keys.length === Object.keys(b).length && keys.every((k) => k in b && a[k] === b[k]);
 }
 
+const wordsEq = (a, b) =>
+  a === null || b === null ? a === b : a.title === b.title && a.artist === b.artist && a.album === b.album;
+
 const colorsEq = (a, b) => ["ground", "backing", "ink"].every((k) => listEq(a[k], b[k]));
 
 /** The tracker keeps its own copy of what it last reported, so a caller may rebuild or mutate freely. */
@@ -264,6 +271,7 @@ export function createContextTracker(initial) {
     palette: c.palette.slice(),
     colors: { ground: [...c.colors.ground], backing: [...c.colors.backing], ink: [...c.colors.ink] },
     settings: { ...c.settings },
+    words: c.words ? { ...c.words } : null,
   });
   let last = snapshot(initial);
   return {
@@ -280,6 +288,7 @@ export function createContextTracker(initial) {
         ambient: last.ambient !== next.ambient,
         reducedMotion: last.reducedMotion !== next.reducedMotion,
         settings: !settingsEq(last.settings, next.settings),
+        words: !wordsEq(last.words, next.words),
       };
       for (const key of Object.keys(differs)) if (differs[key]) changed[key] = next[key];
       if (Object.keys(changed).length === 0) return null;

@@ -138,6 +138,9 @@ function validateOne(index, raw, caps) {
   if (flag("waveform") && !caps.includes("visualizer.waveform")) {
     throw new Refusal(`visualizer '${id}' needs the waveform, which requires 'visualizer.waveform'`);
   }
+  if (flag("words") && !caps.includes("visualizer.words")) {
+    throw new Refusal(`visualizer '${id}' needs the words, which requires 'visualizer.words'`);
+  }
   const aliases = Array.isArray(raw.aliases) ? raw.aliases : [];
   if (aliases.length > MAX_ALIASES) {
     throw new Refusal(`visualizer '${id}' lists more than ${MAX_ALIASES} aliases`);
@@ -156,7 +159,7 @@ function validateOne(index, raw, caps) {
     fillsStage: raw.fills_stage === true,
     darkOnly: raw.dark_only === true,
     coverTile,
-    needs: { fine: flag("fine"), cover: flag("cover"), pointer: flag("pointer"), waveform: flag("waveform") },
+    needs: { fine: flag("fine"), cover: flag("cover"), pointer: flag("pointer"), waveform: flag("waveform"), words: flag("words") },
     aliases,
     settings,
     presets,
@@ -171,6 +174,9 @@ export function validateVisualizers(raw, caps) {
   const draws = caps.includes("visualizer");
   if (caps.includes("visualizer.waveform") && !draws) {
     throw new Refusal("the 'visualizer.waveform' capability requires the 'visualizer' capability");
+  }
+  if (caps.includes("visualizer.words") && !draws) {
+    throw new Refusal("the 'visualizer.words' capability requires the 'visualizer' capability");
   }
   const absent = raw === undefined || raw === null;
   if (absent && !draws) return [];

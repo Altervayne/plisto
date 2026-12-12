@@ -15,12 +15,14 @@ import { createBloom, BLOOM_PROGRAMS } from "./gl/bloom";
 import { createCantilever, CANTILEVER_PROGRAMS } from "./gl/cantilever";
 import { createCircuitBoard, CIRCUIT_BOARD_PROGRAMS } from "./gl/circuitBoard";
 import { createCutouts, CUTOUTS_PROGRAMS } from "./gl/cutouts";
+import { createCymatics, CYMATICS_PROGRAMS } from "./gl/cymatics";
 import { createDeadLoad, DEAD_LOAD_PROGRAMS } from "./gl/deadLoad";
 import { createDoorway, DOORWAY_PROGRAMS } from "./gl/doorway";
 import { createDotCover, DOT_COVER_PROGRAMS } from "./gl/dotCover";
 import { createDotSpectrum, DOT_SPECTRUM_PROGRAMS } from "./gl/dotSpectrum";
 import { createEndlessStair, ENDLESS_STAIR_PROGRAMS } from "./gl/endlessStair";
 import { createEventHorizon, EVENT_HORIZON_PROGRAMS } from "./gl/eventHorizon";
+import { createFallingSand, FALLING_SAND_PROGRAMS } from "./gl/fallingSand";
 import { createFaultLine, FAULT_LINE_PROGRAMS } from "./gl/faultLine";
 import { createFireflies, FIREFLIES_PROGRAMS } from "./gl/fireflies";
 import { createGearTrain, GEAR_TRAIN_PROGRAMS } from "./gl/gearTrain";
@@ -33,6 +35,8 @@ import { createHologram, HOLOGRAM_PROGRAMS } from "./gl/hologram";
 import { createInk, INK_PROGRAMS } from "./gl/ink";
 import { createLake, LAKE_PROGRAMS } from "./gl/lake";
 import { createLatte, LATTE_PROGRAMS } from "./gl/latte";
+import { createLife, LIFE_PROGRAMS } from "./gl/life";
+import { createMarquee, MARQUEE_PROGRAMS } from "./gl/marquee";
 import { createLightCannons, LIGHT_CANNONS_PROGRAMS } from "./gl/lightCannons";
 import { createLiquid, LIQUID_PROGRAMS } from "./gl/liquid";
 import { createMandala, MANDALA_PROGRAMS } from "./gl/mandala";
@@ -55,6 +59,7 @@ import { createOrrery, ORRERY_PROGRAMS } from "./gl/orrery";
 import { createOscilloscope, OSCILLOSCOPE_PROGRAMS } from "./gl/oscilloscope";
 import { createPalette, PALETTE_PROGRAMS } from "./gl/palette";
 import { createPerpetualAqueduct, PERPETUAL_AQUEDUCT_PROGRAMS } from "./gl/perpetualAqueduct";
+import { createPhyllotaxis, PHYLLOTAXIS_PROGRAMS } from "./gl/phyllotaxis";
 import { createPond, POND_PROGRAMS } from "./gl/pond";
 import { createRattrapante, RATTRAPANTE_PROGRAMS } from "./gl/rattrapante";
 import { createRecord, RECORD_PROGRAMS } from "./gl/record";
@@ -70,6 +75,7 @@ import { createTerrain, TERRAIN_PROGRAMS } from "./gl/terrain";
 import { createThreeGravities, THREE_GRAVITIES_PROGRAMS } from "./gl/threeGravities";
 import { createTourbillon, TOURBILLON_PROGRAMS } from "./gl/tourbillon";
 import { createTrain, TRAIN_PROGRAMS } from "./gl/train";
+import { createVoxelDrop, VOXEL_DROP_PROGRAMS } from "./gl/voxelDrop";
 import { createWarp, WARP_PROGRAMS } from "./gl/warp";
 import { createWindow, WINDOW_PROGRAMS } from "./gl/window";
 
@@ -321,6 +327,109 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createDotCover,
     programs: DOT_COVER_PROGRAMS,
+  },
+  "voxel-drop": {
+    label: (d) => d.player.visualizerVoxelDrop,
+    glyph: (
+      <>
+        <path d="M3 16 12 11.5 21 16 12 20.5Z" />
+        <path d="M12 2.5 16 4.5 12 6.5 8 4.5Z" />
+        <path d="M8 4.5v4l4 2 4-2v-4M12 6.5v4" />
+      </>
+    ),
+    factory: createVoxelDrop,
+    programs: VOXEL_DROP_PROGRAMS,
+  },
+  cymatics: {
+    label: (d) => d.player.visualizerCymatics,
+    glyph: (
+      <>
+        <rect x="3" y="3" width="18" height="18" rx="4" />
+        <path d="M12 5.5 Q12.8 11.2 18.5 12 Q12.8 12.8 12 18.5 Q11.2 12.8 5.5 12 Q11.2 11.2 12 5.5 Z" />
+        <g fill="currentColor" stroke="none">
+          <circle cx="6.8" cy="6.8" r="0.9" />
+          <circle cx="17.2" cy="6.8" r="0.9" />
+          <circle cx="6.8" cy="17.2" r="0.9" />
+          <circle cx="17.2" cy="17.2" r="0.9" />
+        </g>
+      </>
+    ),
+    factory: createCymatics,
+    programs: CYMATICS_PROGRAMS,
+  },
+  phyllotaxis: {
+    label: (d) => d.player.visualizerPhyllotaxis,
+    glyph: (
+      <g fill="currentColor" stroke="none">
+        <circle cx="10.1" cy="13.7" r="0.7" />
+        <circle cx="12.3" cy="8.4" r="0.8" />
+        <circle cx="14.7" cy="15.5" r="0.8" />
+        <circle cx="7" cy="11.1" r="0.9" />
+        <circle cx="16.8" cy="8.9" r="0.9" />
+        <circle cx="10.4" cy="18" r="1" />
+        <circle cx="8.9" cy="6" r="1" />
+        <circle cx="18.8" cy="14.5" r="1.1" />
+        <circle cx="4.9" cy="14.9" r="1.1" />
+        <circle cx="15.4" cy="4.7" r="1.1" />
+        <circle cx="14.5" cy="20.1" r="1.2" />
+        <circle cx="4.4" cy="7.6" r="1.2" />
+        <circle cx="21" cy="10" r="1.3" />
+      </g>
+    ),
+    factory: createPhyllotaxis,
+    programs: PHYLLOTAXIS_PROGRAMS,
+  },
+  "falling-sand": {
+    label: (d) => d.player.visualizerFallingSand,
+    glyph: (
+      <>
+        <path d="M8 7h8" />
+        <path d="M3 20c3-4 6-5.5 9-5.5s6 1.5 9 5.5" />
+        <g fill="currentColor" stroke="none">
+          <circle cx="12" cy="3.5" r="1" />
+          <circle cx="6.6" cy="9.4" r="1" />
+          <circle cx="5.9" cy="12.6" r="1" />
+          <circle cx="17.4" cy="9.4" r="1" />
+          <circle cx="18.1" cy="12.6" r="1" />
+        </g>
+      </>
+    ),
+    factory: createFallingSand,
+    programs: FALLING_SAND_PROGRAMS,
+  },
+  life: {
+    label: (d) => d.player.visualizerLife,
+    glyph: (
+      <>
+        <rect x="3" y="3" width="18" height="18" rx="4" />
+        <g fill="currentColor" stroke="none">
+          <circle cx="12" cy="6.5" r="1.5" />
+          <circle cx="17.5" cy="12" r="1.5" />
+          <circle cx="6.5" cy="17.5" r="1.5" />
+          <circle cx="12" cy="17.5" r="1.5" />
+          <circle cx="17.5" cy="17.5" r="1.5" />
+        </g>
+      </>
+    ),
+    factory: createLife,
+    programs: LIFE_PROGRAMS,
+  },
+  marquee: {
+    label: (d) => d.player.visualizerMarquee,
+    glyph: (
+      <>
+        <path d="M4 20V5h16v15" />
+        <g fill="currentColor" stroke="none">
+          <circle cx="8" cy="9" r="1.2" />
+          <circle cx="12" cy="9" r="1.2" />
+          <circle cx="16" cy="9" r="1.2" />
+          <circle cx="8" cy="13" r="1.2" />
+          <circle cx="16" cy="13" r="1.2" />
+        </g>
+      </>
+    ),
+    factory: createMarquee,
+    programs: MARQUEE_PROGRAMS,
   },
   ink: {
     label: (d) => d.player.visualizerInk,

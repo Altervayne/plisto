@@ -109,7 +109,7 @@ export function testInit(): VisInit {
     kind: "test.kind",
     composite: { light: "ink", dark: "light" },
     fillsStage: true,
-    needs: { fine: false, cover: false, pointer: false, waveform: false },
+    needs: { fine: false, cover: false, pointer: false, waveform: false, words: false },
     settingShapes: [],
     meter: false,
     context: {
@@ -134,6 +134,7 @@ export function testInit(): VisInit {
       ambient: false,
       reducedMotion: false,
       settings: {},
+      words: null,
     },
   };
 }

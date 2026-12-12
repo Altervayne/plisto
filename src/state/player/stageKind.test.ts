@@ -7,7 +7,7 @@ const RINGS = "com.example.rings/aurora-rings" as PluginKindId;
 const FINE = { glFailed: false, coverPixels: true };
 
 beforeEach(() => {
-  const needs = { fine: false, cover: true, pointer: false, waveform: false };
+  const needs = { fine: false, cover: true, pointer: false, waveform: false, words: false };
   applyPluginRows([visRow("com.example.rings", "Rings", [decl({ needs })])]);
 });
 

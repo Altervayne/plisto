@@ -55,6 +55,12 @@ describe("built-in kinds", () => {
     ["halftone", true, false, false, false, false, "ridge", "halftone"],
     ["dot-spectrum", true, true, false, false, false, "ridge", "dot-spectrum"],
     ["dot-cover", true, false, true, false, false, "ridge", "ridge"],
+    ["voxel-drop", true, false, true, true, false, "ridge", "ridge"],
+    ["cymatics", true, false, true, true, false, "ridge", "ridge"],
+    ["phyllotaxis", true, false, false, true, false, "ridge", "phyllotaxis"],
+    ["falling-sand", true, false, false, true, false, "ridge", "falling-sand"],
+    ["life", true, false, false, true, false, "ridge", "life"],
+    ["marquee", true, false, false, true, false, "ridge", "marquee"],
     ["liquid", true, false, true, true, false, "ridge", "ridge"],
     ["ink", true, false, true, true, false, "ridge", "ridge"],
     ["mercury", true, false, true, true, false, "ridge", "ridge"],
@@ -117,15 +123,15 @@ describe("built-in kinds", () => {
       effectiveVisualizerKind(k, { glFailed: false, coverPixels: false }),
     ]);
 
-  it("answers every predicate for all 65 kinds and Off as before", () => {
-    expect(VISUALIZER_KINDS).toHaveLength(66);
+  it("answers every predicate for all 71 kinds and Off as before", () => {
+    expect(VISUALIZER_KINDS).toHaveLength(72);
     expect(answers()).toEqual(before);
   });
 
   it("answers the same with plugin kinds installed, including one whose kind id is a built-in id", () => {
     applyPluginRows([
       visRow("com.example.vis", "Example", [
-        decl({ id: "ridge", fills_stage: true, dark_only: true, needs: { fine: true, cover: true, pointer: true, waveform: false } }),
+        decl({ id: "ridge", fills_stage: true, dark_only: true, needs: { fine: true, cover: true, pointer: true, waveform: false, words: false } }),
       ]),
     ]);
     expect(answers()).toEqual(before);
@@ -199,7 +205,7 @@ describe("the plugin table", () => {
     name: "Level glow",
     fills_stage: true,
     dark_only: true,
-    needs: { fine: true, cover: true, pointer: false, waveform: false },
+    needs: { fine: true, cover: true, pointer: false, waveform: false, words: false },
     aliases: ["glow", "old-glow"],
   });
 

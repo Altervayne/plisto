@@ -66,6 +66,13 @@ test("theme, reactivity, reduced motion, layout and settings land on the VisCont
   assert.equal(buildContext(decl, controls(), null).ambient, false);
 });
 
+test("the words reach only a kind that declares them", () => {
+  const decl = declOf("level-glow");
+  assert.equal(buildContext(decl, controls(), null).words, null);
+  const words = buildContext({ ...decl, needs: { ...decl.needs, words: true } }, controls(), null).words;
+  assert.equal(typeof words.title, "string");
+});
+
 test("the corner puts the tile in the corner and leaves the cover rect as an invisible anchor", () => {
   const decl = declOf("level-glow");
   const ctx = buildContext(decl, controls({ layout: "ambient", place: "corner" }), null);

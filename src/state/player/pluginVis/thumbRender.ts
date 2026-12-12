@@ -13,7 +13,7 @@ import { defaultValues } from "./kindSettings";
 import { sceneLight } from "../visualizerKind";
 
 // -- Type Imports --
-import type { VisColors, VisContext, VisLayout, VisRect, VisRgb } from "../../../visRuntime/protocol";
+import type { VisColors, VisContext, VisLayout, VisRect, VisRgb, VisWords } from "../../../visRuntime/protocol";
 import type { PluginVisualizerDescriptor } from "../pluginVisualizers";
 import type { ThumbTheme } from "./thumbs";
 
@@ -46,6 +46,9 @@ const LAYOUT: VisLayout = {
 // A teal to navy cover palette: three sRGB colors, flattened.
 const PALETTE = new Float32Array([0.17, 0.54, 0.63, 0.11, 0.27, 0.38, 0.08, 0.16, 0.25]);
 
+// The words a kind that asks for them draws its thumbnail with, the same for every track.
+const WORDS: VisWords = { title: "Slow Arithmetic", artist: "Harbour Street Trio", album: "Long Division" };
+
 const rgb = (hex: number): VisRgb => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 const byte = (v: number) => Math.round(v * 255);
 const css = ([r, g, b]: VisRgb) => `rgb(${byte(r)} ${byte(g)} ${byte(b)})`;
@@ -74,6 +77,7 @@ export function contextFor(descriptor: PluginVisualizerDescriptor, theme: ThumbT
     ambient: true,
     reducedMotion: false,
     settings: defaultValues(descriptor.settings),
+    words: descriptor.needs.words ? WORDS : null,
   };
 }
 

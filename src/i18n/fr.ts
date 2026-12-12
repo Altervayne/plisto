@@ -2830,6 +2830,7 @@ export const fr: Dict = {
       visualizer:
         "Afficher des visualiseurs dans le lecteur. Tant qu'un visualiseur est affiché, il s'exécute et voit les niveaux de votre musique et la pochette de ce qui est en cours de lecture.",
       "visualizer.waveform": "Voir de brefs aperçus de l'onde sonore de ce qui est en lecture.",
+      "visualizer.words": "Voir le titre, l'artiste et l'album de ce qui est en lecture.",
     },
     errors: {
       not_found: "Plisto n'a pas trouvé ce fichier ou ce plugin.",

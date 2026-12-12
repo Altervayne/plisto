@@ -8,6 +8,7 @@ import { createBloom } from "./gl/bloom";
 import { createCantilever } from "./gl/cantilever";
 import { createCircuitBoard } from "./gl/circuitBoard";
 import { createCutouts } from "./gl/cutouts";
+import { createCymatics } from "./gl/cymatics";
 import { createDeadLoad } from "./gl/deadLoad";
 import { createDoorway } from "./gl/doorway";
 import { createDotCover } from "./gl/dotCover";
@@ -15,6 +16,7 @@ import { createDotSpectrum } from "./gl/dotSpectrum";
 import { createDrip } from "./gl/drip";
 import { createEndlessStair } from "./gl/endlessStair";
 import { createEventHorizon } from "./gl/eventHorizon";
+import { createFallingSand } from "./gl/fallingSand";
 import { createFaultLine } from "./gl/faultLine";
 import { createFireflies } from "./gl/fireflies";
 import { createGearTrain } from "./gl/gearTrain";
@@ -27,6 +29,8 @@ import { createInk } from "./gl/ink";
 import { createInterchange } from "./gl/interchange";
 import { createLake } from "./gl/lake";
 import { createLatte } from "./gl/latte";
+import { createLife } from "./gl/life";
+import { createMarquee } from "./gl/marquee";
 import { createLightCannons } from "./gl/lightCannons";
 import { createLiquid } from "./gl/liquid";
 import { createLissajous } from "./gl/lissajous";
@@ -45,6 +49,7 @@ import { createOscilloscope } from "./gl/oscilloscope";
 import { createPalette } from "./gl/palette";
 import { createPendulumWave } from "./gl/pendulumWave";
 import { createPerpetualAqueduct } from "./gl/perpetualAqueduct";
+import { createPhyllotaxis } from "./gl/phyllotaxis";
 import { createPond } from "./gl/pond";
 import { createRattrapante } from "./gl/rattrapante";
 import { createRecord } from "./gl/record";
@@ -65,6 +70,7 @@ import { createThreeGravities } from "./gl/threeGravities";
 import { createTopographic } from "./gl/topographic";
 import { createTourbillon } from "./gl/tourbillon";
 import { createTrain } from "./gl/train";
+import { createVoxelDrop } from "./gl/voxelDrop";
 import { createWarp } from "./gl/warp";
 import { createWindow } from "./gl/window";
 
@@ -92,6 +98,12 @@ describe("VISUALIZER_VIEWS", () => {
       halftone: createHalftone,
       "dot-spectrum": createDotSpectrum,
       "dot-cover": createDotCover,
+      "voxel-drop": createVoxelDrop,
+      cymatics: createCymatics,
+      phyllotaxis: createPhyllotaxis,
+      "falling-sand": createFallingSand,
+      life: createLife,
+      marquee: createMarquee,
       liquid: createLiquid,
       ink: createInk,
       mercury: createMercury,

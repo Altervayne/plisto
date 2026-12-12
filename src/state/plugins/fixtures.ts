@@ -98,7 +98,7 @@ export const visualizerDecl = (over: Partial<PluginVisualizerDecl> = {}): Plugin
   fills_stage: false,
   dark_only: false,
   cover_tile: { center: "show", corner: "show", edge: "ring" },
-  needs: { fine: false, cover: false, pointer: false, waveform: false },
+  needs: { fine: false, cover: false, pointer: false, waveform: false, words: false },
   aliases: [],
   settings: [],
   presets: [],

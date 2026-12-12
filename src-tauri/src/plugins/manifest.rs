@@ -129,10 +129,11 @@ pub enum Capability {
     PlaybackStream,
     Visualizer,
     VisualizerWaveform,
+    VisualizerWords,
 }
 
 impl Capability {
-    pub const ALL: [Capability; 17] = [
+    pub const ALL: [Capability; 18] = [
         Capability::Storage,
         Capability::LibraryRead,
         Capability::PlaybackRead,
@@ -150,6 +151,7 @@ impl Capability {
         Capability::PlaybackStream,
         Capability::Visualizer,
         Capability::VisualizerWaveform,
+        Capability::VisualizerWords,
     ];
 
     /// The manifest spelling, also the key of the Plisto-owned review-sheet label.
@@ -172,6 +174,7 @@ impl Capability {
             Capability::PlaybackStream => "playback.stream",
             Capability::Visualizer => "visualizer",
             Capability::VisualizerWaveform => "visualizer.waveform",
+            Capability::VisualizerWords => "visualizer.words",
         }
     }
 

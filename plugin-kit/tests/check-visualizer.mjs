@@ -77,6 +77,10 @@ test("the block and the capability come together", () => {
     refusal(manifest({ capabilities: ["visualizer.waveform"] })),
     "the 'visualizer.waveform' capability requires the 'visualizer' capability",
   );
+  assert.equal(
+    refusal(manifest({ capabilities: ["visualizer.words"] })),
+    "the 'visualizer.words' capability requires the 'visualizer' capability",
+  );
 });
 
 test("the count of kinds is 1 to 8", () => {
@@ -197,6 +201,18 @@ test("needs.waveform asks for its capability", () => {
   const ok = manifest({
     capabilities: ["visualizer", "visualizer.waveform"],
     visualizers: [kind({ needs: { waveform: true } })],
+  });
+  assert.equal(refusal(ok), null);
+});
+
+test("needs.words asks for its capability", () => {
+  assert.equal(
+    withKind({ needs: { words: true } }),
+    "visualizer 'glow' needs the words, which requires 'visualizer.words'",
+  );
+  const ok = manifest({
+    capabilities: ["visualizer", "visualizer.words"],
+    visualizers: [kind({ needs: { words: true } })],
   });
   assert.equal(refusal(ok), null);
 });

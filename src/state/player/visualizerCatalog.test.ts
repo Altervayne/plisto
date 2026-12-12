@@ -375,7 +375,7 @@ describe("nextOfferedKind", () => {
 
   it("skips turned-off kinds", () => {
     expect(nextOfferedKind(c, "ridge")).toBe("warp");
-    expect(nextOfferedKind(c, "dot-cover")).toBe("glass");
+    expect(nextOfferedKind(c, "dot-cover")).toBe("voxel-drop");
   });
 
   it("ends at off and wraps", () => {

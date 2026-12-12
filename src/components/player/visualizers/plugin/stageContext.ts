@@ -28,6 +28,7 @@ import type {
   VisLayout,
   VisRect,
   VisRgb,
+  VisWords,
 } from "../../../../visRuntime/protocol";
 
 /** The stage elements a frame draws around. */
@@ -57,6 +58,8 @@ export interface StageInputs extends StageRefs {
   palette: Float32Array;
   pixels: ImageBitmap | null;
   reactivity: Reactivity;
+  // The words of what plays, which reach only a kind that declares `needs.words`.
+  words: VisWords | null;
 }
 
 // What a slot not yet in the page measures as.
@@ -198,5 +201,6 @@ export function readStageContext(
     ambient: inputs.ambient,
     reducedMotion,
     settings,
+    words: descriptor.needs.words ? inputs.words : null,
   };
 }

@@ -7,6 +7,7 @@
 // -- Local Imports --
 import type { Layout } from "../../components/player/visualizers/gl/renderer";
 import type { Frame, Rect } from "../../components/player/visualizers/gl/kit";
+import type { VisWords } from "../../visRuntime/protocol";
 
 // -- State Imports --
 import { restSignal } from "../../state/player/visualSignal";
@@ -45,6 +46,9 @@ export interface LabLayout extends Layout {
 
 /** The fixed time of a still frame. */
 export const LAB_T = 14;
+
+/** The fixed words every lab frame carries, so a kind that draws the title hashes the same on any track. */
+export const LAB_WORDS: VisWords = { title: "Slow Arithmetic", artist: "Harbour Street Trio", album: "Long Division" };
 
 // The cover gradient's three colors, as the palette a real cover would yield.
 const COVER_PALETTE: [number, number, number][] = [
@@ -375,5 +379,6 @@ export function labFrame(theme: LabTheme, layout: LabLayoutId, cover: ImageBitma
     backing: tokenRgb(theme === "light" ? "--surface-2" : "--sunken"),
     ground: groundOf(layout),
     trackSeq: 0,
+    words: LAB_WORDS,
   };
 }

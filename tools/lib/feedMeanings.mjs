@@ -9,9 +9,10 @@ export const SECTIONS = [
   ["VisualSignal", "The audio signal, in `frame.sig`. Plisto has already applied the user's Calm, Balanced or Lively setting. Every value is a number in 0..1 unless the table says otherwise."],
   ["VisPointer", "The pointer over the stage, in `frame.pointer`. Position only: there are no clicks."],
   ["VisColors", "The stage colors, in `frame.colors` and `context.colors`. Each is sRGB with channels in 0..1."],
-  ["VisContext", "The state that changes rarely. It reaches `setup` once. Afterward a raw kind hears `resize` when the layout changes, `settings` when a setting changes and `theme` when the light or dark theme, the palette, the colors or the cover change. A change to ambient, reactivity or reduced motion calls no handler."],
+  ["VisContext", "The state that changes rarely. It reaches `setup` once. Afterward a raw kind hears `resize` when the layout changes, `settings` when a setting changes and `theme` when the light or dark theme, the palette, the colors or the cover change. A change to ambient, reactivity, reduced motion or the words calls no handler."],
   ["VisLayout", "Where the stage and the cover sit. All values are CSS pixels relative to the frame, with the origin at the top left."],
   ["VisControl", "One control group on the stage, in `layout.controls`."],
+  ["VisWords", "The words of what is playing, in `frame.words` and `context.words`, when the kind declares `needs.words` and the plugin holds the `visualizer.words` capability. Each is the text the Player shows."],
 ];
 
 /** The interfaces of the types that are not part of the feed. A new interface must be listed here or in SECTIONS. */
@@ -26,7 +27,6 @@ export const MEANINGS = {
   "VisFrame.rawBands": "The latest 24 bands from the audio engine, before any smoothing, about 30 times a second. Empty on a still frame. Use it when you want your own ballistics.",
   "VisFrame.nBeats": "How many beats fired since the last frame you drew. Usually 0 or 1; more than 1 after a slow frame, so no beat is lost.",
   "VisFrame.beatAt": "The playback position, in seconds, of the latest beat, or null before the first one.",
-  "VisFrame.trackSeq": "A counter that goes up each time the track changes. It carries no track identity; reset your state when it moves.",
   "VisFrame.pointer": "The pointer over the stage when the kind declares `needs.pointer`, otherwise null.",
   "VisFrame.wave": "256 samples of the waveform in -1..1, a short window of what is playing. Present only when the kind declares `needs.waveform` and the plugin holds the `visualizer.waveform` capability, otherwise null.",
   "VisFrame.colors": "The stage colors: ground, backing and ink.",
@@ -45,6 +45,8 @@ export const MEANINGS = {
   "Frame.backing": "The ground under a cover-sized dot matrix: paper on light, near black on dark.",
   "Frame.ground": "The stage's own ground color: the panel surface in the Player, the base ground in ambient.",
   "Frame.progress": "The track position over its duration in 0..1, or null when it is unknown.",
+  "Frame.trackSeq": "A counter that goes up each time the track changes. It carries no track identity; reset your state when it moves.",
+  "Frame.words": "The title, artist and album of what is playing when the kind declares `needs.words` and the plugin holds the `visualizer.words` capability, otherwise null. See the table below.",
 
   "VisualSignal.bands": "The 24 band levels, low to high, with the Player's fast attack and slow decay.",
   "VisualSignal.rms": "The overall level with a fast attack and a slow decay. It jumps; do not hang large-area brightness on it. Use `level`.",
@@ -86,6 +88,7 @@ export const MEANINGS = {
   "VisContext.ambient": "Whether the kind draws behind the whole app.",
   "VisContext.reducedMotion": "True when the user asked for reduced motion. Hold still.",
   "VisContext.settings": "The current setting values, as in `frame.settings`.",
+  "VisContext.words": "The words of what is playing, as in `frame.words`.",
 
   "VisLayout.width": "The stage width.",
   "VisLayout.height": "The stage height.",
@@ -102,4 +105,8 @@ export const MEANINGS = {
   "VisControl.role": "What the group holds. \"seek\": the seek bar and its times. \"transport\": the centre button cluster. \"leading\": the Player's group left of it (Sound, Visualizer, Cover position). \"trailing\": the group right of it (in the Player Fullscreen and Volume, after Stop during a stream; in ambient the cover, karaoke, sweep, visualizer and volume buttons). \"upNext\": ambient's Up Next glance.",
   "VisControl.rect": "The group's rect: left, top, width, height, wherever the layout puts it.",
   "VisControl.shown": "False while ambient mode's controls are faded out, true otherwise. Fade anything drawn for the group with it.",
+
+  "VisWords.title": "The title line: the track's title, or a stream's first line. Null when the track has none.",
+  "VisWords.artist": "The artist line: the track's artist, or a stream's second line. Null when there is none.",
+  "VisWords.album": "The track's album, or a stream's. Null for a track filed in no album with no album tag.",
 };

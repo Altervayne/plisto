@@ -29,7 +29,7 @@ const HAND_WRITTEN = ["ridge.js"];
 
 const KINDS = [
   "terrain", "warp", "nebula", "bloom", "heartbeat", "lissajous", "spirograph", "pendulum-wave", "ripple-tank",
-  "mandala", "topographic", "monoliths", "orbital", "spectrogram-waterfall", "halftone", "dot-spectrum", "dot-cover",
+  "mandala", "topographic", "monoliths", "orbital", "spectrogram-waterfall", "halftone", "dot-spectrum", "dot-cover", "voxel-drop", "cymatics", "phyllotaxis", "falling-sand", "life", "marquee",
   "liquid", "ink", "mercury", "silk", "pond", "glass", "train", "record", "snowfall", "latte", "fireflies", "window",
   "lake", "neon-highway", "server-room", "circuit-board", "oscilloscope", "hologram", "gravitational-waves",
   "ringed-planet", "station", "solar-flare", "event-horizon", "endless-stair", "three-gravities", "doorway",

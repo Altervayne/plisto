@@ -25,6 +25,7 @@ function context(over: Partial<VisContext> = {}): VisContext {
     ambient: false,
     reducedMotion: false,
     settings: { speed: 1 },
+    words: { title: "Hum", artist: "Io", album: null },
     ...over,
   };
 }
@@ -47,6 +48,14 @@ describe("createContextTracker", () => {
       reducedMotion: true,
     });
     expect(tracker.diff(next)).toBeNull();
+  });
+
+  it("sees changed words by content, and words that come or go", () => {
+    const tracker = createContextTracker(context());
+    expect(tracker.diff(context({ words: { title: "Hum", artist: "Io", album: null } }))).toBeNull();
+    expect(keys(tracker.diff(context({ words: { title: "Hum", artist: "Io", album: "Long" } })))).toEqual(["words"]);
+    expect(keys(tracker.diff(context({ words: null })))).toEqual(["words"]);
+    expect(tracker.diff(context({ words: null }))).toBeNull();
   });
 
   it("sees a changed layout, palette, colors and settings by content", () => {

@@ -38,6 +38,7 @@ export interface PluginVisualizerNeeds {
   cover: boolean;
   pointer: boolean;
   waveform: boolean;
+  words: boolean;
 }
 
 /** A setting value: a toggle's flag, a range's number, a choice's option id or a color. */

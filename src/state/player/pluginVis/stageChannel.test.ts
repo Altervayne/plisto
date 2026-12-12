@@ -31,6 +31,7 @@ const CONTEXT: VisContext = {
   ambient: false,
   reducedMotion: false,
   settings: {},
+  words: null,
 };
 
 function setup(pageChannel?: () => boolean) {

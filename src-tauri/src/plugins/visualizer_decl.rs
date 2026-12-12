@@ -117,6 +117,7 @@ pub struct Needs {
     pub cover: bool,
     pub pointer: bool,
     pub waveform: bool,
+    pub words: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -161,6 +162,7 @@ pub enum VisualizerError {
     NeedsCapability,
     NoVisualizers,
     WaveformNeedsVisualizer,
+    WordsNeedsVisualizer,
     Count(usize),
     MissingField { index: usize, field: &'static str },
     BadId(String),
@@ -169,6 +171,7 @@ pub enum VisualizerError {
     UnsupportedApi { kind: String, api: u64 },
     Source(String),
     NeedsWaveform(String),
+    NeedsWords(String),
     TooMany { kind: String, field: &'static str, max: usize },
     /// One field of a kind holds a value that is refused. `field` is its path inside the kind.
     Field { kind: String, field: String, reason: &'static str },
@@ -187,6 +190,10 @@ impl fmt::Display for VisualizerError {
             WaveformNeedsVisualizer => write!(
                 f,
                 "the 'visualizer.waveform' capability requires the 'visualizer' capability"
+            ),
+            WordsNeedsVisualizer => write!(
+                f,
+                "the 'visualizer.words' capability requires the 'visualizer' capability"
             ),
             Count(n) => write!(
                 f,
@@ -207,6 +214,10 @@ impl fmt::Display for VisualizerError {
             NeedsWaveform(kind) => write!(
                 f,
                 "visualizer '{kind}' needs the waveform, which requires 'visualizer.waveform'"
+            ),
+            NeedsWords(kind) => write!(
+                f,
+                "visualizer '{kind}' needs the words, which requires 'visualizer.words'"
             ),
             TooMany { kind, field, max } => {
                 write!(f, "visualizer '{kind}' lists more than {max} {field}")
@@ -397,6 +408,9 @@ fn validate_one(
     if needs.waveform && !caps.contains(&Capability::VisualizerWaveform) {
         return Err(VisualizerError::NeedsWaveform(id));
     }
+    if needs.words && !caps.contains(&Capability::VisualizerWords) {
+        return Err(VisualizerError::NeedsWords(id));
+    }
     let aliases = raw.aliases.unwrap_or_default();
     if aliases.len() > MAX_ALIASES {
         return Err(VisualizerError::TooMany {
@@ -436,6 +450,9 @@ pub(super) fn validate(
     let draws = caps.contains(&Capability::Visualizer);
     if caps.contains(&Capability::VisualizerWaveform) && !draws {
         return Err(VisualizerError::WaveformNeedsVisualizer);
+    }
+    if caps.contains(&Capability::VisualizerWords) && !draws {
+        return Err(VisualizerError::WordsNeedsVisualizer);
     }
     let raw = match (raw, draws) {
         (None, false) => return Ok(Vec::new()),

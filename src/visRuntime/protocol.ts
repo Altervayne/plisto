@@ -108,6 +108,13 @@ export interface VisSettingShape {
   options?: string[];
 }
 
+/** The words of what is playing, as the Player shows them; a field the item does not have is null. */
+export interface VisWords {
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+}
+
 /** The state that changes rarely and travels whole at init, then in part with `update`. */
 export interface VisContext {
   layout: VisLayout;
@@ -122,6 +129,8 @@ export interface VisContext {
   ambient: boolean;
   reducedMotion: boolean;
   settings: Record<string, VisSettingValue>;
+  // The words of what is playing for a kind that declares `needs.words`, otherwise null.
+  words: VisWords | null;
 }
 
 /** The pointer over the stage, normalized to 0..1, when a kind asks for it. */
@@ -161,7 +170,7 @@ export interface VisInit {
   kind: string;
   composite: { light: VisComposite; dark: VisComposite };
   fillsStage: boolean;
-  needs: { fine: boolean; cover: boolean; pointer: boolean; waveform: boolean };
+  needs: { fine: boolean; cover: boolean; pointer: boolean; waveform: boolean; words: boolean };
   settingShapes: VisSettingShape[];
   // Whether the flash meter runs at mount; `meter` messages switch it afterwards.
   meter: boolean;

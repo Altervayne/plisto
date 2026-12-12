@@ -36,6 +36,7 @@ const context = (): VisContext => ({
   ambient: true,
   reducedMotion: true,
   settings: {},
+  words: null,
 });
 
 interface Fake {

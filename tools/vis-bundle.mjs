@@ -46,8 +46,8 @@ const STRING_TABLES = ["src/i18n/en.ts", "src/i18n/fr.ts"];
 
 // Words the tables also hold as search keywords that are names in the runtime's own api: the host's
 // `update` message, the frame's `flash` message, the scene pass blend `add`, the log level `debug` and the
-// cover places `center` and `corner`.
-const API_WORDS = new Set(["update", "flash", "add", "debug", "center", "corner"]);
+// cover places `center` and `corner`, and the DOM element name `canvas`.
+const API_WORDS = new Set(["update", "flash", "add", "debug", "center", "corner", "canvas"]);
 
 // Every string value in the string tables, found with the TypeScript parser.
 function uiStrings() {

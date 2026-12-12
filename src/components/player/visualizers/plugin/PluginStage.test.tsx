@@ -102,6 +102,7 @@ function props(over: Partial<PluginStageProps> = {}): PluginStageProps {
     coverRef: { current: null },
     palette: new Float32Array(9),
     pixels: null,
+    words: null,
     reactivity: "balanced",
     onFail: vi.fn(),
     ...over,
@@ -143,7 +144,7 @@ async function loaded(p: PluginStageProps): Promise<PluginStageView> {
 
 // The visualizer table follows the plugins store's rows.
 function withNeeds(needs: Partial<PluginVisualizerNeeds>) {
-  const all = { fine: false, cover: false, pointer: false, waveform: false, ...needs };
+  const all = { fine: false, cover: false, pointer: false, waveform: false, words: false, ...needs };
   usePluginsStore.setState({ rows: [visRow("com.example.rings", "Rings", [decl({ needs: all })])] });
 }
 
@@ -208,6 +209,17 @@ describe("plugin stage mount", () => {
     unmount();
     expect(h.detach).toHaveBeenCalledWith("vis|player|test");
     expect(stageHandles()).toHaveLength(0);
+  });
+
+  it("sends the words only to a kind that declares them", async () => {
+    const words = { title: "Hum", artist: "Io", album: null };
+    await loaded(props({ words }));
+    expect(win.postMessage.mock.calls[0][0].context.words).toBeNull();
+    unmount();
+    win.postMessage.mockClear();
+    withNeeds({ words: true });
+    await loaded(props({ words }));
+    expect(win.postMessage.mock.calls[0][0].context.words).toEqual(words);
   });
 
   it("never writes frame health, whatever the frame does", async () => {

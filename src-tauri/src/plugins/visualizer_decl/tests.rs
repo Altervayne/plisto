@@ -156,6 +156,10 @@ fn the_block_and_the_capability_come_together() {
         refusal(&manifest(&["visualizer.waveform"], json!([kind()]))),
         VisualizerError::WaveformNeedsVisualizer
     );
+    assert_eq!(
+        refusal(&manifest(&["visualizer.words"], json!([kind()]))),
+        VisualizerError::WordsNeedsVisualizer
+    );
 }
 
 #[test]
@@ -235,6 +239,18 @@ fn the_waveform_needs_its_capability() {
 }
 
 #[test]
+fn the_words_need_their_capability() {
+    let k = with_kind("needs", json!({ "words": true }))["visualizers"].clone();
+    assert_eq!(
+        refusal(&manifest(&["visualizer"], k.clone())),
+        VisualizerError::NeedsWords("rings".into())
+    );
+    let decls = run(&manifest(&["visualizer", "visualizer.words"], k)).unwrap();
+    assert!(decls[0].needs.words);
+    assert!(!decls[0].needs.waveform);
+}
+
+#[test]
 fn flags_parse() {
     let mut k = kind();
     k["fills_stage"] = json!(true);
@@ -288,6 +304,7 @@ fn display_lines_are_single_lines() {
         VisualizerError::NeedsCapability,
         VisualizerError::NoVisualizers,
         VisualizerError::WaveformNeedsVisualizer,
+        VisualizerError::WordsNeedsVisualizer,
         VisualizerError::Count(9),
         VisualizerError::MissingField { index: 0, field: "id" },
         VisualizerError::BadId("X".into()),
@@ -295,6 +312,7 @@ fn display_lines_are_single_lines() {
         VisualizerError::UnsupportedApi { kind: "x".into(), api: 2 },
         VisualizerError::Source("x".into()),
         VisualizerError::NeedsWaveform("x".into()),
+        VisualizerError::NeedsWords("x".into()),
         VisualizerError::TooMany { kind: "x".into(), field: "presets", max: 6 },
         bad("x", "look", "is wrong"),
     ];

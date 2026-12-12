@@ -4,7 +4,7 @@ import { SIGNAL_FOLD } from "../../../visRuntime/protocol";
 import { createWaveHub } from "./waveform";
 import { createFeed, type FeedSources } from "./feed";
 
-const needsNone = { fine: false, cover: false, pointer: false, waveform: false };
+const needsNone = { fine: false, cover: false, pointer: false, waveform: false, words: false };
 const bandsOf = (v: number) => new Array(BAND_COUNT).fill(v);
 
 function setup(needs = needsNone) {

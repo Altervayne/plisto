@@ -35,7 +35,7 @@ import {
 import { isDarkTheme } from "../../../theme";
 
 // -- Type Imports --
-import type { VisCoverPlace } from "../../../visRuntime/protocol";
+import type { VisCoverPlace, VisWords } from "../../../visRuntime/protocol";
 
 // -- Style Imports --
 import styles from "./GlVisualizer.module.css";
@@ -77,6 +77,7 @@ export function GlVisualizer({
   reactivity,
   pixels,
   mirrored,
+  words,
   onFail,
 }: {
   kind: GlKind;
@@ -103,11 +104,13 @@ export function GlVisualizer({
   pixels: ImageBitmap | null;
   // The dot spectrum mirrors its columns from the centre.
   mirrored: boolean;
+  // The words of what plays, which every built-in kind gets.
+  words: VisWords | null;
   onFail: () => void;
 }) {
   const slotRef = useRef<HTMLDivElement>(null);
-  const live = useRef({ kind, place, frameKey, palette, reactivity, pixels, mirrored, onFail });
-  live.current = { kind, place, frameKey, palette, reactivity, pixels, mirrored, onFail };
+  const live = useRef({ kind, place, frameKey, palette, reactivity, pixels, mirrored, words, onFail });
+  live.current = { kind, place, frameKey, palette, reactivity, pixels, mirrored, words, onFail };
   // Reduced motion has no loop; this holds its repaint so a prop change can trigger one.
   const repaintRef = useRef<(() => void) | null>(null);
 
@@ -212,6 +215,7 @@ export function GlVisualizer({
       ground,
       progress: progressOf(),
       trackSeq: trackSeqOf(usePlayerStore.getState().status),
+      words: live.current.words,
     });
 
     const teardown = () => {
@@ -310,11 +314,11 @@ export function GlVisualizer({
     };
   }, [ambient, coverRef, tileRef, maskRef, floorRef, hushRefs, hushBoxRefs, controlRefs]);
 
-  // Reduced motion repaints its still frame when the kind, palette, cover or layout changes; a no-op while
-  // animating.
+  // Reduced motion repaints its still frame when the kind, palette, cover, words or layout changes; a no-op
+  // while animating.
   useEffect(() => {
     repaintRef.current?.();
-  }, [kind, place, frameKey, palette, pixels, mirrored]);
+  }, [kind, place, frameKey, palette, pixels, mirrored, words]);
 
   return <div ref={slotRef} className={styles.slot} aria-hidden="true" />;
 }

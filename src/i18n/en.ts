@@ -2785,6 +2785,7 @@ export const en = {
       visualizer:
         "Draw visualizers in the Player. While one is shown it runs and sees your music's levels and the cover of what is playing.",
       "visualizer.waveform": "See brief snapshots of the sound wave of what is playing.",
+      "visualizer.words": "See the title, artist and album of what is playing.",
     },
     errors: {
       not_found: "Plisto could not find that file or plugin.",

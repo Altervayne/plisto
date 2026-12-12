@@ -37,6 +37,7 @@ const PLAYER_LAYOUT = {
 const layoutFor = (decl) => ({ ...PLAYER_LAYOUT, coverShown: decl.coverTile.center === "show" });
 const PALETTE = [224, 100, 79, 42, 138, 160, 246, 201, 138].map((v) => v / 255);
 const COLORS = { ground: [0.063, 0.071, 0.086], backing: [0.09, 0.098, 0.118], ink: [0.93, 0.94, 0.96] };
+const WORDS = { title: "Slow Arithmetic", artist: "Harbour Street Trio", album: "Long Division" };
 const STILL_WAIT_MS = 20000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -84,6 +85,7 @@ function initFor(kind, cover, live) {
       ambient: false,
       reducedMotion: !live,
       settings,
+      words: decl.needs.words ? WORDS : null,
     },
   };
 }

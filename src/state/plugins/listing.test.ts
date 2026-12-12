@@ -23,6 +23,7 @@ interface RawManifest {
 const FRAME_CAPABILITIES: PluginCapability[] = [
   "visualizer",
   "visualizer.waveform",
+  "visualizer.words",
   "storage",
   "playback.read",
   "library.read",

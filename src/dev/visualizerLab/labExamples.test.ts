@@ -45,7 +45,7 @@ describe("manifest facts", () => {
       }),
     );
     expect(d).toMatchObject({ id: "k", shader: "vis/k.frag", page: null, fillsStage: true, darkOnly: false });
-    expect(d.needs).toEqual({ fine: false, cover: true, pointer: false, waveform: false });
+    expect(d.needs).toEqual({ fine: false, cover: true, pointer: false, waveform: false, words: false });
   });
 
   it("reads a kind's cover tile: absent shows, a string covers both places, an object sets each", () => {

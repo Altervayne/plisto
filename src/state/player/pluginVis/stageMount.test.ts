@@ -8,7 +8,7 @@ import type { FeedSources } from "./feed";
 import type { HostPort } from "./transport";
 import { GIVE_UP_MS, SLOW_MS, createStageMount, type StagePhase } from "./stageMount";
 
-const NO_NEEDS: PluginVisualizerNeeds = { fine: false, cover: false, pointer: false, waveform: false };
+const NO_NEEDS: PluginVisualizerNeeds = { fine: false, cover: false, pointer: false, waveform: false, words: false };
 
 function descriptor(needs: PluginVisualizerNeeds = NO_NEEDS): PluginVisualizerDescriptor {
   return {
@@ -44,6 +44,7 @@ const CONTEXT: VisContext = {
   ambient: false,
   reducedMotion: false,
   settings: { shape: "a", glow: true },
+  words: null,
 };
 
 function setup(needs: PluginVisualizerNeeds = NO_NEEDS, meter?: () => boolean, slowMs?: number) {

@@ -6,7 +6,7 @@
  */
 
 // -- Type Imports --
-import type { HostMessage, VisContext, VisControl, VisLayout, VisRect } from "../../../visRuntime/protocol";
+import type { HostMessage, VisContext, VisControl, VisLayout, VisRect, VisWords } from "../../../visRuntime/protocol";
 
 const rectEq = (a: VisRect | null, b: VisRect | null): boolean =>
   a === b || (a !== null && b !== null && a.every((v, i) => v === b[i]));
@@ -40,6 +40,11 @@ function settingsEq(a: VisContext["settings"], b: VisContext["settings"]): boole
   return keys.length === Object.keys(b).length && keys.every((k) => k in b && a[k] === b[k]);
 }
 
+function wordsEq(a: VisWords | null, b: VisWords | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.title === b.title && a.artist === b.artist && a.album === b.album;
+}
+
 function snapshot(context: VisContext): VisContext {
   const { layout } = context;
   return {
@@ -59,6 +64,7 @@ function snapshot(context: VisContext): VisContext {
       ink: [...context.colors.ink],
     },
     settings: { ...context.settings },
+    words: context.words ? { ...context.words } : null,
   };
 }
 
@@ -93,6 +99,7 @@ export function createContextTracker(initial: VisContext): ContextTracker {
       if (last.ambient !== next.ambient) mark("ambient");
       if (last.reducedMotion !== next.reducedMotion) mark("reducedMotion");
       if (!settingsEq(last.settings, next.settings)) mark("settings");
+      if (!wordsEq(last.words, next.words)) mark("words");
       if (!any) return null;
       last = snapshot(next);
       return changed;

@@ -69,6 +69,8 @@ declare namespace plistoVis {
     progress?: number | null;
     // Bumps on a track change.
     trackSeq: number;
+    // The title, artist and album of what is playing, for a kind that declares `needs.words`; otherwise null.
+    words: VisWords | null;
   }
 
   /** The frame a runtime kind draws: the built-in kinds' frame, plus what only the feed knows. */
@@ -86,6 +88,9 @@ declare namespace plistoVis {
   }
 
   interface VisPointer { x: number; y: number; inside: boolean }
+
+  /** The words of what is playing, as the Player shows them; a field the item does not have is null. */
+  interface VisWords { title: string | null; artist: string | null; album: string | null }
 
   /** The stage colors a kind paints with besides the palette. */
   interface VisColors { ground: VisRgb; backing: VisRgb; ink: VisRgb }
@@ -134,6 +139,8 @@ declare namespace plistoVis {
     ambient: boolean;
     reducedMotion: boolean;
     settings: Record<string, VisSettingValue>;
+    // The words of what is playing for a kind that declares `needs.words`, otherwise null.
+    words: VisWords | null;
   }
 
   // -- The kit --

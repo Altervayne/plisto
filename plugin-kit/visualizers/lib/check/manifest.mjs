@@ -17,7 +17,7 @@ const MAX_MANIFEST_BYTES = 64 * 1024;
 const CAPABILITIES = [
   "storage", "library.read", "playback.read", "playback.control", "network", "background", "ui.toast",
   "ui.confirm", "ui.chips", "ui.sidebar", "audio.tap", "audio.events", "audio.device",
-  "audio.output_takeover", "playback.stream", "visualizer", "visualizer.waveform",
+  "audio.output_takeover", "playback.stream", "visualizer", "visualizer.waveform", "visualizer.words",
 ];
 const AUDIO = ["audio.tap", "audio.events", "audio.device", "audio.output_takeover"];
 

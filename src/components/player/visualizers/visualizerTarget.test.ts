@@ -30,7 +30,7 @@ describe("dipTarget for a plugin kind", () => {
   const RINGS = "com.example.rings/aurora-rings" as PluginKindId;
 
   beforeEach(() => {
-    const needs = { fine: false, cover: true, pointer: false, waveform: false };
+    const needs = { fine: false, cover: true, pointer: false, waveform: false, words: false };
     applyPluginRows([visRow("com.example.rings", "Rings", [decl({ needs })])]);
   });
 

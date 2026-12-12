@@ -138,7 +138,8 @@ export function initFor(
     kind,
     composite: traits?.composite ?? { light: "image", dark: "image" },
     fillsStage: traits?.fillsStage ?? true,
-    needs: { fine, cover: false, pointer: false, waveform: false },
+    // The built-in stage gives every kind the words, so a ported fixture gets them too.
+    needs: { fine, cover: false, pointer: false, waveform: false, words: true },
     settingShapes: [],
     meter: false,
     context: {
@@ -151,6 +152,7 @@ export function initFor(
       ambient: frame.ambient,
       reducedMotion: false,
       settings: {},
+      words: frame.words,
     },
   };
 }

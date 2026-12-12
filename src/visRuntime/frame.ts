@@ -51,6 +51,7 @@ export function createFrameBuilder(): FrameBuilder {
     ground: ctx.colors.ground,
     settings: ctx.settings,
     colors: ctx.colors,
+    words: ctx.words,
   });
 
   return {

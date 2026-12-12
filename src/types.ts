@@ -1803,7 +1803,8 @@ export type PluginCapability =
   | "audio.output_takeover"
   | "playback.stream"
   | "visualizer"
-  | "visualizer.waveform";
+  | "visualizer.waveform"
+  | "visualizer.words";
 
 /** Where Settings lists a plugin. Mirrors Listing in plugins/listing.rs; never computed here. */
 export type PluginListing = "catalog" | "plugins";

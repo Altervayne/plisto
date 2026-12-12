@@ -245,7 +245,7 @@ The `visualizer` capability and the `visualizers` list always come together. Eac
 | `fills_stage` | Optional, default false. True when the kind paints every pixel of the stage, not just a layer over it |
 | `dark_only` | Optional, default false. True when the kind only works on a dark ground; it is drawn dark in a light theme |
 | `cover_tile` | Optional, default `"show"`. What the Player does with its cover tile while the kind runs: `"show"`, `"drawn"` or `"none"` for both places, or an object with optional `center`, `corner` and `edge` (`"ring"` or `"gloss"`, default `ring`). See "Drawing the cover yourself" |
-| `needs` | Optional. `fine` (the 128-band spectrum), `cover` (the cover's pixels), `pointer` (the pointer position), `waveform` (see below). Each defaults to false |
+| `needs` | Optional. `fine` (the 128-band spectrum), `cover` (the cover's pixels), `pointer` (the pointer position), `waveform` and `words` (see below). Each defaults to false |
 | `aliases` | Optional, up to 4 former ids. A stored choice that names an alias resolves to this kind, so renaming a kind does not lose users' choices |
 | `settings` | Optional, up to 8. Controls in the Player's sheet |
 | `presets` | Optional, up to 6. Named bundles of setting values |
@@ -270,6 +270,10 @@ name settings of the same kind and give values they accept.
 
 **needs.waveform** asks for 256 samples of the waveform in each frame. It needs the capability
 `visualizer.waveform` next to `visualizer`, and Plisto only sends it while such a kind is shown.
+
+**needs.words** asks for the title, artist and album of what is playing, in `frame.words` and
+`context.words`. It needs the capability `visualizer.words` next to `visualizer`. A new track sends new
+words as a context change.
 
 **cover_tile.** The Player shows the cover either centered or as a small tile in a corner, and tells a kind which
 (`layout.place`, `uPlace`) and where the visible tile is (`layout.tile`, `uTile`). `coverShown` is true only
@@ -371,6 +375,7 @@ A visualizer frame can use these, and only these:
 | --- | --- |
 | `visualizer` | Required. Draw in the Player, and read the feed |
 | `visualizer.waveform` | Receive the waveform window of kinds that ask for it. Needs `visualizer` |
+| `visualizer.words` | Receive the title, artist and album of what is playing for kinds that ask for them. Needs `visualizer` |
 | `storage` | `plistoVis.storage`: the plugin's own saved data |
 | `playback.read` | `plistoVis.call("playback.state")`: what is playing |
 | `library.read` | `plistoVis.call` with the `library.*` read methods |
@@ -391,8 +396,8 @@ A plugin is visualizer-only when all of these hold:
 - its tier is `ui`;
 - it lists at least one visualizer and holds `visualizer`;
 - it has no `entry` and no `sidebar`;
-- every capability is one of `visualizer`, `visualizer.waveform`, `storage`, `playback.read` and
-  `library.read`.
+- every capability is one of `visualizer`, `visualizer.waveform`, `visualizer.words`, `storage`,
+  `playback.read` and `library.read`.
 
 A plugin with anything else is also in the plugins list: a page of its own, a sidebar entry, the native tier,
 `background`, `network`, a `ui.*` capability, `playback.control` or `playback.stream`. Its visualizers join the
@@ -434,6 +439,7 @@ The review sheet is the same for every UI plugin. For a visualizer plugin it add
 - For `visualizer`: "Draw visualizers in the Player. While one is shown it runs and sees your music's
   levels and the cover of what is playing."
 - For `visualizer.waveform`: "See brief snapshots of the sound wave of what is playing."
+- For `visualizer.words`: "See the title, artist and album of what is playing."
 - When the plugin also holds `network`: "It can send what it reads here, such as your library or what is
   playing, to these sites."
 - For every visualizer plugin: "Plisto does not check plugin visualizers for flashing. It stops one that

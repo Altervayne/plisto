@@ -262,6 +262,7 @@ describe("plugin dips on the mount clock", () => {
     ambient: false,
     reducedMotion: false,
     settings: {},
+    words: null,
   };
 
   function mounted() {

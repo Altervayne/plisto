@@ -52,7 +52,7 @@ export interface ExampleDecl {
   fillsStage: boolean;
   darkOnly: boolean;
   coverTile: CoverTile;
-  needs: { fine: boolean; cover: boolean; pointer: boolean; waveform: boolean };
+  needs: { fine: boolean; cover: boolean; pointer: boolean; waveform: boolean; words: boolean };
   settings: ExampleSetting[];
 }
 
@@ -89,6 +89,7 @@ export function parseDecls(manifest: string): ExampleDecl[] {
         cover: needs.cover === true,
         pointer: needs.pointer === true,
         waveform: needs.waveform === true,
+        words: needs.words === true,
       },
       settings: Array.isArray(v.settings) ? (v.settings as ExampleSetting[]) : [],
     };
@@ -217,7 +218,7 @@ function exampleInit(decl: ExampleDecl, theme: LabTheme, layout: LabLayoutId, co
       type: s.type,
       ...(s.type === "choice" && { options: (s.options ?? []).map((o) => o.id) }),
     })) as VisInit["settingShapes"],
-    context: { ...base.context, settings } as VisInit["context"],
+    context: { ...base.context, settings, words: decl.needs.words ? base.context.words : null } as VisInit["context"],
   };
 }
 

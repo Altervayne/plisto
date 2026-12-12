@@ -62,6 +62,7 @@
       "capabilities": [
         "visualizer",
         "visualizer.waveform",
+        "visualizer.words",
         "storage",
         "playback.read",
         "library.read"
@@ -76,7 +77,8 @@
           "page": "vis/wave.html",
           "look": "image",
           "needs": {
-            "waveform": true
+            "waveform": true,
+            "words": true
           }
         }
       ]

@@ -18,7 +18,7 @@ import styles from "./ReviewSheet.module.css";
 
 // A native plugin reads nothing through Plisto's API, so the note applies to the UI tier only. A
 // visualizer sees what is playing, so it reads too.
-const READS: PluginCapability[] = ["library.read", "playback.read", "visualizer", "visualizer.waveform"];
+const READS: PluginCapability[] = ["library.read", "playback.read", "visualizer", "visualizer.waveform", "visualizer.words"];
 const readsPlisto = (subject: ReviewSubject): boolean =>
   subject.tier === "ui" && subject.capabilities.some((cap) => READS.includes(cap));
 

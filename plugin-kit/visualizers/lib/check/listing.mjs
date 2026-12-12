@@ -5,7 +5,9 @@
  */
 
 // The capabilities a visualizer frame uses; anything else puts the plugin in the Plugins list.
-const FRAME_CAPABILITIES = ["visualizer", "visualizer.waveform", "storage", "playback.read", "library.read"];
+const FRAME_CAPABILITIES = [
+  "visualizer", "visualizer.waveform", "visualizer.words", "storage", "playback.read", "library.read",
+];
 
 /** `{ listing: "catalog" | "plugins", reasons }` for the facts `checkManifest` returns. */
 export function listingOf({ tier, decls, caps, entry, hasSidebar }) {

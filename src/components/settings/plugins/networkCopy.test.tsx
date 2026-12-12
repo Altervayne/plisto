@@ -102,6 +102,7 @@ describe("network copy keys", () => {
     expect(dict.plugins.capability["playback.stream"]).toBeTruthy();
     expect(dict.plugins.capability.visualizer).toBeTruthy();
     expect(dict.plugins.capability["visualizer.waveform"]).toBeTruthy();
+    expect(dict.plugins.capability["visualizer.words"]).toBeTruthy();
     expect(dict.plugins.sheet.networkReadsNote).toBeTruthy();
     expect(dict.plugins.sheet.devOrigin).toBeTruthy();
     expect(dict.plugins.devMode.loopbackNote).toBeTruthy();

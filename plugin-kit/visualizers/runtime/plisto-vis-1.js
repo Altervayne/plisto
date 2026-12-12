@@ -1049,7 +1049,8 @@ ${settings}
       backing: ctx.colors.backing,
       ground: ctx.colors.ground,
       settings: ctx.settings,
-      colors: ctx.colors
+      colors: ctx.colors,
+      words: ctx.words
     });
     return {
       build(tick, dt, ctx) {

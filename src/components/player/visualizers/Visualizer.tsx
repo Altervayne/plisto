@@ -10,6 +10,7 @@ import { PluginStage } from "./plugin/PluginStage";
 // -- Hook Imports --
 import { useCoverPalette } from "../../covers/useCoverPalette";
 import { useStreamArtRev } from "../../../state/player/store";
+import { useStageWords } from "./useStageWords";
 
 // -- Local Imports --
 import { seedPalette } from "./coverSeed";
@@ -67,6 +68,7 @@ export function Visualizer({
     () => paletteFloats(coverless ? seedPalette(trackId) : palette),
     [coverless, trackId, palette],
   );
+  const words = useStageWords(trackId);
   const { shown } = choice;
   const surface = ambient ? "ambient" : "player";
   const frames = usePluginFrames(surface, shown);
@@ -91,6 +93,7 @@ export function Visualizer({
         reactivity={choice.reactivity}
         pixels={choice.pixels}
         mirrored={choice.spectrumLayout === "mirrored"}
+        words={words}
         onFail={choice.onGlFail}
       />
     );
@@ -121,6 +124,7 @@ export function Visualizer({
             controlRefs={controlRefs}
             palette={colors}
             pixels={choice.pixels}
+            words={words}
             reactivity={choice.reactivity}
             // A kept frame failing is not the stage's concern; only a kind still aimed at falls back.
             onFail={() => {

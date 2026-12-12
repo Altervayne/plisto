@@ -10,7 +10,7 @@ import { HUSH_SLOTS } from "./shaders";
 // -- Type Imports --
 import type { Compile } from "./compile";
 import type { VisualSignal } from "../../../../state/player/visualSignal";
-import type { VisControlRole, VisCoverPlace } from "../../../../visRuntime/protocol";
+import type { VisControlRole, VisCoverPlace, VisWords } from "../../../../visRuntime/protocol";
 
 /** A rect in GL pixels: left, bottom, width, height. */
 export type Rect = [number, number, number, number];
@@ -61,6 +61,8 @@ export interface Frame {
   progress?: number | null;
   // Bumps when a new item starts, the same track again included; a seek leaves it.
   trackSeq: number;
+  // The title, artist and album of what is playing; null for a plugin kind that does not declare `needs.words`.
+  words: VisWords | null;
 }
 
 /** The feedback a trail candidate applies to the previous frame. */

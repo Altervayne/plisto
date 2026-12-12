@@ -19,9 +19,10 @@ pub enum Listing {
     Plugins,
 }
 
-const FRAME_CAPABILITIES: [Capability; 5] = [
+const FRAME_CAPABILITIES: [Capability; 6] = [
     Capability::Visualizer,
     Capability::VisualizerWaveform,
+    Capability::VisualizerWords,
     Capability::Storage,
     Capability::PlaybackRead,
     Capability::LibraryRead,
