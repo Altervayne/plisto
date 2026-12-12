@@ -90,10 +90,10 @@ describe("visualizerPopoverModel", () => {
   });
 
   it("track with its own default and no album default", () => {
-    const m = visualizerPopoverModel(track, { trackDefault: "halftone", albumDefault: null });
-    expect(m.stored).toBe("halftone");
+    const m = visualizerPopoverModel(track, { trackDefault: "liquid", albumDefault: null });
+    expect(m.stored).toBe("liquid");
     expect(m.topLabel).toEqual({ form: "global" });
-    expect(m.openTab).toBe("dots");
+    expect(m.openTab).toBe("fluid");
   });
 
   it("single: writes the album tier, says global pick, never offers an album default", () => {
@@ -157,9 +157,9 @@ describe("visualizerPopoverModel", () => {
 
 describe("visualizerPopoverModel over a catalog", () => {
   it("tabs and markers cover the offered families only", () => {
-    const m = visualizerPopoverModel(album, none, without([], ["dots"]));
-    expect(m.groups.map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]);
-    expect(Object.keys(m.markers)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]);
+    const m = visualizerPopoverModel(album, none, without([], ["fluid"]));
+    expect(m.groups.map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
+    expect(Object.keys(m.markers)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
   });
 
   it("opens the Cosmic tab for a stored cosmic kind", () => {
@@ -175,8 +175,8 @@ describe("visualizerPopoverModel over a catalog", () => {
   });
 
   it("a family with every kind off loses its tab", () => {
-    const m = visualizerPopoverModel(album, none, without(["halftone", "dot-spectrum", "dot-cover"]));
-    expect(m.groups.map((g) => g.id)).not.toContain("dots");
+    const m = visualizerPopoverModel(album, none, without(["liquid", "ink", "mercury", "silk", "pond"]));
+    expect(m.groups.map((g) => g.id)).not.toContain("fluid");
   });
 
   it("a turned-off stored kind reads as no default: top row checked, nothing marked, line data set", () => {
@@ -210,7 +210,7 @@ describe("visualizerPopoverModel over a catalog", () => {
 
   it("opens on the first offered family when nothing is stored", () => {
     const m = visualizerPopoverModel(album, none, without([], ["classic"]));
-    expect(m.openTab).toBe("dots");
+    expect(m.openTab).toBe("fluid");
   });
 
   it("a family turned off by switch hides a stored kind inside it", () => {

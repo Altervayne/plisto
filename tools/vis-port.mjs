@@ -28,12 +28,14 @@ const SURFACE = join(ROOT, "plugin-kit/visualizers/types/surface-1.json");
 const HAND_WRITTEN = ["ridge.js"];
 
 const KINDS = [
-  "terrain", "warp", "nebula", "bloom", "halftone", "dot-spectrum", "dot-cover", "liquid", "ink", "mercury",
-  "silk", "pond", "glass", "train", "record", "snowfall", "latte", "fireflies", "window", "lake",
-  "neon-highway", "server-room", "circuit-board", "oscilloscope", "hologram", "gravitational-waves",
+  "terrain", "warp", "nebula", "bloom", "heartbeat", "lissajous", "spirograph", "pendulum-wave", "ripple-tank",
+  "mandala", "topographic", "monoliths", "orbital", "spectrogram-waterfall", "halftone", "dot-spectrum", "dot-cover",
+  "liquid", "ink", "mercury", "silk", "pond", "glass", "train", "record", "snowfall", "latte", "fireflies", "window",
+  "lake", "neon-highway", "server-room", "circuit-board", "oscilloscope", "hologram", "gravitational-waves",
   "ringed-planet", "station", "solar-flare", "event-horizon", "endless-stair", "three-gravities", "doorway",
   "metamorphosis", "perpetual-aqueduct", "gear-train", "tourbillon", "music-box", "orrery", "rattrapante",
   "shadow-plan", "dead-load", "light-cannons", "fault-line", "cantilever", "monument", "interchange", "oculus",
+  "alla-prima", "stencil", "drip", "palette", "cutouts", "squeegee",
 ];
 
 // What a scene carries only for the lab, which a plugin has no use for.

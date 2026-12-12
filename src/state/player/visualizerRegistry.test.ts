@@ -20,6 +20,16 @@ describe("blendFor", () => {
     warp: ["multiply", "screen"],
     nebula: ["multiply", "screen"],
     bloom: ["multiply", "screen"],
+    heartbeat: ["normal", "normal"],
+    lissajous: ["normal", "normal"],
+    spirograph: ["normal", "normal"],
+    "pendulum-wave": ["normal", "normal"],
+    "ripple-tank": ["normal", "normal"],
+    mandala: ["normal", "normal"],
+    topographic: ["normal", "normal"],
+    monoliths: ["normal", "normal"],
+    orbital: ["normal", "normal"],
+    "spectrogram-waterfall": ["normal", "normal"],
     halftone: ["normal", "screen"],
     "dot-spectrum": ["normal", "screen"],
     "dot-cover": ["normal", "normal"],
@@ -64,6 +74,12 @@ describe("blendFor", () => {
     monument: ["normal", "normal"],
     interchange: ["normal", "normal"],
     oculus: ["normal", "normal"],
+    "alla-prima": ["normal", "normal"],
+    stencil: ["normal", "normal"],
+    drip: ["normal", "normal"],
+    palette: ["normal", "normal"],
+    cutouts: ["normal", "normal"],
+    squeegee: ["normal", "normal"],
   };
 
   it("gives every GL kind the blend the renderer composites in each theme", () => {
@@ -88,6 +104,16 @@ describe("fillsStage", () => {
   it("holds for the kinds that draw across the whole stage, ignoring the mask", () => {
     const fills = VISUALIZER_DESCRIPTORS.filter((d) => d.fillsStage).map((d) => d.id);
     expect(fills).toEqual([
+      "heartbeat",
+      "lissajous",
+      "spirograph",
+      "pendulum-wave",
+      "ripple-tank",
+      "mandala",
+      "topographic",
+      "monoliths",
+      "orbital",
+      "spectrogram-waterfall",
       "liquid",
       "ink",
       "mercury",
@@ -129,6 +155,12 @@ describe("fillsStage", () => {
       "monument",
       "interchange",
       "oculus",
+      "alla-prima",
+      "stencil",
+      "drip",
+      "palette",
+      "cutouts",
+      "squeegee",
     ]);
   });
 });

@@ -241,7 +241,7 @@ describe("resolveVisualizer with a catalog", () => {
       ALL_OFFERED,
       without(["ridge"]),
       without(["terrain", "nebula", "glass"]),
-      without([], ["classic", "dots"]),
+      without([], ["classic", "fluid"]),
       without(["train"], ["fluid", "cozy"]),
     ];
     const stored = [null, "terrain", "nebula", "glass", "off", "unknown"];

@@ -167,7 +167,7 @@ describe("a stored off flag on a visualizer-only family", () => {
   const flag = [`plugin:${ID}`];
 
   it("reads off after Keep only another family, with dimmed tiles that cannot be flipped", () => {
-    const keepOnly = ["classic", "dots", ...flag];
+    const keepOnly = ["classic", "fluid", ...flag];
     const { tree } = familyTree({ row: only() }, keepOnly);
     expect(switches(tree)[0].props.checked).toBe(false);
     const { family } = familyOf({ row: only() }, keepOnly);

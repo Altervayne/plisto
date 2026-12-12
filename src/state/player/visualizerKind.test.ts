@@ -50,9 +50,19 @@ describe("visualizer descriptors", () => {
     ["warp", "classic", "gl", false, false, false, "multiply", "screen", false],
     ["nebula", "classic", "gl", false, false, false, "multiply", "screen", false],
     ["bloom", "classic", "gl", false, false, false, "multiply", "screen", false],
-    ["halftone", "dots", "gl", false, false, false, "normal", "screen", false],
-    ["dot-spectrum", "dots", "gl", true, false, false, "normal", "screen", false],
-    ["dot-cover", "dots", "gl", false, true, false, "normal", "normal", false],
+    ["heartbeat", "classic", "gl", false, false, true, "normal", "normal", false],
+    ["lissajous", "classic", "gl", false, false, true, "normal", "normal", false],
+    ["spirograph", "classic", "gl", false, false, true, "normal", "normal", false],
+    ["pendulum-wave", "classic", "gl", false, false, true, "normal", "normal", false],
+    ["ripple-tank", "classic", "gl", false, false, true, "normal", "normal", false],
+    ["mandala", "classic", "gl", false, false, true, "normal", "normal", false],
+    ["topographic", "classic", "gl", false, false, true, "normal", "normal", false],
+    ["monoliths", "classic", "gl", false, false, true, "normal", "normal", false],
+    ["orbital", "classic", "gl", false, false, true, "normal", "normal", false],
+    ["spectrogram-waterfall", "classic", "gl", false, false, true, "normal", "normal", false],
+    ["halftone", "classic", "gl", false, false, false, "normal", "screen", false],
+    ["dot-spectrum", "classic", "gl", true, false, false, "normal", "screen", false],
+    ["dot-cover", "classic", "gl", false, true, false, "normal", "normal", false],
     ["liquid", "fluid", "gl", false, true, true, "normal", "normal", false],
     ["ink", "fluid", "gl", false, true, true, "normal", "normal", false],
     ["mercury", "fluid", "gl", false, true, true, "normal", "normal", false],
@@ -94,6 +104,12 @@ describe("visualizer descriptors", () => {
     ["monument", "brutalist", "gl", false, false, true, "normal", "normal", false],
     ["interchange", "brutalist", "gl", false, false, true, "normal", "normal", false],
     ["oculus", "brutalist", "gl", false, false, true, "normal", "normal", false],
+    ["alla-prima", "canvas", "gl", false, true, true, "normal", "normal", false],
+    ["stencil", "canvas", "gl", false, true, true, "normal", "normal", false],
+    ["drip", "canvas", "gl", false, false, true, "normal", "normal", false],
+    ["palette", "canvas", "gl", false, false, true, "normal", "normal", false],
+    ["cutouts", "canvas", "gl", false, false, true, "normal", "normal", false],
+    ["squeegee", "canvas", "gl", false, false, true, "normal", "normal", false],
   ];
 
   it("holds every kind's traits, in picker order", () => {
@@ -306,13 +322,25 @@ describe("needsCoverPixels", () => {
       "doorway",
       "tourbillon",
       "orrery",
+      "alla-prima",
+      "stencil",
     ]);
   });
 });
 
 describe("fillsStage", () => {
-  it("holds for the fluid, cozy, cyber, cosmic, liminal, clockwork and brutalist kinds, which paint the whole stage", () => {
+  it("holds for the classic kinds from heartbeat on and the fluid, cozy, cyber, cosmic, liminal, clockwork, brutalist and canvas kinds", () => {
     expect(VISUALIZER_KINDS.filter(fillsStage)).toEqual([
+      "heartbeat",
+      "lissajous",
+      "spirograph",
+      "pendulum-wave",
+      "ripple-tank",
+      "mandala",
+      "topographic",
+      "monoliths",
+      "orbital",
+      "spectrogram-waterfall",
       "liquid",
       "ink",
       "mercury",
@@ -354,6 +382,12 @@ describe("fillsStage", () => {
       "monument",
       "interchange",
       "oculus",
+      "alla-prima",
+      "stencil",
+      "drip",
+      "palette",
+      "cutouts",
+      "squeegee",
     ]);
   });
 });

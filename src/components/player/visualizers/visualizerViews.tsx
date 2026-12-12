@@ -8,9 +8,13 @@
 import type { ReactNode } from "react";
 
 // -- Local Imports --
+import { createAllaPrima, ALLA_PRIMA_PROGRAMS } from "./gl/allaPrima";
+import { createStencil, STENCIL_PROGRAMS } from "./gl/stencil";
+import { createDrip, DRIP_PROGRAMS } from "./gl/drip";
 import { createBloom, BLOOM_PROGRAMS } from "./gl/bloom";
 import { createCantilever, CANTILEVER_PROGRAMS } from "./gl/cantilever";
 import { createCircuitBoard, CIRCUIT_BOARD_PROGRAMS } from "./gl/circuitBoard";
+import { createCutouts, CUTOUTS_PROGRAMS } from "./gl/cutouts";
 import { createDeadLoad, DEAD_LOAD_PROGRAMS } from "./gl/deadLoad";
 import { createDoorway, DOORWAY_PROGRAMS } from "./gl/doorway";
 import { createDotCover, DOT_COVER_PROGRAMS } from "./gl/dotCover";
@@ -23,22 +27,33 @@ import { createGearTrain, GEAR_TRAIN_PROGRAMS } from "./gl/gearTrain";
 import { createGlass, GLASS_PROGRAMS } from "./gl/glass";
 import { createGravitationalWaves, GRAVITATIONAL_WAVES_PROGRAMS } from "./gl/gravitationalWaves";
 import { createHalftone, HALFTONE_PROGRAMS } from "./gl/halftone";
+import { createHeartbeat, HEARTBEAT_PROGRAMS } from "./gl/heartbeat";
+import { createLissajous, LISSAJOUS_PROGRAMS } from "./gl/lissajous";
 import { createHologram, HOLOGRAM_PROGRAMS } from "./gl/hologram";
 import { createInk, INK_PROGRAMS } from "./gl/ink";
 import { createLake, LAKE_PROGRAMS } from "./gl/lake";
 import { createLatte, LATTE_PROGRAMS } from "./gl/latte";
 import { createLightCannons, LIGHT_CANNONS_PROGRAMS } from "./gl/lightCannons";
 import { createLiquid, LIQUID_PROGRAMS } from "./gl/liquid";
+import { createMandala, MANDALA_PROGRAMS } from "./gl/mandala";
+import { createMonoliths, MONOLITHS_PROGRAMS } from "./gl/monoliths";
+import { createOrbital, ORBITAL_PROGRAMS } from "./gl/orbital";
+import { createTopographic, TOPOGRAPHIC_PROGRAMS } from "./gl/topographic";
+import { createSpectrogramWaterfall, SPECTROGRAM_WATERFALL_PROGRAMS } from "./gl/spectrogramWaterfall";
 import { createMercury, MERCURY_PROGRAMS } from "./gl/mercury";
 import { createMetamorphosis, METAMORPHOSIS_PROGRAMS } from "./gl/metamorphosis";
 import { createInterchange, INTERCHANGE_PROGRAMS } from "./gl/interchange";
 import { createOculus, OCULUS_PROGRAMS } from "./gl/oculus";
 import { createMonument, MONUMENT_PROGRAMS } from "./gl/monument";
+import { createSpirograph, SPIROGRAPH_PROGRAMS } from "./gl/spirograph";
+import { createPendulumWave, PENDULUM_WAVE_PROGRAMS } from "./gl/pendulumWave";
+import { createRippleTank, RIPPLE_TANK_PROGRAMS } from "./gl/rippleTank";
 import { createMusicBox, MUSIC_BOX_PROGRAMS } from "./gl/musicBox";
 import { createNebula, NEBULA_PROGRAMS } from "./gl/nebula";
 import { createNeonHighway, NEON_HIGHWAY_PROGRAMS } from "./gl/neonHighway";
 import { createOrrery, ORRERY_PROGRAMS } from "./gl/orrery";
 import { createOscilloscope, OSCILLOSCOPE_PROGRAMS } from "./gl/oscilloscope";
+import { createPalette, PALETTE_PROGRAMS } from "./gl/palette";
 import { createPerpetualAqueduct, PERPETUAL_AQUEDUCT_PROGRAMS } from "./gl/perpetualAqueduct";
 import { createPond, POND_PROGRAMS } from "./gl/pond";
 import { createRattrapante, RATTRAPANTE_PROGRAMS } from "./gl/rattrapante";
@@ -49,6 +64,7 @@ import { createShadowPlan, SHADOW_PLAN_PROGRAMS } from "./gl/shadowPlan";
 import { createSilk, SILK_PROGRAMS } from "./gl/silk";
 import { createSnowfall, SNOWFALL_PROGRAMS } from "./gl/snowfall";
 import { createSolarFlare, SOLAR_FLARE_PROGRAMS } from "./gl/solarFlare";
+import { createSqueegee, SQUEEGEE_PROGRAMS } from "./gl/squeegee";
 import { createStation, STATION_PROGRAMS } from "./gl/station";
 import { createTerrain, TERRAIN_PROGRAMS } from "./gl/terrain";
 import { createThreeGravities, THREE_GRAVITIES_PROGRAMS } from "./gl/threeGravities";
@@ -136,6 +152,122 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createBloom,
     programs: BLOOM_PROGRAMS,
+  },
+  heartbeat: {
+    label: (d) => d.player.visualizerHeartbeat,
+    glyph: <path d="M2 12h5l1.5 1.5L11 3l2.5 15 1.5-6h7" />,
+    factory: createHeartbeat,
+    programs: HEARTBEAT_PROGRAMS,
+  },
+  lissajous: {
+    label: (d) => d.player.visualizerLissajous,
+    glyph: <path d="M12 12C12 5 6 3 4.5 7S7 21 12 12s7.5-9 7.5-5S12 19 12 12" />,
+    factory: createLissajous,
+    programs: LISSAJOUS_PROGRAMS,
+  },
+  spirograph: {
+    label: (d) => d.player.visualizerSpirograph,
+    glyph: (
+      <>
+        <circle cx="12" cy="12" r="9" strokeDasharray="1 2.4" />
+        <circle cx="9.5" cy="12" r="4.5" />
+        <path d="M9.5 12l4.5-3" />
+      </>
+    ),
+    factory: createSpirograph,
+    programs: SPIROGRAPH_PROGRAMS,
+  },
+  "pendulum-wave": {
+    label: (d) => d.player.visualizerPendulumWave,
+    glyph: (
+      <>
+        <path d="M3 3h18" />
+        <path d="M8 3l-3.5 12M12 3v13M16 3l3.5 12" />
+        <circle cx="4.2" cy="17" r="1.8" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="18" r="1.8" fill="currentColor" stroke="none" />
+        <circle cx="19.8" cy="17" r="1.8" fill="currentColor" stroke="none" />
+      </>
+    ),
+    factory: createPendulumWave,
+    programs: PENDULUM_WAVE_PROGRAMS,
+  },
+  "ripple-tank": {
+    label: (d) => d.player.visualizerRippleTank,
+    glyph: (
+      <>
+        <circle cx="7" cy="12" r="1.6" fill="currentColor" stroke="none" />
+        <circle cx="17" cy="12" r="1.6" fill="currentColor" stroke="none" />
+        <circle cx="7" cy="12" r="4" />
+        <circle cx="17" cy="12" r="4" />
+        <circle cx="7" cy="12" r="7.5" opacity="0.5" />
+        <circle cx="17" cy="12" r="7.5" opacity="0.5" />
+      </>
+    ),
+    factory: createRippleTank,
+    programs: RIPPLE_TANK_PROGRAMS,
+  },
+  mandala: {
+    label: (d) => d.player.visualizerMandala,
+    glyph: (
+      <>
+        <rect x="9" y="9" width="6" height="6" rx="1" />
+        <circle cx="12" cy="12" r="6.5" />
+        <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" />
+      </>
+    ),
+    factory: createMandala,
+    programs: MANDALA_PROGRAMS,
+  },
+  topographic: {
+    label: (d) => d.player.visualizerTopographic,
+    glyph: (
+      <>
+        <path d="M3 17c0-5 4-10 9-10s9 4 9 8c0 3-3 5-6 5H8c-3 0-5-1-5-3z" />
+        <path d="M7.5 15.5c0-3 2-6 5-6s5 2 5 4.5c0 1.5-1.5 2.5-3 2.5H10c-1.5 0-2.5-.5-2.5-1z" opacity="0.65" />
+        <circle cx="12" cy="13" r="1.3" opacity="0.35" />
+      </>
+    ),
+    factory: createTopographic,
+    programs: TOPOGRAPHIC_PROGRAMS,
+  },
+  monoliths: {
+    label: (d) => d.player.visualizerMonoliths,
+    glyph: (
+      <>
+        <rect x="4" y="9" width="3.5" height="12" rx="1.75" />
+        <rect x="10.25" y="3" width="3.5" height="18" rx="1.75" />
+        <rect x="16.5" y="7" width="3.5" height="14" rx="1.75" />
+        <path d="M3 22.5h18" opacity="0.4" />
+      </>
+    ),
+    factory: createMonoliths,
+    programs: MONOLITHS_PROGRAMS,
+  },
+  orbital: {
+    label: (d) => d.player.visualizerOrbital,
+    glyph: (
+      <>
+        <ellipse cx="11" cy="12" rx="9.5" ry="5.5" transform="rotate(-28 12 12)" opacity="0.6" />
+        <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none" />
+        <path d="M18.4 6.2l2.2 1.6" />
+        <path d="M3.4 16.4l1.9 1.9" />
+      </>
+    ),
+    factory: createOrbital,
+    programs: ORBITAL_PROGRAMS,
+  },
+  "spectrogram-waterfall": {
+    label: (d) => d.player.visualizerSpectrogramWaterfall,
+    glyph: (
+      <>
+        <path d="M2.5 15c4-1 6.5-5 9.5-5s5.5 4 9.5 5" />
+        <path d="M2.5 18.5c4-1 6.5-5 9.5-5s5.5 4 9.5 5" opacity="0.65" />
+        <path d="M2.5 22c4-1 6.5-5 9.5-5s5.5 4 9.5 5" opacity="0.35" />
+        <path d="M2.5 11.5c4-1 6.5-5 9.5-5s5.5 4 9.5 5" />
+      </>
+    ),
+    factory: createSpectrogramWaterfall,
+    programs: SPECTROGRAM_WATERFALL_PROGRAMS,
   },
   halftone: {
     label: (d) => d.player.visualizerHalftone,
@@ -702,6 +834,83 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createOculus,
     programs: OCULUS_PROGRAMS,
+  },
+  "alla-prima": {
+    label: (d) => d.player.visualizerAllaPrima,
+    glyph: (
+      <>
+        <path d="M4 19 C6 13 10 17 13 11 S18 6 20 4" />
+        <path d="M4 14 C6 9.5 9 12 11 7.5" opacity={0.6} />
+        <circle cx={17} cy={17} r={2.5} opacity={0.6} />
+      </>
+    ),
+    factory: createAllaPrima,
+    programs: ALLA_PRIMA_PROGRAMS,
+  },
+  stencil: {
+    label: (d) => d.player.visualizerStencil,
+    glyph: (
+      <>
+        <rect x={4} y={4} width={16} height={16} rx={1.5} opacity={0.35} />
+        <path d="M4 14 L9 9 L13 13 L20 6 V20 H4 Z" />
+        <circle cx={16} cy={8} r={1.5} opacity={0.6} />
+      </>
+    ),
+    factory: createStencil,
+    programs: STENCIL_PROGRAMS,
+  },
+  drip: {
+    label: (d) => d.player.visualizerDrip,
+    glyph: (
+      <>
+        <path d="M5 4 C9 8 11 6 15 11 S17 16 19 20" />
+        <circle cx={8} cy={17} r={2} opacity={0.6} />
+        <circle cx={18} cy={6} r={1.5} opacity={0.6} />
+        <circle cx={14} cy={19} r={1} />
+      </>
+    ),
+    factory: createDrip,
+    programs: DRIP_PROGRAMS,
+  },
+  palette: {
+    label: (d) => d.player.visualizerPalette,
+    glyph: (
+      <>
+        <path d="M12 3 C6 3 3 7.5 3 12 C3 17 7 21 12 21 C14.5 21 15 19 13.5 17.5 C12 16 13 14 15.5 14 H18 C20 14 21 12.5 21 11 C21 6.5 17 3 12 3 Z" />
+        <circle cx={8} cy={10} r={1.5} opacity={0.6} />
+        <circle cx={12} cy={7.5} r={1.5} opacity={0.6} />
+        <circle cx={16.5} cy={9.5} r={1.5} opacity={0.6} />
+        <circle cx={7.5} cy={15} r={1.5} opacity={0.6} />
+      </>
+    ),
+    factory: createPalette,
+    programs: PALETTE_PROGRAMS,
+  },
+  cutouts: {
+    label: (d) => d.player.visualizerCutouts,
+    glyph: (
+      <>
+        <path d="M5 15 C5 8 11 4 19 5 C19 12 14 18 5 15 Z" />
+        <path d="M7 17 L15 9" opacity={0.6} />
+        <circle cx={17} cy={18} r={2} opacity={0.6} />
+      </>
+    ),
+    factory: createCutouts,
+    programs: CUTOUTS_PROGRAMS,
+  },
+  squeegee: {
+    label: (d) => d.player.visualizerSqueegee,
+    glyph: (
+      <>
+        <path d="M4 7 H16" />
+        <path d="M16 4 V10" />
+        <path d="M4 12 H20" opacity={0.6} />
+        <path d="M4 17 H14" opacity={0.6} />
+        <path d="M17 17 H20" opacity={0.35} />
+      </>
+    ),
+    factory: createSqueegee,
+    programs: SQUEEGEE_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

@@ -12,14 +12,13 @@ import type { Translate } from "../../i18n";
 import type { Dict } from "../../i18n/en";
 
 /** The picker's labelled sections, in order. */
-export const GROUP_ORDER = ["classic", "dots", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist"] as const;
+export const GROUP_ORDER = ["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"] as const;
 
 export type VisualizerGroupId = (typeof GROUP_ORDER)[number];
 
 /** Each section's localized name, as an accessor for `t`. */
 export const GROUP_LABELS: Record<VisualizerGroupId, (d: Dict) => string> = {
   classic: (d) => d.player.visualizerGroupClassic,
-  dots: (d) => d.player.visualizerGroupDots,
   fluid: (d) => d.player.visualizerGroupFluid,
   cozy: (d) => d.player.visualizerGroupCozy,
   cyber: (d) => d.player.visualizerGroupCyber,
@@ -27,6 +26,7 @@ export const GROUP_LABELS: Record<VisualizerGroupId, (d: Dict) => string> = {
   liminal: (d) => d.player.visualizerGroupLiminal,
   clockwork: (d) => d.player.visualizerGroupClockwork,
   brutalist: (d) => d.player.visualizerGroupBrutalist,
+  canvas: (d) => d.player.visualizerGroupCanvas,
 };
 
 /** How a family tends to look: it can flash, or it is calmer. A family not listed carries no mark. */
@@ -148,10 +148,101 @@ export const VISUALIZER_DESCRIPTORS = [
     darkOnly: false,
     blend: { light: "multiply", dark: "screen" },
   },
+  // The line kinds paint their own ground and feather off at the edge of the hero column.
+  {
+    id: "heartbeat",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "lissajous",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "spirograph",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "pendulum-wave",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "ripple-tank",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "mandala",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "topographic",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "monoliths",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "orbital",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "spectrogram-waterfall",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
   // The dot kinds paint their own ink on a light ground, so they composite straight there.
   {
     id: "halftone",
-    group: "dots",
+    group: "classic",
     engine: "gl",
     needs: { fine: false, cover: false },
     fillsStage: false,
@@ -160,7 +251,7 @@ export const VISUALIZER_DESCRIPTORS = [
   },
   {
     id: "dot-spectrum",
-    group: "dots",
+    group: "classic",
     engine: "gl",
     needs: { fine: true, cover: false },
     fillsStage: false,
@@ -170,7 +261,7 @@ export const VISUALIZER_DESCRIPTORS = [
   },
   {
     id: "dot-cover",
-    group: "dots",
+    group: "classic",
     engine: "gl",
     needs: { fine: false, cover: true },
     fillsStage: false,
@@ -550,6 +641,61 @@ export const VISUALIZER_DESCRIPTORS = [
   {
     id: "oculus",
     group: "brutalist",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  // The canvas kinds lay paint that stays; a beat lays one mark, never a flash.
+  {
+    id: "alla-prima",
+    group: "canvas",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "stencil",
+    group: "canvas",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "drip",
+    group: "canvas",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "palette",
+    group: "canvas",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "cutouts",
+    group: "canvas",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "squeegee",
+    group: "canvas",
     engine: "gl",
     needs: { fine: false, cover: false },
     fillsStage: true,

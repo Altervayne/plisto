@@ -175,12 +175,12 @@ describe("families", () => {
   });
 
   it("a family on with all kinds off reads mixed with count 0; its kinds stay off and unlocked", () => {
-    const c = catalog(kindsOf("dots"));
-    expect(familyState(c, "dots")).toEqual({ state: "mixed", offered: 0, total: kindsOf("dots").length });
-    expect(toggleKind(c, "halftone")).not.toBeNull();
-    const cycled = after(c, toggleGroup(after(c, toggleGroup(c, "dots")), "dots"));
-    expect(cycled.state.kinds).toEqual(kindsOf("dots"));
-    expect(familyState(cycled, "dots").offered).toBe(0);
+    const c = catalog(kindsOf("fluid"));
+    expect(familyState(c, "fluid")).toEqual({ state: "mixed", offered: 0, total: kindsOf("fluid").length });
+    expect(toggleKind(c, "liquid")).not.toBeNull();
+    const cycled = after(c, toggleGroup(after(c, toggleGroup(c, "fluid")), "fluid"));
+    expect(cycled.state.kinds).toEqual(kindsOf("fluid"));
+    expect(familyState(cycled, "fluid").offered).toBe(0);
   });
 
   it("a family turned off and on restores exactly its kinds' earlier states", () => {
@@ -207,8 +207,8 @@ describe("families", () => {
   });
 
   it("offeredGroups drops a family with no offered kind and keeps registry order", () => {
-    const c = catalog(kindsOf("dots"), ["fluid"]);
-    expect(offeredGroups(c).map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]);
+    const c = catalog(kindsOf("cyber"), ["fluid"]);
+    expect(offeredGroups(c).map((g) => g.id)).toEqual(["classic", "cozy", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
     expect(offeredGroups(c)[0].kinds).toEqual(kindsOf("classic"));
   });
 });
@@ -222,7 +222,7 @@ describe("a stored value from before the cyber family", () => {
     expect(kindsOf("cyber")).toEqual(cyber);
     const cozyEnd = older.offeredKinds.indexOf("lake") + 1;
     expect(older.offeredKinds.slice(cozyEnd, cozyEnd + cyber.length)).toEqual(cyber);
-    expect(offeredGroups(older).map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]);
+    expect(offeredGroups(older).map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
     expect(familyState(older, "cyber")).toEqual({ state: "on", offered: cyber.length, total: cyber.length });
   });
 
@@ -304,9 +304,23 @@ describe("a stored value from before the brutalist family", () => {
   it("offers the brutalist kinds, on and in registry order after the clockwork kinds", () => {
     for (const id of brutalist) expect(isOffered(older, id)).toBe(true);
     expect(kindsOf("brutalist")).toEqual(brutalist);
-    expect(older.offeredKinds.slice(-brutalist.length)).toEqual(brutalist);
+    const clockworkEnd = older.offeredKinds.indexOf("rattrapante") + 1;
+    expect(older.offeredKinds.slice(clockworkEnd, clockworkEnd + brutalist.length)).toEqual(brutalist);
     expect(older.offeredKinds.indexOf("rattrapante")).toBe(older.offeredKinds.indexOf(brutalist[0]) - 1);
     expect(familyState(older, "brutalist")).toEqual({ state: "on", offered: brutalist.length, total: brutalist.length });
+  });
+});
+
+describe("a stored value from before the canvas family", () => {
+  const canvas = ["alla-prima", "stencil", "drip", "palette", "cutouts", "squeegee"];
+  const older = catalog(["ink"], ["dots"]);
+
+  it("offers the canvas kinds, on and in registry order after the brutalist kinds", () => {
+    for (const id of canvas) expect(isOffered(older, id)).toBe(true);
+    expect(kindsOf("canvas")).toEqual(canvas);
+    expect(older.offeredKinds.slice(-canvas.length)).toEqual(canvas);
+    expect(older.offeredKinds.indexOf("oculus")).toBe(older.offeredKinds.indexOf(canvas[0]) - 1);
+    expect(familyState(older, "canvas")).toEqual({ state: "on", offered: canvas.length, total: canvas.length });
   });
 });
 
@@ -320,7 +334,7 @@ describe("last-on guard", () => {
 
   it("refuses to turn off the family holding the last kinds", () => {
     expect(toggleGroup(onlyRidge, "classic")).toBeNull();
-    const onlyCozy = catalog([], ["classic", "dots", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]);
+    const onlyCozy = catalog([], ["classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
     expect(toggleGroup(onlyCozy, "cozy")).toBeNull();
     expect(canTurnOff(onlyCozy, "group", "cozy")).toBe(false);
     expect(canTurnOff(onlyCozy, "kind", "train")).toBe(true);
@@ -352,7 +366,7 @@ describe("fallback", () => {
   });
 
   it("is the first offered kind when Ridge's family is off", () => {
-    expect(catalog([], ["classic"]).fallback).toBe("halftone");
+    expect(catalog([], ["classic"]).fallback).toBe("liquid");
   });
 });
 
@@ -365,7 +379,7 @@ describe("nextOfferedKind", () => {
   });
 
   it("ends at off and wraps", () => {
-    expect(nextOfferedKind(c, "oculus")).toBe("off");
+    expect(nextOfferedKind(c, "squeegee")).toBe("off");
     expect(nextOfferedKind(c, "off")).toBe("ridge");
   });
 
@@ -449,7 +463,7 @@ describe("keepOnlyGroup", () => {
 
   it("turns the chosen family on when it was off", () => {
     const next = keepOnlyGroup(catalog([], ["cozy", "dots"]), "cozy");
-    expect(next?.groups).toEqual(["dots", "classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]);
+    expect(next?.groups).toEqual(["dots", "classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
   });
 
   it("leaves kinds and unknown ids as stored", () => {
@@ -482,7 +496,7 @@ describe("keepOnlyGroup", () => {
 
 describe("allGroupsOn", () => {
   it("drops every known family and keeps kinds and unknown ids", () => {
-    const next = allGroupsOn(catalog(["glass"], ["dots", "gone-family"]));
+    const next = allGroupsOn(catalog(["glass"], ["fluid", "gone-family"]));
     expect(next).toEqual({ kinds: ["glass"], groups: ["gone-family"] });
   });
 });

@@ -42,6 +42,16 @@ describe("built-in kinds", () => {
     ["warp", true, false, false, false, false, "ridge", "warp"],
     ["nebula", true, false, false, false, false, "ridge", "nebula"],
     ["bloom", true, false, false, false, false, "ridge", "bloom"],
+    ["heartbeat", true, false, false, true, false, "ridge", "heartbeat"],
+    ["lissajous", true, false, false, true, false, "ridge", "lissajous"],
+    ["spirograph", true, false, false, true, false, "ridge", "spirograph"],
+    ["pendulum-wave", true, false, false, true, false, "ridge", "pendulum-wave"],
+    ["ripple-tank", true, false, false, true, false, "ridge", "ripple-tank"],
+    ["mandala", true, false, false, true, false, "ridge", "mandala"],
+    ["topographic", true, false, false, true, false, "ridge", "topographic"],
+    ["monoliths", true, false, false, true, false, "ridge", "monoliths"],
+    ["orbital", true, false, false, true, false, "ridge", "orbital"],
+    ["spectrogram-waterfall", true, false, false, true, false, "ridge", "spectrogram-waterfall"],
     ["halftone", true, false, false, false, false, "ridge", "halftone"],
     ["dot-spectrum", true, true, false, false, false, "ridge", "dot-spectrum"],
     ["dot-cover", true, false, true, false, false, "ridge", "ridge"],
@@ -86,6 +96,12 @@ describe("built-in kinds", () => {
     ["monument", true, false, false, true, false, "ridge", "monument"],
     ["interchange", true, false, false, true, false, "ridge", "interchange"],
     ["oculus", true, false, false, true, false, "ridge", "oculus"],
+    ["alla-prima", true, false, true, true, false, "ridge", "ridge"],
+    ["stencil", true, false, true, true, false, "ridge", "ridge"],
+    ["drip", true, false, false, true, false, "ridge", "drip"],
+    ["palette", true, false, false, true, false, "ridge", "palette"],
+    ["cutouts", true, false, false, true, false, "ridge", "cutouts"],
+    ["squeegee", true, false, false, true, false, "ridge", "squeegee"],
     ["off", false, false, false, false, false, "off", "off"],
   ];
 
@@ -101,8 +117,8 @@ describe("built-in kinds", () => {
       effectiveVisualizerKind(k, { glFailed: false, coverPixels: false }),
     ]);
 
-  it("answers every predicate for all 44 kinds and Off as before", () => {
-    expect(VISUALIZER_KINDS).toHaveLength(50);
+  it("answers every predicate for all 65 kinds and Off as before", () => {
+    expect(VISUALIZER_KINDS).toHaveLength(66);
     expect(answers()).toEqual(before);
   });
 

@@ -283,7 +283,7 @@ describe("the card", () => {
 describe("the switches", () => {
   it("reflect the stored values", () => {
     seed({
-      [CATALOG]: serializeCatalog({ kinds: [], groups: ["classic", "dots", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist"] }),
+      [CATALOG]: serializeCatalog({ kinds: [], groups: ["classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"] }),
       [REACT]: "calm",
       [KIND]: "off",
     });
@@ -311,7 +311,7 @@ describe("the switches", () => {
   });
 
   it("restore a family turned off before the notice", () => {
-    const before = serializeCatalog({ kinds: [], groups: ["dots"] });
+    const before = serializeCatalog({ kinds: [], groups: ["fluid"] });
     seed({ [CATALOG]: before });
     choice("cozy").onChange(true);
     expect(parseCatalog(prefs().values[CATALOG], false).state.groups).not.toContain("cozy");

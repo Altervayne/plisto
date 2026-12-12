@@ -69,12 +69,12 @@ describe("VisualizerPopover quiet line", () => {
 
 describe("VisualizerPopover tabs", () => {
   it("lists the offered families only", () => {
-    expect(tabs(render(album, none, off([], ["dots"])))).toEqual(["Classic", "Fluid", "Cozy", "Cyber", "Cosmic", "Liminal", "Clockwork", "Brutalist"]);
+    expect(tabs(render(album, none, off([], ["fluid"])))).toEqual(["Classic", "Cozy", "Cyber", "Cosmic", "Liminal", "Clockwork", "Brutalist", "Canvas"]);
   });
 
   it("drops a family with no offered kind", () => {
-    const html = render(album, none, off(["halftone", "dot-spectrum", "dot-cover"]));
-    expect(tabs(html)).not.toContain("Dots");
+    const html = render(album, none, off(["liquid", "ink", "mercury", "silk", "pond"]));
+    expect(tabs(html)).not.toContain("Fluid");
   });
 
   it("opens on the stored kind's family", () => {
@@ -82,8 +82,8 @@ describe("VisualizerPopover tabs", () => {
   });
 
   it("opens on the first offered family when the stored kind's family is off", () => {
-    const html = render(album, { trackDefault: null, albumDefault: "glass" }, off([], ["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]));
-    expect(tabs(html)).toEqual(["Dots", "Fluid"]);
-    expect(selected(html)).toBe("Dots");
+    const html = render(album, { trackDefault: null, albumDefault: "glass" }, off([], ["classic", "cozy", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]));
+    expect(tabs(html)).toEqual(["Fluid", "Cyber"]);
+    expect(selected(html)).toBe("Fluid");
   });
 });

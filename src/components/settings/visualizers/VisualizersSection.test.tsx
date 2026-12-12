@@ -311,7 +311,7 @@ describe("FamilyBlock", () => {
     const html = renderToStaticMarkup(<>{tree[0].props.children as ReactNode}</>);
     expect(html).toContain(en.settings.visualizersLastOn);
     // Another family still lets a kind come back on.
-    const other = blockTree("dots", catalog).tree;
+    const other = blockTree("fluid", catalog).tree;
     expect(tilesOf(other).every((t) => t.props.disabled === false)).toBe(true);
   });
 

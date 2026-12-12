@@ -3,13 +3,16 @@ import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
 import { VISUALIZER_VIEWS, thumbFor } from "./visualizerViews";
+import { createAllaPrima } from "./gl/allaPrima";
 import { createBloom } from "./gl/bloom";
 import { createCantilever } from "./gl/cantilever";
 import { createCircuitBoard } from "./gl/circuitBoard";
+import { createCutouts } from "./gl/cutouts";
 import { createDeadLoad } from "./gl/deadLoad";
 import { createDoorway } from "./gl/doorway";
 import { createDotCover } from "./gl/dotCover";
 import { createDotSpectrum } from "./gl/dotSpectrum";
+import { createDrip } from "./gl/drip";
 import { createEndlessStair } from "./gl/endlessStair";
 import { createEventHorizon } from "./gl/eventHorizon";
 import { createFaultLine } from "./gl/faultLine";
@@ -18,35 +21,48 @@ import { createGearTrain } from "./gl/gearTrain";
 import { createGlass } from "./gl/glass";
 import { createGravitationalWaves } from "./gl/gravitationalWaves";
 import { createHalftone } from "./gl/halftone";
+import { createHeartbeat } from "./gl/heartbeat";
 import { createHologram } from "./gl/hologram";
 import { createInk } from "./gl/ink";
+import { createInterchange } from "./gl/interchange";
 import { createLake } from "./gl/lake";
 import { createLatte } from "./gl/latte";
 import { createLightCannons } from "./gl/lightCannons";
 import { createLiquid } from "./gl/liquid";
+import { createLissajous } from "./gl/lissajous";
+import { createMandala } from "./gl/mandala";
 import { createMercury } from "./gl/mercury";
 import { createMetamorphosis } from "./gl/metamorphosis";
-import { createInterchange } from "./gl/interchange";
-import { createOculus } from "./gl/oculus";
+import { createMonoliths } from "./gl/monoliths";
 import { createMonument } from "./gl/monument";
 import { createMusicBox } from "./gl/musicBox";
 import { createNebula } from "./gl/nebula";
 import { createNeonHighway } from "./gl/neonHighway";
+import { createOculus } from "./gl/oculus";
+import { createOrbital } from "./gl/orbital";
 import { createOrrery } from "./gl/orrery";
 import { createOscilloscope } from "./gl/oscilloscope";
+import { createPalette } from "./gl/palette";
+import { createPendulumWave } from "./gl/pendulumWave";
 import { createPerpetualAqueduct } from "./gl/perpetualAqueduct";
 import { createPond } from "./gl/pond";
 import { createRattrapante } from "./gl/rattrapante";
 import { createRecord } from "./gl/record";
 import { createRingedPlanet } from "./gl/ringedPlanet";
+import { createRippleTank } from "./gl/rippleTank";
 import { createServerRoom } from "./gl/serverRoom";
 import { createShadowPlan } from "./gl/shadowPlan";
 import { createSilk } from "./gl/silk";
 import { createSnowfall } from "./gl/snowfall";
 import { createSolarFlare } from "./gl/solarFlare";
+import { createSpectrogramWaterfall } from "./gl/spectrogramWaterfall";
+import { createSpirograph } from "./gl/spirograph";
+import { createSqueegee } from "./gl/squeegee";
 import { createStation } from "./gl/station";
+import { createStencil } from "./gl/stencil";
 import { createTerrain } from "./gl/terrain";
 import { createThreeGravities } from "./gl/threeGravities";
+import { createTopographic } from "./gl/topographic";
 import { createTourbillon } from "./gl/tourbillon";
 import { createTrain } from "./gl/train";
 import { createWarp } from "./gl/warp";
@@ -63,6 +79,16 @@ describe("VISUALIZER_VIEWS", () => {
       warp: createWarp,
       nebula: createNebula,
       bloom: createBloom,
+      heartbeat: createHeartbeat,
+      lissajous: createLissajous,
+      spirograph: createSpirograph,
+      "pendulum-wave": createPendulumWave,
+      "ripple-tank": createRippleTank,
+      mandala: createMandala,
+      topographic: createTopographic,
+      monoliths: createMonoliths,
+      orbital: createOrbital,
+      "spectrogram-waterfall": createSpectrogramWaterfall,
       halftone: createHalftone,
       "dot-spectrum": createDotSpectrum,
       "dot-cover": createDotCover,
@@ -107,6 +133,12 @@ describe("VISUALIZER_VIEWS", () => {
       monument: createMonument,
       interchange: createInterchange,
       oculus: createOculus,
+      "alla-prima": createAllaPrima,
+      stencil: createStencil,
+      drip: createDrip,
+      palette: createPalette,
+      cutouts: createCutouts,
+      squeegee: createSqueegee,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);

@@ -186,12 +186,12 @@ describe("Keep only Cozy", () => {
     setCozyOnly(true);
     const state = parseCatalog(prefs().values[CATALOG], false).state;
     expect(state.kinds).toEqual(["glass"]);
-    expect(state.groups).toEqual(["future", "classic", "dots", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist"]);
+    expect(state.groups).toEqual(["future", "classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
     expect(isCozyOnly(catalogOf(prefs().values[CATALOG], false))).toBe(true);
   });
 
   it("restores a family the user had turned off, exactly, when switched off", () => {
-    const before = serializeCatalog({ kinds: [], groups: ["dots"] });
+    const before = serializeCatalog({ kinds: [], groups: ["fluid"] });
     seed({ [CATALOG]: before });
     setCozyOnly(true);
     setCozyOnly(false);
@@ -200,14 +200,14 @@ describe("Keep only Cozy", () => {
   });
 
   it("falls back to every family on, with no snapshot", () => {
-    const groups = ["classic", "dots", "fluid", "cyber", "cosmic", "future"];
+    const groups = ["classic", "fluid", "cyber", "cosmic", "future"];
     seed({ [CATALOG]: serializeCatalog({ kinds: ["glass"], groups }) });
     setCozyOnly(false);
     expect(parseCatalog(prefs().values[CATALOG], false).state).toEqual({ kinds: ["glass"], groups: ["future"] });
   });
 
   it("keeps the first snapshot when switched on twice", () => {
-    const before = serializeCatalog({ kinds: [], groups: ["dots"] });
+    const before = serializeCatalog({ kinds: [], groups: ["fluid"] });
     seed({ [CATALOG]: before });
     setCozyOnly(true);
     setCozyOnly(true);
@@ -289,9 +289,9 @@ describe("Turn visualizers off", () => {
   });
 
   it("does not touch the catalog or any album default", () => {
-    seed({ [KIND]: "ink", [CATALOG]: serializeCatalog({ kinds: [], groups: ["dots"] }) });
+    seed({ [KIND]: "ink", [CATALOG]: serializeCatalog({ kinds: [], groups: ["fluid"] }) });
     setVisualizersOff(true);
-    expect(prefs().values[CATALOG]).toBe(serializeCatalog({ kinds: [], groups: ["dots"] }));
+    expect(prefs().values[CATALOG]).toBe(serializeCatalog({ kinds: [], groups: ["fluid"] }));
   });
 
   it("drops the temporary override on, and does not bring it back off", () => {
@@ -312,8 +312,8 @@ describe("Turn visualizers off", () => {
 
 describe("groups helper", () => {
   it("reads the groups the catalog has off", () => {
-    seed({ [CATALOG]: serializeCatalog({ kinds: [], groups: ["dots"] }) });
-    expect(groupsOff()).toEqual(["dots"]);
+    seed({ [CATALOG]: serializeCatalog({ kinds: [], groups: ["fluid"] }) });
+    expect(groupsOff()).toEqual(["fluid"]);
   });
 });
 
