@@ -29,6 +29,8 @@ export interface PickerTarget {
   subtitle: string;
   /** The selection size of a `tracks` target. */
   count?: number;
+  /** The tracks of a `tracks` target. */
+  trackIds?: number[];
 }
 
 interface PickerStore {

@@ -78,6 +78,8 @@ import { revealFile } from "../../lib/opener";
 import { canSplice } from "../../lib/splice";
 import { menuStampTarget } from "../../lib/stampScope";
 import { visualizerMenuItem } from "../player/visualizers/contextPicker/visualizerMenuItem";
+import { coverMenuItem } from "../covers/coverMenuItem";
+import { trackCoverItem } from "../covers/coverTargets";
 
 // -- Type Imports --
 import type { SelectModifiers } from "./TrackRow";
@@ -387,11 +389,21 @@ export function TrackGrid({
     // with the reason.
     const spliceable = canSplice(track.ext);
     const spliceTip = spliceable ? undefined : t((d) => d.splice.unsupported);
-    // Its own group after the play rows; both ride only while the player is on.
+    // Its own group after the play rows: Set cover always, Visualizer only while the player is on.
+    const cover = trackCoverItem(
+      track.id,
+      track.title_edit ?? track.raw_title ?? track.filename,
+      track.artist_edit ?? track.raw_artist ?? "",
+      albumIndex.get(track.id),
+      t((d) => d.albums.untitled),
+    );
     const visualizerItem = playerEnabled ? visualizerMenuItem({ track: track.id }, t) : null;
-    const visualizerGroup: MenuEntry[] = visualizerItem
-      ? [{ separator: true as const }, visualizerItem, { separator: true }]
-      : [{ separator: true }];
+    const visualizerGroup: MenuEntry[] = [
+      { separator: true },
+      coverMenuItem(cover.target, t, cover.ofAlbum),
+      ...(visualizerItem ? [visualizerItem] : []),
+      { separator: true },
+    ];
     return [
       // Play leads the menu only while the player is on; off, the whole scattered play surface goes quiet.
       ...(playerEnabled

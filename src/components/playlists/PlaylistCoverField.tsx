@@ -4,15 +4,22 @@ import { useState } from "react";
 // -- Component Imports --
 import { Cover } from "../common/Cover/Cover";
 import { CoverActions } from "../common/CoverActions/CoverActions";
+import { CoverProvenance } from "../covers/CoverProvenance";
 
 // -- Hook Imports --
 import { usePlaylistCover } from "./usePlaylistCover";
+import { useCoverProvenance } from "../covers/useCoverProvenance";
+import { usePickerClosed } from "../covers/usePickerClosed";
 
 // -- State Imports --
-import { useRemovePlaylistCover, useSetPlaylistCover } from "../../state/playlists/store";
+import { usePlaylist, useRemovePlaylistCover } from "../../state/playlists/store";
+import { usePlaylistTrackCount } from "../../state/playlists/expansion";
+import { openCoverPicker } from "../../state/covers/pickerStore";
 
 // -- Utils Imports --
-import { pickImageFile } from "../../lib/dialog";
+import { playlistCover } from "../../lib/ipc";
+import { playlistPickerTarget } from "../covers/coverTargets";
+import { plainProvenance } from "../covers/plainProvenance";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -21,28 +28,36 @@ import { useT } from "../../i18n";
 import styles from "./PlaylistCoverField.module.css";
 
 /**
- * The playlist cover slot in the header: the bound art with a glass Replace/Remove on hover, or a sunken
- * Add-cover recess when the playlist has none. Picking an image binds it through the store and reloads the
- * tile; Remove drops it back to the recess. A playlist cover is only ever the imported one - no candidate
- * art, no member-track fallback, so this trims the album field's provenance line and fallback handling.
+ * The playlist cover slot in the header: the bound art with a glass Change cover on hover and a Remove
+ * corner, or a sunken Add-cover recess when the playlist has none; both open the cover picker. A playlist
+ * is never filled automatically and has no member-track fallback, so its provenance line only names a
+ * cover the user set and offers Change and Clear.
  */
 export function PlaylistCoverField({ playlistId }: { playlistId: number }) {
   const { src, reload } = usePlaylistCover(playlistId, "detail");
-  const setCover = useSetPlaylistCover();
+  const playlist = usePlaylist(playlistId);
+  const trackCount = usePlaylistTrackCount(playlistId);
   const removeCover = useRemovePlaylistCover();
   const [error, setError] = useState<string | null>(null);
   const t = useT();
 
-  const replace = async () => {
-    const path = await pickImageFile();
-    if (!path) return;
-    try {
-      await setCover(playlistId, path);
-      reload();
-    } catch {
-      setError(t((d) => d.cover.setError));
-    }
+  const target = playlistPickerTarget(
+    playlistId,
+    playlist?.name || t((d) => d.playlists.untitled),
+    t((d) => d.playlists.trackCount, { n: trackCount }),
+  );
+  const provenance = useCoverProvenance(
+    { kind: "playlist", id: playlistId },
+    () => playlistCover(playlistId, "detail"),
+    src,
+  );
+  const changed = () => {
+    reload();
+    provenance.reload();
   };
+  usePickerClosed(changed);
+
+  const openPicker = () => openCoverPicker(target);
 
   const remove = async () => {
     try {
@@ -59,7 +74,7 @@ export function PlaylistCoverField({ playlistId }: { playlistId: number }) {
         <div className={styles.slot}>
           <Cover src={src} alt="" />
           <CoverActions
-            actions={[{ label: t((d) => d.cover.replace), onClick: () => void replace() }]}
+            actions={[{ label: t((d) => d.coverLibrary.slot.change), onClick: openPicker }]}
             remove={{ label: t((d) => d.cover.remove), onClick: () => void remove() }}
           />
         </div>
@@ -67,13 +82,22 @@ export function PlaylistCoverField({ playlistId }: { playlistId: number }) {
         <button
           type="button"
           className={styles.addSlot}
-          onClick={() => void replace()}
+          onClick={openPicker}
           aria-label={t((d) => d.cover.add)}
         >
           <Cover src={null} />
           <span className={styles.addHint}>{t((d) => d.cover.add)}</span>
         </button>
       )}
+
+      {src && provenance.view ? (
+        <CoverProvenance
+          target={target}
+          view={provenance.view}
+          plain={plainProvenance(provenance.view.kind, t)}
+          onChanged={changed}
+        />
+      ) : null}
 
       {error ? <p className={styles.error}>{error}</p> : null}
     </section>

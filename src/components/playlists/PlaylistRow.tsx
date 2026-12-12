@@ -19,6 +19,10 @@ import { useRemovePlaylist, useRenamePlaylist } from "../../state/playlists/stor
 import { usePlaylistTrackCount } from "../../state/playlists/expansion";
 import { usePlayerEnabled } from "../../state/player/store";
 
+// -- Utils Imports --
+import { coverMenuItem } from "../covers/coverMenuItem";
+import { playlistPickerTarget } from "../covers/coverTargets";
+
 // -- Type Imports --
 import type { MenuEntry } from "../common/ContextMenu";
 import type { PlaylistRow as PlaylistRowData } from "../../types";
@@ -103,6 +107,10 @@ export function PlaylistRow({
         label: t((d) => d.playlists.rename),
         onSelect: () => setEditing(true),
       },
+      coverMenuItem(
+        playlistPickerTarget(playlist.id, name, t((d) => d.playlists.trackCount, { n: trackCount })),
+        t,
+      ),
       { separator: true },
       {
         icon: <Trash2 size={16} strokeWidth={1.8} />,

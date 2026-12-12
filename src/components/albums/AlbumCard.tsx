@@ -33,6 +33,8 @@ import { sourceForContainer } from "./playbackSource";
 import { playlistsHoldingAlbum } from "./albumPlaylists";
 import { albumsStampScope } from "../../lib/stampScope";
 import { visualizerMenuItem } from "../player/visualizers/contextPicker/visualizerMenuItem";
+import { coverMenuItem } from "../covers/coverMenuItem";
+import { albumPickerTarget } from "../covers/coverTargets";
 
 // -- Type Imports --
 import type { MenuEntry } from "../common/ContextMenu";
@@ -232,8 +234,9 @@ export const AlbumCard = memo(function AlbumCard({
       if (!onAddToPlaylist) items.push({ separator: true });
       items.push(pinEntry(pinPicks, album.title ?? t((d) => d.albums.untitled)));
     }
+    items.push({ separator: true }, coverMenuItem(albumPickerTarget(album, t((d) => d.albums.untitled)), t));
     const visualizer = playerEnabled ? visualizerMenuItem({ album: album.id }, t) : null;
-    if (visualizer) items.push({ separator: true }, visualizer);
+    if (visualizer) items.push(visualizer);
     items.push(
       { separator: true },
       {

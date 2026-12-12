@@ -8,6 +8,8 @@ import { PlaylistTrackList } from "./PlaylistTrackList";
 import { expandPlaylist, groupMembers } from "./playlistExpand";
 import { entryRow, memberRow, slotRow } from "./playlistTestRows";
 import type { PlaylistExpansion } from "./playlistExpand";
+import type { MenuEntry } from "../common/ContextMenu";
+import type { AlbumRow } from "../../types";
 
 interface RowProbe {
   kind: "track" | "album";
@@ -31,6 +33,9 @@ const h = vi.hoisted(() => ({
   unpacked: vi.fn(),
   playlistWriteFailed: vi.fn(),
   onDragEnd: null as unknown as (e: unknown) => void,
+  menus: new Map<number, () => MenuEntry[]>(),
+  index: new Map<number, AlbumRow>(),
+  openPicker: vi.fn(),
   albumProps: null as unknown as {
     onSetKeep: (keep: boolean) => void;
     onUnpack: () => void;
@@ -39,7 +44,13 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("./PlaylistTrackRow", () => ({
-  PlaylistTrackRow: (p: { slot: { id: number }; displayNo: number; onPlay?: () => void }) => {
+  PlaylistTrackRow: (p: {
+    slot: { id: number };
+    displayNo: number;
+    onPlay?: () => void;
+    buildMenu: () => MenuEntry[];
+  }) => {
+    h.menus.set(p.slot.id, p.buildMenu);
     h.rows.push({
       kind: "track",
       id: p.slot.id,
@@ -79,6 +90,8 @@ vi.mock("../../state/playlists/store", () => ({
   useSetEntryKeepOrder: () => h.setKeepOrder,
   useUnpackAlbumEntry: () => h.unpack,
 }));
+vi.mock("../../state/organize/store", () => ({ useAlbumIndex: () => h.index }));
+vi.mock("../../state/covers/pickerStore", () => ({ openCoverPicker: h.openPicker }));
 vi.mock("../../state/player/queueToast", () => ({
   announceAfterBlock: () => {},
   unpacked: h.unpacked,
@@ -114,6 +127,8 @@ const render = () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.menus.clear();
+  h.index = new Map();
   h.removeSlots.mockImplementation(async () => {});
   h.unpack.mockImplementation(async () => {});
   h.expansion = expandPlaylist(slots, entries, members, { orgReady: true });
@@ -204,6 +219,25 @@ describe("PlaylistTrackList", () => {
     expect(h.play.mock.calls.every((c) => JSON.stringify(c[0]) === JSON.stringify(ids))).toBe(true);
     // Only the kept copy is a block.
     expect(h.play.mock.calls[0][3]).toEqual([[1, 2]]);
+  });
+
+  it("offers Set album cover on a track filed into an album and nothing on a loose one", () => {
+    h.index = new Map([
+      [9, { id: 5, kind: "album", title: "Night Drive", album_artist: "Ines Varga" } as AlbumRow],
+    ]);
+    render();
+    const named = (slotId: number) =>
+      h.menus.get(slotId)!().filter((e): e is Exclude<MenuEntry, { separator: true }> => !("separator" in e));
+    const item = named(1).find((e) => e.label === "Set album cover...");
+    expect(item).toBeDefined();
+    item?.onSelect();
+    expect(h.openPicker).toHaveBeenCalledWith({
+      kind: "album",
+      id: 5,
+      title: "Night Drive",
+      subtitle: "Ines Varga",
+    });
+    expect(named(3).some((e) => e.label.includes("cover"))).toBe(false);
   });
 
   it("shows the empty line only for a playlist with no row at all", () => {

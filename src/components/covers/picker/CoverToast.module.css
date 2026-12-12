@@ -1,0 +1,24 @@
+/* The cover pill's line and its Undo, inside the shared toast pill. */
+.text {
+  color: var(--ink-2);
+  font-weight: 550;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.undo {
+  margin: 0 0 0 14px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.undo:hover {
+  background: var(--accent-weak);
+}

@@ -46,6 +46,7 @@ const NOT_WRITES = [
   "resetHistory",
   "reprojectTrackFromApp",
   "recordRatings",
+  "recordCover",
   "genreRemovalImpact",
   "toggleSelect",
   "selectOnly",

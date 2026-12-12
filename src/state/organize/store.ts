@@ -2,11 +2,12 @@
  * The organize store: the album/membership projection plus its session undo stack, kept apart from the
  * scan store so a re-scan never touches editing state. The five in-place edits commit through the pure
  * command engine - capture the prior value, apply optimistically, push onto `past`, clear `future`, and
- * fire the write - so undo/redo is a stack of inverse Commands. Create, delete and cover-set are
- * structural: they reload from the backend and clear the whole history, since a new or gone album is the
- * natural undo boundary. The albums-from-tags batch and the duplicate merge are the structural writes
- * that do land on the stack: each holds a receipt, so its undo and redo replay against the backend and
- * reload. The album merge is the same, with one entry for a whole batch.
+ * fire the write - so undo/redo is a stack of inverse Commands. Create and delete are structural: they
+ * reload from the backend and clear the whole history, since a new or gone album is the natural undo
+ * boundary. The albums-from-tags batch and the duplicate merge are the structural writes that do land on
+ * the stack: each holds a receipt, so its undo and redo replay against the backend and reload. The album
+ * merge is the same, with one entry for a whole batch. A cover change lands already written, and its
+ * undo and redo rewrite the bindings and refresh every cover shown.
  * Selection is keyed by track_id so it survives sort and filter, and never lands on the stack.
  */
 
@@ -25,6 +26,7 @@ import { usePlaylistsStore } from "../playlists/store";
 import { useAlbumTwinsStore } from "../albumTwins/store";
 import { useVisualizerDefaults } from "../player/visualizerDefaults";
 import { diffOrg, hasLibrarySink, reportLibraryChange } from "../plugins/libraryWatch";
+import { refreshCoverSlots } from "../covers/coverRefresh";
 
 // -- Engine Imports --
 import {
@@ -89,7 +91,16 @@ import type {
   TrackPlacement,
   TrackRow,
 } from "../../types";
-import type { AlbumMerge, Command, DuplicateMerge, OrgState, Placement, RateTracks, TagBatch } from "./orgCommands";
+import type {
+  AlbumMerge,
+  Command,
+  DuplicateMerge,
+  OrgState,
+  Placement,
+  RateTracks,
+  SetCover,
+  TagBatch,
+} from "./orgCommands";
 
 interface OrganizeStore {
   org: OrgState;
@@ -118,6 +129,7 @@ interface OrganizeStore {
   unassignTracks: (albumId: number, trackIds: number[]) => void;
 
   recordRatings: (priors: RatingPrior[]) => void;
+  recordCover: (entry: SetCover) => void;
   // Resolves true once the step is undone; false when the gate, a replay in flight or a failed replay kept it.
   undo: () => Promise<boolean>;
   redo: () => void;
@@ -284,6 +296,14 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
     } finally {
       replaying = false;
     }
+  };
+
+  // Writes one side of a cover change, then refreshes every cover shown, written or not. A failed write
+  // puts the entry back where it came from.
+  const replayCover = (side: SetCover, putBack: () => void): void => {
+    void commandToIpc(side)
+      .catch(() => putBack())
+      .finally(() => refreshCoverSlots([...side.next, ...side.prev]));
   };
 
   // Puts one side of a rating batch on the app store rows and tells plugins which tracks changed. The
@@ -496,6 +516,11 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       set((s) => ({ past: [...s.past, entry], future: [], error: null }));
     },
 
+    // A cover change is already written when it lands here, so this only records it.
+    recordCover: (entry) => {
+      set((s) => ({ past: [...s.past, entry], future: [], error: null }));
+    },
+
     undo: () => {
       const { past } = get();
       if (past.length === 0 || replaying) return Promise.resolve(false);
@@ -520,6 +545,10 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       }
       if (inverse.kind === "albumMerge" && cmd.kind === "albumMerge") {
         return replayAlbumMergeStep(inverse, cmd, putBack);
+      }
+      if (inverse.kind === "setCover") {
+        replayCover(inverse, putBack);
+        return Promise.resolve(true);
       }
       if (inverse.kind === "rateTracks") patchRatingSide(inverse);
       persist(inverse, before);
@@ -550,6 +579,10 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       }
       if (cmd.kind === "albumMerge") {
         void replayAlbumMergeStep(cmd, cmd, putBack);
+        return;
+      }
+      if (cmd.kind === "setCover") {
+        replayCover(cmd, putBack);
         return;
       }
       if (cmd.kind === "rateTracks") patchRatingSide(cmd);

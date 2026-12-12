@@ -115,6 +115,7 @@
 }
 
 .body {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
@@ -189,4 +190,42 @@
 .clear:hover {
   background: var(--veil-2);
   color: var(--ink);
+}
+
+/* A file dragged over the window: the rail and wall give way to one drop target; the item stays in view. */
+.drop {
+  position: absolute;
+  z-index: 5;
+  inset: -4px -6px -4px 290px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--surface) 82%, var(--accent-weak));
+  color: var(--accent-text);
+  text-align: center;
+  pointer-events: none;
+}
+
+.drop b {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.bulk {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--accent-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bulk:hover {
+  text-decoration: underline;
 }

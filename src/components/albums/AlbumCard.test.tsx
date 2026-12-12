@@ -9,7 +9,7 @@ import { AlbumCard } from "./AlbumCard";
 import type { MenuEntry } from "../common/ContextMenu";
 import type { AlbumRow } from "../../types";
 
-const h = vi.hoisted(() => ({ items: [] as MenuEntry[], blocked: false }));
+const h = vi.hoisted(() => ({ items: [] as MenuEntry[], blocked: false, openPicker: vi.fn() }));
 
 vi.mock("../organize/useWriteGate", () => ({
   useWriteGate: () => ({ blocked: h.blocked, tip: h.blocked ? "Available once loaded" : undefined }),
@@ -22,6 +22,7 @@ vi.mock("../common/ContextMenu", () => ({
     return null;
   },
 }));
+vi.mock("../../state/covers/pickerStore", () => ({ openCoverPicker: h.openPicker }));
 vi.mock("../../state/gone/goneIn", () => ({ useAlbumGoneCount: () => 0 }));
 vi.mock("../common/Cover/Cover", () => ({ Cover: () => null }));
 vi.mock("../common/CoverBadge/CoverBadge", () => ({ CoverBadge: () => null }));
@@ -98,6 +99,21 @@ describe("AlbumCard add to playlist", () => {
     const { label, onAddToPlaylist } = choose("single");
     expect(label).toBe("Add to playlist...");
     expect(onAddToPlaylist).toHaveBeenCalledWith({ kind: "tracks", trackIds: [31, 32] });
+  });
+});
+
+describe("AlbumCard set cover", () => {
+  it.each(["album", "single"] as const)("opens the cover picker on a %s", (kind) => {
+    choose(kind);
+    const item = h.items.find((e) => !("separator" in e) && e.label === "Set cover...");
+    expect(item).toBeDefined();
+    if (item && !("separator" in item)) item.onSelect();
+    expect(h.openPicker).toHaveBeenCalledWith({
+      kind,
+      id: 7,
+      title: "Low Tide Radio",
+      subtitle: "Ines Varga",
+    });
   });
 });
 

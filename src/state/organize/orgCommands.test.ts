@@ -10,7 +10,8 @@ import {
   replayAlbumMerge,
 } from "./orgCommands";
 import { planAssign } from "./assignPlan";
-import type { AlbumMerge, Command, OrgState } from "./orgCommands";
+import type { AlbumMerge, Command, OrgState, SetCover } from "./orgCommands";
+import { libraryNext, slotsOf } from "../covers/coverBinding";
 
 // -- IPC Imports --
 import * as ipc from "../../lib/ipc";
@@ -31,6 +32,7 @@ vi.mock("../../lib/ipc", () => ({
   revertAlbumsFromTags: vi.fn(async () => {}),
   setAlbumFields: vi.fn(async () => {}),
   setAlbumLayout: vi.fn(async () => {}),
+  setCoverBinding: vi.fn(async () => {}),
   setMemberPlacement: vi.fn(async () => {}),
   setTrackOverrides: vi.fn(async () => {}),
 }));
@@ -362,5 +364,42 @@ describe("commandToIpc", () => {
     expect(ipc.setMemberPlacement).toHaveBeenCalledWith(1, 10, 1, true);
 
     expect(ipc.setTrackOverrides).not.toHaveBeenCalled();
+  });
+});
+
+describe("setCover", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  // Three tracks bound three ways: a Plisto cover over a kept image, an image of the user's own, nothing.
+  const target = { kind: "tracks" as const, ids: [7, 8, 9] };
+  const prev = slotsOf(target, [
+    { coverId: 50, keptArtId: 40, library: true },
+    { coverId: 41, keptArtId: null, library: false },
+    { coverId: null, keptArtId: null, library: false },
+  ]);
+  const cmd: SetCover = { kind: "setCover", next: libraryNext(prev, 60), prev };
+
+  it("double-invert round-trips and leaves the projection alone", () => {
+    expect(invertCommand(invertCommand(cmd))).toEqual(cmd);
+    const start = fixture();
+    expect(applyCommand(start, cmd)).toBe(start);
+  });
+
+  it("undo restores each track of a set exactly, in one step", async () => {
+    await commandToIpc(invertCommand(cmd));
+    expect(vi.mocked(ipc.setCoverBinding).mock.calls).toEqual([
+      [{ kind: "tracks", ids: [7] }, 50, 40],
+      [{ kind: "tracks", ids: [8] }, 41, null],
+      [{ kind: "tracks", ids: [9] }, null, null],
+    ]);
+  });
+
+  it("redo binds the Plisto cover over each track, keeping each track's own image", async () => {
+    await commandToIpc(cmd);
+    expect(vi.mocked(ipc.setCoverBinding).mock.calls).toEqual([
+      [{ kind: "tracks", ids: [7] }, 60, 40],
+      [{ kind: "tracks", ids: [8] }, 60, 41],
+      [{ kind: "tracks", ids: [9] }, 60, null],
+    ]);
   });
 });

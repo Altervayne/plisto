@@ -38,6 +38,7 @@ import { Finder } from "../finder/Finder";
 import { DuplicatesHost } from "../duplicates/DuplicatesHost";
 import { AlbumTwinsHost } from "../albumTwins/AlbumTwinsHost";
 import { CoverPickerHost } from "../covers/picker/CoverPickerHost";
+import { CoverToast } from "../covers/picker/CoverToast";
 import { GoneHost } from "../gone/GoneHost";
 import { ScanIssuesHost } from "../scan/ScanIssuesHost";
 import { FileWritesHost } from "../fileWrites/FileWritesHost";
@@ -65,6 +66,7 @@ import { useShellNavigation } from "./useShellNavigation";
 import { useStandalonePlayback } from "./useStandalonePlayback";
 
 // -- State Imports --
+import { usePickerStore } from "../../state/covers/pickerStore";
 import {
   useAddRoot,
   useBooted,
@@ -239,8 +241,10 @@ export function AppShell({
     }
   }, []);
   // Scoped to the Player surface: the standalone player, or the full app's Player destination. Off it a
-  // file drop is ignored, so it never hijacks the library walls or the cover import slots.
-  const dropActive = useFileDrop(mode === "player", onFilesDropped);
+  // file drop is ignored, so it never hijacks the library walls or the cover import slots. The cover
+  // picker takes the drop while it is open.
+  const pickerOpen = usePickerStore((s) => s.target !== null);
+  const dropActive = useFileDrop(mode === "player" && !pickerOpen, onFilesDropped);
 
   const finder = useFinderLaunch({ tracks: count, standalone, sidebarExpanded });
 
@@ -473,6 +477,7 @@ export function AppShell({
         {/* The added-to-queue nudge, over everything: a menu append from any surface lands here. */}
         <QueueToast />
         <RateToast />
+        <CoverToast />
         <PinToast />
 
         {/* The plugin toast joins the same foot stack, above Plisto's own pills. */}
@@ -492,7 +497,7 @@ export function AppShell({
         {finder.finder ? <Finder nav={finderNav} {...finder.finder} /> : null}
         <DuplicatesHost />
         <AlbumTwinsHost />
-        <CoverPickerHost />
+        <CoverPickerHost onBulk={() => navigate("covers")} />
         <GoneHost
           onShowAll={() => {
             setLibraryGone(true);

@@ -2,7 +2,7 @@
 import { ScrollArea } from "../../common/ScrollArea/ScrollArea";
 
 // -- Icon Imports --
-import { Clock, Star } from "lucide-react";
+import { Clock, ImageIcon, Star } from "lucide-react";
 
 // -- Type Imports --
 import type { ReactNode } from "react";
@@ -14,15 +14,18 @@ import styles from "./PickerRail.module.css";
 export interface RailEntry {
   id: RailId;
   label: string;
-  count: number;
+  /** Blank for an entry with nothing to count yet. */
+  count: number | "";
 }
 
 /**
- * The picker's rail: the whole library, the two lists, then one entry per style as a jump list. `footer`
- * is the pointer to the Covers screen, drawn only when the caller has somewhere to send it.
+ * The picker's rail: the user's own images, the whole library, the two lists, then one entry per style as
+ * a jump list. `footer` is the pointer to the Covers screen, drawn only when the caller has somewhere to
+ * send it.
  */
 export function PickerRail({
   active,
+  own,
   library,
   styleEntries,
   labels,
@@ -30,6 +33,7 @@ export function PickerRail({
   onSelect,
 }: {
   active: RailId;
+  own?: RailEntry;
   library: RailEntry[];
   styleEntries: RailEntry[];
   labels: { library: string; styles: string };
@@ -58,6 +62,7 @@ export function PickerRail({
     <nav className={styles.rail}>
       <ScrollArea className={styles.scroll}>
         <div className={styles.list}>
+          {own ? row(own, <ImageIcon size={13} strokeWidth={1.8} aria-hidden="true" />) : null}
           <span className={styles.gap}>{labels.library}</span>
           {library.map((entry) => row(entry, icons[entry.id]))}
           <span className={styles.gap}>{labels.styles}</span>

@@ -21,6 +21,8 @@ import { usePinMenuEntry } from "../../home/pinned/pinMenuEntry";
 // -- Utils Imports --
 import { browseMenuSlots } from "./browseMenu";
 import { visualizerMenuItem } from "../../player/visualizers/contextPicker/visualizerMenuItem";
+import { coverMenuItem } from "../../covers/coverMenuItem";
+import { albumPickerTarget } from "../../covers/coverTargets";
 
 // -- Type Imports --
 import type { MenuEntry } from "../../common/ContextMenu";
@@ -95,6 +97,8 @@ export function BrowseRecordMenu({
           : [{ kind: "album", id: album.id }];
         return picks.length > 0 ? pinEntry(picks, album.title ?? t((d) => d.albums.untitled)) : null;
       }
+      case "cover":
+        return coverMenuItem(albumPickerTarget(album, t((d) => d.albums.untitled)), t);
       case "visualizer":
         return visualizerMenuItem({ album: album.id }, t);
       case "open":

@@ -9,6 +9,7 @@ import { Cover } from "../common/Cover/Cover";
 import { ImageTile } from "./ImageTile";
 import { CoverTrackChecklist } from "./CoverTrackChecklist";
 import { CoverMatchPreview } from "./CoverMatchPreview";
+import { PickerCloseWatch } from "./PickerCloseWatch";
 
 // -- Hook Imports --
 import { invalidateAlbumCover, useAlbumCover } from "../albums/useAlbumCover";
@@ -21,13 +22,15 @@ import { matchStemPairs } from "./matchCovers";
 // -- State Imports --
 import { useMarkFolderCovered } from "../../state/covers/store";
 import { useOrganizeStore } from "../../state/organize/store";
+import { openCoverPicker } from "../../state/covers/pickerStore";
+import { foldId } from "../../state/files/folderTree";
 
 // -- IPC Imports --
-import { importFolderCoverByPath, setAlbumCover } from "../../lib/ipc";
+import { coverState, importFolderCoverByPath, setAlbumCover } from "../../lib/ipc";
 import { reportLibraryChange } from "../../state/plugins/libraryWatch";
 
 // -- Utils Imports --
-import { pickImageFile } from "../../lib/dialog";
+import { folderPickerTarget } from "./coverTargets";
 
 // -- Type Imports --
 import type { ImageFolderGroup } from "../../types";
@@ -50,8 +53,9 @@ function ancestorTail(folderPath: string): string {
  * right. The recessed cover-state is the demand signal - a hollow tile means the folder resolves to no
  * cover; the strip is the supply. Clicking an image opens the chooser to bind it as the folder cover,
  * the album cover (only when the folder resolves to one album), or a picked subset of tracks. A folder
- * with no loose images still shows, with the disk-import fallback. Binding folder-wide flips the group's
- * needs-cover state at once and rings the bound tile.
+ * with no loose images still shows, with Set cover..., which opens the cover picker for the whole folder.
+ * Binding folder-wide flips the group's needs-cover state at once and rings the bound tile. A folder that
+ * only shows an automatic cover still needs one: the tile shows it, the row stays listed.
  *
  * Memoized on the group, which only changes for the folder whose state flips, so a bind never re-renders
  * the rest of the wall.
@@ -124,11 +128,27 @@ export const FolderCoverRow = memo(function FolderCoverRow({ group }: { group: I
 
   const onSetSpecificTracks = useCallback((path: string) => setChecklistPath(path), []);
 
-  const replaceFromDisk = async () => {
-    const path = await pickImageFile();
-    if (!path) return;
-    await onSetFolderCover(path);
+  // True from the click that opens the picker until it closes, when the folder is read again: a cover the
+  // picker bound drops the folder from the Needs-cover list.
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const setFolderCover = () => {
+    setPickerOpen(true);
+    openCoverPicker(
+      folderPickerTarget(
+        foldId(group.folder_path),
+        group.folder_name,
+        t((d) => d.covers.trackCount, { n: group.track_count }),
+      ),
+    );
   };
+  const onPickerClosed = useCallback(() => {
+    setPickerOpen(false);
+    void coverState({ kind: "folder", path: group.folder_path })
+      .then((state) => {
+        if (state.cover_id != null) markFolderCovered(group.folder_path);
+      })
+      .catch(() => {});
+  }, [group.folder_path, markFolderCovered]);
 
   return (
     <div className={styles.row}>
@@ -178,9 +198,9 @@ export const FolderCoverRow = memo(function FolderCoverRow({ group }: { group: I
         ) : (
           <div className={styles.noImages}>
             <span className={styles.noImagesLine}>{t((d) => d.covers.noLooseImages)}</span>
-            <button type="button" className={styles.diskButton} onClick={() => void replaceFromDisk()}>
+            <button type="button" className={styles.diskButton} onClick={setFolderCover}>
               <ImagePlus size={15} strokeWidth={1.8} />
-              {t((d) => d.covers.replaceFromDisk)}
+              {t((d) => d.coverLibrary.menu.setCover)}
             </button>
           </div>
         )}
@@ -202,6 +222,8 @@ export const FolderCoverRow = memo(function FolderCoverRow({ group }: { group: I
             ) : null}
           </div>
         ) : null}
+
+        {pickerOpen ? <PickerCloseWatch onClosed={onPickerClosed} /> : null}
 
         {checklistPath ? (
           <CoverTrackChecklist
@@ -232,9 +254,10 @@ export const FolderCoverRow = memo(function FolderCoverRow({ group }: { group: I
 });
 
 /**
- * The cover-state tile: a hollow recess when the folder still needs a cover - the demand signal itself -
- * else the calm resolved art. A resolved folder shows its album cover when it maps to one album, else a
- * member track's cover. An audio-less resolved folder has no local art source, so it rests on the recess.
+ * The cover-state tile: the cover the folder resolves to, which may be an automatic one, or the hollow
+ * recess when nothing resolves - the demand signal itself. A folder shows its album cover when it maps to
+ * one album, else a member track's cover. An audio-less folder has no local art source, so it rests on
+ * the recess.
  */
 function CoverStateTile({
   group,
@@ -245,7 +268,6 @@ function CoverStateTile({
   folderTrackId: number | null;
   nonce: number;
 }) {
-  if (group.needs_cover) return <Cover src={null} alt="" />;
   if (group.album) return <AlbumThumb key={nonce} albumId={group.album.id} />;
   if (folderTrackId != null) return <TrackThumb trackId={folderTrackId} />;
   return <Cover src={null} alt="" />;

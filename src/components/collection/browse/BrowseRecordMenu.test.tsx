@@ -10,7 +10,7 @@ import type { MenuEntry } from "../../common/ContextMenu";
 import type { RecordActions } from "./useRecordActions";
 import type { AlbumRow } from "../../../types";
 
-const h = vi.hoisted(() => ({ items: [] as MenuEntry[], blocked: false }));
+const h = vi.hoisted(() => ({ items: [] as MenuEntry[], blocked: false, openPicker: vi.fn() }));
 
 vi.mock("../../organize/useWriteGate", () => ({
   useWriteGate: () => ({ blocked: h.blocked, tip: h.blocked ? "Available once loaded" : undefined }),
@@ -28,6 +28,7 @@ vi.mock("../../../state/playlists/store", () => ({
   usePlaylists: () => [],
   useCreatePlaylist: () => async () => 1,
 }));
+vi.mock("../../../state/covers/pickerStore", () => ({ openCoverPicker: h.openPicker }));
 vi.mock("../../player/visualizers/contextPicker/visualizerMenuItem", () => ({
   visualizerMenuItem: () => null,
 }));
@@ -64,6 +65,27 @@ const labels = (kind: "album" | "single") => {
 beforeEach(() => {
   h.items = [];
   h.blocked = false;
+});
+
+describe("BrowseRecordMenu set cover", () => {
+  it("opens the cover picker on the focused record", () => {
+    expect(labels("album")).toContain("Set cover...");
+    const item = h.items.find((e) => !("separator" in e) && e.label === "Set cover...");
+    if (item && !("separator" in item)) item.onSelect();
+    expect(h.openPicker).toHaveBeenCalledWith({
+      kind: "album",
+      id: 7,
+      title: "Low Tide Radio",
+      subtitle: "Ines Varga",
+    });
+  });
+
+  it("targets a single as a single", () => {
+    labels("single");
+    const item = h.items.find((e) => !("separator" in e) && e.label === "Set cover...");
+    if (item && !("separator" in item)) item.onSelect();
+    expect(h.openPicker).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "single", id: 7 }));
+  });
 });
 
 describe("BrowseRecordMenu add to playlist", () => {

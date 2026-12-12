@@ -7,14 +7,16 @@ import { IconButton } from "../../common/IconButton";
 import { PickerPreview } from "./PickerPreview";
 import { PickerRail } from "./PickerRail";
 import { PickerWall } from "./PickerWall";
+import { PickerOwnRow } from "./PickerOwnRow";
 import { LicenceLine } from "./LicenceLine";
 import { SearchField } from "../../common/SearchField";
 
 // -- Icon Imports --
-import { X } from "lucide-react";
+import { ImageIcon, X } from "lucide-react";
 
 // -- Hook Imports --
 import { useMountTransition } from "../../../hooks/useMountTransition";
+import { usePickerApply } from "./usePickerApply";
 
 // -- State Imports --
 import { usePickerStore } from "../../../state/covers/pickerStore";
@@ -23,6 +25,8 @@ import { usePickerStore } from "../../../state/covers/pickerStore";
 import { inTextEntry } from "../../../lib/keyScope";
 import { CATALOG, libraryCover } from "../library/registry";
 import { PickerImages } from "./pickerImages";
+import { coverTargetOf } from "../coverTargets";
+import { fileName } from "../../../state/covers/coverApply";
 import { lookupStyle } from "./styleText";
 import { buildSections, coverSeed, firstCover, stepFocus, tileCount } from "./pickerModel";
 import type { RailId, StepKey } from "./pickerModel";
@@ -30,6 +34,9 @@ import type { RailId, StepKey } from "./pickerModel";
 // -- Type Imports --
 import type { PickerTarget } from "../../../state/covers/pickerStore";
 import type { WallJump } from "./PickerWall";
+import type { OwnId, OwnTile } from "./PickerOwnRow";
+import type { PreviewOwn } from "./PickerPreview";
+import type { CoverSource } from "../../../types";
 
 // -- i18n Imports --
 import { createT, useLocale } from "../../../i18n";
@@ -43,19 +50,20 @@ const TOTAL = CATALOG.reduce((n, type) => n + type.covers.length, 0);
 const ARROWS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 
 /**
- * The cover picker: the item on the left wearing the focused cover, a rail of styles, and one long wall of
- * Plisto covers on the right with search, favourites and recents. `onUse` applies a cover; while it is
- * absent the sheet only previews. A dimmed modal portaled to the body, closed by Escape, the backdrop or
- * Cancel.
+ * The cover picker: the item on the left wearing the focused choice, a rail of styles, and one long wall
+ * on the right, headed by the user's own images, then the Plisto covers with search, favourites and
+ * recents. A choice applies on Use, Enter or a double click, and the sheet closes once it has landed. A
+ * dimmed modal portaled to the body, closed by Escape, the backdrop or Cancel. `onBulk` opens the
+ * Covers screen.
  */
 export function CoverPicker({
   target,
   onClose,
-  onUse,
+  onBulk,
 }: {
   target: PickerTarget;
   onClose: () => void;
-  onUse?: (coverId: string) => void;
+  onBulk?: () => void;
 }) {
   const locale = useLocale();
   const t = useMemo(() => createT(locale), [locale]);
@@ -80,17 +88,21 @@ export function CoverPicker({
     if (!card.mounted) onClose();
   }, [card.mounted, onClose]);
 
-  // The renders belong to this picker: made once per target, every blob URL revoked on the way out.
+  // The renders belong to this picker: made once per target, every blob URL revoked on the way out. A
+  // cover that is used is stored from the same drawing.
+  const draw = useMemo(
+    () => ({ seed: coverSeed(target.kind, target.id), title: target.title, untitled: t((d) => d.albums.untitled) }),
+    [target, t],
+  );
   const [images, setImages] = useState<PickerImages | null>(null);
   useEffect(() => {
-    const made = new PickerImages({
-      seed: coverSeed(target.kind, target.id),
-      title: target.title,
-      untitled: t((d) => d.albums.untitled),
-    });
+    const made = new PickerImages(draw);
     setImages(made);
     return () => made.dispose();
-  }, [target, t]);
+  }, [draw]);
+
+  const bindTarget = useMemo(() => coverTargetOf(target), [target]);
+  const own = usePickerApply(bindTarget, draw, setFocusId, requestClose);
 
   const styleText = useCallback((id: string) => lookupStyle(t, id) ?? { name: id, blurb: "" }, [t]);
   const sections = useMemo(
@@ -98,10 +110,24 @@ export function CoverPicker({
     [styleText, rail, query, favourites, recents],
   );
 
+  // The Your images row heads the library wall, never a list or a search.
+  const showOwn = query.trim() === "" && rail !== "fav" && rail !== "recent";
+  const sourceLabel = (source: CoverSource) =>
+    source === "embedded"
+      ? t((d) => d.cover.embedded)
+      : source === "adjacent"
+        ? t((d) => d.cover.inFolderPlain)
+        : t((d) => d.cover.addedByYou);
+  const ownTiles: OwnTile[] = [];
+  if (own.art) ownTiles.push({ id: "own-art", src: own.art.src, label: sourceLabel(own.art.source), current: own.artCurrent });
+  if (own.file) ownTiles.push({ id: "own-file", src: own.file.src, label: fileName(own.file.path), current: false });
+
   // A focus that left the wall (a search, a rail change) falls to the first tile.
-  const onWall = focusId != null && sections.some((s) => s.coverIds.includes(focusId));
+  const onOwn = showOwn && ownTiles.some((tile) => tile.id === focusId);
+  const onWall = focusId != null && (onOwn || sections.some((s) => s.coverIds.includes(focusId)));
   const focus = onWall ? focusId : firstCover(sections);
   const focused = focus ? libraryCover(focus) : undefined;
+  const ownFocus = onOwn ? (focus as OwnId) : null;
 
   const move = useCallback((id: string | null) => {
     if (id == null) return;
@@ -115,11 +141,12 @@ export function CoverPicker({
     setJump((j) => ({ id, n: (j?.n ?? 0) + 1 }));
   }, []);
 
+  const ownApply = own.apply;
   const apply = useCallback(
     (id: string | null) => {
-      if (id && onUse) onUse(id);
+      if (id) ownApply(id);
     },
-    [onUse],
+    [ownApply],
   );
 
   useEffect(() => {
@@ -146,7 +173,7 @@ export function CoverPicker({
         if (document.activeElement instanceof HTMLButtonElement) return;
         event.preventDefault();
         apply(focus);
-      } else if ((event.key === "f" || event.key === "F") && !typing && focus) {
+      } else if ((event.key === "f" || event.key === "F") && !typing && focus && libraryCover(focus)) {
         event.preventDefault();
         toggleFavourite(focus);
       }
@@ -161,9 +188,33 @@ export function CoverPicker({
     target.kind === "tracks"
       ? t((d) => d.coverLibrary.picker.title.tracks, { n: target.count ?? 0 })
       : t((d) => d.coverLibrary.picker.title[target.kind]);
-  const kindWord = target.kind === "tracks" ? "" : `${t((d) => d.coverLibrary.picker.kind[target.kind as "album"])} · `;
+  const kindWord = target.kind === "tracks" ? "" : `${t((d) => d.coverLibrary.picker.kind[target.kind as "album"])} \u00b7 `;
   const styleName = focused ? (lookupStyle(t, focused.typeId)?.name ?? "") : "";
   const total = tileCount(sections);
+
+  // The preview of an image of the user's own, its note, and the warning over own art.
+  let previewOwn: PreviewOwn | null = null;
+  let note: string | undefined;
+  if (ownFocus === "own-art" && own.art) {
+    previewOwn = { src: own.art.src, name: t((d) => d.coverLibrary.picker.yourArt), detail: sourceLabel(own.art.source) };
+    note = own.artCurrent ? t((d) => d.coverLibrary.picker.inUse) : t((d) => d.coverLibrary.picker.artNote);
+  } else if (ownFocus === "own-file" && own.file) {
+    previewOwn = { src: own.file.src, name: t((d) => d.coverLibrary.picker.yourImage), detail: fileName(own.file.path) };
+    note = t((d) => d.coverLibrary.picker.pixels, { size: `${own.file.width} x ${own.file.height}` });
+  }
+  if (own.failed) note = t((d) => d.cover.setError);
+  const warning =
+    focused && own.coversArt
+      ? {
+          artSrc: own.art?.src ?? null,
+          labels: {
+            title: t((d) => d.coverLibrary.picker.warnTitle),
+            art: t((d) => d.coverLibrary.picker.compareArt),
+            cover: t((d) => d.coverLibrary.picker.compareCover),
+            body: t((d) => d.coverLibrary.picker.warnBody),
+          },
+        }
+      : null;
 
   const headingOf = (section: { id: string; kind: string }) =>
     section.kind === "fav"
@@ -183,6 +234,7 @@ export function CoverPicker({
     { id: "fav", label: t((d) => d.coverLibrary.picker.rail.fav), count: favourites.length },
     { id: "recent", label: t((d) => d.coverLibrary.picker.rail.recent), count: recents.length },
   ];
+  const railOwn = { id: "own", label: t((d) => d.coverLibrary.picker.rail.own), count: ownTiles.length || ("" as const) };
   const railStyles = CATALOG.map((type) => ({ id: type.id, label: lookupStyle(t, type.id)?.name ?? type.id, count: type.covers.length }));
 
   return createPortal(
@@ -206,16 +258,31 @@ export function CoverPicker({
               coverId={focus}
               coverName={focused?.name ?? ""}
               styleName={styleName}
+              own={previewOwn}
               title={target.title}
               meta={`${kindWord}${target.subtitle}`}
               favourite={focus != null && favourites.includes(focus)}
+              note={note}
+              warning={warning}
               labels={{
                 favourite: t((d) => d.coverLibrary.picker.favourite),
-                use: t((d) => d.coverLibrary.picker.use),
+                use: warning ? t((d) => d.coverLibrary.picker.useOver) : t((d) => d.coverLibrary.picker.use),
                 cancel: t((d) => d.coverLibrary.picker.cancel),
               }}
+              secondary={
+                own.secondary
+                  ? {
+                      label:
+                        own.secondary.kind === "showArt"
+                          ? t((d) => d.coverLibrary.picker.showArt)
+                          : t((d) => d.coverLibrary.picker.clear),
+                      onClick: own.secondary.run,
+                    }
+                  : null
+              }
+              busy={own.busy}
               onToggleFavourite={() => focus && toggleFavourite(focus)}
-              onUse={onUse ? () => apply(focus) : undefined}
+              onUse={() => apply(focus)}
               onCancel={requestClose}
             />
           ) : (
@@ -223,12 +290,27 @@ export function CoverPicker({
           )}
           <PickerRail
             active={query.trim() !== "" ? "" : rail}
+            own={railOwn}
             library={railLibrary}
             styleEntries={railStyles}
             labels={{
               library: t((d) => d.coverLibrary.picker.rail.libraryGap),
               styles: t((d) => d.coverLibrary.picker.rail.stylesGap),
             }}
+            footer={
+              onBulk ? (
+                <button
+                  type="button"
+                  className={styles.bulk}
+                  onClick={() => {
+                    onBulk();
+                    requestClose();
+                  }}
+                >
+                  {t((d) => d.coverLibrary.picker.rail.bulk)}
+                </button>
+              ) : null
+            }
             onSelect={select}
           />
           <div className={styles.main}>
@@ -243,7 +325,7 @@ export function CoverPicker({
                 sections={sections}
                 images={images}
                 focus={focus}
-                current={null}
+                current={own.currentCover}
                 favourites={favourites}
                 heading={headingOf}
                 blurb={blurbOf}
@@ -255,6 +337,27 @@ export function CoverPicker({
                   setFocusId(id);
                   apply(id);
                 }}
+                lead={
+                  showOwn ? (
+                    <PickerOwnRow
+                      heading={t((d) => d.coverLibrary.picker.rail.own)}
+                      blurb={own.art ? t((d) => d.coverLibrary.picker.ownBlurbArt) : t((d) => d.coverLibrary.picker.ownBlurb)}
+                      labels={{
+                        choose: t((d) => d.coverLibrary.picker.fileChoose),
+                        drop: t((d) => d.coverLibrary.picker.fileDrop),
+                        file: t((d) => d.coverLibrary.picker.fileLabel),
+                      }}
+                      tiles={ownTiles}
+                      focus={ownFocus}
+                      onChoose={own.chooseFile}
+                      onFocus={setFocusId}
+                      onUse={(id) => {
+                        setFocusId(id);
+                        apply(id);
+                      }}
+                    />
+                  ) : null
+                }
               >
                 {total === 0 && query.trim() !== "" ? (
                   <div className={styles.empty}>
@@ -278,6 +381,12 @@ export function CoverPicker({
               <LicenceLine open={licenceOpen} onToggle={() => setLicenceOpen((v) => !v)} onClose={() => setLicenceOpen(false)} />
             </div>
           </div>
+          {own.dragging ? (
+            <div className={styles.drop} aria-hidden="true">
+              <ImageIcon size={30} strokeWidth={1.6} />
+              <b>{t((d) => d.coverLibrary.picker.drop, { title: target.title })}</b>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>,

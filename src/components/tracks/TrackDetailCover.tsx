@@ -4,12 +4,22 @@ import { useState } from "react";
 // -- Component Imports --
 import { Cover } from "../common/Cover/Cover";
 import { CoverActions } from "../common/CoverActions/CoverActions";
-import { FolderImagePicker } from "./FolderImagePicker";
+import { CoverProvenance } from "../covers/CoverProvenance";
 import { QuietButton } from "../common/QuietButton";
 import { StaffSpinner } from "../scan/StaffSpinner";
 
 // -- Hook Imports --
 import { useTrackCover } from "./useTrackCover";
+import { useCoverProvenance } from "../covers/useCoverProvenance";
+import { usePickerClosed } from "../covers/usePickerClosed";
+
+// -- State Imports --
+import { useAlbumIndex } from "../../state/organize/store";
+import { openCoverPicker } from "../../state/covers/pickerStore";
+
+// -- Utils Imports --
+import { readCover } from "../../lib/ipc";
+import { albumPickerTarget, trackPickerTarget } from "../covers/coverTargets";
 
 // -- Type Imports --
 import type { TrackRow } from "../../types";
@@ -64,9 +74,11 @@ function candidateLabelOf(candidate: CandidateView, t: Translate): string {
 }
 
 /**
- * The cover surface at the top of the detail peek: the resolved art (glass Replace on hover) or a
- * sunken Add-cover recess, its provenance, the other available sources, and Remove for a cover the
- * user added. All cover logic lives in the hook; this only renders and wires the actions.
+ * The cover surface at the top of the detail peek: the resolved art (glass Change cover on hover) or a
+ * sunken Add-cover recess, both opening the cover picker, its provenance with the actions that fit, the
+ * other available sources, and Remove for a cover the user added. A track filed into an album wears the
+ * album's cover, so its picker and provenance act on the album unless the track has a cover of its own.
+ * All cover logic lives in the hook; this only renders and wires the actions.
  */
 export function TrackDetailCover({
   track,
@@ -75,20 +87,38 @@ export function TrackDetailCover({
   track: TrackRow;
   keepOwn?: boolean;
 }) {
-  const {
-    cover,
-    candidates,
-    loading,
-    assigning,
-    error,
-    importFromDisk,
-    assignFromPath,
-    applyCandidate,
-    remove,
-    saveToDisk,
-  } = useTrackCover(track.id, keepOwn);
+  // Bumped when the picker closes, so the hook rereads the cover the picker may have changed.
+  const [rev, setRev] = useState(0);
+  const { cover, candidates, loading, assigning, error, applyCandidate, remove, saveToDisk } = useTrackCover(
+    track.id,
+    keepOwn,
+    rev,
+  );
   const t = useT();
-  const [picking, setPicking] = useState(false);
+  const untitled = t((d) => d.albums.untitled);
+  const album = useAlbumIndex().get(track.id);
+
+  const ownTarget = trackPickerTarget(
+    track.id,
+    track.title_edit ?? track.raw_title ?? track.filename,
+    track.artist_edit ?? track.raw_artist ?? "",
+  );
+  const albumTarget = album ? albumPickerTarget(album, untitled) : null;
+  const readShown = () => readCover(track.id, "detail", keepOwn);
+  const shownSrc = cover?.src ?? null;
+  const ownProvenance = useCoverProvenance({ kind: "tracks", ids: [track.id] }, readShown, shownSrc);
+  const albumProvenance = useCoverProvenance(album ? { kind: "album", id: album.id } : null, readShown, shownSrc);
+  // The item whose cover is shown: the track when it has a cover of its own or is loose, else its album.
+  const viaAlbum = albumTarget != null && ownProvenance.state?.cover_id == null;
+  const pickerTarget = viaAlbum ? albumTarget : ownTarget;
+  const provenance = viaAlbum ? albumProvenance : ownProvenance;
+  const changed = () => {
+    setRev((n) => n + 1);
+    ownProvenance.reload();
+    albumProvenance.reload();
+  };
+  usePickerClosed(changed);
+  const openPicker = () => openCoverPicker(pickerTarget);
 
   // Loading has its own surface: a quiet, non-interactive slot while the resolve is in flight, so the
   // peek never claims "no cover found" before the cover has had a chance to arrive.
@@ -109,7 +139,7 @@ export function TrackDetailCover({
         <div className={styles.slot}>
           <Cover src={cover.src} alt="" />
           <CoverActions
-            actions={[{ label: t((d) => d.cover.replace), onClick: () => void importFromDisk() }]}
+            actions={[{ label: t((d) => d.coverLibrary.slot.change), onClick: openPicker }]}
           />
         </div>
       ) : showLoading ? (
@@ -120,7 +150,7 @@ export function TrackDetailCover({
         <button
           type="button"
           className={styles.addSlot}
-          onClick={() => void importFromDisk()}
+          onClick={openPicker}
           aria-label={t((d) => d.cover.add)}
         >
           <Cover src={null} />
@@ -130,6 +160,13 @@ export function TrackDetailCover({
 
       {assigning ? (
         <p className={styles.provenance}>{t((d) => d.cover.loading)}</p>
+      ) : cover && provenance.view ? (
+        <CoverProvenance
+          target={pickerTarget}
+          view={provenance.view}
+          plain={provenanceOf(cover, candidates, t)}
+          onChanged={changed}
+        />
       ) : cover ? (
         <p className={styles.provenance}>{provenanceOf(cover, candidates, t)}</p>
       ) : showLoading ? (
@@ -139,12 +176,6 @@ export function TrackDetailCover({
       )}
 
       {error ? <p className={styles.error}>{error}</p> : null}
-
-      {!assigning ? (
-        <QuietButton onClick={() => setPicking(true)}>
-          {t((d) => d.cover.pickFromFolder)}
-        </QuietButton>
-      ) : null}
 
       {candidates.length > 0 ? (
         <ul className={styles.candidates}>
@@ -179,14 +210,6 @@ export function TrackDetailCover({
       ) : null}
 
       <p className={styles.safety}>{t((d) => d.cover.embedNote)}</p>
-
-      {picking ? (
-        <FolderImagePicker
-          trackId={track.id}
-          onPick={(path) => void assignFromPath(path)}
-          onClose={() => setPicking(false)}
-        />
-      ) : null}
     </section>
   );
 }

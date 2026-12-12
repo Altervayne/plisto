@@ -61,11 +61,11 @@ import { revealFile } from "../../lib/opener";
 import { ratingMenuEntries } from "../rating/ratingMenuEntries";
 import { lyricsMenuEntry } from "../lyrics/lyricsMenuEntry";
 import { menuStampTarget } from "../../lib/stampScope";
-import { importTrackCover } from "../../lib/ipc";
-import { reportLibraryChange } from "../../state/plugins/libraryWatch";
-import { pickImageFile } from "../../lib/dialog";
+import { openCoverPicker } from "../../state/covers/pickerStore";
 import { sourceForContainer } from "./playbackSource";
 import { visualizerMenuItem } from "../player/visualizers/contextPicker/visualizerMenuItem";
+import { coverMenuItem } from "../covers/coverMenuItem";
+import { trackPickerTarget, tracksPickerTarget } from "../covers/coverTargets";
 
 // -- Type Imports --
 import type { MenuEntry } from "../common/ContextMenu";
@@ -254,15 +254,10 @@ export function AlbumTrackList({
     clearSelection();
   };
 
-  // Assigns one picked image as the cover of every selected track, then clears. A per-track cover is
-  // resolved backend-side on read, so nothing in the drawer state needs a reload; a cancelled pick is a no-op.
-  const setSelectedCover = async () => {
-    const ids = [...selected];
-    const path = await pickImageFile();
-    if (!path) return;
-    await importTrackCover(ids, path);
-    reportLibraryChange({ track_ids: ids, albums: false, playlists: false });
-    clearSelection();
+  // Opens the cover picker for every selected track, each taking the pick as its own cover. The
+  // selection stays, so a cancelled pick loses nothing.
+  const setSelectedCover = () => {
+    openCoverPicker(tracksPickerTarget(ids.filter((id) => selected.has(id))));
   };
 
   // Adds the picker's target tracks to an existing playlist, then closes. Only the selection-bar flow
@@ -295,11 +290,18 @@ export function AlbumTrackList({
   const buildTrackMenu = (row: AlbumTrackRowData): MenuEntry[] => {
     const stamp = menuStampTarget(row.track_id, selected, ids);
     const unplayable = row.missing_at != null;
-    // Its own group after the play rows; both ride only while the player is on.
+    // Its own group after the play rows: Set cover always, Visualizer only while the player is on.
     const visualizerItem = playerEnabled ? visualizerMenuItem({ track: row.track_id }, t) : null;
-    const visualizerGroup: MenuEntry[] = visualizerItem
-      ? [{ separator: true as const }, visualizerItem, { separator: true }]
-      : [{ separator: true }];
+    const coverItem = coverMenuItem(
+      trackPickerTarget(row.track_id, row.title_override ?? row.raw_title ?? row.filename, row.artist_override ?? row.raw_artist ?? ""),
+      t,
+    );
+    const visualizerGroup: MenuEntry[] = [
+      { separator: true },
+      coverItem,
+      ...(visualizerItem ? [visualizerItem] : []),
+      { separator: true },
+    ];
     const items: MenuEntry[] = [
       // Play leads only while the player is on; off, the whole scattered play surface goes quiet.
       ...(playerEnabled
@@ -445,7 +447,7 @@ export function AlbumTrackList({
           onExtract={openExtract}
           onAddToPlaylist={() => setPlaylistPicker({ tracks: [...selected], fromSelection: true })}
           onAddToPinnedBox={() => setPinPickerOpen((open) => !open)}
-          onSetCover={() => void setSelectedCover()}
+          onSetCover={setSelectedCover}
           onKeepOwnCover={() => setSelectedKeepOwnCover(true)}
           onUseAlbumCover={() => setSelectedKeepOwnCover(false)}
           onRemove={removeSelected}

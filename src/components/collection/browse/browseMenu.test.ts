@@ -14,6 +14,7 @@ describe("browseMenuSlots", () => {
       "playlist",
       "pin",
       null,
+      "cover",
       "visualizer",
       null,
       "open",
@@ -21,10 +22,12 @@ describe("browseMenuSlots", () => {
     ]);
   });
 
-  it("drops the play group, Visualizer and their separators in Organizer mode", () => {
+  it("drops the play group and Visualizer in Organizer mode, keeping Set cover", () => {
     expect(browseMenuSlots({ player: false, organize: true })).toEqual([
       "playlist",
       "pin",
+      null,
+      "cover",
       null,
       "open",
       "select",
@@ -40,6 +43,7 @@ describe("browseMenuSlots", () => {
       "playlist",
       "pin",
       null,
+      "cover",
       "visualizer",
       null,
       "open",

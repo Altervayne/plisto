@@ -25,7 +25,7 @@ export interface WallJump {
 /**
  * The library wall: one long scroll of sections, each a heading and a grid of tiles. Tiles draw as they
  * near the view. `columnsRef` carries the grid's current column count out to the keyboard steps, and
- * `reveal` brings the focused tile into view after a key move.
+ * `reveal` brings the focused tile into view after a key move. `lead` heads the scroll, `children` ends it.
  */
 export function PickerWall({
   sections,
@@ -40,6 +40,7 @@ export function PickerWall({
   columnsRef,
   onFocus,
   onUse,
+  lead,
   children,
 }: {
   sections: PickerSection[];
@@ -54,6 +55,7 @@ export function PickerWall({
   columnsRef: RefObject<number>;
   onFocus: (coverId: string) => void;
   onUse: (coverId: string) => void;
+  lead?: ReactNode;
   children?: ReactNode;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -85,6 +87,7 @@ export function PickerWall({
 
   return (
     <ScrollArea className={styles.wall} contentClassName={styles.content} viewportRef={viewport}>
+      {lead}
       {sections.map((section) => {
         const note = blurb(section);
         return (

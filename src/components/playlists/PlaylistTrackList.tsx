@@ -35,6 +35,7 @@ import {
 } from "../../state/playlists/store";
 import { usePlaylistExpansion } from "../../state/playlists/expansion";
 import { usePlayerActions, usePlayerEnabled } from "../../state/player/store";
+import { useAlbumIndex } from "../../state/organize/store";
 import { announceAfterBlock, unpacked } from "../../state/player/queueToast";
 
 // -- Utils Imports --
@@ -43,6 +44,8 @@ import { entryQueue } from "./albumEntryPlay";
 import { ratingMenuEntries } from "../rating/ratingMenuEntries";
 import { visualizerMenuItem } from "../player/visualizers/contextPicker/visualizerMenuItem";
 import { usePinMenuEntry } from "../home/pinned/pinMenuEntry";
+import { coverMenuItem } from "../covers/coverMenuItem";
+import { albumPickerTarget } from "../covers/coverTargets";
 
 // -- Type Imports --
 import type { MenuEntry } from "../common/ContextMenu";
@@ -83,6 +86,7 @@ export function PlaylistTrackList({
   const { play, addToQueue, playNext } = usePlayerActions();
   const playerEnabled = usePlayerEnabled();
   const pinEntry = usePinMenuEntry();
+  const albumIndex = useAlbumIndex();
   const t = useT();
 
   // Every play from this list is tagged with the playlist as its source, for the "playing from" line.
@@ -110,11 +114,16 @@ export function PlaylistTrackList({
   // not a play affordance, so it stays either way and the menu never empties.
   const buildMenu = (slot: PlaylistSlot, first: number): MenuEntry[] => {
     const unplayable = slot.missing_at != null;
-    // Its own group after the play rows; both ride only while the player is on.
+    // Its own group after the play rows: Set album cover for a track filed into an album, Visualizer only
+    // while the player is on.
+    const album = albumIndex.get(slot.track_id);
     const visualizerItem = playerEnabled ? visualizerMenuItem({ track: slot.track_id }, t) : null;
-    const visualizerGroup: MenuEntry[] = visualizerItem
-      ? [{ separator: true as const }, visualizerItem, { separator: true }]
-      : [{ separator: true }];
+    const visualizerGroup: MenuEntry[] = [
+      { separator: true },
+      ...(album ? [coverMenuItem(albumPickerTarget(album, t((d) => d.albums.untitled)), t, album.kind === "album")] : []),
+      ...(visualizerItem ? [visualizerItem] : []),
+      ...(album || visualizerItem ? [{ separator: true as const }] : []),
+    ];
     return [
       ...(playerEnabled
         ? [

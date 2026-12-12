@@ -4,7 +4,8 @@
  * the previous state to build a clean inverse. applyCommand is the pure reducer, invertCommand builds the
  * exact reverse, and commandToIpc is the write sink an undo reuses. The membership moves carry the full
  * before/after rows so a single inverse restores a moved track exactly - a move renumbers the album, so
- * the prior row must travel with the command, not be recomputed.
+ * the prior row must travel with the command, not be recomputed. A cover change carries both sides of
+ * every binding it wrote.
  */
 
 // -- IPC Imports --
@@ -15,6 +16,7 @@ import {
   reapplyAlbumsFromTags,
   restoreTrackRatings,
   removeTracksFromAlbum,
+  setCoverBinding,
   revertAlbumsFromTags,
   setAlbumFields as ipcSetAlbumFields,
   setAlbumLayout as ipcSetAlbumLayout,
@@ -35,6 +37,7 @@ import { mergedAlbums } from "../../components/home/spotlight/spotlightRetarget"
 // -- Type Imports --
 import type { MergedAlbum } from "../../components/home/spotlight/spotlightRetarget";
 import type { SpotlightPrefRewrite } from "../home/spotlightPrefs";
+import type { CoverSlot } from "../covers/coverBinding";
 import type {
   AlbumFields,
   AlbumMergeReceipt,
@@ -159,9 +162,20 @@ export interface RateTracks {
 }
 
 /**
+ * A cover set, clear or show-your-art, already written when it lands on the stack. `next` and `prev` hold
+ * every binding on each side; a set of tracks is read track by track into `prev`, so the inverse restores
+ * covers that differed from track to track. The projection holds no covers, so it is left alone.
+ */
+export interface SetCover {
+  kind: "setCover";
+  next: CoverSlot[];
+  prev: CoverSlot[];
+}
+
+/**
  * The undoable edits: five in-place edits plus the albums-from-tags batch, the duplicate merge, the album
- * merge and the multi-track rating write.
- * Create, delete and cover-set are structural, not on this stack.
+ * merge, the multi-track rating write and the cover change.
+ * Create and delete are structural, not on this stack.
  */
 export type Command =
   | SetAlbumFields
@@ -172,7 +186,8 @@ export type Command =
   | TagBatch
   | DuplicateMerge
   | AlbumMerge
-  | RateTracks;
+  | RateTracks
+  | SetCover;
 
 /** Applies a Command to the projection, returning the next one. Pure: no clock, no IO, no mutation. */
 export function applyCommand(state: OrgState, cmd: Command): OrgState {
@@ -226,6 +241,7 @@ export function applyCommand(state: OrgState, cmd: Command): OrgState {
     case "duplicateMerge":
     case "albumMerge":
     case "rateTracks":
+    case "setCover":
       return state;
   }
 }
@@ -271,6 +287,9 @@ export function invertCommand(cmd: Command): Command {
     case "albumMerge":
     case "rateTracks":
       return { ...cmd, applied: !cmd.applied };
+
+    case "setCover":
+      return { kind: "setCover", next: cmd.prev, prev: cmd.next };
   }
 }
 
@@ -308,6 +327,10 @@ export async function commandToIpc(cmd: Command): Promise<void> {
 
     case "rateTracks":
       await replayRateTracks(cmd);
+      return;
+
+    case "setCover":
+      for (const slot of cmd.next) await setCoverBinding(slot.target, slot.coverId, slot.keptArtId);
       return;
   }
 }

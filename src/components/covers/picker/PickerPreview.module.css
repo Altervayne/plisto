@@ -138,13 +138,84 @@
   text-overflow: ellipsis;
 }
 
+/* Beside a second way out, a long Use label moves Cancel and Use down together, never the words inside a button. */
 .actions {
   margin-top: auto;
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px 6px;
   align-items: center;
 }
 
-.spacer {
-  flex: 1;
+.actions button {
+  white-space: nowrap;
+}
+
+.end {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+/* With the warning showing, the header size steps down so the comparison fits above the actions. */
+.warnFrame {
+  width: 176px;
+  height: 176px;
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop);
+}
+
+.note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+.warn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--warn) 11%, transparent);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.warn p {
+  margin: 0;
+}
+
+.warnTitle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--warn-text);
+}
+
+.warnTitle b {
+  font-weight: 650;
+}
+
+.compare {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-3);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
 }
