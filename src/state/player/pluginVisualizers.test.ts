@@ -85,6 +85,7 @@ describe("built-in kinds", () => {
     ["cantilever", true, false, false, true, false, "ridge", "cantilever"],
     ["monument", true, false, false, true, false, "ridge", "monument"],
     ["interchange", true, false, false, true, false, "ridge", "interchange"],
+    ["oculus", true, false, false, true, false, "ridge", "oculus"],
     ["off", false, false, false, false, false, "off", "off"],
   ];
 
@@ -101,7 +102,7 @@ describe("built-in kinds", () => {
     ]);
 
   it("answers every predicate for all 44 kinds and Off as before", () => {
-    expect(VISUALIZER_KINDS).toHaveLength(49);
+    expect(VISUALIZER_KINDS).toHaveLength(50);
     expect(answers()).toEqual(before);
   });
 

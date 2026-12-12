@@ -32,6 +32,7 @@ import { createLiquid, LIQUID_PROGRAMS } from "./gl/liquid";
 import { createMercury, MERCURY_PROGRAMS } from "./gl/mercury";
 import { createMetamorphosis, METAMORPHOSIS_PROGRAMS } from "./gl/metamorphosis";
 import { createInterchange, INTERCHANGE_PROGRAMS } from "./gl/interchange";
+import { createOculus, OCULUS_PROGRAMS } from "./gl/oculus";
 import { createMonument, MONUMENT_PROGRAMS } from "./gl/monument";
 import { createMusicBox, MUSIC_BOX_PROGRAMS } from "./gl/musicBox";
 import { createNebula, NEBULA_PROGRAMS } from "./gl/nebula";
@@ -689,6 +690,18 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createInterchange,
     programs: INTERCHANGE_PROGRAMS,
+  },
+  oculus: {
+    label: (d) => d.player.visualizerOculus,
+    glyph: (
+      <>
+        <circle cx={12} cy={12} r={10} opacity={0.35} />
+        <circle cx={12} cy={12} r={6.5} opacity={0.6} />
+        <circle cx={12} cy={12} r={3} />
+      </>
+    ),
+    factory: createOculus,
+    programs: OCULUS_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

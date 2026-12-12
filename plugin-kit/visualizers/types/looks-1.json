@@ -289,6 +289,15 @@
         "dark ambient": "a108928f0e484a0383e30934d61a634cd8b73b079b47288b469064511b301f1a"
       }
     },
+    "oculus": {
+      "fixture": "e865e02eb0f1e363612a678a0cefb582aedcfe83b15fa3cb31ce8273304148e0",
+      "rows": {
+        "light player": "92a47f469db5552462ace907d5b42d5a0a083c15014f8605b5a3731e6493385e",
+        "light ambient": "5a5a7b59b8db1ce8b2cf68a7d4dcd491e1a8c502498d0696383f257f312d4531",
+        "dark player": "480d975b72a7fb1a1ffbbedad9693f7424f245f25a122689c69f8ad729ec1132",
+        "dark ambient": "acf40ea8a53e20f571d35e099b0e1705a4b0202eaae05a1fb699d54be5e9a980"
+      }
+    },
     "orrery": {
       "fixture": "6575338679ec2628e38ee0b59813ec002abbb0f067a44574dbb682989a6c7bf5",
       "rows": {

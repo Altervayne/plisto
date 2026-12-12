@@ -93,6 +93,7 @@ describe("visualizer descriptors", () => {
     ["cantilever", "brutalist", "gl", false, false, true, "normal", "normal", false],
     ["monument", "brutalist", "gl", false, false, true, "normal", "normal", false],
     ["interchange", "brutalist", "gl", false, false, true, "normal", "normal", false],
+    ["oculus", "brutalist", "gl", false, false, true, "normal", "normal", false],
   ];
 
   it("holds every kind's traits, in picker order", () => {
@@ -352,6 +353,7 @@ describe("fillsStage", () => {
       "cantilever",
       "monument",
       "interchange",
+      "oculus",
     ]);
   });
 });
