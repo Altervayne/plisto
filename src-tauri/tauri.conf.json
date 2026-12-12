@@ -62,6 +62,7 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": true,
+    "resources": { "../COVERS-LICENSE.txt": "COVERS-LICENSE.txt" },
     "windows": {
       "nsis": {
         "installMode": "currentUser",
