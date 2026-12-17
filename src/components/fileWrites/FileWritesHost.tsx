@@ -1,3 +1,6 @@
+// -- Framework Imports --
+import { useEffect } from "react";
+
 // -- Component Imports --
 import { BusyToast } from "./BusyToast";
 import { KeptBackupsSheet } from "./KeptBackupsSheet";
@@ -8,6 +11,7 @@ import { StampSheet } from "./StampSheet";
 import { useWriteRecovery } from "./useWriteRecovery";
 
 // -- State Imports --
+import { loadWriteFormats } from "../../state/fileWrites/formats";
 import { useCloseFileWritesSheet, useFileWritesSheet } from "../../state/fileWrites/store";
 
 /**
@@ -18,6 +22,7 @@ export function FileWritesHost() {
   const sheet = useFileWritesSheet();
   const close = useCloseFileWritesSheet();
   useWriteRecovery();
+  useEffect(loadWriteFormats, []);
 
   return (
     <>

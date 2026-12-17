@@ -36,6 +36,7 @@ const input = (over: Partial<ReplaceInput> = {}): ReplaceInput => ({
   enabled: true,
   trackId: 7,
   ext: "opus",
+  trimFormats: ["opus"],
   track: track(),
   roots: ROOTS,
   offlineRootIds: [],
@@ -83,6 +84,24 @@ describe("replaceBlock", () => {
     expect(replaceBlock(input({ ext: "mp3" }))).toEqual({ kind: "format", format: "MP3" });
     expect(replaceBlock(input({ ext: "wav" }))).toEqual({ kind: "format", format: "WAV" });
     expect(replaceBlock(input({ ext: "m4b" }))).toEqual({ kind: "format", format: "M4A" });
+  });
+
+  it("allows a format once the table lists it, and only that one", () => {
+    const table = ["opus", "wav"];
+    expect(replaceBlock(input({ ext: "wav", trimFormats: table }))).toBeNull();
+    expect(replaceBlock(input({ ext: "flac", trimFormats: table }))).toEqual({ kind: "format", format: "FLAC" });
+    expect(replaceBlock(input({ ext: "m4b", trimFormats: ["m4a"] }))).toBeNull();
+  });
+
+  it("blocks every format, Opus too, when the table lists none", () => {
+    expect(replaceBlock(input({ trimFormats: [] }))).toEqual({ kind: "format", format: "OPUS" });
+  });
+
+  it("names an extension no format owns by its own upper-cased text", () => {
+    expect(replaceBlock(input({ ext: "xyz", trimFormats: ["opus", "wav"] }))).toEqual({
+      kind: "format",
+      format: "XYZ",
+    });
   });
 
   it("refuses a file that is not in the library", () => {
@@ -225,11 +244,25 @@ describe("trimFailureOf", () => {
   });
 
   it("reads every refusal kind, never folding one into other", () => {
-    for (const kind of ["changed", "inUse", "offline", "missing", "busy", "unavailable"] as const) {
+    for (const kind of [
+      "changed",
+      "inUse",
+      "offline",
+      "missing",
+      "busy",
+      "unavailable",
+      "refused",
+      "layout",
+    ] as const) {
       expect(trimFailureOf({ kind })).toEqual({ kind, code: null });
       expect(trimFailureOf(`${kind}: detail`)).toEqual({ kind, code: null });
     }
     expect(trimFailureOf("cancelled")).toEqual({ kind: "other", code: null });
+  });
+
+  it("keeps the detail a refused write carries off the kind", () => {
+    expect(trimFailureOf("refused: payload change")).toEqual({ kind: "refused", code: null });
+    expect(trimFailureOf({ kind: "layout", code: "RF64" })).toEqual({ kind: "layout", code: "RF64" });
   });
 
   it("carries the Windows code of an other failure", () => {

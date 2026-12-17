@@ -1,7 +1,7 @@
 /*
  * Whether a trim may replace its library file in place, and how a failed replace reads. Pure: the
  * caller hands in the switch, the track, the roots and the player's queue, so the rules test without a
- * store. Only Opus is written in place. In use mirrors the back end: the seated track and the one the
+ * store. Only the formats in the backend's trim table are written in place. In use mirrors the back end: the seated track and the one the
  * player opens next, except the track open in the editor while the library is not sounding it - the
  * editor pauses it on entry, and a paused track may be replaced.
  */
@@ -48,6 +48,8 @@ export interface ReplaceInput {
   enabled: boolean;
   trackId: number;
   ext: string;
+  /** The formats the backend's trim table lists. */
+  trimFormats: readonly string[];
   track: ReplaceTrack | null;
   roots: ReplaceRoot[];
   offlineRootIds: number[];
@@ -74,6 +76,8 @@ const FAILURES: readonly TrimFailure[] = [
   "missing",
   "busy",
   "unavailable",
+  "refused",
+  "layout",
   "other",
 ];
 
@@ -112,7 +116,7 @@ export function reachBlock(
 export function replaceBlock(input: ReplaceInput): ReplaceBlock | null {
   if (!input.enabled) return { kind: "off" };
   const format = spliceFormat(input.ext);
-  if (format !== "opus") return { kind: "format", format: (format ?? input.ext).toUpperCase() };
+  if (format == null || !input.trimFormats.includes(format)) return { kind: "format", format: (format ?? input.ext).toUpperCase() };
   if (input.trackId < 0 || !input.track) return { kind: "adHoc" };
   const reach = reachBlock(input.track, input.roots, input.offlineRootIds);
   if (reach) return reach;

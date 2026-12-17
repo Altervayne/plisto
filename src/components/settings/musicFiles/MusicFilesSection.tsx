@@ -25,11 +25,13 @@ import {
   useTrimBackupDays,
   useTrimReplace,
 } from "../../../state/preferences/store";
+import { formatLabel, useTrimFormats } from "../../../state/fileWrites/formats";
 import { openKeptBackups, openStampSheet } from "../../../state/fileWrites/store";
 import type { LyricsLineEnd, TrimBackupDays } from "../../../state/preferences/store";
 
 // -- Utils Imports --
 import { formatBytes } from "../../../lib/format";
+import { joinParts } from "../coverLibraryModel";
 import { lastWriteWhen } from "./lastWriteWhen";
 import { sectionAttr } from "../settingsSections";
 import { STAMP_ENABLED } from "../../../lib/features";
@@ -96,6 +98,7 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
   const lineEnd = useLyricsLineEnd();
   const setLineEnd = useSetLyricsLineEnd();
   const { last, differ, kept } = useMusicFilesStatus(stampOn, trimOn);
+  const formats = joinParts(useTrimFormats().map(formatLabel), locale);
 
   const keepLabels: Record<TrimBackupDays, string> = {
     "7": t((d) => d.fileWrites.settings.keep7),
@@ -180,7 +183,7 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
             />
           </span>
         </div>
-        <p className={pageStyles.helper}>{t((d) => d.fileWrites.settings.trimHelper)}</p>
+        <p className={pageStyles.helper}>{t((d) => d.fileWrites.settings.trimHelper, { formats })}</p>
         <Note text={t((d) => d.fileWrites.settings.trimNote)} />
         {trimOn ? (
           <>

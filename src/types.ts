@@ -2439,10 +2439,21 @@ export interface TrimReplaceResult {
   expiresAt: number | null;
 }
 
+/** A music format the file-write engine names, lowercase. */
+export type WriteFormatId = "opus" | "wav" | "flac" | "mp3" | "m4a";
+
+/** The formats each kind of file write handles. Mirrors WriteFormats; one table in the backend drives it. */
+export interface WriteFormats {
+  trim: WriteFormatId[];
+  tags: string[];
+  lyrics: string[];
+}
+
 /**
  * Why a trim in place or its undo failed; `other` carries the Windows code in the error detail. `busy` is
- * another job holding the library; `unavailable` is the switch off, a format other than Opus, or a file
- * outside the library. Mirrors TrimFailure.
+ * another job holding the library; `unavailable` is the switch off, a format outside the trim table, or a
+ * file outside the library. `refused` is the write verifier stopping a file it could not prove exact, and
+ * `layout` a file shape the writer cannot parse. Mirrors TrimFailure.
  */
 export type TrimFailure =
   | "locked"
@@ -2454,6 +2465,8 @@ export type TrimFailure =
   | "missing"
   | "busy"
   | "unavailable"
+  | "refused"
+  | "layout"
   | "other";
 
 /** The code a cancelled trim run rejects with. Never a TrimFailure: a cancel leaves the file as it was. */

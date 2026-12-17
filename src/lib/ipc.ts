@@ -136,6 +136,7 @@ import type {
   TrackOverride,
   TrimReplaceJob,
   TrimReplaceResult,
+  WriteFormats,
   WriteRecovery,
   TrackPlacement,
   TrackRating,
@@ -2235,6 +2236,11 @@ export function stampUndo(batchId: number, onEvent: Channel<StampEvent>): Promis
  */
 export function trimReplace(job: TrimReplaceJob, onProgress: Channel<SpliceProgress>): Promise<TrimReplaceResult> {
   return invoke<TrimReplaceResult>("trim_replace", { job, onProgress });
+}
+
+/** The formats each file write handles. A read; the backend table is the only source. */
+export function writeFormats(): Promise<WriteFormats> {
+  return invoke<WriteFormats>("write_formats");
 }
 
 /** Signals the running in-place trim to stop. Only effective before the swap. */

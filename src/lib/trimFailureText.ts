@@ -26,6 +26,8 @@ export function trimFailureWords(
     case "changed":
     case "offline":
     case "busy":
+    case "refused":
+    case "layout":
     case "unavailable": {
       const kind = failure.kind;
       return {

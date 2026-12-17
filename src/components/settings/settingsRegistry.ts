@@ -7,6 +7,7 @@
 
 // -- Utils Imports --
 import { STAMP_ENABLED } from "../../lib/features";
+import { formatLabel, trimFormatsNow } from "../../state/fileWrites/formats";
 
 // -- Type Imports --
 import type { Dict } from "../../i18n/en";
@@ -120,7 +121,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     id: "trimReplace",
     section: "musicFiles",
     label: (d) => d.fileWrites.settings.trimLabel,
-    sublabel: (d) => d.fileWrites.settings.trimHelper,
+    sublabel: (d) => d.fileWrites.settings.trimHelper.replace("{formats}", trimFormatsNow().map(formatLabel).join(", ")),
     synonyms: (d) => d.settingsIndex.trimReplace,
   },
   {

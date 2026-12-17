@@ -48,6 +48,11 @@ describe("MusicFilesSection", () => {
     expect(html).not.toContain(en.fileWrites.settings.differLabel);
   });
 
+  it("names Opus in the replace helper until the format table loads", () => {
+    const html = render(false, false);
+    expect(html).toContain(en.fileWrites.settings.trimHelper.replace("{formats}", "Opus"));
+  });
+
   it("shows the backup limit with its three choices once replace is on", () => {
     const html = render(false, true);
     expect(html).toContain(en.fileWrites.settings.keepLabel);

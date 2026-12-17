@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 // -- State Imports --
+import { useTrimFormats } from "../../state/fileWrites/formats";
 import { showFileWriteBusy, useFileWritesSheet } from "../../state/fileWrites/store";
 import { usePlayerStore } from "../../state/player/store";
 import { useTrimBackupDays, useTrimReplace } from "../../state/preferences/store";
@@ -99,6 +100,7 @@ export function useTrimReplaceFlow({
   busy,
 }: { trackId: number; ext: string } & TrimSource) {
   const enabled = useTrimReplace();
+  const trimFormats = useTrimFormats();
   const track = useTrack(trackId);
   const roots = useRoots();
   const offlineRootIds = useOfflineRoots();
@@ -109,6 +111,7 @@ export function useTrimReplaceFlow({
     enabled,
     trackId,
     ext,
+    trimFormats,
     track: track ?? null,
     roots,
     offlineRootIds,

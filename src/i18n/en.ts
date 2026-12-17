@@ -3065,7 +3065,7 @@ export const en = {
       undo: "Undo...",
       trimLabel: "Replace the original when trimming",
       trimHelper:
-        "Adds Replace the original to the Track Editor, for Opus files only. Other formats keep saving a new file, and the editor says why.",
+        "Adds Replace the original to the Track Editor, for {formats} files. Other formats save a new file.",
       trimNote:
         "The original stays beside the file as a hidden copy, kept 30 days by default, until you discard it or the time runs out. A folder synced by OneDrive or Dropbox will sync that copy too.",
       keepLabel: "Keep the original for",
@@ -3289,7 +3289,15 @@ export const en = {
         },
         unavailable: {
           title: "This file cannot be replaced",
-          text: "Replacing the original is off, or this is not an Opus file in your library. Save it as a new file instead.",
+          text: "Replacing the original is off, or this file cannot be replaced in place. Save it as a new file instead.",
+        },
+        refused: {
+          title: "Plisto could not keep the file exact",
+          text: "The file is unchanged. Save it as a new file instead.",
+        },
+        layout: {
+          title: "This file can't be replaced in place",
+          text: "The file is unchanged. Save it as a new file instead.",
         },
         other: {
           title: "Windows reported an error",

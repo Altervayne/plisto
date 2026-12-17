@@ -3116,7 +3116,7 @@ export const fr: Dict = {
       undo: "Annuler...",
       trimLabel: "Remplacer l'original lors d'un rognage",
       trimHelper:
-        "Ajoute Remplacer l'original à l'Éditeur de piste, pour les fichiers Opus seulement. Les autres formats restent enregistrés en nouveau fichier, et l'éditeur en donne la raison.",
+        "Ajoute Remplacer l'original à l'Éditeur de piste, pour les fichiers {formats}. Les autres formats sont enregistrés en nouveau fichier.",
       trimNote:
         "L'original reste à côté du fichier, en copie masquée conservée 30 jours par défaut, jusqu'à ce que vous la supprimiez ou que le délai expire. Un répertoire synchronisé par OneDrive ou Dropbox synchronisera aussi cette copie.",
       keepLabel: "Conserver l'original pendant",
@@ -3338,7 +3338,15 @@ export const fr: Dict = {
         },
         unavailable: {
           title: "Ce fichier ne peut pas être remplacé",
-          text: "Le remplacement de l'original est désactivé, ou ce fichier n'est pas un fichier Opus de votre audiothèque. Enregistrez-le plutôt en nouveau fichier.",
+          text: "Le remplacement de l'original est désactivé, ou ce fichier ne peut pas être remplacé sur place. Enregistrez-le plutôt en nouveau fichier.",
+        },
+        refused: {
+          title: "Plisto n'a pas pu garder le fichier exact",
+          text: "Le fichier est inchangé. Enregistrez-le plutôt en nouveau fichier.",
+        },
+        layout: {
+          title: "Ce fichier ne peut pas être remplacé sur place",
+          text: "Le fichier est inchangé. Enregistrez-le plutôt en nouveau fichier.",
         },
         other: {
           title: "Windows a signalé une erreur",
