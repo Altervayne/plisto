@@ -46,9 +46,8 @@ use crate::normalize::{folder_of, is_audio, needs_reread, normalize_path_key, no
 use deferral::{read_decision, share_locked, ReadDecision};
 use issues::{classify, describe, IssueDraft, IssueKind};
 use progress::ProgressThrottle;
-use tags::read_tags_detailed;
-// Re-exported so ad-hoc playback reads a lone file's tags through the same reader the scan uses.
-pub(crate) use tags::{raw_from_art, read_tags};
+// Re-exported so ad-hoc playback and the write verifier read tags through the scan's own reader.
+pub(crate) use tags::{raw_from_art, read_tags, read_tags_detailed};
 
 // Rows per transaction at most, and per batch of changed ids announced through `emit`.
 const WRITE_BATCH: usize = 512;

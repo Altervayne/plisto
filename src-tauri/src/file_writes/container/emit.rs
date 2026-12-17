@@ -11,11 +11,12 @@
 // -- Library Imports --
 use std::fmt;
 use std::fs::{File, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, Read, Seek, Write};
 use std::ops::Range;
 use std::path::Path;
 
 // -- Local Imports --
+use super::hash::{hash_within, read_blocks};
 use super::pace::{Pace, Paused};
 use super::{Layout, Piece, PlanError, WritePlan};
 
@@ -98,17 +99,10 @@ pub(super) fn stream<R: Read + Seek, W: Write>(
     for piece in &plan.pieces {
         match piece {
             Piece::Copy(range) => {
-                reader.seek(SeekFrom::Start(range.start))?;
-                let mut at = range.start;
-                while at < range.end {
-                    let n = (range.end - at).min(BLOCK_BYTES as u64) as usize;
-                    let block = &mut buf[..n];
-                    reader.read_exact(block)?;
-                    hash_payload(&mut hasher, payload, at, block);
-                    out.write_all(block)?;
-                    at += n as u64;
-                    pace.advance(n as u64)?;
-                }
+                read_blocks(reader, range.clone(), &mut buf, pace, |at, block| {
+                    hash_within(&mut hasher, payload, at, block);
+                    out.write_all(block).map_err(EmitError::Io)
+                })?;
             }
             Piece::Bytes(bytes) => {
                 for block in bytes.chunks(BLOCK_BYTES) {
@@ -123,15 +117,4 @@ pub(super) fn stream<R: Read + Seek, W: Write>(
         len,
         payload_blake3: hasher.finalize(),
     })
-}
-
-// Feeds the part of `block`, read from source offset `at`, that falls inside the payload.
-fn hash_payload(hasher: &mut blake3::Hasher, payload: &[Range<u64>], at: u64, block: &[u8]) {
-    let end = at + block.len() as u64;
-    for range in payload {
-        let (start, stop) = (range.start.max(at), range.end.min(end));
-        if start < stop {
-            hasher.update(&block[(start - at) as usize..(stop - at) as usize]);
-        }
-    }
 }
