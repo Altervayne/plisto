@@ -1,9 +1,10 @@
 /*
- * The IPC command surface for trimming a library Opus file in place and undoing it. Each command
- * runs on a blocking thread under the file-write guard and the scan lock, checks its refusals in a
- * fixed order with the lock held, then hands the file to `file_writes::trim` on a connection of its
- * own. A refusal or failure rejects with the string `TrimFailure` displays; a held lock passes its
- * own busy string through. The track ids a re-read changed go out on `library:delta`, failures
+ * The IPC command surface for trimming a library file in place, planning that trim, and undoing it.
+ * The trim and its undo run on a blocking thread under the file-write guard and the scan lock, check
+ * their refusals in a fixed order with the lock held, then hand the file to `file_writes::trim` on a
+ * connection of their own. A trim that yields the lock to a user command waits it out and starts the
+ * file over. A refusal or failure rejects with the string `TrimFailure` displays; a held lock passes
+ * its own busy string through. The track ids a re-read changed go out on `library:delta`, failures
  * included.
  */
 
@@ -12,6 +13,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::MutexGuard;
+use std::time::Duration;
 
 use rusqlite::{params, Connection, OptionalExtension};
 use tauri::ipc::Channel;
@@ -22,23 +24,30 @@ use super::file_writes::{write_guard, WriteRefusal};
 use super::restore_points::point_before;
 use crate::bootlog::BootLog;
 use crate::db::file_writes::{backup_days, parse_undo_handle, undo_handle, undo_row, UndoRow};
-use crate::dto::{LibraryDelta, SplicePhase, SpliceProgress, TrimReplaceJob, TrimReplaceResult};
+use crate::dto::{
+    LibraryDelta, Segment, SplicePhase, SpliceProgress, TrimPlan, TrimReplaceJob, TrimReplaceResult,
+};
 use crate::file_writes::attrs::is_read_only;
 use crate::file_writes::fault::Fault;
 use crate::file_writes::formats::{writable, WriteKind};
 use crate::file_writes::in_use::in_use;
 use crate::file_writes::space::free_space;
 use crate::file_writes::trim::{
-    open_write_conn, reread_file, trim_in_place, undo_trim, TrimFailure, TrimFile, WriteRun,
+    open_write_conn, reread_file, restart_on_yield, trim_in_place, undo_trim, Halt, TrimFailure,
+    TrimFile, Trimmed, WriteRun,
 };
+use crate::file_writes::trim_plan::plan_trim;
 use crate::paths::relative_under;
 use crate::scan::{file_stats_checked, root_reachable};
-use crate::scan_lock::{acquire_scan_lock, Holder, WRITE_BUSY};
+use crate::scan_lock::{acquire_scan_lock, Holder, ScanLockGuard, WRITE_BUSY};
 use crate::splice::Format;
 use crate::state::AppState;
 
 // Room the volume keeps past the copy itself, for the file system's own records.
 const SPACE_SLACK: u64 = 1 << 20;
+
+// How often a yielded trim checks whether the user command let the lock go.
+const RETAKE_POLL: Duration = Duration::from_millis(20);
 
 /// Trims the library track `job.track_id` to `job.segment` in place, keeping the original as a
 /// hidden backup, and returns the undo it can take. Progress ticks Preparing, Cutting, then Done.
@@ -71,6 +80,28 @@ pub async fn trim_replace(
     .map_err(|_| "trim task failed to run".to_string())?;
     announce(&app, changed);
     result
+}
+
+/// What trimming the library track `job.track_id` to `job.segment` in place would write, asked before
+/// the confirm. The track meets the trim's index and disk refusals as it stands; nothing is locked
+/// or written.
+#[tauri::command]
+pub async fn trim_replace_plan(job: TrimReplaceJob, app: AppHandle) -> Result<TrimPlan, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        plan_track(&state, &job).map_err(|why| why.to_string())
+    })
+    .await
+    .map_err(|_| "trim task failed to run".to_string())?
+}
+
+fn plan_track(state: &AppState, job: &TrimReplaceJob) -> Result<TrimPlan, TrimFailure> {
+    let track = {
+        let conn = index(state).map_err(TrimFailure::Other)?;
+        trim_row(&conn, job)?
+    };
+    let file = locate(&track)?;
+    plan_trim(&file.source, &job.segment)
 }
 
 /// Asks a running trim to stop. It is honoured until the swap; past it the trim finishes. With no
@@ -134,25 +165,26 @@ fn replace_track(
 ) -> Result<TrimReplaceResult, String> {
     let _run = write_guard(state, "trim").map_err(refusal)?;
     progress(tick(SplicePhase::Preparing, 0, false));
-    let _lock = acquire_scan_lock(state, Holder::FileWrite)?;
-    // The index is locked only to read it, so a share that stops answering during the file checks
-    // holds no other command.
-    let (track, keep_days) = {
-        let conn = index(state)?;
-        let track = trim_row(&conn, job).map_err(|why| why.to_string())?;
-        (track, backup_days(&conn))
-    };
-    let file = check_trim(state, &track, changed).map_err(|why| why.to_string())?;
-    let idle = index(state)?;
-    point();
-    drop(idle);
-    let conn = open_write_conn(&state.db_path).map_err(|e| TrimFailure::of_db(&e).to_string())?;
-    let mut run = WriteRun::new(&conn, fault, super::now_unix());
-    progress(tick(SplicePhase::Cutting, 0, false));
+    let mut lock = Some(acquire_scan_lock(state, Holder::FileWrite)?);
     let cancelled = || state.file_write_cancel.load(Ordering::SeqCst);
-    let done = trim_in_place(&mut run, &file, &job.segment, keep_days, &cancelled);
-    state.note_write_recovery(std::mem::take(&mut run.left));
-    let trimmed = done.map_err(|halt| halt.to_string())?;
+    let mut point = Some(point);
+    let attempt = || {
+        attempt_trim(
+            state,
+            job,
+            &mut point,
+            &mut progress,
+            fault,
+            &cancelled,
+            changed,
+        )
+    };
+    let retake = || {
+        drop(lock.take());
+        lock = Some(retake_lock(state, &cancelled)?);
+        Ok(())
+    };
+    let trimmed = restart_on_yield(attempt, retake).map_err(|halt| halt.to_string())?;
     changed.extend(&trimmed.reread);
     progress(tick(SplicePhase::Done, 1, true));
     Ok(TrimReplaceResult {
@@ -161,6 +193,74 @@ fn replace_track(
         backup_name: trimmed.backup_name,
         expires_at: trimmed.expires_at.map(|secs| secs * 1000),
     })
+}
+
+// One run of the trim with the lock held: the refusals, the restore point on the first run only,
+// then the write, which a user command may make yield.
+fn attempt_trim(
+    state: &AppState,
+    job: &TrimReplaceJob,
+    point: &mut Option<impl FnOnce()>,
+    progress: &mut impl FnMut(SpliceProgress),
+    fault: Fault,
+    cancelled: &dyn Fn() -> bool,
+    changed: &mut Vec<i64>,
+) -> Result<Trimmed, Halt> {
+    // The index is locked only to read it, so a share that stops answering during the file checks
+    // holds no other command.
+    let (track, keep_days) = {
+        let conn = index(state).map_err(TrimFailure::Other)?;
+        (trim_row(&conn, job)?, backup_days(&conn))
+    };
+    let file = check_trim(state, &track, changed)?;
+    let segment = planned_segment(&file, job)?;
+    if let Some(point) = point.take() {
+        let idle = index(state).map_err(TrimFailure::Other)?;
+        point();
+        drop(idle);
+    }
+    let conn = open_write_conn(&state.db_path).map_err(|e| TrimFailure::of_db(&e))?;
+    let mut run = WriteRun::new(&conn, fault, super::now_unix());
+    run.yield_flag = &state.file_write_yield;
+    progress(tick(SplicePhase::Cutting, 0, false));
+    let done = trim_in_place(&mut run, &file, &segment, keep_days, cancelled);
+    state.note_write_recovery(std::mem::take(&mut run.left));
+    done
+}
+
+// The segment the trim writes: the job's, on the frames the file's own plan keeps. A job carrying
+// the frames the user confirmed is refused as changed when the plan now keeps others. A file the
+// plan refuses keeps the job's frames, and the writer refuses it with its detail.
+fn planned_segment(file: &TrimFile, job: &TrimReplaceJob) -> Result<Segment, TrimFailure> {
+    let plan = plan_trim(&file.source, &job.segment)?;
+    let frames = (plan.start_frame, plan.end_frame);
+    if let Some(confirmed) = job.plan.filter(|_| plan.refusal.is_none()) {
+        if (confirmed.start_frame, confirmed.end_frame) != frames {
+            return Err(TrimFailure::Changed);
+        }
+    }
+    Ok(Segment {
+        start_frame: plan.start_frame,
+        end_frame: plan.end_frame,
+        ..job.segment.clone()
+    })
+}
+
+// Waits out the user command a trim yielded to, then takes the lock again. Only a cancel ends the
+// wait early.
+fn retake_lock<'a>(
+    state: &'a AppState,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<ScanLockGuard<'a>, Halt> {
+    loop {
+        if cancelled() {
+            return Err(Halt::Failed(TrimFailure::Cancelled));
+        }
+        if let Ok(guard) = acquire_scan_lock(state, Holder::FileWrite) {
+            return Ok(guard);
+        }
+        std::thread::sleep(RETAKE_POLL);
+    }
 }
 
 /// The undo behind `trim_undo`.

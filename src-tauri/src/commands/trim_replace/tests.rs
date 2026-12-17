@@ -1,7 +1,7 @@
 use super::*;
 use crate::audio::{PlayerStatus, QueueMirror};
 use crate::db;
-use crate::dto::TrimExpect;
+use crate::dto::{PlannedFrames, TrimExpect};
 use crate::file_writes::trim::tests::{segment, Fixture};
 use std::fs;
 use std::os::windows::fs::OpenOptionsExt;
@@ -29,6 +29,7 @@ impl Lib {
             track_id: self.f.track_id,
             segment: segment(),
             expect: TrimExpect { size_bytes, mtime },
+            plan: None,
         }
     }
 
@@ -359,4 +360,43 @@ fn an_undo_without_its_backup_is_refused_as_missing() {
     let done = lib.trim(&lib.job()).0.unwrap();
     fs::remove_file(lib.f.root.join(&done.backup_name)).unwrap();
     assert_eq!(lib.undo(&done.undo_handle).unwrap_err(), "missing");
+}
+
+#[test]
+fn a_confirmed_plan_unlike_the_trim_plan_is_refused_as_changed() {
+    let lib = Lib::new("cmd_plan");
+    let (start_frame, end_frame) = (segment().start_frame, segment().end_frame);
+    let moved = TrimReplaceJob {
+        plan: Some(PlannedFrames {
+            start_frame: start_frame + 1,
+            end_frame,
+        }),
+        ..lib.job()
+    };
+    assert_eq!(lib.trim(&moved).0.unwrap_err(), "changed");
+    lib.untouched();
+
+    let confirmed = TrimReplaceJob {
+        plan: Some(PlannedFrames {
+            start_frame,
+            end_frame,
+        }),
+        ..lib.job()
+    };
+    assert!(lib.trim(&confirmed).0.is_ok());
+}
+
+#[test]
+fn the_plan_answers_for_a_library_track_and_refuses_others() {
+    let lib = Lib::new("cmd_plan_ask");
+    let plan = plan_track(&lib.state, &lib.job()).unwrap();
+    assert_eq!((plan.start_frame, plan.end_frame), (9_600, 48_000));
+    assert_eq!(plan.refusal, None);
+
+    let unknown = TrimReplaceJob {
+        track_id: lib.f.track_id + 100,
+        ..lib.job()
+    };
+    let refused = plan_track(&lib.state, &unknown).unwrap_err();
+    assert_eq!(refused.to_string(), "unavailable: not a library track");
 }

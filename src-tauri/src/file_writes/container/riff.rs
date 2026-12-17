@@ -11,6 +11,7 @@
 // -- Module Declarations --
 pub mod info;
 pub mod tags;
+pub mod trim;
 
 // -- Library Imports --
 use std::collections::BTreeMap;

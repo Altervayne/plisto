@@ -3,8 +3,9 @@
  * changes. Untouched frames are copied from the source as stored; an edited text frame is
  * re-encoded, a frame put back is written from its stored bytes, and new frames follow the last
  * one. The padding absorbs a change in length when it can, so the tag keeps its size; otherwise the
- * tag grows and gets fresh padding. Removing a frame other than the last of its id would renumber
- * the ones after it, so a unit compare could not tell them apart, and is refused.
+ * tag grows and gets fresh padding. Frames of an id are removed only from the end of their run:
+ * removing an earlier one would renumber the ones after it, so a unit compare could not tell them
+ * apart, and is refused.
  */
 
 // -- Library Imports --
@@ -199,7 +200,8 @@ fn sort_changes<'a>(
     let mut next = count.clone();
     let mut edits = BTreeMap::new();
     let mut inserts = Vec::new();
-    let (mut removed, mut added) = (BTreeSet::new(), BTreeSet::new());
+    let mut removed: BTreeMap<[u8; 4], Vec<u32>> = BTreeMap::new();
+    let mut added = BTreeSet::new();
     for change in changes {
         let id = change.id;
         let name = format!("{}#{}", String::from_utf8_lossy(&id), change.occurrence);
@@ -210,12 +212,7 @@ fn sort_changes<'a>(
         let have = count.get(&id).copied().unwrap_or(0);
         if change.occurrence < have {
             if change.edit == FrameEdit::Remove {
-                if change.occurrence + 1 != have {
-                    return Err(refuse(format!(
-                        "removing {name} renumbers the frames after it"
-                    )));
-                }
-                removed.insert(id);
+                removed.entry(id).or_default().push(change.occurrence);
             }
             if edits
                 .insert((id, change.occurrence), &change.edit)
@@ -236,7 +233,16 @@ fn sort_changes<'a>(
         added.insert(id);
         inserts.push(change);
     }
-    if let Some(id) = removed.intersection(&added).next() {
+    for (id, occurrences) in &removed {
+        let first_kept = count[id] - occurrences.len() as u32;
+        if let Some(n) = occurrences.iter().find(|&&n| n < first_kept) {
+            let name = format!("{}#{n}", String::from_utf8_lossy(id));
+            return Err(refuse(format!(
+                "removing {name} renumbers the frames after it"
+            )));
+        }
+    }
+    if let Some(id) = removed.keys().find(|id| added.contains(*id)) {
         let id = String::from_utf8_lossy(id).into_owned();
         return Err(refuse(format!("{id} is both removed and added")));
     }

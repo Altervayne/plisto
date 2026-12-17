@@ -1,16 +1,21 @@
 /*
- * Trimming a library Opus file in place, and putting its original back. The cut is written beside
- * the file under a temp name and swapped in with `ReplaceFileW`; the original stays under a hidden
- * backup name that the trim's undo row keeps. Only the Opus cutter runs, which copies the packets
- * and the OpusTags verbatim, so no tag is rewritten. Both run in the journaled frame; the trim's
- * undo row records the cut's blake3, which its undo checks the file against.
+ * Trimming a library file in place, and putting its original back. The cut is written beside the
+ * file under a temp name and swapped in with `ReplaceFileW`; the original stays under a hidden
+ * backup name that the trim's undo row keeps. An Opus file goes through the Opus cutter, which
+ * copies the packets and the OpusTags verbatim. A WAV file is planned by its writer, streamed by the
+ * executor and checked by the verifier before the swap. Both run in the journaled frame; the trim's
+ * undo row records the cut's blake3, which its undo checks the file against. A trim paces its reads
+ * and writes on the lock's yield flag; a yielded trim leaves the source untouched and is restarted
+ * by its caller, up to a cap.
  */
 
 // -- Module Declarations --
 mod undo;
 
 // -- Library Imports --
+use std::cell::RefCell;
 use std::fmt;
+use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -18,18 +23,22 @@ use std::sync::atomic::AtomicBool;
 use rusqlite::Connection;
 
 // -- Local Imports --
-use super::container::emit::EmitError;
+use super::container::emit::{emit, EmitError};
 use super::container::pace::{Pace, Paused};
+use super::container::riff::trim::{plan_trim as plan_wav, TrimError, TrimWav};
+use super::container::riff::Wav;
 use super::fault::{Aborted, Fault, Step};
 use super::frame::{hash_file, json, stop_if_cancelled, write_framed, WrittenFile};
 use super::names::{backup_name, new_op_id, temp_name};
 use super::recover::{recover_row, RowOutcome};
-use super::verify::{Class, Refusal};
+use super::verify::read_back::{Field, ReadBack};
+use super::verify::{verify, Class, Refusal, Source};
 use crate::db;
 use crate::db::file_writes::{
     begin_batch, finish_batch, journal_rows, JournalRow, UndoDraft, DAY_SECS,
 };
 use crate::dto::{Segment, WriteRecovery};
+use crate::scan::read_tags_detailed;
 use crate::scan::retry::reread_paths;
 use crate::splice::{cut_segment, CutError, Format};
 
@@ -37,6 +46,12 @@ pub use undo::undo_trim;
 
 /// Opus always decodes at 48 kHz, the clock a segment's frames count in.
 const OPUS_RATE: i64 = 48_000;
+
+/// The yields one file may take before its trim fails as busy.
+pub const MAX_YIELDS: u32 = 3;
+
+// The yield flag of a run that no user command can preempt.
+static NO_YIELD: AtomicBool = AtomicBool::new(false);
 
 /// Why a trim or its undo did not happen. Displayed, it is the string the editor parses: the kind,
 /// then any detail after a colon.
@@ -55,6 +70,8 @@ pub enum TrimFailure {
     Unavailable(&'static str),
     /// The write's check found the temp differs from its plan; the detail leads with the class.
     Refused(String),
+    /// The file has a shape the writer does not write, or a marker inside the cut.
+    Layout(String),
     /// Anything else, led by the Windows code when there is one.
     Other(String),
     /// Cancel was asked before the swap.
@@ -74,6 +91,7 @@ impl fmt::Display for TrimFailure {
             TrimFailure::Busy(why) => write!(f, "busy: {why}"),
             TrimFailure::Unavailable(why) => write!(f, "unavailable: {why}"),
             TrimFailure::Refused(detail) => write!(f, "refused: {detail}"),
+            TrimFailure::Layout(detail) => write!(f, "layout: {detail}"),
             TrimFailure::Other(detail) => write!(f, "other: {detail}"),
             TrimFailure::Cancelled => f.write_str("cancelled"),
         }
@@ -222,12 +240,14 @@ impl TrimFile {
     }
 }
 
-/// One write's context: its index connection, the fault seam, the clock, and the rows an inline
-/// recovery could not settle, which the caller reports.
+/// One write's context: its index connection, the fault seam, the clock, the lock's yield flag, and
+/// the rows an inline recovery could not settle, which the caller reports.
 pub struct WriteRun<'a> {
     pub conn: &'a Connection,
     pub fault: Fault,
     pub now: i64,
+    /// Raised when a user command waits for the lock; a run built with `new` never sees it.
+    pub yield_flag: &'a AtomicBool,
     pub left: WriteRecovery,
 }
 
@@ -237,6 +257,7 @@ impl<'a> WriteRun<'a> {
             conn,
             fault,
             now,
+            yield_flag: &NO_YIELD,
             left: WriteRecovery::default(),
         }
     }
@@ -286,7 +307,8 @@ pub fn open_write_conn(db_path: &Path) -> rusqlite::Result<Connection> {
 }
 
 /// Trims `file` to `segment` in place. `keep_days` sets the backup's expiry from the batch's start,
-/// None keeps it until discarded. `cancelled` is asked at each step until the swap.
+/// None keeps it until discarded. `cancelled` is asked at each step until the swap, and the run's
+/// yield flag at each chunk until then.
 pub fn trim_in_place(
     run: &mut WriteRun,
     file: &TrimFile,
@@ -296,6 +318,12 @@ pub fn trim_in_place(
 ) -> Result<Trimmed, Halt> {
     stop_if_cancelled(cancelled)?;
     let name = file.name()?;
+    let yield_flag = run.yield_flag;
+    let mut pace = Pace::new(yield_flag, cancelled);
+    let wav = match Format::from_source(&file.source) {
+        Some(Format::Wav) => Some(plan_wav_file(file, segment, &mut pace)?),
+        _ => None,
+    };
     let op = new_op_id()?;
     let row = JournalRow {
         op_id: op.clone(),
@@ -314,7 +342,13 @@ pub fn trim_in_place(
         created_at: run.now,
     };
     let expires_at = keep_days.map(|days| run.now + days * DAY_SECS);
-    let frames = segment.end_frame.saturating_sub(segment.start_frame) as i64;
+    let post_duration_ms = match &wav {
+        Some(wav) => duration_ms(
+            wav.trim.kept.end - wav.trim.kept.start,
+            wav.trim.sample_rate,
+        ),
+        None => segment.end_frame.saturating_sub(segment.start_frame) as i64 * 1000 / OPUS_RATE,
+    };
     let draft = |written: &WrittenFile, (post_size, post_mtime)| {
         json(&UndoDraft {
             track_id: Some(file.track_id),
@@ -329,23 +363,26 @@ pub fn trim_in_place(
             post_mtime,
             expires_at,
             pre_duration_ms: file.duration_ms,
-            post_duration_ms: Some(frames * 1000 / OPUS_RATE),
+            post_duration_ms: Some(post_duration_ms),
             ..UndoDraft::default()
         })
     };
-    // The trim holds the lock to its end, so its pacer stops only for a cancel. The cut is checked
-    // by its hash alone: no walker reads Opus, and symphonia has no Opus decoder to count samples.
-    let no_yield = AtomicBool::new(false);
-    let mut pace = Pace::new(&no_yield, cancelled);
-    let cut = |temp: &Path| {
-        cut_segment(&file.source, Format::Opus, segment, temp).map_err(|e| match e {
-            CutError::Io(code) => Halt::Failed(TrimFailure::of_held(code.into())),
-            e => Halt::Failed(TrimFailure::Other(e.to_string())),
-        })
-    };
-    let verify = |temp: &Path| hash_file(temp, &mut pace);
 
-    let done = write_framed(run, file, &row, cancelled, cut, verify, draft);
+    let done = match &wav {
+        Some(wav) => write_wav(run, file, &row, wav, pace, cancelled, draft),
+        None => {
+            // The cut is checked by its hash alone: no walker reads Opus, and symphonia has no Opus
+            // decoder to count samples.
+            let cut = |temp: &Path| {
+                cut_segment(&file.source, Format::Opus, segment, temp).map_err(|e| match e {
+                    CutError::Io(code) => Halt::Failed(TrimFailure::of_held(code.into())),
+                    e => Halt::Failed(TrimFailure::Other(e.to_string())),
+                })
+            };
+            let verify = |temp: &Path| hash_file(temp, &mut pace);
+            write_framed(run, file, &row, cancelled, cut, verify, draft)
+        }
+    };
     if matches!(done, Err(Halt::Failed(_) | Halt::Yielded)) {
         let _ = finish_batch(run.conn, row.batch_id, run.now);
     }
@@ -359,6 +396,105 @@ pub fn trim_in_place(
         expires_at,
         reread: reread_file(run.conn, &file.source, file.root_id, run.now),
     })
+}
+
+/// Runs `attempt` again each time it yields, after `retake` has waited out the user command and
+/// taken the lock back. A file that yields `MAX_YIELDS` times fails as busy.
+pub fn restart_on_yield<T>(
+    mut attempt: impl FnMut() -> Result<T, Halt>,
+    mut retake: impl FnMut() -> Result<(), Halt>,
+) -> Result<T, Halt> {
+    let mut yields = 0;
+    loop {
+        match attempt() {
+            Err(Halt::Yielded) if yields + 1 < MAX_YIELDS => {
+                yields += 1;
+                retake()?;
+            }
+            done => return done,
+        }
+    }
+}
+
+/// A WAV trim planned before its journal row, with the scan's read of the source it is checked
+/// against.
+struct WavTrim {
+    trim: TrimWav,
+    read_back: ReadBack,
+}
+
+// Plans the WAV trim and reads the source's tags as the scan does, before anything is written.
+fn plan_wav_file(file: &TrimFile, segment: &Segment, pace: &mut Pace) -> Result<WavTrim, Halt> {
+    let mut source = File::open(&file.source)?;
+    let range = segment.start_frame..segment.end_frame;
+    let trim = plan_wav(&mut source, range, pace).map_err(|e| match e {
+        TrimError::Layout(d) => Halt::Failed(TrimFailure::Layout(d)),
+        TrimError::PointInCut(d) => Halt::Failed(TrimFailure::Layout(format!("pointInCut: {d}"))),
+        TrimError::Paused(why) => why.into(),
+        TrimError::Io(e) => e.into(),
+    })?;
+    drop(source);
+    let before = read_tags_detailed(&file.source).0;
+    let mut intended = before.clone();
+    let samples = trim.kept.end - trim.kept.start;
+    intended.duration_secs = Some(samples as f64 / f64::from(trim.sample_rate));
+    let mut named = vec![Field::Duration];
+    if trim.loudness_removed {
+        named.push(Field::ReplayGain);
+        intended.rg_track_gain = None;
+        intended.rg_track_peak = None;
+        intended.rg_album_gain = None;
+        intended.rg_album_peak = None;
+    }
+    Ok(WavTrim {
+        trim,
+        read_back: ReadBack {
+            before,
+            named,
+            intended,
+        },
+    })
+}
+
+// Streams the planned WAV trim into the temp and verifies it there, in the journaled frame.
+fn write_wav(
+    run: &mut WriteRun,
+    file: &TrimFile,
+    row: &JournalRow,
+    wav: &WavTrim,
+    pace: Pace,
+    cancelled: &dyn Fn() -> bool,
+    draft: impl Fn(&WrittenFile, (i64, i64)) -> Result<String, Halt>,
+) -> Result<i64, Halt> {
+    let pace = RefCell::new(pace);
+    let emitted = RefCell::new(None);
+    let (layout, plan) = (&wav.trim.layout, &wav.trim.plan);
+    let write = |temp: &Path| {
+        let written = emit(&file.source, layout, plan, temp, &mut pace.borrow_mut())?;
+        *emitted.borrow_mut() = Some(written);
+        Ok(())
+    };
+    let check = |temp: &Path| {
+        let written = emitted.borrow_mut().take().expect("the temp was written");
+        let source = Source {
+            path: &file.source,
+            layout,
+            pre_size: file.size,
+            pre_mtime: file.mtime,
+        };
+        let pace = &mut pace.borrow_mut();
+        let verified = verify(&source, plan, &written, temp, &wav.read_back, &Wav, pace)?;
+        eprintln!("{}", verified.classes.log_line("trim"));
+        Ok(WrittenFile {
+            blake3: verified.file_blake3.to_hex().to_string(),
+            size: verified.size,
+        })
+    };
+    write_framed(run, file, row, cancelled, write, check, draft)
+}
+
+fn duration_ms(samples: u64, rate: u32) -> i64 {
+    (samples * 1000 / u64::from(rate)) as i64
 }
 
 /// Reads `source` back into the library and returns the track ids that changed. A write stands
@@ -378,3 +514,5 @@ pub fn reread_file(conn: &Connection, source: &Path, root_id: i64, now: i64) -> 
 mod fault_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod wav_tests;

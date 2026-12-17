@@ -46,9 +46,12 @@ fn opus_tags(title: &str) -> Vec<u8> {
     tags
 }
 
-/// A library folder holding one scanned two-second Opus file, `song.opus`, with its index file
-/// beside it. The folder is the last field, so it is deleted once the index is closed.
+/// A library folder holding one scanned file, by default the two-second Opus file `song.opus`, with
+/// its index file beside it, and the segment its trims keep. The folder is the last field, so it is
+/// deleted once the index is closed.
 pub(crate) struct Fixture {
+    pub name: &'static str,
+    pub segment: Segment,
     pub root: PathBuf,
     pub db_path: PathBuf,
     pub conn: Connection,
@@ -60,6 +63,12 @@ pub(crate) struct Fixture {
 
 impl Fixture {
     pub fn new(tag: &str) -> Self {
+        let original = ogg_opus_tagged(7, 2, 100, 312, opus_tags("Song"));
+        Fixture::with_file(tag, NAME, original, segment())
+    }
+
+    /// A fixture holding `original` as `name`, trimmed to `segment`.
+    pub fn with_file(tag: &str, name: &'static str, original: Vec<u8>, segment: Segment) -> Self {
         let dir = TempDir::new(tag);
         let root = dir.path.join("music");
         fs::create_dir_all(&root).unwrap();
@@ -68,8 +77,7 @@ impl Fixture {
         let root_id = db::get_or_create_root(&conn, &root.to_string_lossy(), 1)
             .unwrap()
             .0;
-        let original = ogg_opus_tagged(7, 2, 100, 312, opus_tags("Song"));
-        fs::write(root.join(NAME), &original).unwrap();
+        fs::write(root.join(name), &original).unwrap();
         let roots = [ScanRoot {
             id: root_id,
             path: root.clone(),
@@ -81,6 +89,8 @@ impl Fixture {
             .query_row("SELECT id FROM tracks", [], |r| r.get(0))
             .unwrap();
         Fixture {
+            name,
+            segment,
             root,
             db_path,
             conn,
@@ -92,7 +102,7 @@ impl Fixture {
     }
 
     pub fn source(&self) -> PathBuf {
-        self.root.join(NAME)
+        self.root.join(self.name)
     }
 
     /// The file as it is on disk now.
@@ -102,7 +112,7 @@ impl Fixture {
             track_id: self.track_id,
             root_id: self.root_id,
             root: self.root.clone(),
-            rel_path: NAME.to_string(),
+            rel_path: self.name.to_string(),
             source: self.source(),
             title: "Song".to_string(),
             size,
@@ -113,7 +123,7 @@ impl Fixture {
 
     pub fn trim(&self, fault: Fault) -> Result<Trimmed, Halt> {
         let mut run = WriteRun::new(&self.conn, fault, NOW);
-        trim_in_place(&mut run, &self.file(), &segment(), Some(30), &|| false)
+        trim_in_place(&mut run, &self.file(), &self.segment, Some(30), &|| false)
     }
 
     pub fn undo(&self, undo_id: i64, fault: Fault) -> Result<Vec<i64>, Halt> {

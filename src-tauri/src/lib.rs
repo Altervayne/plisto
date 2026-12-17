@@ -741,6 +741,8 @@ pub fn run() {
             #[cfg(windows)]
             commands::trim_replace::trim_replace_cancel,
             #[cfg(windows)]
+            commands::trim_replace::trim_replace_plan,
+            #[cfg(windows)]
             commands::trim_replace::trim_undo,
             #[cfg(windows)]
             commands::kept_backups::kept_backups_list,

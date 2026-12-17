@@ -102,19 +102,7 @@ pub fn plan_tags<R: Read + Seek>(
         .cloned()
         .partition(|c| !matches!(&c.edit, InfoEdit::Text(value) if !holds(value)));
 
-    let mut out = Out {
-        pieces: vec![
-            Piece::Copy(0..4),
-            Piece::Bytes(Vec::new()),
-            Piece::Copy(8..12),
-        ],
-        edits: Vec::new(),
-        derived: vec![Derived {
-            field: SIZE_FIELD,
-            range: 4..8,
-        }],
-        at: LIST_HEADER_LEN,
-    };
+    let mut out = Out::new();
     for chunk in &riff.chunks {
         match &chunk.body {
             Body::Info(list) if !info.is_empty() => {
@@ -135,37 +123,58 @@ pub fn plan_tags<R: Read + Seek>(
         out.id3_chunk(*b"id3 ", &Tag::fresh(len), &changes.id3, None)?;
     }
 
-    let size = u32::try_from(out.at - 8)
-        .map_err(|_| TagsError::Layout("the file is too large for riff".to_string()))?;
-    out.pieces[1] = Piece::Bytes(size.to_le_bytes().to_vec());
-    let plan = WritePlan {
-        pieces: out.pieces,
-        edits: out.edits,
-        derived: out.derived,
-        expect: Expect::Tags,
-    };
     Ok(TagPlan {
         layout: riff.layout(),
-        plan,
+        plan: out.finish(Expect::Tags)?,
         left_alone,
     })
 }
 
-// The plan as it is built, and the output offset its next piece lands at.
-struct Out {
-    pieces: Vec<Piece>,
-    edits: Vec<Edit>,
-    derived: Vec<Derived>,
-    at: u64,
+/// A WAV plan as it is built, and the output offset its next piece lands at. It starts with the
+/// RIFF header, whose size `finish` fills in.
+pub(super) struct Out {
+    pub pieces: Vec<Piece>,
+    pub edits: Vec<Edit>,
+    pub derived: Vec<Derived>,
+    pub at: u64,
 }
 
 impl Out {
-    fn copy(&mut self, range: std::ops::Range<u64>) {
+    pub fn new() -> Self {
+        Out {
+            pieces: vec![
+                Piece::Copy(0..4),
+                Piece::Bytes(Vec::new()),
+                Piece::Copy(8..12),
+            ],
+            edits: Vec::new(),
+            derived: vec![Derived {
+                field: SIZE_FIELD,
+                range: 4..8,
+            }],
+            at: LIST_HEADER_LEN,
+        }
+    }
+
+    /// The plan, with the RIFF size of everything added.
+    pub fn finish(mut self, expect: Expect) -> Result<WritePlan, TagsError> {
+        let size = u32::try_from(self.at - 8)
+            .map_err(|_| TagsError::Layout("the file is too large for riff".to_string()))?;
+        self.pieces[1] = Piece::Bytes(size.to_le_bytes().to_vec());
+        Ok(WritePlan {
+            pieces: self.pieces,
+            edits: self.edits,
+            derived: self.derived,
+            expect,
+        })
+    }
+
+    pub fn copy(&mut self, range: std::ops::Range<u64>) {
         self.at += range.end - range.start;
         push(&mut self.pieces, Piece::Copy(range));
     }
 
-    fn add(&mut self, pieces: Vec<Piece>, edits: Vec<Edit>, derived: Vec<Derived>, len: u64) {
+    pub fn add(&mut self, pieces: Vec<Piece>, edits: Vec<Edit>, derived: Vec<Derived>, len: u64) {
         for piece in pieces {
             push(&mut self.pieces, piece);
         }
@@ -176,7 +185,7 @@ impl Out {
 
     // Writes the `id3 ` chunk with `tag` rebuilt: a new header, the tag, the zero bytes that
     // followed the source tag in its chunk, and a pad byte when the size is odd.
-    fn id3_chunk(
+    pub fn id3_chunk(
         &mut self,
         id: [u8; 4],
         tag: &Tag,

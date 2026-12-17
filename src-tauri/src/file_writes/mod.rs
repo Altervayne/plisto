@@ -3,9 +3,10 @@
  * Win32 replace that keeps the original under the backup name, free space, file attributes, the
  * in-use check against the player, the fault seam crash tests stop an operation with, the journaled
  * frame a write over an audio file runs in, the table of formats each kind of write handles, the two
- * writers built on them (the Opus trim in place and a track's `.lrc` lyrics file), the listing
- * and expiry of the backups the trim keeps, the format-free write plan with the streaming executor
- * that writes a temp from it, and the verifier that checks the temp against its plan before a swap.
+ * writers built on them (the trim in place with its plan, and a track's `.lrc` lyrics file), the
+ * listing and expiry of the backups the trim keeps, the format-free write plan with the streaming
+ * executor that writes a temp from it, and the verifier that checks the temp against its plan before
+ * a swap.
  * Tests also carry the corpus check, the dry run and the fuzz pass the format writers are proven with.
  */
 
@@ -19,7 +20,7 @@ mod fuzz;
 pub mod attrs;
 #[cfg(windows)]
 pub mod backups;
-// Partly used: no writer streams a plan through the executor outside its tests.
+// Partly used: the tag writers have no caller outside their tests.
 #[allow(dead_code)]
 pub mod container;
 pub mod fault;
@@ -40,6 +41,8 @@ pub mod settle;
 pub mod space;
 #[cfg(windows)]
 pub mod trim;
-// Not used yet: no writer checks a temp through the verifier outside its tests.
+#[cfg(windows)]
+pub mod trim_plan;
+// Partly used: only the trim checks a temp through the verifier outside its tests.
 #[allow(dead_code)]
 pub mod verify;

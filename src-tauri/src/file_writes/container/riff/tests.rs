@@ -21,7 +21,7 @@ const NEVER: &dyn Fn() -> bool = &|| false;
 
 // ---- Building files ----
 
-fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+pub(crate) fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
     let mut out = id.to_vec();
     out.extend_from_slice(&(body.len() as u32).to_le_bytes());
     out.extend_from_slice(body);
@@ -31,7 +31,7 @@ fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
     out
 }
 
-fn list(kind: &[u8; 4], subs: &[Vec<u8>]) -> Vec<u8> {
+pub(crate) fn list(kind: &[u8; 4], subs: &[Vec<u8>]) -> Vec<u8> {
     chunk(b"LIST", &[&kind[..], &subs.concat()].concat())
 }
 
@@ -39,7 +39,7 @@ fn info_sub(id: &[u8; 4], value: &str) -> Vec<u8> {
     chunk(id, &[value.as_bytes(), b"\0"].concat())
 }
 
-fn riff_of(magic: &[u8; 4], chunks: &[Vec<u8>]) -> Vec<u8> {
+pub(crate) fn riff_of(magic: &[u8; 4], chunks: &[Vec<u8>]) -> Vec<u8> {
     let body = chunks.concat();
     let mut out = magic.to_vec();
     out.extend_from_slice(&(body.len() as u32 + 4).to_le_bytes());
@@ -652,6 +652,12 @@ pub(crate) fn with_wav(registry: Registry) -> Registry {
             kind: Kind::Format,
             dry_run: true,
             run: title_edit,
+        })
+        .with_scenario(Scenario {
+            name: "trims",
+            kind: Kind::Format,
+            dry_run: true,
+            run: super::trim::tests::trims,
         })
 }
 

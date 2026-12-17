@@ -439,6 +439,54 @@ pub struct TrimReplaceJob {
     pub track_id: i64,
     pub segment: Segment,
     pub expect: TrimExpect,
+    /// The frames the user confirmed, from `trim_replace_plan`. A trim whose own plan differs is
+    /// refused as changed; a job without one is not checked.
+    #[serde(default)]
+    pub plan: Option<PlannedFrames>,
+}
+
+/// The frames a trim plan keeps. Mirrors `TrimReplaceJob.plan` in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedFrames {
+    pub start_frame: u64,
+    pub end_frame: u64,
+}
+
+/// What a trim in place will write, asked before the confirm: the frames it keeps, whether they
+/// moved from the job's to fit the format, the markers or chapters it moves, whether loudness tags
+/// are removed, and why it cannot trim the file, when it cannot. Mirrors TrimPlan in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrimPlan {
+    pub start_frame: u64,
+    pub end_frame: u64,
+    pub snapped: bool,
+    pub moved: Option<TrimMoved>,
+    pub loudness_removed: bool,
+    pub refusal: Option<TrimRefusal>,
+}
+
+/// The time-tied points a trim moves by its head cut: WAV cue points and sampler loops.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct TrimMoved {
+    pub kind: MovedKind,
+    pub n: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MovedKind {
+    Markers,
+}
+
+/// Why a file cannot be trimmed in place: a shape the writer does not trim, or a marker inside the
+/// removed part.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TrimRefusal {
+    Layout,
+    PointInCut,
 }
 
 /// A finished trim: its undo row, the kept backup's file name, and when that backup expires in
