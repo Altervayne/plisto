@@ -9,6 +9,7 @@
 // -- Module Declarations --
 pub mod emit;
 pub mod hash;
+pub mod id3v2;
 pub mod pace;
 
 // -- Library Imports --
