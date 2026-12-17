@@ -49,6 +49,7 @@ export function createOrrery(kit: Kit): Candidate {
   let pending = "";
   let age = 0;
   let placed = false;
+  let lastWant = "";
   let first = true;
   // Each body's disc angle at crank 0, by BODIES index.
   const ang0 = RATIO.map((_, i) => i * 2.4);
@@ -114,7 +115,10 @@ export function createOrrery(kit: Kit): Candidate {
         vignette.addColorStop(1, `rgba(0, 0, 0, ${light ? 0.12 : 0.5})`);
       }
       const lay = L;
-      followRects(held, wantedRects(rects, f.ambient), dt, first || f.still);
+      // The furniture eases only after the words change; when the stage itself moves it follows exactly.
+      const moved = want !== lastWant;
+      lastWant = want;
+      followRects(held, wantedRects(rects, f.ambient), dt, first || f.still || moved);
       first = false;
 
       const live = f.playing && sig.drive > 0;

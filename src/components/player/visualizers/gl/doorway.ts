@@ -358,13 +358,10 @@ export function createDoorway(kit: Kit): Candidate {
       const g = kit.geo.cover;
       const wantX = g[0] + g[2] / 2;
       const wantY = g[1] + g[3] / 2;
-      if (cx === null) {
-        cx = wantX;
-        cy = wantY;
-      }
+      // The door frames the cover exactly, so it stays on the tile through a resize or a change of place.
+      cx = wantX;
+      cy = wantY;
       const k = 1 - Math.exp(-dt / 0.5);
-      cx += (wantX - cx) * k;
-      cy += (wantY - cy) * k;
       const tx = titleX(g, kit.geo.tile ?? g, kit.geo.hush);
       const side = tx > wantX + 10 * dpr ? -1 : tx < wantX - 10 * dpr ? 1 : -1;
       sideEase += (side - sideEase) * k;

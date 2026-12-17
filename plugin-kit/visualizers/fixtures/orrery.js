@@ -1210,6 +1210,7 @@ function createOrrery(kit) {
     let pending = "";
     let age = 0;
     let placed = false;
+    let lastWant = "";
     let first = true;
     const ang0 = RATIO.map((_, i) => i * 2.4);
     let crank = 0;
@@ -1273,7 +1274,9 @@ function createOrrery(kit) {
                 vignette.addColorStop(1, `rgba(0, 0, 0, ${light ? 0.12 : 0.5})`);
             }
             const lay = L;
-            followRects(held, wantedRects(rects, f.ambient), dt, first || f.still);
+            const moved = want !== lastWant;
+            lastWant = want;
+            followRects(held, wantedRects(rects, f.ambient), dt, first || f.still || moved);
             first = false;
             const live = f.playing && sig.drive > 0;
             const p = f.palette;
