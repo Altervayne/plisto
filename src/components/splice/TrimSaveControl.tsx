@@ -2,6 +2,9 @@
 import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 
+// -- Icon Imports --
+import { TriangleAlert } from "lucide-react";
+
 // -- Component Imports --
 import { PrimaryButton } from "../common/PrimaryButton";
 import { SegmentedControl } from "../common/SegmentedControl";
@@ -13,6 +16,9 @@ import type { SaveMode, TrimReplaceFlow, TrimSource } from "./useTrimReplaceFlow
 
 // -- State Imports --
 import { useOpenSettings } from "../../state/shell/store";
+
+// -- Utils Imports --
+import { isPlanBlock } from "../../lib/trimReplace";
 
 // -- Type Imports --
 import type { ReplaceBlock } from "../../lib/trimReplace";
@@ -41,6 +47,10 @@ function whyLine(t: Translate, block: ReplaceBlock): string | null {
       return t((d) => d.fileWrites.trim.missingLine);
     case "offline":
       return t((d) => d.fileWrites.trim.offlineLine, { folder: block.folder });
+    case "pointInCut":
+      return t((d) => d.fileWrites.trim.why.pointInCut);
+    case "layout":
+      return t((d) => d.fileWrites.trim.why.layout);
     case "off":
       return null;
   }
@@ -51,7 +61,8 @@ function whyLine(t: Translate, block: ReplaceBlock): string | null {
  * over the library file itself. A blocked replace keeps its segment, dimmed, with the reason under it;
  * with the feature off there is no choice at all, only the new-file config and a pointer to Settings.
  * A stale analysis blocks both modes, so its reason and Reread show whatever the mode; a failed reread
- * says so above the editor instead. Replace waits while the file is reread. A run that drops back here
+ * says so above the editor instead. Replace waits while the file is reread or its plan is read. A plan's
+ * refusal keeps the replace mode and shows in place of what it replaces. A run that drops back here
  * moves focus to the Save control.
  */
 export function TrimSaveControl({
@@ -72,6 +83,7 @@ export function TrimSaveControl({
   const t = useT();
   const openSettings = useOpenSettings();
   const reasonId = useId();
+  const refusalId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const { block, mode, backAt } = replace;
   const { stale, rereadFailed, reading, onReread } = source;
@@ -88,7 +100,9 @@ export function TrimSaveControl({
 
   const off = block?.kind === "off";
   const staleWhy = rereadFailed ? null : t((d) => d.fileWrites.trim.why.stale);
-  const why = stale ? staleWhy : block ? whyLine(t, block) : null;
+  const planBlock = isPlanBlock(block);
+  const why = stale ? staleWhy : block && !planBlock ? whyLine(t, block) : null;
+  const refusal = mode === "replace" && block && planBlock ? whyLine(t, block) : null;
   const keep = useKeepFor();
   const waitLine = !canTrim
     ? t((d) => d.splice.trimNothing)
@@ -104,7 +118,11 @@ export function TrimSaveControl({
           <SegmentedControl<SaveMode>
             segments={[
               { value: "new", label: t((d) => d.fileWrites.trim.saveNew) },
-              { value: "replace", label: t((d) => d.fileWrites.trim.saveReplace), disabled: block != null },
+              {
+                value: "replace",
+                label: t((d) => d.fileWrites.trim.saveReplace),
+                disabled: block != null && !planBlock,
+              },
             ]}
             value={mode}
             onChange={replace.choose}
@@ -128,20 +146,27 @@ export function TrimSaveControl({
 
       {mode === "replace" ? (
         <>
-          <div className={styles.block}>
-            <span className={styles.label}>{t((d) => d.fileWrites.trim.replacesLabel)}</span>
-            <Tooltip label={path}>
-              <span className={styles.target}>
-                <span className={styles.dot} aria-hidden="true" />
-                <span className={styles.path}>{path}</span>
-              </span>
-            </Tooltip>
-            <p className={styles.why}>{t((d) => d.fileWrites.trim.replacesLine, { keep })}</p>
-          </div>
+          {refusal ? (
+            <p id={refusalId} className={styles.refusal}>
+              <TriangleAlert size={14} strokeWidth={1.8} aria-hidden="true" />
+              <span>{refusal}</span>
+            </p>
+          ) : (
+            <div className={styles.block}>
+              <span className={styles.label}>{t((d) => d.fileWrites.trim.replacesLabel)}</span>
+              <Tooltip label={path}>
+                <span className={styles.target}>
+                  <span className={styles.dot} aria-hidden="true" />
+                  <span className={styles.path}>{path}</span>
+                </span>
+              </Tooltip>
+              <p className={styles.why}>{t((d) => d.fileWrites.trim.replacesLine, { keep })}</p>
+            </div>
+          )}
           <PrimaryButton
             onClick={onReplace}
-            disabled={waitLine != null}
-            aria-describedby={waitLine ? reasonId : undefined}
+            disabled={waitLine != null || refusal != null || replace.planning}
+            aria-describedby={waitLine ? reasonId : refusal ? refusalId : undefined}
             block
           >
             {t((d) => d.fileWrites.trim.trimAndReplace)}

@@ -12,7 +12,14 @@ import type { BusyKind } from "./busyError";
 import { spliceFormat } from "./splice";
 
 // -- Type Imports --
-import type { PlayerStatus, TrackRow, TrimCancelled, TrimFailure, TrimReplaceJob } from "../types";
+import type {
+  PlayerStatus,
+  TrackRow,
+  TrimCancelled,
+  TrimFailure,
+  TrimPlanRefusal,
+  TrimReplaceJob,
+} from "../types";
 
 /** Why Replace the original is unavailable, in the order the backend refuses them. */
 export type ReplaceBlock =
@@ -22,7 +29,8 @@ export type ReplaceBlock =
   | { kind: "missing" }
   | { kind: "offline"; folder: string }
   | { kind: "inUse" }
-  | { kind: "stale" };
+  | { kind: "stale" }
+  | { kind: TrimPlanRefusal };
 
 /** A file Plisto cannot reach: gone from disk, or under a library folder that is offline. */
 export type ReachBlock = Extract<ReplaceBlock, { kind: "missing" } | { kind: "offline" }>;
@@ -55,6 +63,8 @@ export interface ReplaceInput {
   offlineRootIds: number[];
   inUse: boolean;
   stale: boolean;
+  /** The plan's refusal for this file and trim, from `planRefusal`. */
+  refusal: TrimPlanRefusal | null;
 }
 
 /** A failed replace as the editor words it; a busy kind is a file write or a scan holding the library. */
@@ -122,7 +132,36 @@ export function replaceBlock(input: ReplaceInput): ReplaceBlock | null {
   if (reach) return reach;
   if (input.inUse) return { kind: "inUse" };
   if (input.stale) return { kind: "stale" };
+  if (input.refusal) return { kind: input.refusal };
   return null;
+}
+
+/**
+ * A plan's refusal, kept with the frames and row values it was read for. A layout belongs to the file;
+ * a point in the cut also to the frames, so moving the trim clears it.
+ */
+export interface RefusedPlan {
+  refusal: TrimPlanRefusal;
+  startFrame: number;
+  endFrame: number;
+  expect: ReplaceExpect;
+}
+
+/** The refusal that still holds for the current trim and row values, or null. */
+export function planRefusal(
+  refused: RefusedPlan | null,
+  range: { startFrame: number; endFrame: number },
+  expect: ReplaceExpect | null,
+): TrimPlanRefusal | null {
+  if (!refused || !expect) return null;
+  if (refused.expect.sizeBytes !== expect.sizeBytes || refused.expect.mtime !== expect.mtime) return null;
+  if (refused.refusal === "layout") return "layout";
+  return refused.startFrame === range.startFrame && refused.endFrame === range.endFrame ? refused.refusal : null;
+}
+
+/** Whether a block came from the plan: it keeps the replace mode, so the reason shows where it is chosen. */
+export function isPlanBlock(block: ReplaceBlock | null): boolean {
+  return block?.kind === "layout" || block?.kind === "pointInCut";
 }
 
 /** A block in the failure kinds a write reports, so a refused undo reads like the back end's refusal. */
@@ -134,6 +173,8 @@ export function blockFailure(block: ReplaceBlock): TrimFailure {
       return "unavailable";
     case "stale":
       return "changed";
+    case "pointInCut":
+      return "refused";
     default:
       return block.kind;
   }

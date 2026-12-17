@@ -59,6 +59,8 @@ const DEFAULT_THRESHOLD_DB = -50;
 const DEFAULT_MIN_SILENCE_SECS = 1;
 /** A touch of lead-in and tail so a trim never clips the attack or the release. */
 const DEFAULT_PADDING_MS = 75;
+/** The window the lane zooms to when the confirm shows a snapped cut, so the move reads. */
+const SNAP_VIEW_SECS = 2;
 /** How close to an edge a silence span counts as touching it, when deriving the trim. */
 const EDGE_EPSILON_SECS = 0.05;
 
@@ -201,9 +203,28 @@ export function TrimBody({
     : t((d) => (source.reading ? d.fileWrites.trim.why.rereading : d.fileWrites.trim.rereadFirst));
   const newFile = useTrimSaveAsNew({ path, range: effective, canTrim: canCut, onStart: clearTouched });
 
-  const replace = useTrimReplaceFlow({ trackId, ext, ...source });
+  const replace = useTrimReplaceFlow({
+    trackId,
+    ext,
+    range: { startFrame: effective.in, endFrame: effective.out },
+    ...source,
+  });
   const keep = useKeepFor();
   const { flow } = replace;
+
+  // While the confirm shows a snapped plan, the handles sit where the cut lands, shifted as far as the
+  // plan moved the kept range, and their ghosts stay where they were dropped. The lane zooms onto the move.
+  const snapPlan = flow.kind === "confirming" && replace.snapshot?.plan?.snapped ? replace.snapshot : null;
+  const snapIn = snapPlan?.plan
+    ? Math.max(0, inFrame + snapPlan.plan.startFrame - snapPlan.segment.start_frame)
+    : inFrame;
+  const snapOut = snapPlan?.plan
+    ? Math.min(totalFrames, outFrame + snapPlan.plan.endFrame - snapPlan.segment.end_frame)
+    : outFrame;
+  const snapFocus = snapPlan ? (snapIn !== inFrame ? snapIn : snapOut) : null;
+  useEffect(() => {
+    if (snapFocus != null) laneZoomRef.current?.zoomTo(snapFocus / sampleRate, SNAP_VIEW_SECS);
+  }, [snapFocus, sampleRate]);
 
   // The trim surface shows while neither save is past its confirm.
   const editing = newFile.phase === "editing" && (flow.kind === "idle" || flow.kind === "confirming");
@@ -267,12 +288,11 @@ export function TrimBody({
 
   const onReplace = () => {
     if (!canTrim) return;
-    replace.ask({
+    void replace.ask({
       from: formatDuration(durationSecs),
-      to: formatDuration(resultSecs),
+      sampleRate,
       startFrame: effective.in,
       endFrame: effective.out,
-      headSecs: effective.in / sampleRate,
     });
   };
 
@@ -323,7 +343,13 @@ export function TrimBody({
             onScrubStart={onScrubStart}
             onScrubEnd={onScrubEnd}
             onZoomState={setZoomState}
-            crop={{ inFrame, outFrame, onMoveIn, onMoveOut }}
+            crop={{
+              inFrame: snapIn,
+              outFrame: snapOut,
+              ghost: snapPlan ? { inFrame, outFrame } : null,
+              onMoveIn,
+              onMoveOut,
+            }}
           />
         </div>
 

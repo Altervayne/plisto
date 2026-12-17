@@ -10,6 +10,8 @@ import {
   driveOf,
   inUseIds,
   isCancelledRejection,
+  isPlanBlock,
+  planRefusal,
   reachBlock,
   blockFailure,
   replaceBlock,
@@ -17,7 +19,7 @@ import {
   trackInUse,
   trimFailureOf,
 } from "./trimReplace";
-import type { ReplaceInput, ReplaceTrack } from "./trimReplace";
+import type { RefusedPlan, ReplaceInput, ReplaceTrack } from "./trimReplace";
 
 const ROOTS = [
   { id: 1, path: "D:\\Music" },
@@ -42,6 +44,7 @@ const input = (over: Partial<ReplaceInput> = {}): ReplaceInput => ({
   offlineRootIds: [],
   inUse: false,
   stale: false,
+  refusal: null,
   ...over,
 });
 
@@ -121,6 +124,50 @@ describe("replaceBlock", () => {
     expect(replaceBlock(input({ inUse: true }))).toEqual({ kind: "inUse" });
     expect(replaceBlock(input({ inUse: true, stale: true }))).toEqual({ kind: "inUse" });
     expect(replaceBlock(input({ stale: true }))).toEqual({ kind: "stale" });
+  });
+
+  it("refuses what the plan refused, after every other reason", () => {
+    expect(replaceBlock(input({ refusal: "pointInCut" }))).toEqual({ kind: "pointInCut" });
+    expect(replaceBlock(input({ refusal: "layout" }))).toEqual({ kind: "layout" });
+    expect(replaceBlock(input({ refusal: "layout", stale: true }))).toEqual({ kind: "stale" });
+  });
+});
+
+describe("planRefusal", () => {
+  const expectRow = { sizeBytes: 900, mtime: 50 };
+  const refused = (over: Partial<RefusedPlan> = {}): RefusedPlan => ({
+    refusal: "pointInCut",
+    startFrame: 100,
+    endFrame: 900,
+    expect: expectRow,
+    ...over,
+  });
+  const range = { startFrame: 100, endFrame: 900 };
+
+  it("holds a point in the cut only for the frames it was read for", () => {
+    expect(planRefusal(refused(), range, expectRow)).toBe("pointInCut");
+    expect(planRefusal(refused(), { startFrame: 120, endFrame: 900 }, expectRow)).toBeNull();
+    expect(planRefusal(refused(), { startFrame: 100, endFrame: 880 }, expectRow)).toBeNull();
+  });
+
+  it("holds a layout for the file whatever the trim", () => {
+    expect(planRefusal(refused({ refusal: "layout" }), { startFrame: 0, endFrame: 10 }, expectRow)).toBe("layout");
+  });
+
+  it("drops either once the row moved on, and with nothing refused", () => {
+    expect(planRefusal(refused({ refusal: "layout" }), range, { sizeBytes: 901, mtime: 50 })).toBeNull();
+    expect(planRefusal(refused(), range, { sizeBytes: 900, mtime: 51 })).toBeNull();
+    expect(planRefusal(refused(), range, null)).toBeNull();
+    expect(planRefusal(null, range, expectRow)).toBeNull();
+  });
+});
+
+describe("isPlanBlock", () => {
+  it("marks only the plan's refusals", () => {
+    expect(isPlanBlock({ kind: "layout" })).toBe(true);
+    expect(isPlanBlock({ kind: "pointInCut" })).toBe(true);
+    expect(isPlanBlock({ kind: "stale" })).toBe(false);
+    expect(isPlanBlock(null)).toBe(false);
   });
 });
 
@@ -214,6 +261,8 @@ describe("blockFailure", () => {
     expect(blockFailure({ kind: "stale" })).toBe("changed");
     expect(blockFailure({ kind: "offline", folder: "E:" })).toBe("offline");
     expect(blockFailure({ kind: "format", format: "FLAC" })).toBe("unavailable");
+    expect(blockFailure({ kind: "layout" })).toBe("layout");
+    expect(blockFailure({ kind: "pointInCut" })).toBe("refused");
   });
 });
 

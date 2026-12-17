@@ -347,3 +347,22 @@
   background: var(--accent-weak);
   pointer-events: none;
 }
+
+/* Where a trim handle was dropped, when the cut lands on the format's nearest block instead. */
+.trimGhost {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  margin-left: -1px;
+  border-left: 2px dashed var(--ink-3);
+  pointer-events: none;
+}
+
+/* A snapped handle glides from its ghost to the block it cuts at; going back is instant. */
+.trimHandle[data-snapped],
+.trimVeil[data-snapped] {
+  transition:
+    left 0.9s var(--ease-cover) 0.4s,
+    width 0.9s var(--ease-cover) 0.4s;
+}

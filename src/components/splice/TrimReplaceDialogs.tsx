@@ -17,8 +17,9 @@ import styles from "./TrimReplaceDialogs.module.css";
 const BACKUP_PREFIX = ".plisto-tmp-bak-...-";
 
 /**
- * The confirm before replacing: what changes, where the original is kept and for how long, the sync and
- * undo notes, and the restore point saved first.
+ * The confirm before replacing: what changes, what the plan adds about this file (a snapped cut, the
+ * markers or chapters that move, the loudness tags dropped), where the original is kept and for how
+ * long, the sync and undo notes, and the restore point saved first.
  */
 export function TrimReplaceConfirm({
   open,
@@ -36,6 +37,7 @@ export function TrimReplaceConfirm({
   onClose: () => void;
 }) {
   const t = useT();
+  const plan = snapshot?.plan ?? null;
   return (
     <ConfirmDialog
       open={open && snapshot != null}
@@ -51,6 +53,15 @@ export function TrimReplaceConfirm({
       {snapshot ? (
         <ul className={styles.list}>
           <li>{t((d) => d.fileWrites.trim.confirmAudio, { from: snapshot.from, to: snapshot.to })}</li>
+          {plan?.snapped ? <li>{t((d) => d.fileWrites.trim.snapped)}</li> : null}
+          {plan?.moved ? (
+            <li>
+              {plan.moved.kind === "chapters"
+                ? t((d) => d.fileWrites.trim.moved.chapters, { n: plan.moved.n })
+                : t((d) => d.fileWrites.trim.moved.markers, { n: plan.moved.n })}
+            </li>
+          ) : null}
+          {plan?.loudnessRemoved ? <li>{t((d) => d.fileWrites.trim.loudness)}</li> : null}
           <li>
             {t((d) => d.fileWrites.trim.confirmBackup, { size: snapshot.size, keep })}
             <br />

@@ -134,6 +134,7 @@ import type {
   TrackEdit,
   TrackEditFields,
   TrackOverride,
+  TrimPlan,
   TrimReplaceJob,
   TrimReplaceResult,
   WriteFormats,
@@ -2236,6 +2237,14 @@ export function stampUndo(batchId: number, onEvent: Channel<StampEvent>): Promis
  */
 export function trimReplace(job: TrimReplaceJob, onProgress: Channel<SpliceProgress>): Promise<TrimReplaceResult> {
   return invoke<TrimReplaceResult>("trim_replace", { job, onProgress });
+}
+
+/**
+ * What `trimReplace` would write for `job`, read before the confirm: the frames it cuts at, what moves
+ * with the cut, and a refusal. A read, sent without a plan. Rejects like `trimReplace`.
+ */
+export function trimReplacePlan(job: Omit<TrimReplaceJob, "plan">): Promise<TrimPlan> {
+  return invoke<TrimPlan>("trim_replace_plan", { job });
 }
 
 /** The formats each file write handles. A read; the backend table is the only source. */

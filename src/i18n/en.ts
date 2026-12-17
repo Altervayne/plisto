@@ -3217,6 +3217,8 @@ export const en = {
         format:
           "There is no safe way to write {format} in place yet; support is planned. Only Opus can be replaced, so this file is saved as a new file.",
         rereading: "Plisto is reading the file again. The trim can be saved once that is done.",
+        pointInCut: "A marker falls inside the cut.",
+        layout: "This file can't be replaced in place.",
         stale:
           "The file changed since the editor read it, so this trim cannot be saved. Reread it to trim what is there now; your trim stays until you do.",
       },
@@ -3234,6 +3236,13 @@ export const en = {
       confirmBackup: "The original ({size}) stays beside it as a hidden file, {keep}:",
       confirmSync: "In a folder synced by OneDrive or Dropbox, that copy is synced too.",
       confirmUndo: "You can undo the trim while the copy is kept.",
+      // What the TrimPlan adds about this file, under the audio line.
+      snapped: "Cuts at the nearest block, within 0.1 s",
+      moved: {
+        markers: { one: "{{n}} marker moves", other: "{{n}} markers move" },
+        chapters: { one: "{{n}} chapter moves", other: "{{n}} chapters move" },
+      },
+      loudness: "Loudness tags are removed",
       confirmPoint: "A restore point is saved first.",
       confirmButton: "Replace file",
       runningTitle: "Replacing",

@@ -41,6 +41,8 @@ export interface WaveformLaneHandle {
   zoomOut: () => void;
   fit: () => void;
   focus: () => void;
+  /** Zooms to show `windowSecs` centered on `secs`. */
+  zoomTo: (secs: number, windowSecs: number) => void;
 }
 
 /** The zoom snapshot the lane reports up, so the body can render the readout and gate the buttons. */
@@ -125,6 +127,8 @@ interface MarkerLayer {
 interface CropLayer {
   inFrame: number;
   outFrame: number;
+  /** Where the handles were dropped, when the cut lands elsewhere: drawn dashed, the handles glide off it. */
+  ghost?: { inFrame: number; outFrame: number } | null;
   onMoveIn: (frame: number) => void;
   onMoveOut: (frame: number) => void;
 }
@@ -319,8 +323,21 @@ export const WaveformLane = forwardRef<WaveformLaneHandle, WaveformLaneProps>(fu
   // Fit: the floor scale clamps up from zero, and the anchor is moot since the lane no longer scrolls.
   const fitZoom = useCallback(() => applyPx(0, 0, 0), [applyPx]);
 
+  const zoomTo = useCallback(
+    (secs: number, windowSecs: number) => {
+      if (windowSecs > 0) applyPx(viewportW / windowSecs, secs, viewportW / 2);
+    },
+    [applyPx, viewportW],
+  );
+
   const focusLane = useCallback(() => scrollRef.current?.focus({ preventScroll: true }), []);
-  useImperativeHandle(ref, () => ({ zoomIn, zoomOut, fit: fitZoom, focus: focusLane }), [zoomIn, zoomOut, fitZoom, focusLane]);
+  useImperativeHandle(ref, () => ({ zoomIn, zoomOut, fit: fitZoom, focus: focusLane, zoomTo }), [
+    zoomIn,
+    zoomOut,
+    fitZoom,
+    focusLane,
+    zoomTo,
+  ]);
 
   // Shift+wheel zooms toward the cursor; a plain wheel keeps its native pan. The listener is native and
   // non-passive so the Shift case can preventDefault, holding the page and the lane still under the zoom.
@@ -636,15 +653,27 @@ export const WaveformLane = forwardRef<WaveformLaneHandle, WaveformLaneProps>(fu
               {/* The trimmed-away ends read as dimmed veil, never danger: the source is never modified. */}
               <div
                 className={styles.trimVeil}
+                data-snapped={crop.ghost ? "" : undefined}
                 style={{ left: 0, width: `${pct(crop.inFrame)}%` }}
                 aria-hidden="true"
               />
               <div
                 className={styles.trimVeil}
+                data-snapped={crop.ghost ? "" : undefined}
                 style={{ left: `${pct(crop.outFrame)}%`, right: 0 }}
                 aria-hidden="true"
               />
-              <div className={styles.trimHandle} style={{ left: `${pct(crop.inFrame)}%` }}>
+              {crop.ghost && crop.ghost.inFrame !== crop.inFrame ? (
+                <div className={styles.trimGhost} style={{ left: `${pct(crop.ghost.inFrame)}%` }} aria-hidden="true" />
+              ) : null}
+              {crop.ghost && crop.ghost.outFrame !== crop.outFrame ? (
+                <div className={styles.trimGhost} style={{ left: `${pct(crop.ghost.outFrame)}%` }} aria-hidden="true" />
+              ) : null}
+              <div
+                className={styles.trimHandle}
+                data-snapped={crop.ghost ? "" : undefined}
+                style={{ left: `${pct(crop.inFrame)}%` }}
+              >
                 <div className={styles.trimLine} aria-hidden="true" />
                 <Tooltip label={t((d) => d.splice.trimGripInTip)}>
                   <div
@@ -659,7 +688,11 @@ export const WaveformLane = forwardRef<WaveformLaneHandle, WaveformLaneProps>(fu
                   />
                 </Tooltip>
               </div>
-              <div className={styles.trimHandle} style={{ left: `${pct(crop.outFrame)}%` }}>
+              <div
+                className={styles.trimHandle}
+                data-snapped={crop.ghost ? "" : undefined}
+                style={{ left: `${pct(crop.outFrame)}%` }}
+              >
                 <div className={styles.trimLine} aria-hidden="true" />
                 <Tooltip label={t((d) => d.splice.trimGripOutTip)}>
                   <div

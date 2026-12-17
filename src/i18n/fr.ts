@@ -3264,6 +3264,8 @@ export const fr: Dict = {
         format:
           "Il n'existe pas encore de moyen sûr d'écrire un {format} sur place ; la prise en charge est prévue. Seul l'Opus peut être remplacé : ce fichier est enregistré en nouveau fichier.",
         rereading: "Plisto relit le fichier. Le rognage pourra être enregistré une fois la lecture terminée.",
+        pointInCut: "Un marqueur tombe dans la coupe.",
+        layout: "Ce fichier ne peut pas être remplacé sur place.",
         stale:
           "Le fichier a changé depuis sa lecture par l'éditeur : ce rognage ne peut pas être enregistré. Relisez-le pour rogner son contenu actuel ; votre rognage reste en place jusque-là.",
       },
@@ -3282,6 +3284,12 @@ export const fr: Dict = {
       confirmBackup: "L'original ({size}) reste à côté, en fichier masqué, {keep} :",
       confirmSync: "Dans un répertoire synchronisé par OneDrive ou Dropbox, cette copie est aussi synchronisée.",
       confirmUndo: "Vous pouvez annuler le rognage tant que la copie est conservée.",
+      snapped: "Coupe au bloc le plus proche, à 0,1 s près",
+      moved: {
+        markers: { one: "{{n}} marqueur se déplace", other: "{{n}} marqueurs se déplacent" },
+        chapters: { one: "{{n}} chapitre se déplace", other: "{{n}} chapitres se déplacent" },
+      },
+      loudness: "Les tags de volume sont supprimés",
       confirmPoint: "Un point de restauration est enregistré d'abord.",
       confirmButton: "Remplacer le fichier",
       runningTitle: "Remplacement",

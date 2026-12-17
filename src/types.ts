@@ -2428,6 +2428,25 @@ export interface TrimReplaceJob {
     /** Epoch seconds, as TrackRow.mtime carries it. */
     mtime: number;
   };
+  /** The frames the user confirmed, from `trimReplacePlan`; the back end refuses `changed` when its own plan differs. */
+  plan: { startFrame: number; endFrame: number };
+}
+
+/** Why a trim cannot replace its file: a layout the writer cannot parse, or a marker or chapter inside the cut. */
+export type TrimPlanRefusal = "layout" | "pointInCut";
+
+/**
+ * What a trim in place would write, read before the confirm. `snapped` is set when the frames differ
+ * from the job's (a FLAC block edge, an MP3 frame); `moved` counts the markers or chapters that shift
+ * with the cut. Mirrors TrimPlan.
+ */
+export interface TrimPlan {
+  startFrame: number;
+  endFrame: number;
+  snapped: boolean;
+  moved: { kind: "markers" | "chapters"; n: number } | null;
+  loudnessRemoved: boolean;
+  refusal: TrimPlanRefusal | null;
 }
 
 /** What a trim in place left behind. `expiresAt` is epoch ms, null when kept until discarded. */

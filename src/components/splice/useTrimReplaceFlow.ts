@@ -15,17 +15,25 @@ import {
   playerStop,
   trimReplace,
   trimReplaceCancel,
+  trimReplacePlan,
   trimUndo,
 } from "../../lib/ipc";
 
 // -- Utils Imports --
-import { formatBytes } from "../../lib/format";
-import { blockFailure, replaceBlock, trackInUse } from "../../lib/trimReplace";
+import { formatBytes, formatDuration } from "../../lib/format";
+import {
+  blockFailure,
+  isPlanBlock,
+  planRefusal,
+  replaceBlock,
+  trackInUse,
+  trimFailureOf,
+} from "../../lib/trimReplace";
 import { runWrite } from "./replaceRun";
 
 // -- Type Imports --
-import type { ReplaceBlock, ReplaceExpect, TrimFailureInfo } from "../../lib/trimReplace";
-import type { Segment, SpliceProgress, TrimFailure, TrimReplaceResult } from "../../types";
+import type { RefusedPlan, ReplaceBlock, ReplaceExpect, TrimFailureInfo } from "../../lib/trimReplace";
+import type { Segment, SpliceProgress, TrimFailure, TrimPlan, TrimReplaceResult } from "../../types";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -48,9 +56,18 @@ export type ReplaceFlow =
   | { kind: "undone" }
   | { kind: "failed"; failure: TrimFailureInfo };
 
+/** What the trim asks to replace: the file's length as worded, and the kept frames. */
+export interface ReplaceAsk {
+  from: string;
+  sampleRate: number;
+  startFrame: number;
+  endFrame: number;
+}
+
 /**
- * The trim as it stood when the confirm was asked: what the copy quotes, what the run cuts, and the row
- * values the analysis was taken from, which the run will hand the back end to compare.
+ * The trim as it stood when the confirm was asked: what the copy quotes, what the run cuts, the row
+ * values the analysis was taken from, which the run will hand the back end to compare, and the plan the
+ * back end read for it. `plan` is null only when reading it failed, so Retry reads it again.
  */
 export interface ReplaceSnapshot {
   from: string;
@@ -60,6 +77,8 @@ export interface ReplaceSnapshot {
   headSecs: number;
   segment: Segment;
   expect: ReplaceExpect;
+  asked: ReplaceAsk;
+  plan: TrimPlan | null;
 }
 
 /**
@@ -86,11 +105,12 @@ export interface TrimSource {
  * chosen, and an open confirm closes to that reason. A `stale` analysis blocks like any other reason,
  * and nothing runs while `reading`. A write starts only while none is `busy`, and goes to `onHold`; a
  * finished trim or undo calls `onRewritten`, and a failure keeps the analysis and the trim so Retry cuts
- * the same snapshot.
+ * the same snapshot. The plan is read before the confirm opens; its refusal blocks `range` in place.
  */
 export function useTrimReplaceFlow({
   trackId,
   ext,
+  range,
   expect,
   stale,
   reading,
@@ -98,7 +118,7 @@ export function useTrimReplaceFlow({
   onReread,
   onHold,
   busy,
-}: { trackId: number; ext: string } & TrimSource) {
+}: { trackId: number; ext: string; range: { startFrame: number; endFrame: number } } & TrimSource) {
   const enabled = useTrimReplace();
   const trimFormats = useTrimFormats();
   const track = useTrack(trackId);
@@ -106,6 +126,8 @@ export function useTrimReplaceFlow({
   const offlineRootIds = useOfflineRoots();
   const inUse = usePlayerStore((s) => trackInUse(s.status, s.queue, trackId));
   const sheet = useFileWritesSheet();
+  const [refused, setRefused] = useState<RefusedPlan | null>(null);
+  const [planning, setPlanning] = useState(false);
 
   const block: ReplaceBlock | null = replaceBlock({
     enabled,
@@ -117,6 +139,7 @@ export function useTrimReplaceFlow({
     offlineRootIds,
     inUse,
     stale,
+    refusal: planRefusal(refused, range, expect),
   });
 
   const [chosen, setChosen] = useState<SaveMode>("new");
@@ -149,7 +172,8 @@ export function useTrimReplaceFlow({
     return live?.kind === "missing" || live?.kind === "offline" ? live.kind : null;
   }, [liveInUse]);
 
-  const mode: SaveMode = block ? "new" : chosen;
+  // A plan refusal keeps the replace mode, so its reason shows where Trim and replace is.
+  const mode: SaveMode = block && !isPlanBlock(block) ? "new" : chosen;
 
   // A confirm open when the file becomes blocked closes to the editor, which says why.
   useEffect(() => {
@@ -174,9 +198,12 @@ export function useTrimReplaceFlow({
   }, [doneUndoId, sheet]);
 
   const sizeBytes = track?.size_bytes ?? null;
+  // Counts plan reads, so only the latest one lands.
+  const planGen = useRef(0);
   const ask = useCallback(
-    (next: { from: string; to: string; startFrame: number; endFrame: number; headSecs: number }) => {
-      if (sizeBytes == null || !expect || runBlocked()) return;
+    async (next: ReplaceAsk) => {
+      if (sizeBytes == null || !expect || planning || runBlocked()) return;
+      const gen = ++planGen.current;
       const segment: Segment = {
         start_frame: next.startFrame,
         end_frame: next.endFrame,
@@ -184,17 +211,38 @@ export function useTrimReplaceFlow({
         artist: null,
         track_no: null,
       };
+      setPlanning(true);
+      const read = await trimReplacePlan({ trackId, segment, expect }).then(
+        (plan) => ({ plan, failure: null }),
+        (error: unknown) => ({ plan: null, failure: trimFailureOf(error) }),
+      );
+      if (gen !== planGen.current) return;
+      setPlanning(false);
+      // A block that came up meanwhile shows in the Save control instead.
+      if (runBlocked()) return;
+      const { plan, failure } = read;
+      if (plan?.refusal) {
+        setRefused({ refusal: plan.refusal, startFrame: next.startFrame, endFrame: next.endFrame, expect });
+        setFlow({ kind: "idle" });
+        return;
+      }
+      setRefused(null);
+      // The copy quotes what the plan cuts, which a snapped trim moves off the asked frames.
+      const startFrame = plan?.startFrame ?? next.startFrame;
+      const endFrame = plan?.endFrame ?? next.endFrame;
       setSnapshot({
         from: next.from,
-        to: next.to,
+        to: formatDuration((endFrame - startFrame) / next.sampleRate),
         size: formatBytes(sizeBytes),
-        headSecs: next.headSecs,
+        headSecs: startFrame / next.sampleRate,
         segment,
         expect,
+        asked: next,
+        plan,
       });
-      setFlow({ kind: "confirming" });
+      setFlow(failure ? { kind: "failed", failure } : { kind: "confirming" });
     },
-    [sizeBytes, expect, runBlocked],
+    [sizeBytes, expect, planning, runBlocked, trackId],
   );
 
   // The dialog closes after its confirm too, so only a confirm still open goes back to editing.
@@ -211,6 +259,11 @@ export function useTrimReplaceFlow({
 
   const run = useCallback(() => {
     if (!snapshot) return;
+    const { plan } = snapshot;
+    if (!plan) {
+      void ask(snapshot.asked);
+      return;
+    }
     const prev = flow;
     cancelAsked.current = false;
     setProgress(null);
@@ -228,9 +281,15 @@ export function useTrimReplaceFlow({
       stopPreview,
       cancelAsked: () => cancelAsked.current,
       call: () =>
-        trimReplace({ trackId, segment: snapshot.segment, expect: snapshot.expect }, channel).finally(
-          flushLibraryChanges,
-        ),
+        trimReplace(
+          {
+            trackId,
+            segment: snapshot.segment,
+            expect: snapshot.expect,
+            plan: { startFrame: plan.startFrame, endFrame: plan.endFrame },
+          },
+          channel,
+        ).finally(flushLibraryChanges),
     }).then((outcome) => {
       if (outcome.kind === "done") {
         setFlow({ kind: "done", result: outcome.result, undo: "idle", undoFailure: null });
@@ -252,7 +311,7 @@ export function useTrimReplaceFlow({
     // runWrite read `busy` before its first await; a refused run is not held, so the hold keeps the
     // write in flight.
     if (!busy()) onHold(work);
-  }, [flow, snapshot, busy, runBlocked, stopPreview, trackId, onRewritten, onHold]);
+  }, [flow, snapshot, ask, busy, runBlocked, stopPreview, trackId, onRewritten, onHold]);
 
   const cancel = useCallback(() => {
     cancelAsked.current = true;
@@ -311,6 +370,7 @@ export function useTrimReplaceFlow({
   return {
     block,
     mode,
+    planning,
     choose: setChosen,
     flow,
     snapshot,
