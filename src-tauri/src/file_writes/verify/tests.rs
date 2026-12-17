@@ -49,7 +49,7 @@ const FRAMES: usize = 8000;
 // A RIFF-shaped toy: "RIFF", the size of everything after it, "WAVE", then chunks of id, length and
 // an even-length body. A JUNK chunk is slack and must be all zero, the data chunk is the payload,
 // and every other chunk is a unit. Real enough for the tag reader and the decoder to read it.
-struct ToyRiff;
+pub(crate) struct ToyRiff;
 
 impl Walk for ToyRiff {
     fn walk(&self, file: &mut File, pace: &mut Pace) -> Result<Layout, WalkError> {
@@ -168,7 +168,7 @@ fn fmt_chunk() -> Vec<u8> {
 }
 
 // fmt, LIST with a title, 64 bytes of JUNK, then a second of mono audio.
-fn source_bytes() -> Vec<u8> {
+pub(crate) fn source_bytes() -> Vec<u8> {
     riff(&[
         fmt_chunk(),
         chunk(b"LIST", &info("Toy one")),

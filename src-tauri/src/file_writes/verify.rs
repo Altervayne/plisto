@@ -195,4 +195,4 @@ fn key_name(key: &UnitKey) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

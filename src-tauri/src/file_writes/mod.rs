@@ -6,8 +6,16 @@
  * writers built on them (the Opus trim in place and a track's `.lrc` lyrics file), the listing
  * and expiry of the backups the trim keeps, the format-free write plan with the streaming executor
  * that writes a temp from it, and the verifier that checks the temp against its plan before a swap.
+ * Tests also carry the corpus check, the dry run and the fuzz pass the format writers are proven with.
  */
 
+// The test-only tooling: the corpus check, the dry run and the walker fuzz pass.
+#[cfg(test)]
+mod corpus;
+#[cfg(test)]
+mod dry_run;
+#[cfg(test)]
+mod fuzz;
 pub mod attrs;
 #[cfg(windows)]
 pub mod backups;
