@@ -2,6 +2,7 @@ use super::*;
 use crate::audio::stream::test_media::ogg_opus_tagged;
 use crate::db::file_writes::{journal_rows, undo_row};
 use crate::file_writes::attrs::is_hidden;
+use crate::scan::file_stats_checked;
 use crate::scan::{run_scan, ScanRoot};
 use std::collections::HashMap;
 use std::fs;
@@ -346,4 +347,97 @@ fn failures_display_as_their_kind_then_any_detail() {
         Halt::Aborted(Step::Replaced).to_string(),
         "other: stopped after Replaced"
     );
+}
+
+#[test]
+fn a_trim_row_records_the_hash_of_the_cut() {
+    let f = Fixture::new("hash");
+    let trimmed = f.trim(Fault::NONE).unwrap();
+    let cut = fs::read(f.source()).unwrap();
+    let undo = undo_row(&f.conn, trimmed.undo_id).unwrap().unwrap();
+    let written: WrittenFile = serde_json::from_str(undo.written_json.as_deref().unwrap()).unwrap();
+    assert_eq!(written.blake3, blake3::hash(&cut).to_hex().to_string());
+    assert_eq!(written.size, cut.len() as u64);
+}
+
+#[test]
+fn a_trim_row_without_a_hash_still_undoes_on_size_and_mtime() {
+    let f = Fixture::new("hash_old");
+    let trimmed = f.trim(Fault::NONE).unwrap();
+    f.conn
+        .execute(
+            "UPDATE file_write_undo SET written_json = NULL WHERE id = ?1",
+            [trimmed.undo_id],
+        )
+        .unwrap();
+
+    f.undo(trimmed.undo_id, Fault::NONE).unwrap();
+    assert_eq!(fs::read(f.source()).unwrap(), f.original);
+    assert_eq!(f.staged(), Vec::<String>::new());
+}
+
+#[test]
+fn an_undo_refuses_a_file_rewritten_under_the_same_size_and_mtime() {
+    let f = Fixture::new("hash_changed");
+    let trimmed = f.trim(Fault::NONE).unwrap();
+    let stats = file_stats_checked(&f.source()).unwrap();
+    let modified = fs::metadata(f.source()).unwrap().modified().unwrap();
+    let mut rewritten = fs::read(f.source()).unwrap();
+    let last = rewritten.len() - 1;
+    rewritten[last] ^= 0xff;
+    fs::write(f.source(), &rewritten).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(f.source())
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    assert_eq!(file_stats_checked(&f.source()).unwrap(), stats);
+
+    let halt = f.undo(trimmed.undo_id, Fault::NONE).unwrap_err();
+    assert_eq!(halt, Halt::Failed(TrimFailure::Changed));
+    assert_eq!(fs::read(f.source()).unwrap(), rewritten);
+    assert_eq!(f.staged(), vec![trimmed.backup_name.clone()]);
+    assert_eq!(f.rows(), 0);
+    let undo = undo_row(&f.conn, trimmed.undo_id).unwrap().unwrap();
+    assert_eq!(undo.undone_at, None);
+}
+
+#[test]
+fn a_trim_stopped_after_its_check_recovers_to_the_original() {
+    let f = Fixture::new("verified");
+    let halt = f.trim(Fault::abort_after(Step::Verified)).unwrap_err();
+    assert_eq!(halt, Halt::Aborted(Step::Verified));
+    let mut report = WriteRecovery::default();
+    crate::file_writes::recover::recover_root(&f.conn, f.root_id, &f.root, NOW + 5, &mut report)
+        .unwrap();
+    assert!(report.needs_attention.is_empty());
+    assert_eq!(fs::read(f.source()).unwrap(), f.original);
+    assert_eq!(f.staged(), Vec::<String>::new());
+    assert_eq!(f.rows(), 0);
+}
+
+#[test]
+fn container_stops_map_into_halts() {
+    use crate::file_writes::container::pace::Paused;
+    use crate::file_writes::verify::{Class, Mismatch, Refusal};
+    assert_eq!(Halt::from(Paused::Yielded), Halt::Yielded);
+    assert_eq!(Halt::Yielded.to_string(), "busy: yielded");
+    assert_eq!(
+        Halt::from(Paused::Cancelled),
+        Halt::Failed(TrimFailure::Cancelled)
+    );
+    assert_eq!(
+        Halt::from(Refusal::Changed),
+        Halt::Failed(TrimFailure::Changed)
+    );
+    let refused = Halt::from(Refusal::Mismatch(Mismatch {
+        class: Class::Loss,
+        detail: "unit id3v2/TIT2#0 is gone".to_string(),
+    }));
+    assert_eq!(
+        refused.to_string(),
+        "refused: loss: unit id3v2/TIT2#0 is gone"
+    );
+    assert_eq!(Halt::from(Refusal::Paused(Paused::Yielded)), Halt::Yielded);
 }

@@ -46,6 +46,7 @@ fn write(f: &Fixture, kind: &str, fault: Fault) -> Result<(), Aborted> {
     fault.check(Step::TempWritten)?;
 
     sync_path(&f.temp()).unwrap();
+    fault.check(Step::Verified)?;
     let (post_size, post_mtime) = file_stats_checked(&f.temp()).unwrap();
     let stamp = kind == "stamp";
     let draft = UndoDraft {

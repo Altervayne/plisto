@@ -413,6 +413,15 @@ pub struct LastFileWrite {
     pub undoable: bool,
 }
 
+/// The formats each kind of file write handles, as lowercase format ids. Mirrors WriteFormats in
+/// types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WriteFormats {
+    pub trim: Vec<String>,
+    pub tags: Vec<String>,
+    pub lyrics: Vec<String>,
+}
+
 /// The library row's size and mtime, in epoch seconds, when the editor took its analysis. Mirrors
 /// `TrimReplaceJob.expect` in types.ts.
 #[derive(Debug, Clone, Copy, Deserialize)]

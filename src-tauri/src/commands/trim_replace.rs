@@ -25,6 +25,7 @@ use crate::db::file_writes::{backup_days, parse_undo_handle, undo_handle, undo_r
 use crate::dto::{LibraryDelta, SplicePhase, SpliceProgress, TrimReplaceJob, TrimReplaceResult};
 use crate::file_writes::attrs::is_read_only;
 use crate::file_writes::fault::Fault;
+use crate::file_writes::formats::{writable, WriteKind};
 use crate::file_writes::in_use::in_use;
 use crate::file_writes::space::free_space;
 use crate::file_writes::trim::{
@@ -199,12 +200,12 @@ pub(super) fn index(state: &AppState) -> Result<MutexGuard<'_, Connection>, Stri
         .map_err(|_| "index is unavailable".to_string())
 }
 
-// The trim's refusals from the index, in order: not a library track, not Opus, and a library row
-// that moved on since the analysis.
+// The trim's refusals from the index, in order: not a library track, a format the trim table does
+// not list, and a library row that moved on since the analysis.
 fn trim_row(conn: &Connection, job: &TrimReplaceJob) -> Result<LibraryTrack, TrimFailure> {
     let track = library_track(conn, job.track_id)?
         .ok_or(TrimFailure::Unavailable("not a library track"))?;
-    if Format::from_source(&track.path) != Some(Format::Opus) {
+    if !Format::from_source(&track.path).is_some_and(|format| writable(WriteKind::Trim, format)) {
         return Err(TrimFailure::Unavailable("not an Opus file"));
     }
     if (track.size, track.mtime) != (job.expect.size_bytes, job.expect.mtime) {

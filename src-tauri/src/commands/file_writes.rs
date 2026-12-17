@@ -1,7 +1,7 @@
 /*
  * The IPC command surface for writes to the user's music files that is not one writer's own: the
- * recovery report the front end takes once, the last batch for the Settings line, and the guard every
- * writing command passes before it touches a file.
+ * recovery report the front end takes once, the last batch for the Settings line, the formats each
+ * kind of write handles, and the guard every writing command passes before it touches a file.
  */
 
 // -- Library Imports --
@@ -13,7 +13,8 @@ use tauri::State;
 // -- Local Imports --
 use crate::db;
 use crate::db::file_writes::{journal_rows, last_batch, undo_rows};
-use crate::dto::{LastFileWrite, WriteRecovery};
+use crate::dto::{LastFileWrite, WriteFormats, WriteRecovery};
+use crate::file_writes::formats;
 use crate::scan_lock::WRITE_BUSY;
 use crate::state::AppState;
 
@@ -64,6 +65,12 @@ fn read_last_file_write(conn: &rusqlite::Connection) -> rusqlite::Result<Option<
         label: batch.label,
         undoable,
     }))
+}
+
+/// The formats each kind of file write handles, from the table the refusals read.
+#[tauri::command]
+pub fn write_formats() -> WriteFormats {
+    formats::write_formats()
 }
 
 /// Why a writing command was refused before it touched a file.
@@ -396,5 +403,13 @@ mod tests {
         assert_eq!(write_guard(&state, "lyrics").err(), Some(WriteRefusal::Off));
         switch_on(&state, "lyricsFiles");
         assert!(write_guard(&state, "lyrics").is_ok());
+    }
+
+    #[test]
+    fn write_formats_lists_the_opus_trim_only() {
+        let formats = write_formats();
+        assert_eq!(formats.trim, vec!["opus".to_string()]);
+        assert!(formats.tags.is_empty());
+        assert!(formats.lyrics.is_empty());
     }
 }

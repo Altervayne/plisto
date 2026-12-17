@@ -13,10 +13,11 @@ use crate::db::file_writes::{
 };
 use crate::file_writes::attrs::set_hidden;
 use crate::file_writes::fault::Step;
+use crate::file_writes::frame::{json, swap};
 use crate::file_writes::names::{backup_name, new_op_id, temp_name};
 use crate::file_writes::recover::sweep_row;
 use crate::file_writes::replace::{move_new, sync_path};
-use crate::file_writes::trim::{json, swap, Halt, TrimFailure, TrimFile, WriteRun};
+use crate::file_writes::trim::{Halt, TrimFailure, TrimFile, WriteRun};
 
 /// Puts back what the lyrics save `undo` replaced, or removes the file it created. The caller found
 /// that `file` still holds exactly what the save wrote.
@@ -79,6 +80,7 @@ fn write_undo(
         write_new(&temp, bytes)?;
         run.fault.check(Step::TempWritten)?;
         sync_path(&temp)?;
+        run.fault.check(Step::Verified)?;
     }
     set_phase(run.conn, &row.op_id, "temp_synced", Some(&json(mark)?))?;
     run.fault.check(Step::TempSynced)?;

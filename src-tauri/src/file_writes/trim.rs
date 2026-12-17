@@ -2,9 +2,8 @@
  * Trimming a library Opus file in place, and putting its original back. The cut is written beside
  * the file under a temp name and swapped in with `ReplaceFileW`; the original stays under a hidden
  * backup name that the trim's undo row keeps. Only the Opus cutter runs, which copies the packets
- * and the OpusTags verbatim, so no tag is rewritten. Every step is journaled: a failed step settles
- * its row through recovery before the error returns, and a crash leaves the row for the next launch
- * or scan.
+ * and the OpusTags verbatim, so no tag is rewritten. Both run in the journaled frame; the trim's
+ * undo row records the cut's blake3, which its undo checks the file against.
  */
 
 // -- Module Declarations --
@@ -14,23 +13,23 @@ mod undo;
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 
 use rusqlite::Connection;
-use windows::Win32::Foundation::ERROR_UNABLE_TO_MOVE_REPLACEMENT_2;
 
 // -- Local Imports --
-use super::attrs::set_hidden;
+use super::container::emit::EmitError;
+use super::container::pace::{Pace, Paused};
 use super::fault::{Aborted, Fault, Step};
+use super::frame::{hash_file, json, stop_if_cancelled, write_framed, WrittenFile};
 use super::names::{backup_name, new_op_id, temp_name};
 use super::recover::{recover_row, RowOutcome};
-use super::replace::{replace, sync_path, ReplaceOutcome};
+use super::verify::{Class, Refusal};
 use crate::db;
 use crate::db::file_writes::{
-    begin_batch, finish_batch, finish_file, insert_journal, journal_rows, set_phase, JournalRow,
-    UndoDraft, DAY_SECS,
+    begin_batch, finish_batch, journal_rows, JournalRow, UndoDraft, DAY_SECS,
 };
 use crate::dto::{Segment, WriteRecovery};
-use crate::scan::file_stats_checked;
 use crate::scan::retry::reread_paths;
 use crate::splice::{cut_segment, CutError, Format};
 
@@ -52,8 +51,10 @@ pub enum TrimFailure {
     Missing,
     /// An export or another job holds the library.
     Busy(&'static str),
-    /// The switch is off, the file is not Opus, or it is not a library track.
+    /// The switch is off, the format is not in the trim table, or it is not a library track.
     Unavailable(&'static str),
+    /// The write's check found the temp differs from its plan; the detail leads with the class.
+    Refused(String),
     /// Anything else, led by the Windows code when there is one.
     Other(String),
     /// Cancel was asked before the swap.
@@ -72,6 +73,7 @@ impl fmt::Display for TrimFailure {
             TrimFailure::Missing => f.write_str("missing"),
             TrimFailure::Busy(why) => write!(f, "busy: {why}"),
             TrimFailure::Unavailable(why) => write!(f, "unavailable: {why}"),
+            TrimFailure::Refused(detail) => write!(f, "refused: {detail}"),
             TrimFailure::Other(detail) => write!(f, "other: {detail}"),
             TrimFailure::Cancelled => f.write_str("cancelled"),
         }
@@ -97,7 +99,7 @@ impl TrimFailure {
 
     // A cut or a replace that failed on a file another program holds. Access denied there is a
     // handle that does not share delete, so it reads as locked like a sharing violation.
-    fn of_held(code: i64) -> TrimFailure {
+    pub(super) fn of_held(code: i64) -> TrimFailure {
         match code {
             5 | 32 | 33 => TrimFailure::Locked,
             39 | 112 => TrimFailure::Space,
@@ -111,6 +113,9 @@ impl TrimFailure {
 pub enum Halt {
     /// The write failed; its journal row was settled.
     Failed(TrimFailure),
+    /// A user command asked for the lock before the swap; the row was settled and the source is
+    /// untouched.
+    Yielded,
     /// The fault seam stopped it after this step, leaving files and rows as a crash would.
     Aborted(Step),
 }
@@ -119,6 +124,7 @@ impl fmt::Display for Halt {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Halt::Failed(why) => why.fmt(f),
+            Halt::Yielded => f.write_str("busy: yielded"),
             Halt::Aborted(step) => write!(f, "other: stopped after {step:?}"),
         }
     }
@@ -145,6 +151,39 @@ impl From<io::Error> for Halt {
 impl From<rusqlite::Error> for Halt {
     fn from(e: rusqlite::Error) -> Self {
         Halt::Failed(TrimFailure::of_db(&e))
+    }
+}
+
+impl From<Paused> for Halt {
+    fn from(why: Paused) -> Self {
+        match why {
+            Paused::Yielded => Halt::Yielded,
+            Paused::Cancelled => Halt::Failed(TrimFailure::Cancelled),
+        }
+    }
+}
+
+impl From<EmitError> for Halt {
+    fn from(e: EmitError) -> Self {
+        match e {
+            // A plan whose copies do not fit the source would lose bytes.
+            EmitError::Plan(e) => {
+                Halt::Failed(TrimFailure::Refused(format!("{}: {e}", Class::Loss)))
+            }
+            EmitError::Paused(why) => why.into(),
+            EmitError::Io(e) => e.into(),
+        }
+    }
+}
+
+impl From<Refusal> for Halt {
+    fn from(why: Refusal) -> Self {
+        match why {
+            Refusal::Mismatch(_) => Halt::Failed(TrimFailure::Refused(why.to_string())),
+            Refusal::Changed => Halt::Failed(TrimFailure::Changed),
+            Refusal::Paused(why) => why.into(),
+            Refusal::Io(e) => e.into(),
+        }
     }
 }
 
@@ -274,104 +313,52 @@ pub fn trim_in_place(
         target_undo_id: None,
         created_at: run.now,
     };
-    insert_journal(run.conn, &row)?;
-    run.fault.check(Step::Journaled)?;
-
-    match write_trim(run, file, &row, segment, keep_days, cancelled) {
-        Err(Halt::Failed(why)) => {
-            run.settle(file, &row.op_id);
-            let _ = finish_batch(run.conn, row.batch_id, run.now);
-            Err(Halt::Failed(why))
-        }
-        done => done,
-    }
-}
-
-fn write_trim(
-    run: &mut WriteRun,
-    file: &TrimFile,
-    row: &JournalRow,
-    segment: &Segment,
-    keep_days: Option<i64>,
-    cancelled: &dyn Fn() -> bool,
-) -> Result<Trimmed, Halt> {
-    let dir = file.dir()?;
-    let (temp, backup) = (dir.join(&row.temp_name), dir.join(&row.backup_name));
-    stop_if_cancelled(cancelled)?;
-    cut_segment(&file.source, Format::Opus, segment, &temp).map_err(|e| match e {
-        CutError::Io(code) => TrimFailure::of_held(code.into()),
-        e => TrimFailure::Other(e.to_string()),
-    })?;
-    run.fault.check(Step::TempWritten)?;
-
-    sync_path(&temp)?;
-    let (post_size, post_mtime) = file_stats_checked(&temp)?;
+    let expires_at = keep_days.map(|days| run.now + days * DAY_SECS);
     let frames = segment.end_frame.saturating_sub(segment.start_frame) as i64;
-    let mut draft = UndoDraft {
-        track_id: Some(file.track_id),
-        root_id: Some(file.root_id),
-        root_path: file.root.to_string_lossy().into_owned(),
-        rel_path: row.rel_path.clone(),
-        title: file.title.clone(),
-        backup_name: Some(row.backup_name.clone()),
-        backup_size: Some(file.size),
-        post_size,
-        post_mtime,
-        expires_at: keep_days.map(|days| run.now + days * DAY_SECS),
-        pre_duration_ms: file.duration_ms,
-        post_duration_ms: Some(frames * 1000 / OPUS_RATE),
-        ..UndoDraft::default()
+    let draft = |written: &WrittenFile, (post_size, post_mtime)| {
+        json(&UndoDraft {
+            track_id: Some(file.track_id),
+            root_id: Some(file.root_id),
+            root_path: file.root.to_string_lossy().into_owned(),
+            rel_path: row.rel_path.clone(),
+            title: file.title.clone(),
+            written_json: Some(json(written)?),
+            backup_name: Some(row.backup_name.clone()),
+            backup_size: Some(file.size),
+            post_size,
+            post_mtime,
+            expires_at,
+            pre_duration_ms: file.duration_ms,
+            post_duration_ms: Some(frames * 1000 / OPUS_RATE),
+            ..UndoDraft::default()
+        })
     };
-    set_phase(run.conn, &row.op_id, "temp_synced", Some(&json(&draft)?))?;
-    run.fault.check(Step::TempSynced)?;
-    stop_if_cancelled(cancelled)?;
+    // The trim holds the lock to its end, so its pacer stops only for a cancel. The cut is checked
+    // by its hash alone: no walker reads Opus, and symphonia has no Opus decoder to count samples.
+    let no_yield = AtomicBool::new(false);
+    let mut pace = Pace::new(&no_yield, cancelled);
+    let cut = |temp: &Path| {
+        cut_segment(&file.source, Format::Opus, segment, temp).map_err(|e| match e {
+            CutError::Io(code) => Halt::Failed(TrimFailure::of_held(code.into())),
+            e => Halt::Failed(TrimFailure::Other(e.to_string())),
+        })
+    };
+    let verify = |temp: &Path| hash_file(temp, &mut pace);
 
-    swap(&file.source, &temp, &backup)?;
-    // A backup left visible is still safe: the scan skips the staging prefix.
-    let _ = set_hidden(&backup);
-    set_phase(run.conn, &row.op_id, "replaced", None)?;
-    run.fault.check(Step::Replaced)?;
-
-    sync_path(&file.source)?;
-    // The undo compares the file against these values, so they are read off the source itself.
-    let synced = file_stats_checked(&file.source)?;
-    if synced != (post_size, post_mtime) {
-        (draft.post_size, draft.post_mtime) = synced;
-        set_phase(run.conn, &row.op_id, "replaced", Some(&json(&draft)?))?;
+    let done = write_framed(run, file, &row, cancelled, cut, verify, draft);
+    if matches!(done, Err(Halt::Failed(_) | Halt::Yielded)) {
+        let _ = finish_batch(run.conn, row.batch_id, run.now);
     }
-    run.fault.check(Step::SourceSynced)?;
-
-    let finished = finish_file(run.conn, &row.op_id, run.now)?;
+    let undo_id = done?;
     let _ = finish_batch(run.conn, row.batch_id, run.now);
     run.fault.check(Step::Finished)?;
 
     Ok(Trimmed {
-        undo_id: finished.undo_id,
+        undo_id,
         backup_name: row.backup_name.clone(),
-        expires_at: draft.expires_at,
+        expires_at,
         reread: reread_file(run.conn, &file.source, file.root_id, run.now),
     })
-}
-
-fn stop_if_cancelled(cancelled: &dyn Fn() -> bool) -> Result<(), Halt> {
-    if cancelled() {
-        return Err(Halt::Failed(TrimFailure::Cancelled));
-    }
-    Ok(())
-}
-
-pub(super) fn json<T: serde::Serialize>(value: &T) -> Result<String, Halt> {
-    serde_json::to_string(value).map_err(|e| Halt::Failed(TrimFailure::Other(e.to_string())))
-}
-
-/// Replaces `source` with `temp`, keeping the original under `backup`.
-pub(super) fn swap(source: &Path, temp: &Path, backup: &Path) -> Result<(), Halt> {
-    let code = match replace(source, temp, backup)? {
-        ReplaceOutcome::Replaced => return Ok(()),
-        ReplaceOutcome::NothingMoved { code } | ReplaceOutcome::Failed { code } => code,
-        ReplaceOutcome::OriginalAtBackup => ERROR_UNABLE_TO_MOVE_REPLACEMENT_2.0,
-    };
-    Err(Halt::Failed(TrimFailure::of_held(code.into())))
 }
 
 /// Reads `source` back into the library and returns the track ids that changed. A write stands

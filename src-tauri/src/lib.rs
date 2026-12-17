@@ -638,6 +638,7 @@ pub fn run() {
             commands::file_writes::take_file_write_recovery,
             commands::file_writes::last_file_write,
             commands::file_writes::pending_writes,
+            commands::file_writes::write_formats,
             commands::bulk_edit::bulk_edit_tracks,
             commands::bulk_edit::apply_track_titles,
             commands::roots::list_roots,

@@ -10,6 +10,8 @@
 pub enum Step {
     Journaled,
     TempWritten,
+    /// The synced temp passed the write's check.
+    Verified,
     TempSynced,
     Replaced,
     SourceSynced,
@@ -19,9 +21,10 @@ pub enum Step {
 
 #[cfg(test)]
 impl Step {
-    pub const ALL: [Step; 7] = [
+    pub const ALL: [Step; 8] = [
         Step::Journaled,
         Step::TempWritten,
+        Step::Verified,
         Step::TempSynced,
         Step::Replaced,
         Step::SourceSynced,

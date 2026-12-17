@@ -24,10 +24,11 @@ use serde::{Deserialize, Serialize};
 // -- Local Imports --
 use super::attrs::set_hidden;
 use super::fault::Step;
+use super::frame::{json, swap};
 use super::names::{backup_name, new_op_id, temp_name};
 use super::recover::sweep_row;
 use super::replace::{move_new, sync_path};
-use super::trim::{json, swap, Halt, TrimFailure, TrimFile, WriteRun};
+use super::trim::{Halt, TrimFailure, TrimFile, WriteRun};
 use crate::db::file_writes::{
     begin_batch, finish_batch, finish_file, insert_journal, set_phase, undo_row, JournalRow,
     SweepEntry, UndoDraft,
@@ -120,6 +121,7 @@ fn write_lyrics(
     run.fault.check(Step::TempWritten)?;
 
     sync_path(&temp)?;
+    run.fault.check(Step::Verified)?;
     let (post_size, post_mtime) = file_stats_checked(&temp)?;
     let mut draft = UndoDraft {
         track_id: Some(file.track_id),
