@@ -1,4 +1,5 @@
 use super::*;
+use crate::file_writes::container::riff::tests::with_wav;
 use crate::file_writes::corpus::TempDir;
 use crate::file_writes::verify::tests::{source_bytes, ToyRiff};
 
@@ -16,7 +17,7 @@ fn dry_run() {
         return;
     };
     // Format phases add their walker and scenarios here.
-    let summary = run(&plan, &Registry::new()).expect("the dry run starts");
+    let summary = run(&plan, &with_wav(Registry::new())).expect("the dry run starts");
     println!(
         "dry run: {summary:?}; report at {}",
         plan.scratch.join(REPORT).display()

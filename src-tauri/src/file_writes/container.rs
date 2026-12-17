@@ -11,6 +11,7 @@ pub mod emit;
 pub mod hash;
 pub mod id3v2;
 pub mod pace;
+pub mod riff;
 
 // -- Library Imports --
 use std::fmt;

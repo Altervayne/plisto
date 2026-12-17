@@ -282,8 +282,8 @@ fn encode(
         .ok_or_else(|| layout("a frame is too large"))
 }
 
-// Appends `piece`, joining a copy onto a copy that ends where it starts.
-fn push(pieces: &mut Vec<Piece>, piece: Piece) {
+/// Appends `piece`, joining a copy onto a copy that ends where it starts. An empty piece is dropped.
+pub fn push(pieces: &mut Vec<Piece>, piece: Piece) {
     if let (Some(Piece::Copy(last)), Piece::Copy(next)) = (pieces.last_mut(), &piece) {
         if last.end == next.start {
             last.end = next.end;
