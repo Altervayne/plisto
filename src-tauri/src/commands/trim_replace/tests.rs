@@ -101,7 +101,7 @@ fn the_backup_lifetime_follows_the_setting() {
 }
 
 #[test]
-fn only_opus_library_tracks_are_trimmed() {
+fn only_library_tracks_in_a_trimmed_format_are_trimmed() {
     let lib = Lib::new("cmd_format");
     let unknown = TrimReplaceJob {
         track_id: lib.f.track_id + 100,
@@ -110,7 +110,7 @@ fn only_opus_library_tracks_are_trimmed() {
     let (done, _) = lib.trim(&unknown);
     assert_eq!(done.unwrap_err(), "unavailable: not a library track");
 
-    for ext in ["flac", "mp3", "m4a"] {
+    for ext in ["mp3", "m4a"] {
         let path = lib.f.root.join(format!("song.{ext}"));
         lib.f
             .conn

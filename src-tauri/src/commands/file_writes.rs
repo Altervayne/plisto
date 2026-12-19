@@ -406,10 +406,10 @@ mod tests {
     }
 
     #[test]
-    fn write_formats_lists_the_opus_and_wav_trims_and_the_wav_tags() {
+    fn write_formats_lists_the_opus_wav_and_flac_trims_and_the_wav_and_flac_tags() {
         let formats = write_formats();
-        assert_eq!(formats.trim, vec!["opus".to_string(), "wav".to_string()]);
-        assert_eq!(formats.tags, vec!["wav".to_string()]);
+        assert_eq!(formats.trim, ["opus", "wav", "flac"].map(String::from).to_vec());
+        assert_eq!(formats.tags, ["wav", "flac"].map(String::from).to_vec());
         assert!(formats.lyrics.is_empty());
     }
 }

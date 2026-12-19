@@ -16,8 +16,8 @@ pub enum WriteKind {
     Lyrics,
 }
 
-const TRIM: &[Format] = &[Format::Opus, Format::Wav];
-const TAGS: &[Format] = &[Format::Wav];
+const TRIM: &[Format] = &[Format::Opus, Format::Wav, Format::Flac];
+const TAGS: &[Format] = &[Format::Wav, Format::Flac];
 const LYRICS: &[Format] = &[];
 
 /// The formats `kind` writes.
@@ -65,11 +65,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn opus_and_wav_are_trimmed_wav_is_tagged_and_nothing_else_is_written() {
+    fn opus_wav_and_flac_are_trimmed_wav_and_flac_are_tagged_and_nothing_else_is_written() {
         assert!(writable(WriteKind::Trim, Format::Opus));
-        assert!(writable(WriteKind::Trim, Format::Wav));
-        assert!(writable(WriteKind::Tags, Format::Wav));
-        for format in [Format::Flac, Format::Mp3, Format::M4a] {
+        for format in [Format::Wav, Format::Flac] {
+            assert!(writable(WriteKind::Trim, format), "{format:?}");
+            assert!(writable(WriteKind::Tags, format), "{format:?}");
+        }
+        for format in [Format::Mp3, Format::M4a] {
             assert!(!writable(WriteKind::Trim, format), "{format:?}");
             assert!(!writable(WriteKind::Tags, format), "{format:?}");
         }
@@ -90,7 +92,7 @@ mod tests {
         let json = serde_json::to_value(write_formats()).unwrap();
         assert_eq!(
             json,
-            serde_json::json!({ "trim": ["opus", "wav"], "tags": ["wav"], "lyrics": [] })
+            serde_json::json!({ "trim": ["opus", "wav", "flac"], "tags": ["wav", "flac"], "lyrics": [] })
         );
     }
 }
