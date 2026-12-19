@@ -3260,9 +3260,8 @@ export const fr: Dict = {
         inUse:
           "Cette piste est en lecture ou suivante dans la file : son fichier ne peut pas être remplacé maintenant. Arrêtez la lecture ou choisissez une autre piste, puis réessayez.",
         adHoc: "Remplacer l'original n'est pas disponible pour un fichier hors de l'audiothèque.",
-        flac: "Il n'existe pas encore de moyen sûr d'écrire un FLAC sur place ; la prise en charge est prévue. Le reconstruire ici ferait perdre sa table de recherche et sa somme de contrôle : un FLAC est enregistré en nouveau fichier.",
         format:
-          "Il n'existe pas encore de moyen sûr d'écrire un {format} sur place ; la prise en charge est prévue. Seul l'Opus peut être remplacé : ce fichier est enregistré en nouveau fichier.",
+          "Les fichiers {format} ne peuvent pas encore être remplacés sur place, seulement {formats}. Celui-ci est enregistré en nouveau fichier.",
         rereading: "Plisto relit le fichier. Le rognage pourra être enregistré une fois la lecture terminée.",
         pointInCut: "Un marqueur tombe dans la coupe.",
         layout: "Ce fichier ne peut pas être remplacé sur place.",

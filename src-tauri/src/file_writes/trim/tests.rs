@@ -343,8 +343,8 @@ fn failures_display_as_their_kind_then_any_detail() {
             "busy: an export is running",
         ),
         (
-            TrimFailure::Unavailable("not an Opus file"),
-            "unavailable: not an Opus file",
+            TrimFailure::Unavailable("not a format trimmed in place"),
+            "unavailable: not a format trimmed in place",
         ),
         (TrimFailure::Other("1176".to_string()), "other: 1176"),
         (TrimFailure::Cancelled, "cancelled"),

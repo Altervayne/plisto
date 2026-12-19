@@ -306,7 +306,7 @@ fn trim_row(conn: &Connection, job: &TrimReplaceJob) -> Result<LibraryTrack, Tri
     let track = library_track(conn, job.track_id)?
         .ok_or(TrimFailure::Unavailable("not a library track"))?;
     if !Format::from_source(&track.path).is_some_and(|format| writable(WriteKind::Trim, format)) {
-        return Err(TrimFailure::Unavailable("not an Opus file"));
+        return Err(TrimFailure::Unavailable("not a format trimmed in place"));
     }
     if (track.size, track.mtime) != (job.expect.size_bytes, job.expect.mtime) {
         return Err(TrimFailure::Changed);

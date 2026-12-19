@@ -639,6 +639,59 @@ fn removing_the_last_info_twin_passes_the_verifier() {
     );
 }
 
+// The order of a signed export: fmt, data, an odd-sized C2PA credential, INFO, then `id3 `.
+pub(crate) fn credentialed() -> Vec<u8> {
+    let (fmt, data) = pcm();
+    let info = list(b"INFO", &[info_sub(b"INAM", "Song")]);
+    let credential = chunk(&CREDENTIAL, &[0xC2; 301]);
+    riff_of(
+        b"RIFF",
+        &[
+            fmt,
+            data,
+            credential,
+            info,
+            chunk(b"id3 ", &id3_tag("Song")),
+        ],
+    )
+}
+
+#[test]
+fn a_title_edit_drops_the_credential_as_a_removal_and_keeps_every_other_chunk() {
+    let rig = Rig::new(credentialed());
+    let changes = TagChanges {
+        info: vec![title_info("Clean")],
+        id3: vec![title_id3("Clean")],
+    };
+    let (planned, written, layout) = rig.retitle(&changes, "Clean");
+    let credential = key(PATH, &CREDENTIAL, 0);
+    assert!(planned
+        .plan
+        .edits
+        .iter()
+        .any(|e| e.key == credential && e.op == EditOp::Remove));
+    assert!(!layout.units.iter().any(|u| u.key == credential));
+    let mut before = rig.layout.clone();
+    before.units.retain(|u| u.key != credential);
+    kept_outside(&before, &layout, &[INFO_PATH, "id3v2"]);
+    assert_eq!(
+        payload_hash(&written, &layout),
+        payload_hash(&rig.bytes, &rig.layout)
+    );
+    assert_eq!(
+        u64::from(u32::from_le_bytes(written[4..8].try_into().unwrap())) + 8,
+        written.len() as u64
+    );
+}
+
+#[test]
+fn a_write_with_no_change_still_drops_the_credential() {
+    let rig = Rig::new(credentialed());
+    let (planned, written, _) = rig.retitle(&TagChanges::default(), "Song");
+    assert_eq!(planned.plan.edits.len(), 1);
+    assert_eq!(written.len(), rig.bytes.len() - 310);
+}
+
 // ---- Corpus scenarios ----
 
 const CORPUS_TITLE: &str = "Plisto corpus title";

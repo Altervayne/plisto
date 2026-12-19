@@ -268,16 +268,20 @@ impl Rig {
 }
 
 // The body of the first chunk `id` of a RIFF file.
-fn body_of<'a>(bytes: &'a [u8], id: &[u8; 4]) -> &'a [u8] {
+fn find_chunk<'a>(bytes: &'a [u8], id: &[u8; 4]) -> Option<&'a [u8]> {
     let mut at = 12;
     while at + 8 <= bytes.len() {
         let size = u32::from_le_bytes(bytes[at + 4..at + 8].try_into().unwrap()) as usize;
         if &bytes[at..at + 4] == id {
-            return &bytes[at + 8..at + 8 + size];
+            return Some(&bytes[at + 8..at + 8 + size]);
         }
         at += 8 + size + size % 2;
     }
-    panic!("no {} chunk", String::from_utf8_lossy(id));
+    None
+}
+
+fn body_of<'a>(bytes: &'a [u8], id: &[u8; 4]) -> &'a [u8] {
+    find_chunk(bytes, id).unwrap_or_else(|| panic!("no {} chunk", String::from_utf8_lossy(id)))
 }
 
 fn u32_at(bytes: &[u8], at: usize) -> u32 {
@@ -404,6 +408,31 @@ fn an_odd_kept_length_gets_its_pad_byte() {
     let (_, out) = rig.trim(0..101);
     assert_eq!(body_of(&out, b"data").len(), 303);
     assert_eq!(body_of(&out, b"note"), b"x");
+}
+
+#[test]
+fn every_cut_drops_the_credential_and_keeps_the_tags_as_stored() {
+    let info = list(b"INFO", &[chunk(b"INAM", b"Song\0")]);
+    let tag = id3(&[text(b"TIT2", "Song")]);
+    let after = [chunk(&CREDENTIAL, &[0xC2; 301]), info, tag];
+    let source = wav_with(Sample::I16, 2, 1000, &[fact(1000)], &after);
+    let rig = Rig::new(&source);
+    for frames in [100..1000, 0..900, 100..900] {
+        let (planned, out) = rig.trim(frames.clone());
+        let what = format!("{frames:?}");
+        let removed = planned
+            .plan
+            .edits
+            .iter()
+            .filter(|e| e.op == EditOp::Remove)
+            .map(|e| e.key.id.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(removed, vec![CREDENTIAL.to_vec()], "{what}");
+        assert!(find_chunk(&out, &CREDENTIAL).is_none(), "{what}");
+        assert_eq!(body_of(&out, b"LIST"), body_of(&source, b"LIST"), "{what}");
+        assert_eq!(body_of(&out, b"id3 "), body_of(&source, b"id3 "), "{what}");
+        assert_eq!(u32_at(&out, 4) as usize + 8, out.len(), "{what}");
+    }
 }
 
 // ---- Corpus scenario ----

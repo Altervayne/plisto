@@ -2,7 +2,7 @@
  * The WAV tag writer: a plan that edits the LIST/INFO subchunks and the frames of the ID3v2 tag in
  * the `id3 ` chunk, and copies every other chunk as stored. A list or tag the file lacks is added
  * as a new chunk at the end. The RIFF size, the rebuilt chunks' headers and their pad bytes are
- * recomputed. INFO is a mirror: a value it cannot hold is left out of it and reported, so the ID3
+ * recomputed, and a signed content credential is dropped. INFO is a mirror: a value it cannot hold is left out of it and reported, so the ID3
  * tag carries it alone.
  */
 
@@ -13,13 +13,16 @@ use std::io::{self, Read, Seek, SeekFrom};
 // -- Local Imports --
 use super::info::{holds, rebuild_info, InfoChange, InfoEdit};
 use super::{
-    chunk_header, walk_riff, Body, Chunk, CHUNK_HEADER_FIELD, CHUNK_HEADER_LEN, PAD_FIELD,
+    chunk_header, walk_riff, Body, Chunk, CHUNK_HEADER_FIELD, CHUNK_HEADER_LEN, CREDENTIAL,
+    PAD_FIELD,
 };
 use super::{LIST_HEADER_LEN, SIZE_FIELD};
 use crate::file_writes::container::id3v2::rebuild::{push, rebuild, Change, RebuildError};
 use crate::file_writes::container::id3v2::Tag;
 use crate::file_writes::container::pace::{Pace, Paused};
-use crate::file_writes::container::{Derived, Edit, Expect, Layout, Piece, WritePlan};
+use crate::file_writes::container::{
+    Derived, Edit, EditOp, Expect, Layout, Piece, Unit, WritePlan,
+};
 use crate::file_writes::verify::WalkError;
 
 /// The edits of one write: INFO subchunks and ID3v2 frames.
@@ -112,6 +115,7 @@ pub fn plan_tags<R: Read + Seek>(
             Body::Id3(id3) if !changes.id3.is_empty() => {
                 out.id3_chunk(chunk.id, &id3.tag, &changes.id3, Some(chunk))?;
             }
+            Body::Unit(unit) if chunk.id == CREDENTIAL => out.remove(unit),
             _ => out.copy(chunk.range.start..chunk.end()),
         }
     }
@@ -172,6 +176,14 @@ impl Out {
     pub fn copy(&mut self, range: std::ops::Range<u64>) {
         self.at += range.end - range.start;
         push(&mut self.pieces, Piece::Copy(range));
+    }
+
+    /// Leaves `unit` out of the output, as a removal. Its pad byte is a source derived field.
+    pub fn remove(&mut self, unit: &Unit) {
+        self.edits.push(Edit {
+            key: unit.key.clone(),
+            op: EditOp::Remove,
+        });
     }
 
     pub fn add(&mut self, pieces: Vec<Piece>, edits: Vec<Edit>, derived: Vec<Derived>, len: u64) {

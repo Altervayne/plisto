@@ -406,10 +406,10 @@ mod tests {
     }
 
     #[test]
-    fn write_formats_lists_the_opus_trim_only() {
+    fn write_formats_lists_the_opus_and_wav_trims_and_the_wav_tags() {
         let formats = write_formats();
-        assert_eq!(formats.trim, vec!["opus".to_string()]);
-        assert!(formats.tags.is_empty());
+        assert_eq!(formats.trim, vec!["opus".to_string(), "wav".to_string()]);
+        assert_eq!(formats.tags, vec!["wav".to_string()]);
         assert!(formats.lyrics.is_empty());
     }
 }

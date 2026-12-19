@@ -15,28 +15,31 @@ import { useKeepFor } from "./useTrimReplaceFlow";
 import type { SaveMode, TrimReplaceFlow, TrimSource } from "./useTrimReplaceFlow";
 
 // -- State Imports --
+import { formatLabel, useTrimFormats } from "../../state/fileWrites/formats";
 import { useOpenSettings } from "../../state/shell/store";
 
 // -- Utils Imports --
 import { isPlanBlock } from "../../lib/trimReplace";
+import { joinParts } from "../settings/coverLibraryModel";
 
 // -- Type Imports --
 import type { ReplaceBlock } from "../../lib/trimReplace";
 
 // -- i18n Imports --
-import { useT } from "../../i18n";
+import { useLocale, useT } from "../../i18n";
 import type { Translate } from "../../i18n";
 
 // -- Style Imports --
 import styles from "./TrimSaveControl.module.css";
 
-/** Why Replace the original is unavailable, worded for the line under the Save control. */
-function whyLine(t: Translate, block: ReplaceBlock): string | null {
+/**
+ * Why Replace the original is unavailable, worded for the line under the Save control. `formats` names
+ * the formats that can be replaced, as a sentence list.
+ */
+function whyLine(t: Translate, block: ReplaceBlock, formats: string): string | null {
   switch (block.kind) {
     case "format":
-      return block.format === "FLAC"
-        ? t((d) => d.fileWrites.trim.why.flac)
-        : t((d) => d.fileWrites.trim.why.format, { format: block.format });
+      return t((d) => d.fileWrites.trim.why.format, { format: block.format, formats });
     case "adHoc":
       return t((d) => d.fileWrites.trim.why.adHoc);
     case "inUse":
@@ -81,6 +84,8 @@ export function TrimSaveControl({
   children: ReactNode;
 }) {
   const t = useT();
+  const locale = useLocale();
+  const formats = joinParts(useTrimFormats().map(formatLabel), locale);
   const openSettings = useOpenSettings();
   const reasonId = useId();
   const refusalId = useId();
@@ -101,8 +106,8 @@ export function TrimSaveControl({
   const off = block?.kind === "off";
   const staleWhy = rereadFailed ? null : t((d) => d.fileWrites.trim.why.stale);
   const planBlock = isPlanBlock(block);
-  const why = stale ? staleWhy : block && !planBlock ? whyLine(t, block) : null;
-  const refusal = mode === "replace" && block && planBlock ? whyLine(t, block) : null;
+  const why = stale ? staleWhy : block && !planBlock ? whyLine(t, block, formats) : null;
+  const refusal = mode === "replace" && block && planBlock ? whyLine(t, block, formats) : null;
   const keep = useKeepFor();
   const waitLine = !canTrim
     ? t((d) => d.splice.trimNothing)

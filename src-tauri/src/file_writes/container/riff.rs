@@ -44,6 +44,10 @@ pub const LIST_HEADER_FIELD: &str = "riff list header";
 /// The derived field of the zero byte after a chunk of odd size.
 pub const PAD_FIELD: &str = "riff pad";
 
+/// The id of a signed content credential (C2PA). Any edit breaks its signature, so every write drops
+/// the chunk and names it as a removed unit.
+pub const CREDENTIAL: [u8; 4] = *b"C2PA";
+
 /// The length of a chunk header: id, then a little-endian size.
 pub const CHUNK_HEADER_LEN: u64 = 8;
 

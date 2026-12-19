@@ -6,7 +6,8 @@
  * labels name their cue by id, and no cue is dropped, so they are copied as stored. A point or loop in the removed part refuses the trim, as
  * does a chunk tied to positions that is not rewritten. A trim makes loudness values wrong, so
  * ReplayGain frames in the `id3 ` chunk are removed and the bext loudness fields are set to "not
- * set"; TLEN gets the new length. Every other chunk is copied.
+ * set"; TLEN gets the new length. A signed content credential is dropped, and every other chunk is
+ * copied.
  */
 
 // -- Library Imports --
@@ -16,7 +17,7 @@ use std::ops::Range;
 
 // -- Local Imports --
 use super::tags::{Out, TagsError};
-use super::{walk_riff, Body, Chunk, CHUNK_HEADER_FIELD, CHUNK_HEADER_LEN, PAD_FIELD};
+use super::{walk_riff, Body, Chunk, CHUNK_HEADER_FIELD, CHUNK_HEADER_LEN, CREDENTIAL, PAD_FIELD};
 use crate::file_writes::container::id3v2::frame::{LATIN1, UTF16, UTF16BE, UTF8};
 use crate::file_writes::container::id3v2::rebuild::{Change, FrameEdit, RebuildError};
 use crate::file_writes::container::id3v2::{Tag, HEADER_LEN};
@@ -196,6 +197,7 @@ pub fn plan_trim<R: Read + Seek>(
                 let stop = body.start + kept.end * pcm.block_align;
                 data_chunk(&mut out, start..stop)?;
             }
+            Body::Unit(unit) if chunk.id == CREDENTIAL => out.remove(unit),
             Body::Unit(unit) if UNWRITTEN.contains(&&chunk.id) => {
                 let id = String::from_utf8_lossy(&unit.key.id).into_owned();
                 return Err(layout(format!("a {id} chunk")));

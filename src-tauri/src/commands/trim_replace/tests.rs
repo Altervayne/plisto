@@ -110,7 +110,7 @@ fn only_opus_library_tracks_are_trimmed() {
     let (done, _) = lib.trim(&unknown);
     assert_eq!(done.unwrap_err(), "unavailable: not a library track");
 
-    for ext in ["flac", "mp3", "wav", "m4a"] {
+    for ext in ["flac", "mp3", "m4a"] {
         let path = lib.f.root.join(format!("song.{ext}"));
         lib.f
             .conn
@@ -120,7 +120,11 @@ fn only_opus_library_tracks_are_trimmed() {
             )
             .unwrap();
         let (done, _) = lib.trim(&lib.job());
-        assert_eq!(done.unwrap_err(), "unavailable: not an Opus file", "{ext}");
+        assert_eq!(
+            done.unwrap_err(),
+            "unavailable: not a format trimmed in place",
+            "{ext}"
+        );
     }
     lib.untouched();
 }
