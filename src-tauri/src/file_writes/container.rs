@@ -66,6 +66,9 @@ pub enum Piece {
     Copy(Range<u64>),
     /// New bytes: an edited unit, a recomputed field or new padding.
     Bytes(Vec<u8>),
+    /// New bytes inside the audio payload, such as a trim's rewritten frame headers. The payload
+    /// check counts them with the copied audio, so only a trim may write them.
+    Payload(Vec<u8>),
 }
 
 impl Piece {
@@ -73,7 +76,7 @@ impl Piece {
     pub fn output_len(&self) -> u64 {
         match self {
             Piece::Copy(range) => range.end.saturating_sub(range.start),
-            Piece::Bytes(bytes) => bytes.len() as u64,
+            Piece::Bytes(bytes) | Piece::Payload(bytes) => bytes.len() as u64,
         }
     }
 }
@@ -172,7 +175,7 @@ impl WritePlan {
             .enumerate()
             .filter_map(|(i, piece)| match piece {
                 Piece::Copy(range) => Some((i, range)),
-                Piece::Bytes(_) => None,
+                Piece::Bytes(_) | Piece::Payload(_) => None,
             })
     }
 }

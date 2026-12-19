@@ -2,11 +2,11 @@
  * Trimming a library file in place, and putting its original back. The cut is written beside the
  * file under a temp name and swapped in with `ReplaceFileW`; the original stays under a hidden
  * backup name that the trim's undo row keeps. An Opus file goes through the Opus cutter, which
- * copies the packets and the OpusTags verbatim. A WAV file is planned by its writer, streamed by the
- * executor and checked by the verifier before the swap. Both run in the journaled frame; the trim's
- * undo row records the cut's blake3, which its undo checks the file against. A trim paces its reads
- * and writes on the lock's yield flag; a yielded trim leaves the source untouched and is restarted
- * by its caller, up to a cap.
+ * copies the packets and the OpusTags verbatim. A WAV or FLAC file is planned by its writer,
+ * streamed by the executor and checked by the verifier before the swap. All run in the journaled
+ * frame; the trim's undo row records the cut's blake3, which its undo checks the file against. A
+ * trim paces its reads and writes on the lock's yield flag; a yielded trim leaves the source
+ * untouched and is restarted by its caller, up to a cap.
  */
 
 // -- Module Declarations --
@@ -24,15 +24,18 @@ use rusqlite::Connection;
 
 // -- Local Imports --
 use super::container::emit::{emit, EmitError};
+use super::container::flac::trim::plan_trim as plan_flac;
+use super::container::flac::Flac;
 use super::container::pace::{Pace, Paused};
-use super::container::riff::trim::{plan_trim as plan_wav, TrimError, TrimWav};
+use super::container::riff::trim::{plan_trim as plan_wav, TrimError};
 use super::container::riff::Wav;
+use super::container::{Layout, WritePlan};
 use super::fault::{Aborted, Fault, Step};
 use super::frame::{hash_file, json, stop_if_cancelled, write_framed, WrittenFile};
 use super::names::{backup_name, new_op_id, temp_name};
 use super::recover::{recover_row, RowOutcome};
 use super::verify::read_back::{Field, ReadBack};
-use super::verify::{verify, Class, Refusal, Source};
+use super::verify::{verify, Class, Refusal, Source, Walk};
 use crate::db;
 use crate::db::file_writes::{
     begin_batch, finish_batch, journal_rows, JournalRow, UndoDraft, DAY_SECS,
@@ -320,10 +323,7 @@ pub fn trim_in_place(
     let name = file.name()?;
     let yield_flag = run.yield_flag;
     let mut pace = Pace::new(yield_flag, cancelled);
-    let wav = match Format::from_source(&file.source) {
-        Some(Format::Wav) => Some(plan_wav_file(file, segment, &mut pace)?),
-        _ => None,
-    };
+    let planned = plan_file(file, segment, &mut pace)?;
     let op = new_op_id()?;
     let row = JournalRow {
         op_id: op.clone(),
@@ -342,11 +342,8 @@ pub fn trim_in_place(
         created_at: run.now,
     };
     let expires_at = keep_days.map(|days| run.now + days * DAY_SECS);
-    let post_duration_ms = match &wav {
-        Some(wav) => duration_ms(
-            wav.trim.kept.end - wav.trim.kept.start,
-            wav.trim.sample_rate,
-        ),
+    let post_duration_ms = match &planned {
+        Some(planned) => duration_ms(planned.samples, planned.sample_rate),
         None => segment.end_frame.saturating_sub(segment.start_frame) as i64 * 1000 / OPUS_RATE,
     };
     let draft = |written: &WrittenFile, (post_size, post_mtime)| {
@@ -368,8 +365,8 @@ pub fn trim_in_place(
         })
     };
 
-    let done = match &wav {
-        Some(wav) => write_wav(run, file, &row, wav, pace, cancelled, draft),
+    let done = match &planned {
+        Some(planned) => write_planned(run, file, &row, planned, pace, cancelled, draft),
         None => {
             // The cut is checked by its hash alone: no walker reads Opus, and symphonia has no Opus
             // decoder to count samples.
@@ -416,59 +413,102 @@ pub fn restart_on_yield<T>(
     }
 }
 
-/// A WAV trim planned before its journal row, with the scan's read of the source it is checked
-/// against.
-struct WavTrim {
-    trim: TrimWav,
+/// A WAV or FLAC trim planned before its journal row, with the walker that reads its temp and the
+/// scan's read of the source it is checked against.
+struct Planned {
+    layout: Layout,
+    plan: WritePlan,
+    samples: u64,
+    sample_rate: u32,
+    walker: &'static dyn Walk,
     read_back: ReadBack,
 }
 
-// Plans the WAV trim and reads the source's tags as the scan does, before anything is written.
-fn plan_wav_file(file: &TrimFile, segment: &Segment, pace: &mut Pace) -> Result<WavTrim, Halt> {
+// Plans a WAV or FLAC trim and reads the source's tags as the scan does, before anything is
+// written. None for a format the cutter writes.
+fn plan_file(file: &TrimFile, segment: &Segment, pace: &mut Pace) -> Result<Option<Planned>, Halt> {
+    let format = Format::from_source(&file.source);
+    if !matches!(format, Some(Format::Wav | Format::Flac)) {
+        return Ok(None);
+    }
     let mut source = File::open(&file.source)?;
     let range = segment.start_frame..segment.end_frame;
-    let trim = plan_wav(&mut source, range, pace).map_err(|e| match e {
-        TrimError::Layout(d) => Halt::Failed(TrimFailure::Layout(d)),
-        TrimError::PointInCut(d) => Halt::Failed(TrimFailure::Layout(format!("pointInCut: {d}"))),
-        TrimError::Paused(why) => why.into(),
-        TrimError::Io(e) => e.into(),
-    })?;
+    let flac = format == Some(Format::Flac);
+    let planned = match format {
+        Some(Format::Flac) => plan_flac(&mut source, range, pace).map(|t| {
+            let cut = t.preview;
+            (
+                t.layout,
+                t.plan,
+                cut.kept,
+                cut.sample_rate,
+                cut.loudness_removed,
+                &Flac as &'static dyn Walk,
+            )
+        }),
+        _ => plan_wav(&mut source, range, pace).map(|t| {
+            (
+                t.layout,
+                t.plan,
+                t.kept,
+                t.sample_rate,
+                t.loudness_removed,
+                &Wav as &'static dyn Walk,
+            )
+        }),
+    };
+    let (layout, plan, kept, sample_rate, loudness_removed, walker) =
+        planned.map_err(|e| match e {
+            TrimError::Layout(d) => Halt::Failed(TrimFailure::Layout(d)),
+            TrimError::PointInCut(d) => {
+                Halt::Failed(TrimFailure::Layout(format!("pointInCut: {d}")))
+            }
+            TrimError::Paused(why) => why.into(),
+            TrimError::Io(e) => e.into(),
+        })?;
     drop(source);
     let before = read_tags_detailed(&file.source).0;
     let mut intended = before.clone();
-    let samples = trim.kept.end - trim.kept.start;
-    intended.duration_secs = Some(samples as f64 / f64::from(trim.sample_rate));
+    let samples = kept.end - kept.start;
+    intended.duration_secs = Some(match flac {
+        true => flac_duration_secs(samples, sample_rate),
+        false => samples as f64 / f64::from(sample_rate),
+    });
     let mut named = vec![Field::Duration];
-    if trim.loudness_removed {
+    if loudness_removed {
         named.push(Field::ReplayGain);
         intended.rg_track_gain = None;
         intended.rg_track_peak = None;
         intended.rg_album_gain = None;
         intended.rg_album_peak = None;
     }
-    Ok(WavTrim {
-        trim,
+    Ok(Some(Planned {
+        layout,
+        plan,
+        samples,
+        sample_rate,
+        walker,
         read_back: ReadBack {
             before,
             named,
             intended,
         },
-    })
+    }))
 }
 
-// Streams the planned WAV trim into the temp and verifies it there, in the journaled frame.
-fn write_wav(
+// Streams the planned trim into the temp and verifies it there, in the journaled frame.
+fn write_planned(
     run: &mut WriteRun,
     file: &TrimFile,
     row: &JournalRow,
-    wav: &WavTrim,
+    planned: &Planned,
     pace: Pace,
     cancelled: &dyn Fn() -> bool,
     draft: impl Fn(&WrittenFile, (i64, i64)) -> Result<String, Halt>,
 ) -> Result<i64, Halt> {
     let pace = RefCell::new(pace);
     let emitted = RefCell::new(None);
-    let (layout, plan) = (&wav.trim.layout, &wav.trim.plan);
+    let (layout, plan) = (&planned.layout, &planned.plan);
     let write = |temp: &Path| {
         let written = emit(&file.source, layout, plan, temp, &mut pace.borrow_mut())?;
         *emitted.borrow_mut() = Some(written);
@@ -483,7 +523,8 @@ fn write_wav(
             pre_mtime: file.mtime,
         };
         let pace = &mut pace.borrow_mut();
-        let verified = verify(&source, plan, &written, temp, &wav.read_back, &Wav, pace)?;
+        let (read_back, walker) = (&planned.read_back, planned.walker);
+        let verified = verify(&source, plan, &written, temp, read_back, walker, pace)?;
         eprintln!("{}", verified.classes.log_line("trim"));
         Ok(WrittenFile {
             blake3: verified.file_blake3.to_hex().to_string(),
@@ -495,6 +536,11 @@ fn write_wav(
 
 fn duration_ms(samples: u64, rate: u32) -> i64 {
     (samples * 1000 / u64::from(rate)) as i64
+}
+
+/// The duration the scan reads from a FLAC STREAMINFO: whole milliseconds, rounded down.
+pub(crate) fn flac_duration_secs(samples: u64, rate: u32) -> f64 {
+    duration_ms(samples, rate) as f64 / 1000.0
 }
 
 /// Reads `source` back into the library and returns the track ids that changed. A write stands
@@ -512,6 +558,8 @@ pub fn reread_file(conn: &Connection, source: &Path, root_id: i64, now: i64) -> 
 
 #[cfg(test)]
 mod fault_tests;
+#[cfg(test)]
+mod flac_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]

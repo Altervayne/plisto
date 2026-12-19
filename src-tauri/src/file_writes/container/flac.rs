@@ -9,7 +9,12 @@
  */
 
 // -- Module Declarations --
+pub mod cuesheet;
+pub mod frames;
+pub mod seektable;
+pub mod streaminfo;
 pub mod tags;
+pub mod trim;
 
 // -- Library Imports --
 use std::collections::BTreeMap;

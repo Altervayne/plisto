@@ -2,10 +2,10 @@
  * The streaming executor: the one code path that writes a temp beside a music file. It writes a
  * plan's pieces in order, copying source ranges through a single block buffer, so memory stays at
  * one block whatever the file's size. While it copies it hashes the source payload bytes that land
- * in the output, which the verifier compares against the source payload or a trim's kept ranges.
- * Every block goes through the pacer, so a yield or cancel stops the write at a chunk boundary.
- * A stopped write leaves its partial temp behind: the journal row names it, and settling the row
- * deletes it.
+ * in the output, and any new payload bytes a trim writes, which the verifier compares against the
+ * temp's payload. Every block goes through the pacer, so a yield or cancel stops the write at a
+ * chunk boundary. A stopped write leaves its partial temp behind: the journal row names it, and
+ * settling the row deletes it.
  */
 
 // -- Library Imports --
@@ -28,7 +28,8 @@ pub const BLOCK_BYTES: usize = 1 << 20;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Emitted {
     pub len: u64,
-    /// The hash of the source payload bytes the copies carried, in output order.
+    /// The hash of the source payload bytes the copies carried and the new payload bytes, in output
+    /// order.
     pub payload_blake3: blake3::Hash,
 }
 
@@ -103,6 +104,11 @@ pub(super) fn stream<R: Read + Seek, W: Write>(
                     hash_within(&mut hasher, payload, at, block);
                     out.write_all(block).map_err(EmitError::Io)
                 })?;
+            }
+            Piece::Payload(bytes) => {
+                hasher.update(bytes);
+                out.write_all(bytes)?;
+                pace.advance(bytes.len() as u64)?;
             }
             Piece::Bytes(bytes) => {
                 for block in bytes.chunks(BLOCK_BYTES) {

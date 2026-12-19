@@ -4,7 +4,8 @@
  * are. A file without a comment gets one after STREAMINFO. The padding absorbs a change in length
  * when it can, so the frames keep their offset; otherwise the frames move by the growth and the
  * padding block gets fresh room. Block headers are rewritten only where the length or the
- * last-block flag changes.
+ * last-block flag changes. A trim builds its metadata through the same plan, with new bodies for
+ * the blocks it rewrites whole.
  */
 
 // -- Library Imports --
@@ -18,7 +19,7 @@ use crate::file_writes::container::id3v2::rebuild::{push, Rebuilt, GROW_PADDING}
 use crate::file_writes::container::pace::Pace;
 use crate::file_writes::container::riff::tags::TagsError;
 use crate::file_writes::container::vorbis::{rebuild, Change};
-use crate::file_writes::container::{Derived, Edit, Expect, Layout, Piece, WritePlan};
+use crate::file_writes::container::{Derived, Edit, EditOp, Expect, Layout, Piece, WritePlan};
 
 /// A planned tag write and the source walk it was planned against.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,7 +40,24 @@ pub fn plan_tags<R: Read + Seek>(
 ) -> Result<TagPlan, TagsError> {
     let len = reader.seek(SeekFrom::End(0))?;
     let flac = walk_flac(reader, len, pace)?;
-    let slots = slots(&flac, !changes.is_empty());
+    let (mut out, moved) = metadata(&flac, changes, &[])?;
+    out.copy(flac.frames());
+    Ok(TagPlan {
+        layout: flac.layout(),
+        plan: out.finish(Expect::Tags),
+        moved,
+    })
+}
+
+/// Plans the marker and the metadata blocks of a write, up to the frames: the comment `changes`,
+/// and `bodies`, new bodies for blocks kept whole, by their index in the source. Returns the plan
+/// so far and whether the frames move.
+pub(super) fn metadata(
+    flac: &FlacFile,
+    changes: &[Change],
+    bodies: &[(usize, Vec<u8>)],
+) -> Result<(Out, bool), TagsError> {
+    let slots = slots(flac, !changes.is_empty(), bodies);
 
     // The comment's length does not depend on where it lands, so a first rebuild sizes it.
     let comment_len = match changes.is_empty() {
@@ -52,7 +70,8 @@ pub fn plan_tags<R: Read + Seek>(
         + slots
             .iter()
             .map(|slot| match slot {
-                Slot::Keep(block) => block.range.end - block.range.start,
+                Slot::Keep(block, None) => block.range.end - block.range.start,
+                Slot::Keep(_, Some(body)) => BLOCK_HEADER_LEN + body.len() as u64,
                 Slot::Comment => BLOCK_HEADER_LEN + comment_len,
                 Slot::Pad(_) => 0,
             })
@@ -69,22 +88,18 @@ pub fn plan_tags<R: Read + Seek>(
         .iter()
         .filter(|s| !matches!(s, Slot::Pad(_)) || padding.is_some())
         .collect();
-    let mut out = Out {
-        pieces: Vec::new(),
-        edits: Vec::new(),
-        derived: Vec::new(),
-        at: 0,
-    };
+    let mut out = Out::new();
     out.copy(0..flac.marker + 4);
     for (i, slot) in present.iter().enumerate() {
         let last = i + 1 == present.len();
         match slot {
-            Slot::Keep(block) if block.last == last => out.copy(block.range.clone()),
-            Slot::Keep(block) => {
+            Slot::Keep(block, None) if block.last == last => out.copy(block.range.clone()),
+            Slot::Keep(block, None) => {
                 let body = block.body_range();
                 out.header(block.kind, last, body.end - body.start)?;
                 out.copy(body);
             }
+            Slot::Keep(block, Some(body)) => out.replace(block, last, body)?,
             Slot::Comment => {
                 out.header(VORBIS_COMMENT, last, comment_len)?;
                 let rebuilt = rebuild(flac.comment(), changes, out.at)?;
@@ -97,24 +112,13 @@ pub fn plan_tags<R: Read + Seek>(
             }
         }
     }
-    out.copy(frames);
-
-    Ok(TagPlan {
-        layout: flac.layout(),
-        plan: WritePlan {
-            pieces: out.pieces,
-            edits: out.edits,
-            derived: out.derived,
-            expect: Expect::Tags,
-        },
-        moved,
-    })
+    Ok((out, moved))
 }
 
-// A block of the output, in output order: one kept as stored, the comment, or the padding block
-// that absorbs the change, with the source padding it reuses.
+// A block of the output, in output order: one kept as stored or with a new body, the comment, or
+// the padding block that absorbs the change, with the source padding it reuses.
 enum Slot<'a> {
-    Keep(&'a Block),
+    Keep(&'a Block, Option<&'a [u8]>),
     Comment,
     Pad(Option<&'a Block>),
 }
@@ -122,17 +126,21 @@ enum Slot<'a> {
 // The output blocks: the source blocks in order, the comment rebuilt in place or added after
 // STREAMINFO when `editing`, and the first all-zero PADDING block, or a new one at the end, as
 // the padding that absorbs the change. Any other PADDING block is kept as stored.
-fn slots(flac: &FlacFile, editing: bool) -> Vec<Slot<'_>> {
+fn slots<'a>(flac: &'a FlacFile, editing: bool, bodies: &'a [(usize, Vec<u8>)]) -> Vec<Slot<'a>> {
     let mut slots = Vec::with_capacity(flac.blocks.len() + 2);
     let mut padded = false;
-    for block in &flac.blocks {
+    for (i, block) in flac.blocks.iter().enumerate() {
+        let body = bodies
+            .iter()
+            .find(|(at, _)| *at == i)
+            .map(|(_, body)| body.as_slice());
         slots.push(match &block.body {
             Body::Comment(_) if editing => Slot::Comment,
             Body::Slack if !padded => {
                 padded = true;
                 Slot::Pad(Some(block))
             }
-            _ => Slot::Keep(block),
+            _ => Slot::Keep(block, body),
         });
         if block.kind == STREAMINFO && editing && flac.comment().is_none() {
             slots.push(Slot::Comment);
@@ -144,8 +152,8 @@ fn slots(flac: &FlacFile, editing: bool) -> Vec<Slot<'_>> {
     slots
 }
 
-// A FLAC plan as it is built, and the output offset its next piece lands at.
-struct Out {
+/// A FLAC plan as it is built, and the output offset its next piece lands at.
+pub(super) struct Out {
     pieces: Vec<Piece>,
     edits: Vec<Edit>,
     derived: Vec<Derived>,
@@ -153,9 +161,51 @@ struct Out {
 }
 
 impl Out {
-    fn copy(&mut self, range: Range<u64>) {
+    pub(super) fn new() -> Self {
+        Out {
+            pieces: Vec::new(),
+            edits: Vec::new(),
+            derived: Vec::new(),
+            at: 0,
+        }
+    }
+
+    /// Adds the plan `tail` after this one.
+    pub(super) fn append(&mut self, tail: Out) {
+        let at = self.at;
+        for piece in tail.pieces {
+            self.at += piece.output_len();
+            push(&mut self.pieces, piece);
+        }
+        self.edits.extend(tail.edits);
+        self.derived
+            .extend(tail.derived.into_iter().map(|d| Derived {
+                field: d.field,
+                range: d.range.start + at..d.range.end + at,
+            }));
+    }
+
+    pub(super) fn copy(&mut self, range: Range<u64>) {
         self.at += range.end - range.start;
         push(&mut self.pieces, Piece::Copy(range));
+    }
+
+    /// Writes new payload bytes, joined to the new payload bytes just before them.
+    pub(super) fn payload(&mut self, bytes: &[u8]) {
+        self.at += bytes.len() as u64;
+        match self.pieces.last_mut() {
+            Some(Piece::Payload(last)) => last.extend_from_slice(bytes),
+            _ => self.pieces.push(Piece::Payload(bytes.to_vec())),
+        }
+    }
+
+    pub(super) fn finish(self, expect: Expect) -> WritePlan {
+        WritePlan {
+            pieces: self.pieces,
+            edits: self.edits,
+            derived: self.derived,
+            expect,
+        }
     }
 
     fn bytes(&mut self, bytes: Vec<u8>) {
@@ -181,6 +231,31 @@ impl Out {
         }
         self.edits.extend(rebuilt.edits);
         self.derived.extend(rebuilt.derived);
+    }
+
+    // Writes `block` with the new `body`, as an edit when it differs from the stored one. The
+    // header is copied when neither the length nor the last-block flag changes.
+    fn replace(&mut self, block: &Block, last: bool, body: &[u8]) -> Result<(), TagsError> {
+        let Body::Unit(unit) = &block.body else {
+            let detail = "a new body for a block not kept whole".to_string();
+            return Err(TagsError::Layout(detail));
+        };
+        let len = body.len() as u64;
+        match block.last == last && len == unit.range.end - unit.range.start {
+            true => self.copy(block.range.start..unit.range.start),
+            false => self.header(block.kind, last, len)?,
+        }
+        let hash = blake3::hash(body);
+        if hash == unit.blake3 {
+            self.copy(unit.range.clone());
+            return Ok(());
+        }
+        self.edits.push(Edit {
+            key: unit.key.clone(),
+            op: EditOp::Replace(hash),
+        });
+        self.bytes(body.to_vec());
+        Ok(())
     }
 
     // Writes `len` zero bytes of padding, copied from the source padding as far as it reaches.

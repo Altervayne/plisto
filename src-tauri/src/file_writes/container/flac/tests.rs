@@ -685,6 +685,12 @@ pub(crate) fn with_flac(registry: Registry) -> Registry {
             dry_run: true,
             run: title_edit,
         })
+        .with_scenario(Scenario {
+            name: "flac trims",
+            kind: Kind::Format,
+            dry_run: true,
+            run: super::trim::tests::trims,
+        })
 }
 
 // A title edit in the comment's first title entry, whatever its case, or a new TITLE entry when

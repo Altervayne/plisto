@@ -1,7 +1,8 @@
 /*
  * The plan check, run before the temp exists and again inside the verify. Every source byte must be
  * copied, or lie in a unit the plan edits, a derived field or slack; on a trim, payload bytes may
- * also be cut. A byte that is none of these would be lost, and the file is refused.
+ * also be cut. A byte that is none of these would be lost, and the file is refused. Only a trim may
+ * write new payload bytes.
  */
 
 // -- Library Imports --
@@ -10,7 +11,7 @@ use std::ops::Range;
 
 // -- Local Imports --
 use super::{key_name, mismatch, Class, Refusal};
-use crate::file_writes::container::{EditOp, Expect, Layout, PlanError, WritePlan};
+use crate::file_writes::container::{EditOp, Expect, Layout, Piece, PlanError, WritePlan};
 
 /// Checks `plan` against the walk of its source.
 pub fn check_plan(source: &Layout, plan: &WritePlan) -> Result<(), Refusal> {
@@ -21,6 +22,11 @@ pub fn check_plan(source: &Layout, plan: &WritePlan) -> Result<(), Refusal> {
         };
         mismatch(class, e.to_string())
     })?;
+    let trim = matches!(plan.expect, Expect::Trim { .. });
+    if !trim && plan.pieces.iter().any(|p| matches!(p, Piece::Payload(_))) {
+        let detail = "a tag write writes new payload bytes".to_string();
+        return Err(mismatch(Class::PayloadChange, detail));
+    }
 
     let mut named = BTreeSet::new();
     let mut accounted: Vec<Range<u64>> = plan.copies().map(|(_, r)| r.clone()).collect();
@@ -49,7 +55,7 @@ pub fn check_plan(source: &Layout, plan: &WritePlan) -> Result<(), Refusal> {
     }
     accounted.extend(source.derived.iter().map(|d| d.range.clone()));
     accounted.extend(source.slack.iter().cloned());
-    if matches!(plan.expect, Expect::Trim { .. }) {
+    if trim {
         accounted.extend(source.payload.iter().cloned());
     }
 
