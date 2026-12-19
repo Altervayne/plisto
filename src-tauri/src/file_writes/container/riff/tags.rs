@@ -38,11 +38,11 @@ pub struct TagPlan {
     pub left_alone: Vec<InfoChange>,
 }
 
-/// Why a WAV tag write was not planned.
+/// Why a tag write was not planned.
 #[derive(Debug)]
 pub enum TagsError {
-    /// The file or a unit has a shape the writer does not write: RF64, an unreadable chunk, a tag
-    /// the rebuild refuses.
+    /// The file or a unit has a shape the writer does not write: RF64, an unreadable chunk or
+    /// block, a tag the rebuild refuses.
     Layout(String),
     /// A change does not fit the file.
     Change(String),

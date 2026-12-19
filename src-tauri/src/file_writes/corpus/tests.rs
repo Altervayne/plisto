@@ -1,7 +1,8 @@
 use super::scenarios::{Ctx, Scenario};
 use super::*;
-use crate::file_writes::container::riff::tests::with_wav;
+use crate::file_writes::container::flac::tests::with_flac;
 use crate::file_writes::container::pace::Pace;
+use crate::file_writes::container::riff::tests::with_wav;
 use crate::file_writes::verify::tests::{source_bytes, ToyRiff};
 use crate::file_writes::verify::Walk;
 use std::fs::File;
@@ -20,7 +21,7 @@ fn corpus() {
     };
     let out = OutDir::create().expect("creates the output folder");
     // Format phases add their walker and scenarios here.
-    let registry = with_wav(Registry::new());
+    let registry = with_flac(with_wav(Registry::new()));
     let report = run(&corpus, &registry, &corpus.golden(), &out.path);
     report.print();
     let failed = report.failed();

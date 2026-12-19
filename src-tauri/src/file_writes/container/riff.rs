@@ -20,8 +20,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::ops::Range;
 
 // -- Local Imports --
-use super::emit::BLOCK_BYTES;
-use super::hash::{hash_range, read_blocks};
+use super::hash::{all_zero, hash_range};
 use super::id3v2::{footer_ends_at, walk_tag, Tag};
 use super::pace::Pace;
 use super::{Derived, Layout, Unit, UnitKey};
@@ -235,7 +234,11 @@ pub fn walk_riff<R: Read + Seek>(
         let body = range.start + CHUNK_HEADER_LEN..range.end;
         let kind = match &id {
             b"data" => Body::Data,
-            b"JUNK" | b"PAD " | b"FLLR" if all_zero(reader, body.clone(), pace)? => Body::Slack,
+            b"JUNK" | b"PAD " | b"FLLR"
+                if all_zero::<_, WalkError>(reader, body.clone(), pace)? =>
+            {
+                Body::Slack
+            }
             b"LIST" if list_type(reader, &body)? == *b"INFO" => {
                 Body::Info(info(reader, body.start + 4..body.end, len, pace)?)
             }
@@ -356,26 +359,6 @@ fn appended_tag<R: Read + Seek>(reader: &mut R, at: u64, len: u64) -> std::io::R
     })
 }
 
-fn all_zero<R: Read + Seek>(
-    reader: &mut R,
-    range: Range<u64>,
-    pace: &mut Pace,
-) -> Result<bool, WalkError> {
-    let mut buf = vec![0u8; (range.end - range.start).clamp(1, BLOCK_BYTES as u64) as usize];
-    let mut zero = true;
-    read_blocks(
-        reader,
-        range,
-        &mut buf,
-        pace,
-        |_, block| -> Result<(), WalkError> {
-            zero &= block.iter().all(|&b| b == 0);
-            Ok(())
-        },
-    )?;
-    Ok(zero)
-}
-
 fn list_type<R: Read + Seek>(reader: &mut R, body: &Range<u64>) -> Result<[u8; 4], WalkError> {
     if body.end - body.start < 4 {
         return Err(unparsed("short list"));
@@ -421,7 +404,7 @@ fn id3<R: Read + Seek>(
 ) -> Result<Id3, WalkError> {
     let tag = walk_tag(reader, body.start, body.end, pace)?;
     let rest = tag.range.end..body.end;
-    if !all_zero(reader, rest.clone(), pace)? {
+    if !all_zero::<_, WalkError>(reader, rest.clone(), pace)? {
         return Err(unparsed("bytes after the id3v2 tag in its chunk"));
     }
     Ok(Id3 { tag, rest })

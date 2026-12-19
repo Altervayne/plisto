@@ -58,6 +58,22 @@ where
     Ok(hasher.finalize())
 }
 
+/// Whether every byte of `range` of `reader` is zero, read through `pace` a block at a time.
+pub fn all_zero<R, E>(reader: &mut R, range: Range<u64>, pace: &mut Pace) -> Result<bool, E>
+where
+    R: Read + Seek,
+    E: From<io::Error> + From<Paused>,
+{
+    let len = range.end.saturating_sub(range.start);
+    let mut buf = vec![0u8; len.clamp(1, BLOCK_BYTES as u64) as usize];
+    let mut zero = true;
+    read_blocks(reader, range, &mut buf, pace, |_, block| -> Result<(), E> {
+        zero &= block.iter().all(|&b| b == 0);
+        Ok(())
+    })?;
+    Ok(zero)
+}
+
 /// Feeds the part of `block`, read from offset `at`, that falls inside the sorted `ranges`.
 pub fn hash_within(hasher: &mut blake3::Hasher, ranges: &[Range<u64>], at: u64, block: &[u8]) {
     let end = at + block.len() as u64;
