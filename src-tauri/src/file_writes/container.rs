@@ -11,6 +11,7 @@ pub mod emit;
 pub mod flac;
 pub mod hash;
 pub mod id3v2;
+pub mod mp3;
 pub mod pace;
 pub mod riff;
 pub mod vorbis;
