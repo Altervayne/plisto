@@ -389,6 +389,14 @@ fn an_appended_tag_with_no_leading_one_is_refused() {
 }
 
 #[test]
+fn a_v24_tag_with_a_long_frame_before_padding_reads_synchsafe() {
+    let long = text(4, b"TIT2", &"x".repeat(200));
+    let walked = walk_bytes(&with_audio(&tag(4, &[long, text(4, b"TPE1", "A")], 1024))).unwrap();
+    assert_eq!(walked.sizes, Sizes::Synchsafe);
+    assert_eq!(walked.frames.len(), 2);
+}
+
+#[test]
 fn a_v24_tag_with_plain_frame_sizes_walks_only_when_the_reading_is_proven() {
     // 200 bytes stored plain: the size field's last byte has its high bit set.
     let body = [&b"\x00Note\x00"[..], &[b'x'; 194]].concat();
@@ -419,13 +427,18 @@ fn a_v24_tag_with_plain_frame_sizes_walks_only_when_the_reading_is_proven() {
     );
     assert!(walk_bytes(&broken).is_err());
 
-    // Size bytes 0 0 1 0 read 128 synchsafe and 256 plain, and both readings chain: TIT2 then
-    // TPE1 inside its body, or TIT2 alone.
+    // Size bytes 0 0 1 0 read 128 synchsafe and 256 plain. Plain, TIT2 swallows TPE1 and lands in
+    // the padding, which proves nothing: the synchsafe reading is taken.
     let mut tit2 = b"TIT2\x00\x00\x01\x00\x00\x00".to_vec();
     tit2.resize(10 + 128, b'a');
     tit2.extend_from_slice(b"TPE1\x00\x00\x00\x76\x00\x00");
     tit2.resize(10 + 256, b'b');
-    let ambiguous = tag(4, &[tit2], 8);
+    let swallowed = walk_bytes(&tag(4, &[tit2.clone()], 8)).unwrap();
+    assert_eq!(swallowed.sizes, Sizes::Synchsafe);
+    assert_eq!(swallowed.frames.len(), 2);
+
+    // Plain, TIT2 lands on TALB, a frame header: both readings chain to real frames.
+    let ambiguous = tag(4, &[tit2, text(4, b"TALB", "Album")], 8);
     assert!(unparsed_detail(walk_bytes(&ambiguous)).contains("two ways"));
 }
 

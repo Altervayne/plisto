@@ -18,6 +18,7 @@ use std::ops::Range;
 // -- Local Imports --
 use super::tags::{Out, TagsError};
 use super::{walk_riff, Body, Chunk, CHUNK_HEADER_FIELD, CHUNK_HEADER_LEN, CREDENTIAL, PAD_FIELD};
+use crate::file_writes::container::id3v2::credential::removals;
 use crate::file_writes::container::id3v2::frame::{LATIN1, UTF16, UTF16BE, UTF8};
 use crate::file_writes::container::id3v2::rebuild::{Change, FrameEdit, RebuildError};
 use crate::file_writes::container::id3v2::{Tag, HEADER_LEN};
@@ -182,10 +183,13 @@ pub fn plan_trim<R: Read + Seek>(
         None => Vec::new(),
     };
     let tag = riff.id3().map(|id3| &id3.tag);
-    let frame_changes = match tag {
+    let mut frame_changes = match tag {
         Some(tag) => tag_changes(reader, tag, kept.end - kept.start, pcm.sample_rate)?,
         None => FrameChanges::default(),
     };
+    if let Some(tag) = tag {
+        frame_changes.changes.extend(removals(reader, tag)?);
+    }
 
     let mut out = Out::new();
     let mut markers = cues.len() as u32;

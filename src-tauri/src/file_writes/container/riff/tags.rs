@@ -2,8 +2,9 @@
  * The WAV tag writer: a plan that edits the LIST/INFO subchunks and the frames of the ID3v2 tag in
  * the `id3 ` chunk, and copies every other chunk as stored. A list or tag the file lacks is added
  * as a new chunk at the end. The RIFF size, the rebuilt chunks' headers and their pad bytes are
- * recomputed, and a signed content credential is dropped. INFO is a mirror: a value it cannot hold is left out of it and reported, so the ID3
- * tag carries it alone.
+ * recomputed, and a signed content credential, a C2PA chunk or a GEOB frame in the tag, is dropped.
+ * INFO is a mirror: a value it cannot hold is left out of it and reported, so the ID3 tag carries
+ * it alone.
  */
 
 // -- Library Imports --
@@ -17,6 +18,7 @@ use super::{
     PAD_FIELD,
 };
 use super::{LIST_HEADER_LEN, SIZE_FIELD};
+use crate::file_writes::container::id3v2::credential::removals;
 use crate::file_writes::container::id3v2::rebuild::{push, rebuild, Change, RebuildError};
 use crate::file_writes::container::id3v2::Tag;
 use crate::file_writes::container::pace::{Pace, Paused};
@@ -105,6 +107,11 @@ pub fn plan_tags<R: Read + Seek>(
         .cloned()
         .partition(|c| !matches!(&c.edit, InfoEdit::Text(value) if !holds(value)));
 
+    let mut id3 = changes.id3.clone();
+    if let Some(found) = riff.id3() {
+        id3.extend(removals(reader, &found.tag)?);
+    }
+
     let mut out = Out::new();
     for chunk in &riff.chunks {
         match &chunk.body {
@@ -112,8 +119,8 @@ pub fn plan_tags<R: Read + Seek>(
                 let rebuilt = rebuild_info(Some(list), &info, out.at)?;
                 out.add(rebuilt.pieces, rebuilt.edits, rebuilt.derived, rebuilt.len);
             }
-            Body::Id3(id3) if !changes.id3.is_empty() => {
-                out.id3_chunk(chunk.id, &id3.tag, &changes.id3, Some(chunk))?;
+            Body::Id3(found) if !id3.is_empty() => {
+                out.id3_chunk(chunk.id, &found.tag, &id3, Some(chunk))?;
             }
             Body::Unit(unit) if chunk.id == CREDENTIAL => out.remove(unit),
             _ => out.copy(chunk.range.start..chunk.end()),

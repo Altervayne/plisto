@@ -386,6 +386,26 @@ fn replaygain_frames_are_removed_and_the_other_txxx_frames_kept() {
 }
 
 #[test]
+fn a_credential_geob_frame_in_the_id3_chunk_is_dropped() {
+    let mime = crate::file_writes::container::id3v2::credential::CREDENTIAL_MIME;
+    let geob = frame(
+        b"GEOB",
+        &[&[0u8][..], mime, b"\0c2pa\0store\0\x01\x02"].concat(),
+    );
+    let tag = id3(&[text(b"TIT2", "Song"), geob]);
+    let rig = Rig::new(&wav_with(Sample::I16, 2, 400, &[], &[tag]));
+    let (planned, out) = rig.trim(0..200);
+    let removed = crate::file_writes::container::id3v2::key(b"GEOB", 0);
+    assert!(planned
+        .plan
+        .edits
+        .iter()
+        .any(|e| e.key == removed && e.op == crate::file_writes::container::EditOp::Remove));
+    let tag = body_of(&out, b"id3 ");
+    assert!(!tag.windows(mime.len()).any(|w| w == mime));
+}
+
+#[test]
 fn chunks_frames_and_formats_the_writer_does_not_trim_are_refused() {
     let peak = chunk(b"PEAK", &[0; 16]);
     let sylt = id3(&[frame(b"SYLT", &[0; 12])]);

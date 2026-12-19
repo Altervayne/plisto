@@ -8,6 +8,7 @@
  */
 
 // -- Module Declarations --
+pub mod credential;
 pub mod frame;
 pub mod rebuild;
 
@@ -17,7 +18,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::ops::Range;
 
 // -- Local Imports --
-use super::hash::{hash_range, read_blocks};
+use super::hash::{all_zero, hash_range};
 use super::pace::Pace;
 use super::{Derived, Layout, Unit, UnitKey};
 use crate::file_writes::verify::WalkError;
@@ -193,7 +194,7 @@ pub fn walk_tag<R: Read + Seek>(
         false => None,
     };
     let frames_at = extended.as_ref().map_or(body.start, |e| e.unit.range.end);
-    let (sizes, chain) = chain_frames(reader, major, frames_at..body.end)?;
+    let (sizes, chain) = chain_frames(reader, major, frames_at..body.end, pace)?;
 
     let mut seen: BTreeMap<[u8; 4], u32> = BTreeMap::new();
     let mut frames = Vec::with_capacity(chain.links.len());
@@ -213,17 +214,6 @@ pub fn walk_tag<R: Read + Seek>(
     }
 
     let padding = chain.padding..body.end;
-    let mut buf = [0u8; 4096];
-    read_blocks(
-        reader,
-        padding.clone(),
-        &mut buf,
-        pace,
-        |_, block| match block.iter().all(|&b| b == 0) {
-            true => Ok(()),
-            false => Err(unparsed("padding is not zero")),
-        },
-    )?;
 
     if flags & FOOTER != 0 {
         let mut foot = [0u8; 10];
@@ -360,35 +350,56 @@ struct Chain {
 }
 
 impl Chain {
-    fn same_frames(&self, other: &Chain) -> bool {
-        self.padding == other.padding
-            && self
-                .links
-                .iter()
-                .map(|l| &l.range)
-                .eq(other.links.iter().map(|l| &l.range))
+    // Whether this chain reads a frame header after the first frame where it parts from `other`.
+    // A reading whose one larger frame swallows the other's frames and lands in the padding proves
+    // nothing against it.
+    fn lands_past(&self, other: &Chain) -> bool {
+        let parted = self
+            .links
+            .iter()
+            .zip(&other.links)
+            .position(|(a, b)| a.range != b.range);
+        parted.is_some_and(|i| self.links.len() > i + 1)
     }
 }
 
 // A 2.3 tag has plain sizes. A 2.4 tag should have synchsafe ones, but some writers store plain
-// ones, so a 2.4 tag is read both ways: a reading is taken only when the frames chain from the
-// first to the padding under it and no other reading chains to different frames.
+// ones. A reading chains when its frames run from the first to all-zero padding or the tag end. A
+// 2.4 tag takes the synchsafe reading when it chains, and the plain one only when it alone chains;
+// it is refused when the plain reading also chains and reads a frame header past the frame where
+// the two part, since either could be the frames the writer meant.
 fn chain_frames<R: Read + Seek>(
     reader: &mut R,
     major: u8,
     span: Range<u64>,
+    pace: &mut Pace,
 ) -> Result<(Sizes, Chain), WalkError> {
-    let plain = chain(reader, span.clone(), Sizes::Plain);
+    let plain = clean_chain(reader, span.clone(), Sizes::Plain, pace);
     if major == 3 {
         return plain.map(|c| (Sizes::Plain, c));
     }
-    match (chain(reader, span, Sizes::Synchsafe), plain) {
-        (Ok(safe), Ok(plain)) if !safe.same_frames(&plain) => {
+    match (clean_chain(reader, span, Sizes::Synchsafe, pace), plain) {
+        (Ok(safe), Ok(plain)) if plain.lands_past(&safe) => {
             Err(unparsed("frame sizes read two ways"))
         }
         (Ok(safe), Ok(_) | Err(WalkError::Unparsed(_))) => Ok((Sizes::Synchsafe, safe)),
         (Err(WalkError::Unparsed(_)), Ok(plain)) => Ok((Sizes::Plain, plain)),
         (Err(e), _) | (_, Err(e)) => Err(e),
+    }
+}
+
+// The frames read with `sizes`, when the padding after them is all zero.
+fn clean_chain<R: Read + Seek>(
+    reader: &mut R,
+    span: Range<u64>,
+    sizes: Sizes,
+    pace: &mut Pace,
+) -> Result<Chain, WalkError> {
+    let end = span.end;
+    let chain = chain(reader, span, sizes)?;
+    match all_zero::<_, WalkError>(reader, chain.padding..end, pace)? {
+        true => Ok(chain),
+        false => Err(unparsed("padding is not zero")),
     }
 }
 

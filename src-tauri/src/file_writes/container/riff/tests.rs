@@ -692,6 +692,30 @@ fn a_write_with_no_change_still_drops_the_credential() {
     assert_eq!(written.len(), rig.bytes.len() - 310);
 }
 
+#[test]
+fn a_credential_geob_frame_in_the_id3_chunk_is_dropped_on_any_write() {
+    let mime = crate::file_writes::container::id3v2::credential::CREDENTIAL_MIME;
+    let mut tag = id3_tag("Song");
+    let geob = [&[0u8][..], mime, b"\0c2pa\0store\0\x01\x02"].concat();
+    let mut frame = b"GEOB".to_vec();
+    frame.extend_from_slice(&(geob.len() as u32).to_be_bytes());
+    frame.extend_from_slice(&[0, 0]);
+    frame.extend_from_slice(&geob);
+    // In place of the padding, so the tag size stays.
+    let padding_at = tag.len() - 32;
+    tag.truncate(padding_at);
+    tag.extend_from_slice(&frame);
+    let n = tag.len() - 10;
+    tag[6..10].copy_from_slice(&crate::file_writes::container::id3v2::synchsafe(n as u64).unwrap());
+    let (fmt, data) = pcm();
+    let rig = Rig::new(riff_of(b"RIFF", &[fmt, data, chunk(b"id3 ", &tag)]));
+    let (planned, written, _) = rig.retitle(&TagChanges::default(), "Song");
+    let removed = crate::file_writes::container::id3v2::key(b"GEOB", 0);
+    assert_eq!(planned.plan.edits.len(), 1);
+    assert_eq!(planned.plan.edits[0].key, removed);
+    assert!(!written.windows(mime.len()).any(|w| w == mime));
+}
+
 // ---- Corpus scenarios ----
 
 const CORPUS_TITLE: &str = "Plisto corpus title";
