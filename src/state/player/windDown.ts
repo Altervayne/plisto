@@ -3,6 +3,10 @@
  * so a position tick re-renders only what reads the ease.
  */
 
+// -- Library Imports --
+import { useEffect } from "react";
+import { create } from "zustand";
+
 // -- IPC Imports --
 import { playerWindDown } from "../../lib/ipc";
 
@@ -10,12 +14,31 @@ import { playerWindDown } from "../../lib/ipc";
 import { usePlayerStore } from "./store";
 
 // -- Local Imports --
-import { markedRow, windDownEase, windDownPhase } from "./windDownModel";
+import { driftCancelledNext, markedRow, windDownDrifts, windDownEase, windDownPhase } from "./windDownModel";
 import type { WindDownPhase } from "./windDownModel";
 
 /** The phase the engine reports. */
 export const useWindDownPhase = (): WindDownPhase =>
   usePlayerStore((s) => windDownPhase(s.status.wind_down));
+
+const useDriftCancelled = create<{ cancelled: boolean }>(() => ({ cancelled: false }));
+
+/** Whether the visualizer drifts to the calm scene now: in the ease or rested, and no manual pick has cancelled it. */
+export function useWindDownDrifts(): boolean {
+  const phase = useWindDownPhase();
+  const cancelled = useDriftCancelled((s) => s.cancelled);
+  useEffect(() => {
+    if (cancelled && !windDownDrifts(phase)) useDriftCancelled.setState({ cancelled: false });
+  }, [phase, cancelled]);
+  return windDownDrifts(phase, cancelled);
+}
+
+/** Records a manual visualizer pick: during the ease or while rested it cancels the drift for this wind-down. */
+export function cancelWindDownDrift(): void {
+  const phase = windDownPhase(usePlayerStore.getState().status.wind_down);
+  const cancelled = useDriftCancelled.getState().cancelled;
+  useDriftCancelled.setState({ cancelled: driftCancelledNext(phase, cancelled, true) });
+}
 
 /** The queue row to mark "Rest after this", or null. */
 export const useWindDownMarkRow = (): number | null =>

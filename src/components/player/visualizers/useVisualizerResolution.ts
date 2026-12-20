@@ -3,8 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 
 // -- State Imports --
 import { useAlbumIndex, useOrgReady } from "../../../state/organize/store";
-import { useWindDownPhase } from "../../../state/player/windDown";
-import { windDownDrifts } from "../../../state/player/windDownModel";
+import { useWindDownDrifts } from "../../../state/player/windDown";
 import { useVisualizersAllowed } from "../../../state/player/visualizerWarning";
 import { usePlayerVisualizer, useVisualizerCatalog } from "../../../state/preferences/store";
 import { usePluginsListed } from "../../../state/plugins/store";
@@ -37,7 +36,7 @@ export interface VisualizerResolution {
  * picked on is no longer the playing one. Until the plugins list has arrived, a stored plugin kind is
  * pending rather than gone. Until the organization is ready a library track is pending too: the previous
  * resolution holds, and the override is neither shown nor cleared. From the start of a wind-down ease until
- * the next play, the calm scene stands in for every tier but a global Off.
+ * the next play, the calm scene stands in for every tier but a global Off, until a manual pick cancels the drift.
  */
 export function useVisualizerResolution(trackId: number): VisualizerResolution {
   const global = usePlayerVisualizer();
@@ -49,7 +48,7 @@ export function useVisualizerResolution(trackId: number): VisualizerResolution {
   const override = useVisualizerOverride();
   const albumKey = keyOfPlace(place);
   const pluginsPending = !usePluginsListed();
-  const drifts = windDownDrifts(useWindDownPhase());
+  const drifts = useWindDownDrifts();
   const allowed = useVisualizersAllowed();
 
   useEffect(() => {

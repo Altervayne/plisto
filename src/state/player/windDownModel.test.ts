@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
 import {
+  driftCancelledNext,
   easeProgress,
   markedRow,
   runStart,
@@ -100,5 +101,32 @@ describe("windDownDrifts", () => {
     expect(windDownDrifts("on")).toBe(false);
     expect(windDownDrifts("easing")).toBe(true);
     expect(windDownDrifts("rested")).toBe(true);
+  });
+
+  it("stops drifting once a pick has cancelled it", () => {
+    expect(windDownDrifts("easing", true)).toBe(false);
+    expect(windDownDrifts("rested", true)).toBe(false);
+  });
+});
+
+describe("driftCancelledNext", () => {
+  it("is set by a pick during the ease or while rested", () => {
+    expect(driftCancelledNext("easing", false, true)).toBe(true);
+    expect(driftCancelledNext("rested", false, true)).toBe(true);
+  });
+
+  it("is not set by a pick before the ease or with wind-down off", () => {
+    expect(driftCancelledNext("on", false, true)).toBe(false);
+    expect(driftCancelledNext("off", false, true)).toBe(false);
+  });
+
+  it("holds through the ease and rest once set", () => {
+    expect(driftCancelledNext("easing", true, false)).toBe(true);
+    expect(driftCancelledNext("rested", true, false)).toBe(true);
+  });
+
+  it("clears when wind-down ends or the next play starts", () => {
+    expect(driftCancelledNext("on", true, false)).toBe(false);
+    expect(driftCancelledNext("off", true, false)).toBe(false);
   });
 });

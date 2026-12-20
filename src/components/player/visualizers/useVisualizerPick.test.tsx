@@ -59,7 +59,10 @@ vi.mock("../../../state/player/store", () => ({
   usePlayerStatus: () => ({ track_id: h.trackId }),
   usePlayerStore: { getState: () => ({ status: { track_id: h.trackId } }) },
 }));
-vi.mock("../../../state/player/windDown", () => ({ useWindDownPhase: () => "off" }));
+vi.mock("../../../state/player/windDown", () => ({
+  useWindDownDrifts: () => false,
+  cancelWindDownDrift: () => {},
+}));
 vi.mock("./gl/warm", () => ({
   warmKind: h.warmKind,
   whenIdle: (run: () => void) => {

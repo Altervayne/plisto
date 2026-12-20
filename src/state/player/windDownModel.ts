@@ -45,9 +45,21 @@ export function windDownDim(ease: number): number {
   return WIND_DOWN_DIM * Math.min(1, Math.max(0, ease));
 }
 
-/** Whether the visualizer follows the ease to the calm scene: from the start of the ease until the next play. */
-export function windDownDrifts(phase: WindDownPhase): boolean {
-  return phase === "easing" || phase === "rested";
+/**
+ * Whether the visualizer follows the ease to the calm scene: from the start of the ease until the next play,
+ * unless a manual pick cancelled the drift.
+ */
+export function windDownDrifts(phase: WindDownPhase, cancelled = false): boolean {
+  return (phase === "easing" || phase === "rested") && !cancelled;
+}
+
+/**
+ * The drift-cancelled flag after a phase or a manual pick. A pick during the ease or while rested sets it;
+ * any other phase clears it, so a pick before the ease cancels nothing and the next play starts fresh.
+ */
+export function driftCancelledNext(phase: WindDownPhase, cancelled: boolean, picked: boolean): boolean {
+  if (phase !== "easing" && phase !== "rested") return false;
+  return cancelled || picked;
 }
 
 /** The queue row that carries the "Rest after this" marker, or null when none shows. */
