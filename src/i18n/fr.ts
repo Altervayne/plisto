@@ -5,6 +5,7 @@
  */
 
 // -- Local Imports --
+import { comfortFr } from "./comfortFr";
 import { coverLibraryFr } from "./coverLibraryFr";
 import { yearFr } from "./yearFr";
 
@@ -3496,4 +3497,5 @@ export const fr: Dict = {
 
   year: yearFr,
   coverLibrary: coverLibraryFr,
+  comfort: comfortFr,
 };

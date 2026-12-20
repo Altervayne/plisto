@@ -70,6 +70,11 @@ export default tseslint.config(
       "src/components/lyrics/editor/tuner/**/*.{ts,tsx}",
       "src/components/collection/browse/linger/**/*.{ts,tsx}",
       "src/components/year/**/*.{ts,tsx}",
+      "src/components/collection/browse/sleeve/**/*.{ts,tsx}",
+      "src/components/collection/browse/needle/**/*.{ts,tsx}",
+      "src/components/player/windDown/**/*.{ts,tsx}",
+      "src/components/gallery/**/*.{ts,tsx}",
+      "src/state/gallery/**/*.ts",
     ],
     rules: {
       "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],

@@ -7,6 +7,7 @@
  */
 
 // -- Local Imports --
+import { comfortEn } from "./comfortEn";
 import { coverLibraryEn } from "./coverLibraryEn";
 import { yearEn } from "./yearEn";
 
@@ -3452,6 +3453,7 @@ export const en = {
 
   year: yearEn,
   coverLibrary: coverLibraryEn,
+  comfort: comfortEn,
 };
 
 /** The full dictionary shape, derived from the English source. The French scaffold is typed to it. */
