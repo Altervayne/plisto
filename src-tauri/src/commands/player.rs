@@ -713,6 +713,14 @@ pub fn player_set_shuffle(on: bool, state: State<'_, AppState>) -> Result<(), St
     Ok(())
 }
 
+/// Turns wind-down on or off: playback finishes the current album's run, easing out over its last
+/// track, then stops. The engine refuses it while a stream is seated or the queue is empty.
+#[tauri::command]
+pub fn player_wind_down(on: bool, state: State<'_, AppState>) -> Result<(), String> {
+    let _ = state.player.send(PlayerCmd::WindDown(on));
+    Ok(())
+}
+
 /// Turns the 128-band `player:spectrum_fine` emit on or off. A visualizer that draws it turns it on
 /// while mounted and off when it goes, so the extra analysis runs only while something reads it.
 #[tauri::command]

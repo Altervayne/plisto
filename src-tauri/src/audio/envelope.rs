@@ -3,11 +3,12 @@
  * the user's volume is never touched. A snippet is a quiet audition of a library file: a level, a
  * fade-in from silence, a tail that reaches silence at its out-point, and a fade to silence the
  * engine can ask for at any time. A ramp carries a track continued from a snippet from the snippet's
- * gain up to unity, where it then stays.
+ * gain up to unity, where it then stays. An ease, set on a playing library source at any time, takes
+ * it from unity to silence at its end, on top of whatever shape it opened with.
  */
 
 // -- Library Imports --
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -46,9 +47,44 @@ pub(super) struct ShapeCtl {
     faded: AtomicBool,
     // The gain of the frame last played, as f32 bits.
     gain: AtomicU32,
+    // The source frame the shaped audio starts at, the scale an ease is set on.
+    origin: u64,
+    // The ease set on the source: its first frame and length, read only while `eased` is set.
+    eased: AtomicBool,
+    ease_from: AtomicU64,
+    ease_len: AtomicU64,
 }
 
 impl ShapeCtl {
+    /// A control for a source whose shaped audio starts at source frame `origin`.
+    pub(super) fn at_frame(origin: u64) -> Self {
+        Self {
+            origin,
+            ..Self::default()
+        }
+    }
+
+    /// Sets the ease to silence over `(from, len)` source frames, or lifts it with None. A frame past
+    /// `from` already takes its share of the fade.
+    pub(super) fn set_ease(&self, ease: Option<(u64, u64)>) {
+        match ease {
+            Some((from, len)) => {
+                self.ease_from.store(from, Ordering::Relaxed);
+                self.ease_len.store(len, Ordering::Relaxed);
+                self.eased.store(true, Ordering::Release);
+            }
+            None => self.eased.store(false, Ordering::Release),
+        }
+    }
+
+    /// The ease set, as a shape over source frames.
+    fn ease(&self) -> Option<Shape> {
+        self.eased.load(Ordering::Acquire).then(|| Shape::Ease {
+            from_frame: self.ease_from.load(Ordering::Relaxed),
+            len: self.ease_len.load(Ordering::Relaxed),
+        })
+    }
+
     /// Asks for a fade to silence over `ms` from the next frame. A second ask is ignored.
     pub(super) fn fade(&self, ms: u32) {
         self.fade_ms.store(ms, Ordering::Relaxed);
@@ -77,6 +113,11 @@ pub(super) enum Shape {
         from: f32,
         len: u64,
     },
+    // Unity until `from_frame`, then down to silence over `len`.
+    Ease {
+        from_frame: u64,
+        len: u64,
+    },
 }
 
 impl Shape {
@@ -98,6 +139,11 @@ impl Shape {
         }
     }
 
+    /// Unity throughout.
+    pub(super) fn unity() -> Self {
+        Shape::Ramp { from: 1.0, len: 0 }
+    }
+
     /// The gain at frame `at` of the source.
     fn at(&self, at: u64) -> f32 {
         match *self {
@@ -114,6 +160,7 @@ impl Shape {
                     from + (1.0 - from) * (at as f32 / len as f32)
                 }
             }
+            Shape::Ease { from_frame, len } => leave(at.saturating_sub(from_frame), len),
         }
     }
 }
@@ -189,6 +236,9 @@ impl<S: Source<Item = f32>> Shaped<S> {
             self.fading = Some((self.frame, len));
         }
         let mut gain = self.shape.at(self.frame);
+        if let Some(ease) = self.ctl.ease() {
+            gain *= ease.at(self.ctl.origin + self.frame);
+        }
         if let Some((start, len)) = self.fading {
             let share = leave(self.frame - start, len);
             if share <= 0.0 {
@@ -320,6 +370,41 @@ mod tests {
             src.next();
         }
         assert!(close(ctl.gain(), 0.2));
+    }
+
+    #[test]
+    fn an_ease_set_while_playing_falls_to_silence_on_the_source_frame_scale() {
+        // The shaped audio starts at source frame 1_000.
+        let ctl = Arc::new(ShapeCtl::at_frame(1_000));
+        let mut src = Shaped::new(ones(3_000), Shape::unity(), Arc::clone(&ctl));
+        for _ in 0..200 {
+            src.next();
+        }
+        ctl.set_ease(Some((1_500, 2_000)));
+        // g[i] is source frame 1_100 + i.
+        let g: Vec<f32> = src.step_by(2).collect();
+        assert_eq!(g[0], 1.0);
+        assert_eq!(g[400], 1.0);
+        assert!(close(g[1_400], 0.5));
+        assert!(g.windows(2).all(|w| w[1] <= w[0]));
+        assert_eq!(g[2_400], 0.0);
+        assert!(g[2_400..].iter().all(|&s| s == 0.0));
+    }
+
+    #[test]
+    fn an_ease_rides_on_top_of_the_shape_and_lifts_back_to_it() {
+        let ctl = Arc::new(ShapeCtl::at_frame(0));
+        ctl.set_ease(Some((0, 1_000)));
+        let mut src = Shaped::new(ones(2_000), Shape::ramp(0.5, 1_000, RATE), Arc::clone(&ctl));
+        for _ in 0..1_001 {
+            src.next();
+        }
+        // Frame 500: the ramp at 0.75, the ease at 0.5.
+        assert!(close(ctl.gain(), 0.375));
+        ctl.set_ease(None);
+        let g: Vec<f32> = src.step_by(2).collect();
+        assert!((g[1] - 0.75).abs() < 0.01);
+        assert!(g[600..].iter().all(|&s| s == 1.0));
     }
 
     #[test]

@@ -5,12 +5,13 @@
 
 // -- Local Imports --
 use super::{Engine, Parked, SourceHandles};
+use crate::audio::engine::wind_down::append_library;
+use crate::audio::envelope::Shape;
 use crate::audio::feed::FeedCause;
 use crate::audio::queue::{
     clamp_index, enqueue_tracks, index_after_remove, index_of_copy, insert_after_current,
     remove_queue_item,
 };
-use crate::audio::source;
 use crate::audio::QueueTrack;
 
 impl Engine {
@@ -32,11 +33,11 @@ impl Engine {
         };
         let cut = self.outgoing();
         self.begin_listen(i, self.queue[i].id, ctx);
-        self.seat(SourceHandles::of(&src));
+        let ctl = self.seat(SourceHandles::of(&src));
         if let Some(sink) = &self.sink {
             sink.clear();
             sink.pause();
-            source::append_cold(sink, src, cut.as_ref());
+            append_library(sink, src, cut.as_ref(), Shape::unity(), ctl);
             sink.set_volume(self.output_volume());
         }
         self.paused = true;

@@ -310,6 +310,23 @@ pub(crate) fn pending_slot(
     preload_target(index, queue.len(), repeat).filter(|&slot| queue[slot].id == id)
 }
 
+/// The last row of the album run that holds `index`, in play order: the run goes on while the next
+/// row is the same filed album at the next position. A row with no filed album, or one whose next row
+/// breaks the run, is its own rest row. None when `index` is past the queue.
+pub(crate) fn rest_index(queue: &[QueueTrack], index: usize) -> Option<usize> {
+    queue.get(index)?;
+    let mut rest = index;
+    while let (Some(mine), Some(next)) =
+        (queue[rest].album, queue.get(rest + 1).and_then(|t| t.album))
+    {
+        if next.id != mine.id || next.pos != mine.pos + 1 {
+            break;
+        }
+        rest += 1;
+    }
+    Some(rest)
+}
+
 // ---- Shuffle ----
 
 /// A tiny seeded xorshift64 PRNG, so shuffle needs no crate. Deterministic from its seed: the same
@@ -907,6 +924,77 @@ mod tests {
         assert_eq!(pending_slot(&queue, 0, RepeatMode::Off, 20), Some(1));
         // Playing the last id 20 under repeat-all with id 10 armed: the appended id 30 now plays next.
         assert_eq!(pending_slot(&queue, 1, RepeatMode::All, 10), None);
+    }
+
+    // ---- Rest point ----
+
+    // A queue track filed in album `album` at position `pos`.
+    fn filed(id: i64, album: i64, pos: u32) -> QueueTrack {
+        QueueTrack {
+            album: Some(crate::audio::AlbumSlot { id: album, pos }),
+            ..qtrack(id)
+        }
+    }
+
+    #[test]
+    fn an_album_queue_rests_after_its_last_track() {
+        let queue: Vec<QueueTrack> = (0..5).map(|p| filed(p as i64 + 1, 7, p)).collect();
+        assert_eq!(rest_index(&queue, 0), Some(4));
+        assert_eq!(rest_index(&queue, 3), Some(4));
+        assert_eq!(rest_index(&queue, 4), Some(4));
+    }
+
+    #[test]
+    fn a_playlist_of_two_albums_rests_after_the_current_albums_run() {
+        let queue = vec![
+            qtrack(1),
+            filed(2, 7, 0),
+            filed(3, 7, 1),
+            filed(4, 7, 2),
+            filed(5, 8, 3),
+            filed(6, 8, 4),
+            qtrack(7),
+        ];
+        assert_eq!(rest_index(&queue, 1), Some(3));
+        assert_eq!(rest_index(&queue, 2), Some(3));
+        assert_eq!(rest_index(&queue, 4), Some(5));
+        // A loose row rests after itself.
+        assert_eq!(rest_index(&queue, 0), Some(0));
+        assert_eq!(rest_index(&queue, 6), Some(6));
+    }
+
+    #[test]
+    fn a_shuffled_loose_queue_rests_after_the_current_track() {
+        let queue = vec![
+            filed(1, 7, 3),
+            filed(2, 7, 0),
+            filed(3, 7, 4),
+            filed(4, 7, 1),
+        ];
+        for i in 0..queue.len() {
+            assert_eq!(rest_index(&queue, i), Some(i));
+        }
+    }
+
+    #[test]
+    fn a_kept_block_in_a_shuffle_rests_after_its_last_member() {
+        let queue = vec![
+            filed(9, 3, 5),
+            filed(1, 7, 0),
+            filed(2, 7, 1),
+            filed(3, 7, 2),
+            filed(8, 7, 6),
+        ];
+        assert_eq!(rest_index(&queue, 1), Some(3));
+        assert_eq!(rest_index(&queue, 3), Some(3));
+    }
+
+    #[test]
+    fn a_single_or_an_opened_file_rests_after_itself() {
+        assert_eq!(rest_index(&[qtrack(1)], 0), Some(0));
+        assert_eq!(rest_index(&[qtrack(-3), qtrack(-4)], 0), Some(0));
+        assert_eq!(rest_index(&[qtrack(1)], 1), None);
+        assert_eq!(rest_index(&[], 0), None);
     }
 
     // ---- Blocks ----

@@ -19,7 +19,7 @@ use tauri::Emitter;
 
 // -- Local Imports --
 use super::dsp::{DspParams, DspShared};
-use super::envelope::{Envelope, Shape, ShapeCtl};
+use super::envelope::{Envelope, Shape, ShapeCtl, Shaped};
 use super::feed::{self, DeviceReport, FeedCause, FeedHub, FeedSource, FeedState, Transport};
 use super::levelling::{album_context, Level};
 use super::queue::{
@@ -46,12 +46,14 @@ mod opened;
 mod seat;
 mod snippet;
 mod wave;
+mod wind_down;
 
 use events::AppEvents;
 use listen::Listen;
 use opened::OpenedSource;
 use snippet::{append_shaped, Lent, Opening};
 use wave::{Waveform, WAVE_LEN};
+use wind_down::{append_library, WindDown};
 
 // The engine's tick period while audible, the cadence of the spectrum and level frames.
 const AUDIBLE_TICK: Duration = Duration::from_millis(33);
@@ -71,6 +73,8 @@ struct SourceHandles {
     channels: u16,
     duration: f64,
     opened: Option<OpenedSource>,
+    // The control of the shape the source plays through, on the source's own frame scale.
+    shape: Arc<ShapeCtl>,
 }
 
 impl SourceHandles {
@@ -84,6 +88,7 @@ impl SourceHandles {
             channels: src.spec.channels,
             duration: src.duration.map(|d| d.as_secs_f64()).unwrap_or(0.0),
             opened: OpenedSource::of(src),
+            shape: Arc::new(ShapeCtl::at_frame(src.frames.load(Ordering::Relaxed))),
         }
     }
 }
@@ -200,6 +205,9 @@ struct Engine {
     // The status counters: bumped where an item starts (`feed`) and where a user seek took effect.
     start_seq: u64,
     seek_seq: u64,
+    // The shape control of the current source, where the wind-down ease is set.
+    cur_shape: Option<Arc<ShapeCtl>>,
+    wind_down: WindDown,
 }
 
 impl Engine {
@@ -226,9 +234,11 @@ impl Engine {
             start_seq: self.start_seq,
             seek_seq: self.seek_seq,
             snippet: false,
+            wind_down: None,
         };
         self.stream_snapshot(&mut status);
         self.lent_snapshot(&mut status);
+        self.wind_down_snapshot(&mut status);
         status
     }
 
@@ -469,13 +479,15 @@ impl Engine {
         let cut = self.outgoing();
         self.clear_pending();
         self.begin_listen(i, self.queue[i].id, album_ctx);
-        let shape = ramp
+        let base = ramp
             .filter(|&(_, ms)| ms > 0)
-            .map(|(from, ms)| (Shape::ramp(from, ms, src.spec.sample_rate), Arc::default()));
-        self.seat(SourceHandles::of(&src));
+            .map_or_else(Shape::unity, |(from, ms)| {
+                Shape::ramp(from, ms, src.spec.sample_rate)
+            });
+        let ctl = self.seat(SourceHandles::of(&src));
         if let Some(sink) = &self.sink {
             sink.clear();
-            append_shaped(sink, src, cut.as_ref(), shape);
+            append_library(sink, src, cut.as_ref(), base, ctl);
             sink.set_volume(self.output_volume());
             sink.play();
         }
@@ -497,10 +509,12 @@ impl Engine {
         self.played_half = false;
         self.listen_recorded = false;
         self.listen = Listen::new(self.queue.get(i).and_then(|t| t.from));
+        self.wake();
     }
 
-    /// Points the position, spectrum and end reads at a new source.
-    fn seat(&mut self, h: SourceHandles) {
+    /// Points the position, spectrum and end reads at a new source, and returns the control of the
+    /// shape it plays through, its wind-down ease already set.
+    fn seat(&mut self, h: SourceHandles) -> Arc<ShapeCtl> {
         self.listen.mark = h.frames.load(Ordering::Relaxed);
         self.cur_frames = Some(h.frames);
         self.cur_spectrum = Some(h.spectrum);
@@ -511,6 +525,9 @@ impl Engine {
         self.cur_channels = h.channels;
         self.cur_duration = h.duration;
         self.seat_opened(h.opened);
+        self.cur_shape = Some(Arc::clone(&h.shape));
+        self.sync_ease();
+        h.shape
     }
 
     /// The source a clear now would cut: the preload once the sink has crossed into it ahead of the
@@ -546,7 +563,7 @@ impl Engine {
             Some(p) => p.id,
             None => return,
         };
-        match pending_slot(&self.queue, self.index, self.repeat, id) {
+        match pending_slot(&self.queue, self.index, self.end_repeat(), id) {
             Some(slot) => {
                 if let Some(p) = &mut self.pending {
                     p.slot = slot;
@@ -572,13 +589,14 @@ impl Engine {
             || self.stop_at_frame.is_some()
             || self.seating.is_seated()
             || drained
+            || self.rests_here()
         {
             return;
         }
         if self.cur_duration > 0.0 && self.cur_duration - self.position_secs() > PRELOAD_SECS {
             return;
         }
-        let slot = match preload_target(self.index, self.queue.len(), self.repeat) {
+        let slot = match preload_target(self.index, self.queue.len(), self.end_repeat()) {
             Some(slot) => slot,
             None => return,
         };
@@ -604,9 +622,9 @@ impl Engine {
         if !joins_gapless(src.spec, self.cur_rate, self.cur_channels, drained) {
             return;
         }
-        // Appended bare: the queue is busy with the current source, so no primer is needed.
+        // Appended without a primer: the queue is busy with the current source.
         if let Some(sink) = &self.sink {
-            sink.append(src);
+            sink.append(Shaped::new(src, Shape::unity(), Arc::clone(&handles.shape)));
         }
         self.pending = Some(Pending {
             slot,
@@ -622,6 +640,11 @@ impl Engine {
     /// current-track state moves onto the preload and a forced status retitles the now-playing
     /// surfaces.
     fn promote(&mut self) {
+        // Nothing plays after the rest row, even a preload a missed path left behind it.
+        if self.pending.is_some() && self.rests_here() {
+            self.clear_pending();
+            return;
+        }
         let drained = self
             .cur_ended
             .as_ref()
@@ -664,6 +687,7 @@ impl Engine {
         self.cur_track_id = None;
         self.stop_at_frame = None;
         self.snippet = None;
+        self.cur_shape = None;
         // Settle the bars to rest on the edge into stopped, so a visualizer needs no self-decay.
         self.emit_spectrum_rest();
         if was_library {
@@ -820,11 +844,11 @@ impl Engine {
         let cut = self.outgoing();
         self.clear_pending();
         self.begin_listen(i, self.queue[i].id, ctx);
-        self.seat(SourceHandles::of(&src));
+        let ctl = self.seat(SourceHandles::of(&src));
         if let Some(sink) = &self.sink {
             sink.clear();
             sink.pause();
-            source::append_cold(sink, src, cut.as_ref());
+            append_library(sink, src, cut.as_ref(), Shape::unity(), ctl);
             sink.set_volume(self.output_volume());
         }
         self.paused = true;
@@ -855,10 +879,11 @@ impl Engine {
         self.clear_pending();
         // What played up to the seek counts; the jump itself does not.
         self.count_listen();
-        self.seat(SourceHandles::of(&src));
+        // Seated before the append, so a seek into the rest row's ease starts at its gain.
+        let ctl = self.seat(SourceHandles::of(&src));
         if let Some(sink) = &self.sink {
             sink.clear();
-            source::append_cold(sink, src, cut.as_ref());
+            append_library(sink, src, cut.as_ref(), Shape::unity(), ctl);
             sink.set_volume(self.output_volume());
             if self.paused {
                 sink.pause();
@@ -991,8 +1016,14 @@ impl Engine {
         start
     }
 
-    /// Applies one transport command, then emits a forced status since every command changes state.
+    /// Applies one transport command, then brings wind-down in line with where it left playback.
     fn handle(&mut self, cmd: PlayerCmd) {
+        self.apply(cmd);
+        self.settle_wind_down();
+    }
+
+    /// Applies one transport command, then emits a forced status since every command changes state.
+    fn apply(&mut self, cmd: PlayerCmd) {
         // A screen report touches no playback state, so it takes none of the routing below.
         let mut cmd = match cmd {
             PlayerCmd::SetScreen(screen) => {
@@ -1084,6 +1115,7 @@ impl Engine {
             }
             PlayerCmd::Stop => {
                 self.record_manual_end();
+                self.wind_down = WindDown::Off;
                 self.stop_playback();
                 self.emit(true);
             }
@@ -1261,7 +1293,10 @@ impl Engine {
                 }
                 self.emit(true);
             }
-            PlayerCmd::StreamStart(item) => self.stream_start(item),
+            PlayerCmd::StreamStart(item) => {
+                self.wind_down = WindDown::Off;
+                self.stream_start(item);
+            }
             PlayerCmd::StreamEnd { id, reason } => self.stream_end(id, reason),
             PlayerCmd::StreamPause { id, pause } => self.stream_owner_pause(id, pause),
             PlayerCmd::StreamFacts {
@@ -1273,6 +1308,7 @@ impl Engine {
             PlayerCmd::StreamEpoch { id, pcm, control } => self.stream_epoch(id, pcm, control),
             PlayerCmd::ClearParked => self.clear_parked(),
             PlayerCmd::SetScreen(screen) => self.set_screen(screen),
+            PlayerCmd::WindDown(on) => self.set_wind_down(on),
         }
     }
 
@@ -1326,12 +1362,17 @@ impl Engine {
             // queue moves onto the next source and start_source resets the guards.
             self.notice_failed_file();
             self.record_play(true);
-            match on_track_end(self.index, self.queue.len(), self.repeat) {
-                EndAction::Replay => self.play_at(self.index, Arrival::Queue),
-                EndAction::Advance(i) => self.play_at(i, Arrival::Queue),
-                EndAction::Stop => self.stop_playback(),
+            if self.rests_here() {
+                self.rest();
+            } else {
+                match on_track_end(self.index, self.queue.len(), self.end_repeat()) {
+                    EndAction::Replay => self.play_at(self.index, Arrival::Queue),
+                    EndAction::Advance(i) => self.play_at(i, Arrival::Queue),
+                    EndAction::Stop => self.stop_playback(),
+                }
             }
         }
+        self.sync_ease();
         self.arm_preload();
         // Self-gates on is_audible, so an idle tick emits nothing; the status path keeps its own throttle.
         self.emit_spectrum();
@@ -1472,6 +1513,8 @@ fn run(
         opened: None,
         start_seq: 0,
         seek_seq: 0,
+        cur_shape: None,
+        wind_down: WindDown::Off,
     };
 
     loop {
@@ -1650,7 +1693,7 @@ mod tests {
         // A new site lands here on purpose: its sink must take output_volume like the rest.
         assert_eq!(
             sites,
-            ["start_source", "preview", "load", "seek", "rebind", "handle", "handle"]
+            ["start_source", "preview", "load", "seek", "rebind", "apply", "apply"]
         );
     }
 

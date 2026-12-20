@@ -177,6 +177,8 @@ fn rig() -> Rig {
         opened: None,
         start_seq: 0,
         seek_seq: 0,
+        cur_shape: None,
+        wind_down: Default::default(),
     };
     Rig {
         engine,
@@ -2501,3 +2503,6 @@ mod snippet;
 
 // The listen accounting: time heard, the screen, and skips.
 mod listen;
+
+// Wind-down: the rest row, its ease and the stop at its end.
+mod wind_down;

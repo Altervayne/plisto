@@ -710,6 +710,7 @@ pub fn run() {
             commands::player::player_set_volume,
             commands::player::player_set_repeat,
             commands::player::player_set_shuffle,
+            commands::player::player_wind_down,
             commands::player::get_player_status,
             commands::player::get_player_queue_state,
             commands::player::list_output_devices,

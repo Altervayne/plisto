@@ -338,6 +338,9 @@ pub enum PlayerCmd {
     // What the window now shows. Sent only when it changes; it counts toward the current listen from here
     // on and changes nothing in playback.
     SetScreen(Screen),
+    // Finishes the current album's run, then stops (true), or plays on as before (false). Refused
+    // while a stream is seated or the queue is empty; Stop or an emptied queue turns it off.
+    WindDown(bool),
 }
 
 /// A stream ready to seat: a fresh ad-hoc id, the consumer half of its PCM queue and the controls
@@ -496,6 +499,24 @@ pub struct PlayerStatus {
     pub seek_seq: u64,
     // A snippet sounds. A paused library track it took the sink from stays `track_id`, paused.
     pub snippet: bool,
+    // None while wind-down is off or a stream is seated.
+    pub wind_down: Option<WindDownStatus>,
+}
+
+/// Wind-down as the status reports it. `rest_index` is the queue row playback stops after; it is
+/// `easing` once that row plays past `fade_from_secs`, and `rested` from its end until the next
+/// start.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum WindDownStatus {
+    On {
+        rest_index: usize,
+    },
+    Easing {
+        rest_index: usize,
+        fade_from_secs: f64,
+    },
+    Rested,
 }
 
 impl Default for PlayerStatus {
@@ -516,6 +537,7 @@ impl Default for PlayerStatus {
             start_seq: 0,
             seek_seq: 0,
             snippet: false,
+            wind_down: None,
         }
     }
 }

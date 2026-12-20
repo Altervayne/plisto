@@ -18,6 +18,7 @@ use std::sync::Arc;
 use rodio::Sink;
 
 // -- Local Imports --
+use super::wind_down::append_library;
 use super::{Engine, Listen, SourceHandles};
 use crate::audio::envelope::{Shape, ShapeCtl, Shaped};
 use crate::audio::feed::FeedCause;
@@ -181,7 +182,8 @@ impl Engine {
             | PlayerCmd::SetFineSpectrum(_)
             | PlayerCmd::SetWaveform(_)
             | PlayerCmd::FeedSnapshot
-            | PlayerCmd::SetOutputTakeover(_) => Some(cmd),
+            | PlayerCmd::SetOutputTakeover(_)
+            | PlayerCmd::WindDown(_) => Some(cmd),
             PlayerCmd::TogglePlay | PlayerCmd::Resume => {
                 self.take_back(true);
                 None
@@ -232,11 +234,11 @@ impl Engine {
         self.listen_recorded = lent.listen_recorded;
         // The mark is set from the reopened source by the seat below.
         self.listen = lent.listen;
-        self.seat(SourceHandles::of(&src));
+        let ctl = self.seat(SourceHandles::of(&src));
         if let Some(sink) = &self.sink {
             sink.clear();
             sink.pause();
-            source::append_cold(sink, src, cut.as_ref());
+            append_library(sink, src, cut.as_ref(), Shape::unity(), ctl);
             sink.set_volume(self.output_volume());
             if play {
                 sink.play();
