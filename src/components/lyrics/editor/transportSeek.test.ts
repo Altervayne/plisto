@@ -14,6 +14,7 @@ const status = (playing: boolean, positionSecs: number, trackId: number | null =
   start_seq: 0,
   seek_seq: 0,
   snippet: false,
+  wind_down: null,
 });
 
 // A preview playing from 40 s at t=0.

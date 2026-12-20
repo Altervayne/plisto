@@ -14,6 +14,8 @@ import { SequenceToggle } from "./SequenceToggle";
 import { Transport } from "./Transport";
 import { VisualizerButton } from "./VisualizerButton";
 import { Volume } from "./Volume";
+import { RestedEnd } from "./windDown/RestedEnd";
+import { WindDownButton } from "./windDown/WindDownButton";
 
 // -- Icon Imports --
 import { Square } from "lucide-react";
@@ -36,13 +38,14 @@ import { showsScrubber, streamLines, waitingPhase } from "../../state/player/str
 import { useSetPlayerCoverPosition } from "../../state/preferences/store";
 import { useRequestPluginPage } from "../../state/shell/store";
 import { useRatableReason } from "../../state/ratings/useRatable";
+import { useWindDownEase, useWindDownPhase } from "../../state/player/windDown";
 
 // -- Local Imports --
 import { coverTint } from "./coverTint";
 import { waitWord } from "./streamWords";
 
 // -- Type Imports --
-import type { Ref, RefObject } from "react";
+import type { CSSProperties, Ref, RefObject } from "react";
 import type { PlaybackSource, StreamNow } from "../../types";
 import type { CoverTileEdge, CoverTileMode } from "../../state/player/visualizerKind";
 
@@ -80,6 +83,9 @@ export interface HeroControlRefs {
  * with a known length (else the listened time stands in its place), Stop leads the trailing group, and the
  * shuffle and repeat toggles dim. The favourite heart sits beside the title; it is disabled, with the reason
  * on hover, for a stream, an opened file and a track whose file is gone.
+ *
+ * Wind-down adds the moon before the ambient entry, dims the cover and title as the ease runs, and, once
+ * rested, swaps the title block for the end card while the cover stays.
  */
 export function PlayerHero({
   trackId,
@@ -132,6 +138,9 @@ export function PlayerHero({
   const actions = usePlayerActions();
   const t = useT();
   const heartReason = useRatableReason(trackId);
+  const windPhase = useWindDownPhase();
+  const windEase = useWindDownEase();
+  const rested = windPhase === "rested";
   const coverSrc = cover?.src ?? null;
   const coverless = coverStatus(trackId, coverFor, loading, cover != null) === "coverless";
   const lines = stream ? streamLines(stream) : null;
@@ -169,18 +178,25 @@ export function PlayerHero({
             </IconButton>
           </Tooltip>
         ) : null}
+        <WindDownButton />
         {onEnterAmbient ? <AmbientButton ref={ambientRef} onEnter={onEnterAmbient} /> : null}
-        <Volume volume={status.volume} shortcutHints />
+        <Volume volume={status.volume} shortcutHints eased={windPhase === "easing" ? windEase : 0} />
       </div>
     ),
   };
 
   return (
     <div ref={heroRef} className={styles.hero}>
-      <div className={styles.column} data-legible={legible ? "" : undefined} data-cover={corner ? "corner" : undefined}>
+      <div
+        className={styles.column}
+        data-legible={legible ? "" : undefined}
+        data-cover={corner ? "corner" : undefined}
+        data-wind={windPhase === "easing" || rested ? windPhase : undefined}
+        style={windPhase === "easing" ? ({ "--wind": windEase } as CSSProperties) : undefined}
+      >
         {/* The identity - source, cover, title - centers in the flexible upper space, or sits at the top left. */}
         <div className={styles.identity}>
-          {stream ? (
+          {rested ? null : stream ? (
             <StreamSourceLine stream={stream} sourceRef={sourceRef} />
           ) : (
             <SourceLine onNavigate={onNavigate} sourceRef={sourceRef} />
@@ -193,16 +209,20 @@ export function PlayerHero({
             {tile === "drawn" ? <span className={styles.drawnTile} data-edge={edge} aria-hidden="true" /> : null}
           </span>
 
-          <div ref={textRef} className={styles.text}>
-            <div ref={titleRowRef} className={styles.titleRow}>
-              <h1 className={styles.title}>{lines ? lines.first : title ?? t((d) => d.albums.untitled)}</h1>
-              <HeartButton trackId={trackId} size={20} large withWords disabledReason={heartReason} />
+          {rested ? (
+            <RestedEnd />
+          ) : (
+            <div ref={textRef} className={styles.text}>
+              <div ref={titleRowRef} className={styles.titleRow}>
+                <h1 className={styles.title}>{lines ? lines.first : title ?? t((d) => d.albums.untitled)}</h1>
+                <HeartButton trackId={trackId} size={20} large withWords disabledReason={heartReason} />
+              </div>
+              {/* The second line of a stream is empty, not absent, so the centred block never jumps. */}
+              <p ref={artistRef} className={styles.artist}>
+                {lines ? (lines.second ?? " ") : (artist ?? t((d) => d.albums.unknownArtist))}
+              </p>
             </div>
-            {/* The second line of a stream is empty, not absent, so the centred block never jumps. */}
-            <p ref={artistRef} className={styles.artist}>
-              {lines ? (lines.second ?? " ") : (artist ?? t((d) => d.albums.unknownArtist))}
-            </p>
-          </div>
+          )}
         </div>
 
         {corner ? (

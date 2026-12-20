@@ -29,6 +29,7 @@ const status = (over: Partial<PlayerStatus> = {}): PlayerStatus => ({
   start_seq: 0,
   seek_seq: 0,
   snippet: false,
+  wind_down: null,
   ...over,
 });
 

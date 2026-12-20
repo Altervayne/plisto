@@ -1,6 +1,7 @@
 /*
- * The visualizer a track resolves to: a temporary override, then the track default, then the album
- * default, then the global pick. The global pick Off outranks all of them; nothing stored is rewritten.
+ * The visualizer a track resolves to: the calm scene while wind-down eases out, then a temporary override,
+ * then the track default, then the album default, then the global pick. The global pick Off outranks all
+ * of them, and the catalog holds every tier to the kinds it offers; nothing stored is rewritten.
  * Pure, so the stage, the pickers and their tests share one rule set.
  *
  * Every track keys its override to an album key. A filed track and a single key on their album, a loose
@@ -35,7 +36,7 @@ import type { AlbumKind } from "../../types";
 
 export type DefaultTier = "album" | "track";
 
-export type VisualizerSource = "global" | DefaultTier | "override";
+export type VisualizerSource = "global" | DefaultTier | "override" | "windDown";
 
 /**
  * Where a track sits for defaults: in an album or a single, loose in the library, or outside it. Pending
@@ -64,6 +65,8 @@ export interface ResolveInput {
   catalog: Catalog;
   // True until the plugins list has been read once, so a stored plugin kind is pending.
   pluginsPending?: boolean;
+  // The calm scene wind-down drifts to, or null while it is not easing out.
+  calm?: VisualizerKind | null;
 }
 
 /** A stored default the catalog turns off, so it is not in play. */
@@ -202,11 +205,14 @@ export function resolveVisualizer(input: ResolveInput): Resolution {
   const override = liveOverride(input);
   const picked = override ?? defaultKind ?? globalKind(input);
   const skipped = skippedDefault(input, defaultTier);
+  const calm = input.calm != null && offered(input.catalog, input.calm) ? input.calm : null;
   // The global pick Off outranks every default and override. The default stays reported, so the pickers
   // can name it while it waits.
   if (input.global === "off" && picked !== "off") {
     return { picked: "off", source: "global", defaultKind, defaultTier, skipped };
   }
+  // The calm scene stands in for a drawn kind only, so Off from any tier stays Off.
+  if (calm && picked !== "off") return { picked: calm, source: "windDown", defaultKind, defaultTier, skipped };
   // Clearing the last default during an override keeps the pick showing, with nothing left to set aside.
   const source: VisualizerSource = override && defaultKind ? "override" : defaultTier ?? "global";
   return { picked, source, defaultKind, defaultTier, skipped };

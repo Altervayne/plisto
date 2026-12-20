@@ -23,6 +23,7 @@ vi.mock("../../state/player/store", () => ({
   usePlayerStore: (select: (s: unknown) => unknown) =>
     select({ status: { position_secs: h.position, duration_secs: h.duration } }),
 }));
+vi.mock("../../state/player/windDown", () => ({ useRestedTrackId: () => null }));
 vi.mock("../../state/store", () => ({ useTrack: () => undefined }));
 vi.mock("../tracks/useTrackCover", () => ({ useTrackCover: () => ({ cover: null }) }));
 vi.mock("./useTrackDisplay", () => ({ useTrackDisplay: () => ({ title: null, artist: null }) }));

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 // -- Component Imports --
 import { SegmentedControl } from "../common/SegmentedControl";
+import { WindDownChip } from "./windDown/WindDownChip";
 
 // -- State Imports --
 import {
@@ -30,8 +31,8 @@ export const selectUpNextCount = (s: PlayerStore): number =>
   upNextCount(s.queue.length, s.status.queue_index);
 
 /**
- * The Player's right column header: the "Up next | Lyrics" switch, with the column's own actions on the
- * trailing edge. Lyrics is dimmed while a stream holds the seat, which keeps the column on Up next without
+ * The Player's right column header: the "Up next | Lyrics" switch, with the wind-down chip and the column's own
+ * actions on the trailing edge. Lyrics is dimmed while a stream holds the seat, which keeps the column on Up next without
  * changing the remembered choice, and for a track with no lyrics; it stays live while they load, so the
  * switch does not flicker on a track change. Every read is a narrow selector, so the playhead moving never
  * re-renders it.
@@ -72,7 +73,10 @@ export function QueueColumnHeader({ actions }: { actions?: ReactNode }) {
           ]}
         />
       </div>
-      {actions ? <div className={styles.actions}>{actions}</div> : null}
+      <div className={styles.actions}>
+        <WindDownChip />
+        {actions}
+      </div>
     </div>
   );
 }

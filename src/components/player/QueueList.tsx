@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { HTMLAttributes, ReactElement } from "react";
 
 // -- Library Imports --
@@ -26,6 +26,7 @@ import { QueueRow } from "./QueueRow";
 import { QueueBand } from "./QueueBand";
 import { QueueColumnHeader } from "./QueueColumnHeader";
 import { QueueStreamCard } from "./QueueStreamCard";
+import { RestMarker } from "./windDown/RestMarker";
 
 // -- Hook Imports --
 import { useWriteGate } from "../organize/useWriteGate";
@@ -43,6 +44,7 @@ import {
 import { useAlbumIndex } from "../../state/organize/store";
 import { cleared } from "../../state/player/queueToast";
 import { clearSavedResume } from "../../state/player/useResumeWriter";
+import { useWindDownMarkRow, useWindDownPhase } from "../../state/player/windDown";
 
 import { useAddTracksToPlaylist, useCreatePlaylist } from "../../state/playlists/store";
 import { queuePlaylistName, queuePlaylistTrackIds } from "../../state/player/queuePlaylist";
@@ -76,7 +78,8 @@ const SAVED_MS = 2000;
  * parked queue, and Clear queue empties only that queue: it never stops the stream, so it moves into the
  * header beside Save and the footer goes.
  * The column sits on a glass backing (`.queue::before`). A kept block draws as its track rows under an
- * album band; the rows stay in the one sortable list, so jump, drag and remove work per track.
+ * album band; the rows stay in the one sortable list, so jump, drag and remove work per track. While a
+ * wind-down is on, the last row of the run carries a "Rest after this" line; once rested the column dims.
  */
 export function QueueList() {
   const queue = usePlayerQueue();
@@ -90,6 +93,8 @@ export function QueueList() {
   const createPlaylist = useCreatePlaylist();
   const addTracksToPlaylist = useAddTracksToPlaylist();
   const saveGate = useWriteGate("playlists");
+  const markRow = useWindDownMarkRow();
+  const rested = useWindDownPhase() === "rested";
   const t = useT();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -167,7 +172,7 @@ export function QueueList() {
 
   const renderRow = (i: number) => {
     const m = meta[queue[i]];
-    return (
+    const row = (
       <QueueRow
         key={items[i]}
         id={items[i]}
@@ -186,10 +191,17 @@ export function QueueList() {
         onRemove={() => actions.removeFromQueue(i)}
       />
     );
+    if (i !== markRow) return row;
+    return (
+      <Fragment key={items[i]}>
+        {row}
+        <RestMarker />
+      </Fragment>
+    );
   };
 
   return (
-    <div className={styles.queue}>
+    <div className={styles.queue} data-rested={rested ? "" : undefined}>
       {stream ? <QueueStreamCard stream={stream} /> : null}
       {stream ? <QueueColumnHeader /> : null}
       {stream ? (

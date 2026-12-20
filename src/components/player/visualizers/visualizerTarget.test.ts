@@ -149,9 +149,18 @@ describe("shouldRetryDefaults", () => {
 });
 
 describe("boundaryKey", () => {
-  it("differs per track and between loading and ready defaults", () => {
-    const keys = [-3, -1, 0, 1, 2].flatMap((id) => [boundaryKey(id, false), boundaryKey(id, true)]);
+  it("differs per track, between loading and ready defaults, and with the wind-down drift", () => {
+    const keys = [-3, -1, 0, 1, 2].flatMap((id) =>
+      [false, true].flatMap((drifts) => [boundaryKey(id, false, drifts), boundaryKey(id, true, drifts)]),
+    );
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("reads the drift to the calm scene and back as a boundary", () => {
+    const playing: DipLatch = { trackId: boundaryKey(5, true), target: "ridge", reason: "manual" };
+    expect(dipReason(playing, boundaryKey(5, true, true), "lake")).toBe("boundary");
+    const drifting: DipLatch = { trackId: boundaryKey(5, true, true), target: "lake", reason: "boundary" };
+    expect(dipReason(drifting, boundaryKey(5, true), "ridge")).toBe("boundary");
   });
 
   it("reads the defaults landing as a boundary and an album key flip as manual", () => {

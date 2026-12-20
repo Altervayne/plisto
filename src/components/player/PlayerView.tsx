@@ -31,6 +31,7 @@ import {
   usePlayerVisualizerReactivity,
 } from "../../state/preferences/store";
 import { useCurrentTrackId, useIsStream, useStreamArtRev } from "../../state/player/store";
+import { useRestedTrackId } from "../../state/player/windDown";
 import { coverTileEdge, coverTileMode, isDarkOnly } from "../../state/player/visualizerKind";
 import { usePluginDrawing } from "../../state/player/pluginVis/frameCache";
 import { useVisualizersAllowed } from "../../state/player/visualizerWarning";
@@ -56,6 +57,8 @@ import styles from "./PlayerView.module.css";
  * stage in the same panel rather than an empty two-column shell, keeping the Sound button since the EQ is
  * a setting that needs no track, and the ambient entry disabled. The one lit accent is the seek fill.
  *
+ * A wind-down that has come to rest keeps the stage on its last row rather than the empty one.
+ *
  * Ambient mode lives here too: entering holds the current track as the one on show, and it follows track
  * changes but never drops to nothing, so the last track ending keeps the stage up. Leaving hands focus
  * back to the entry button.
@@ -71,7 +74,10 @@ export function PlayerView({
   onNavigate: (source: PlaybackSource) => void;
   compact?: boolean;
 }) {
-  const trackId = useCurrentTrackId();
+  // A rested wind-down holds no current track; its rest row keeps the stage up with the end card.
+  const liveTrackId = useCurrentTrackId();
+  const restedTrackId = useRestedTrackId();
+  const trackId = liveTrackId ?? restedTrackId;
   const t = useT();
   const [ambientTrack, setAmbientTrack] = useState<number | null>(null);
   const entryRef = useRef<HTMLButtonElement | null>(null);

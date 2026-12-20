@@ -347,6 +347,65 @@ describe("resolveVisualizer with Off as the global pick", () => {
   });
 });
 
+describe("resolveVisualizer while wind-down eases out", () => {
+  const override = { kind: "bloom", albumKey: ALBUM_KEY } as const;
+
+  it("draws the calm scene over the global pick, both defaults and an override", () => {
+    const stored = { albumDefault: "nebula", trackDefault: "terrain", override };
+    expect(resolveVisualizer(input({ calm: "lake" }))).toEqual({
+      picked: "lake",
+      source: "windDown",
+      defaultKind: null,
+      defaultTier: null,
+      skipped: null,
+    });
+    expect(resolveVisualizer(input({ ...stored, calm: "lake" }))).toEqual({
+      picked: "lake",
+      source: "windDown",
+      defaultKind: "terrain",
+      defaultTier: "track",
+      skipped: null,
+    });
+  });
+
+  it("leaves the resolution as it is with no calm scene", () => {
+    const stored = { albumDefault: "nebula", override };
+    expect(resolveVisualizer(input({ ...stored, calm: null }))).toEqual(resolveVisualizer(input(stored)));
+  });
+
+  it("never draws a calm scene the catalog turns off", () => {
+    const res = resolveVisualizer(input({ albumDefault: "nebula", calm: "lake", catalog: without(["lake"]) }));
+    expect(res.picked).toBe("nebula");
+    expect(res.source).toBe("album");
+    expect(resolveVisualizer(input({ calm: "lake", catalog: without([], ["cozy"]) })).picked).toBe("ridge");
+  });
+
+  it("stays Off under the global pick Off", () => {
+    const res = resolveVisualizer(input({ global: "off", albumDefault: "nebula", calm: "lake" }));
+    expect(res.picked).toBe("off");
+    expect(res.source).toBe("global");
+  });
+
+  it("stays Off over an Off default", () => {
+    expect(resolveVisualizer(input({ albumDefault: "off", calm: "lake" })).picked).toBe("off");
+  });
+
+  it("stands in for a plugin kind still pending", () => {
+    const aurora = "com.example.vis/aurora-rings";
+    expect(resolveVisualizer(input({ global: aurora, pluginsPending: true })).picked).toBe(aurora);
+    expect(resolveVisualizer(input({ global: aurora, pluginsPending: true, calm: "lake" })).picked).toBe("lake");
+  });
+
+  it("draws the calm scene for a file opened from disk", () => {
+    expect(resolveVisualizer(input({ albumKey: null, calm: "window" })).picked).toBe("window");
+  });
+
+  it("leaves the default a manual pick measures against untouched", () => {
+    const pick = applyManualPick(input({ albumDefault: "nebula", calm: "lake" }), "glass");
+    expect(pick).toEqual({ override: { kind: "glass", albumKey: ALBUM_KEY }, global: null });
+  });
+});
+
 describe("defaultWaits", () => {
   it("names a default the global pick Off keeps from drawing", () => {
     expect(defaultWaits(resolveVisualizer(input({ global: "off", albumDefault: "nebula" })))).toBe(true);

@@ -446,3 +446,18 @@
     transition: none;
   }
 }
+
+/* Wind-down: the cover and the words fade with the ease (--wind runs 0 to 1), and the rested column keeps
+ * a dimmed cover over a dimmed control row. */
+.column[data-wind="easing"] .cover,
+.column[data-wind="easing"] .text {
+  opacity: calc(1 - var(--wind, 0) * 0.35);
+}
+
+.column[data-wind="rested"] .cover {
+  opacity: 0.82;
+}
+
+.column[data-wind="rested"] .controls {
+  opacity: 0.45;
+}

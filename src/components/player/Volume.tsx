@@ -33,16 +33,20 @@ function clamp01(v: number): number {
  * reads while the chip is folded. Wired straight to the engine: dragging sets the level live, the pointer
  * mapped inverted so up is louder. `railHeight` shortens the rail where the default travel would clip.
  * `shortcutHints` names the volume keys in a tooltip under the speaker, clear of the chip above it; only
- * the main window binds those keys, so the other windows leave it off.
+ * the main window binds those keys, so the other windows leave it off. `eased` (0..1) is a wind-down's
+ * fade: the rail and handle draw the level scaled by (1 - eased) while a tick marks the real level, which
+ * is what the keys and the pointer still act on.
  */
 export function Volume({
   volume,
   railHeight,
   shortcutHints = false,
+  eased = 0,
 }: {
   volume: number;
   railHeight?: number;
   shortcutHints?: boolean;
+  eased?: number;
 }) {
   const actions = usePlayerActions();
   const t = useT();
@@ -53,7 +57,8 @@ export function Volume({
 
   const level = clamp01(volume);
   const pct = level * 100;
-  const Glyph = level === 0 ? VolumeX : level < 0.5 ? Volume1 : Volume2;
+  const shown = level * (1 - clamp01(eased));
+  const Glyph = shown === 0 ? VolumeX : shown < 0.5 ? Volume1 : Volume2;
   const glyph = (
     <span className={styles.glyph} aria-hidden="true">
       <Glyph size={17} strokeWidth={1.8} />
@@ -118,7 +123,8 @@ export function Volume({
       className={styles.volume}
       style={
         {
-          "--level": level,
+          "--level": shown,
+          "--mark": level,
           ...(railHeight != null ? { "--rail-h": `${railHeight}px` } : {}),
         } as CSSProperties
       }
@@ -146,6 +152,7 @@ export function Volume({
           <div className={styles.track}>
             <div className={styles.fill} />
           </div>
+          {eased > 0 ? <div className={styles.tick} aria-hidden="true" /> : null}
           <div className={styles.handle} aria-hidden="true" />
         </div>
       </div>

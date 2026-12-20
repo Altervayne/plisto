@@ -121,6 +121,20 @@
   background: var(--ink-3);
 }
 
+/* A wind-down fade: a short mark across the rail at the real level, which the fill and handle ease away from. */
+.tick {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--mark) * (var(--rail-h) - var(--handle)) + var(--handle) / 2);
+  width: calc(var(--track-w) + 6px);
+  height: 2px;
+  transform: translateX(-50%);
+  border-radius: 1px;
+  background: var(--ink-3);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
 /* The handle, measured from the floor so its center clears the bottom edge at zero and the top edge at full -
  * the travel is the rail height less the handle, so it is never clipped at either extreme. */
 .handle {

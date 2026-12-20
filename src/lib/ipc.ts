@@ -1304,6 +1304,11 @@ export function playerStop(): Promise<void> {
   return invoke("player_stop");
 }
 
+/** Turns wind-down on or off. Refused, with no change, while a stream is seated or the queue is empty. */
+export function playerWindDown(on: boolean): Promise<void> {
+  return invoke("player_wind_down", { on });
+}
+
 /** Empties the parked queue while a plugin stream is seated; the stream keeps playing. Ignored with no stream. */
 export function playerClearParked(): Promise<void> {
   return invoke("player_clear_parked");

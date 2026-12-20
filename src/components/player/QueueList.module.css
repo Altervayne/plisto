@@ -90,3 +90,8 @@
   margin-right: -8px;
   padding: 10px 6px 0 10px;
 }
+
+/* Rested after a wind-down: the queue stays where it is and sits back. */
+.queue[data-rested] {
+  opacity: 0.45;
+}

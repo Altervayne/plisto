@@ -1236,7 +1236,19 @@ export interface PlayerStatus {
   seek_seq: number;
   /** A Browse snippet sounds. A paused track it took the sink from stays `track_id`, paused. */
   snippet: boolean;
+  /** Wind-down, or null while it is off or a stream is seated. */
+  wind_down: WindDownStatus | null;
 }
+
+/**
+ * Wind-down as the engine reports it. `rest_index` is the queue row playback stops after; `easing` starts
+ * once that row passes `fade_from_secs`; `rested` holds from its end until the next start, with `track_id`
+ * null and `queue_index` still on the rest row. Mirrors WindDownStatus in audio/mod.rs.
+ */
+export type WindDownStatus =
+  | { state: "on"; rest_index: number }
+  | { state: "easing"; rest_index: number; fade_from_secs: number }
+  | { state: "rested" };
 
 /** The engine's phase for a seated stream. `playing` is the only phase that counts as `PlayerStatus.playing`. */
 export type StreamPhase = "connecting" | "buffering" | "playing" | "paused";

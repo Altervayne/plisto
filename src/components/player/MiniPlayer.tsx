@@ -17,6 +17,7 @@ import { useTrackDisplay } from "./useTrackDisplay";
 // -- State Imports --
 import { useTrack } from "../../state/store";
 import { useCurrentTrackId, useSeatedStream } from "../../state/player/store";
+import { useRestedTrackId } from "../../state/player/windDown";
 import { waitingPhase } from "../../state/player/streamView";
 
 // -- Local Imports --
@@ -31,10 +32,13 @@ import styles from "./MiniPlayer.module.css";
 /**
  * The now-playing mini docked at the foot of the sidebar rail. Nothing shows until the first play:
  * a null track id renders nothing, so the rail stays clean before the engine holds a track. The
- * inner bar reads the track and its cover, so its hooks only run once there is a track to read.
+ * inner bar reads the track and its cover, so its hooks only run once there is a track to read. A rested
+ * wind-down holds no current track, so the bar stays on its rest row, paused.
  */
 export function MiniPlayer({ onExpand }: { onExpand: () => void }) {
-  const trackId = useCurrentTrackId();
+  const liveTrackId = useCurrentTrackId();
+  const restedTrackId = useRestedTrackId();
+  const trackId = liveTrackId ?? restedTrackId;
   if (trackId == null) return null;
   return <MiniPlayerBar trackId={trackId} onExpand={onExpand} />;
 }

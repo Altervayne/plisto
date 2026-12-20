@@ -9,6 +9,8 @@ import { isPluginKindId, pluginVisualizer } from "../../../state/player/pluginVi
 import { stageAim, usePluginPhase, wantFrame } from "../../../state/player/pluginVis/frameCache";
 import type { StageSurface } from "../../../state/player/pluginVis/frameCache";
 import { useKindStopped } from "../../../state/player/pluginVis/netPolicy";
+import { usePlayerStore, type PlayerStore } from "../../../state/player/store";
+import { windDownDim, windDownEase } from "../../../state/player/windDownModel";
 
 // The longest step one frame may take, so a stalled frame never jumps the dip.
 const MAX_DT = 0.05;
@@ -19,7 +21,8 @@ const MAX_DT = 0.05;
  * visualizer layers and the queue plate read it, so the dip never re-renders the stage. The frame loop
  * runs only while the dip moves, and a reduced-motion preference swaps at once. A plugin kind is aimed at
  * through its frame on this `surface`: the outgoing kind holds until that frame draws, and the fallback
- * stands in while it is slow or gone, or once the stage nets stopped the kind.
+ * stands in while it is slow or gone, or once the stage nets stopped the kind. The wind-down dim follows
+ * the ease into `--viz-dim` the same way, apart from the dip.
  */
 export function useVisualizerDip(
   stageRef: RefObject<HTMLElement | null>,
@@ -63,4 +66,24 @@ export function useVisualizerDip(
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [stageRef, target, ready, reason, onSwap]);
+  useWindDownDim(stageRef);
+}
+
+const dimOf = (s: PlayerStore): number =>
+  windDownDim(windDownEase(s.status.wind_down, s.status.position_secs, s.status.duration_secs));
+
+// Writes the wind-down dim to `--viz-dim` on the stage from a store subscription, so a position tick never
+// re-renders the stage. The layers read it as 0 until the first write.
+function useWindDownDim(stageRef: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    let last = 0;
+    const write = (s: PlayerStore) => {
+      const dim = dimOf(s);
+      if (dim === last) return;
+      last = dim;
+      stageRef.current?.style.setProperty("--viz-dim", String(dim));
+    };
+    write(usePlayerStore.getState());
+    return usePlayerStore.subscribe(write);
+  }, [stageRef]);
 }

@@ -3,6 +3,9 @@ import { useEffect, useMemo, useRef } from "react";
 
 // -- State Imports --
 import { useAlbumIndex, useOrgReady } from "../../../state/organize/store";
+import { useWindDownPhase } from "../../../state/player/windDown";
+import { windDownDrifts } from "../../../state/player/windDownModel";
+import { useVisualizersAllowed } from "../../../state/player/visualizerWarning";
 import { usePlayerVisualizer, useVisualizerCatalog } from "../../../state/preferences/store";
 import { usePluginsListed } from "../../../state/plugins/store";
 import {
@@ -19,6 +22,9 @@ import {
   type TrackPlace,
 } from "../../../state/player/visualizerResolve";
 
+// -- Local Imports --
+import { calmKind } from "../windDown/calmKind";
+
 export interface VisualizerResolution {
   place: TrackPlace;
   input: ResolveInput;
@@ -30,7 +36,8 @@ export interface VisualizerResolution {
  * override, each held to the kinds the catalog offers. The override ends as soon as the album key it was
  * picked on is no longer the playing one. Until the plugins list has arrived, a stored plugin kind is
  * pending rather than gone. Until the organization is ready a library track is pending too: the previous
- * resolution holds, and the override is neither shown nor cleared.
+ * resolution holds, and the override is neither shown nor cleared. From the start of a wind-down ease until
+ * the next play, the calm scene stands in for every tier but a global Off.
  */
 export function useVisualizerResolution(trackId: number): VisualizerResolution {
   const global = usePlayerVisualizer();
@@ -42,6 +49,8 @@ export function useVisualizerResolution(trackId: number): VisualizerResolution {
   const override = useVisualizerOverride();
   const albumKey = keyOfPlace(place);
   const pluginsPending = !usePluginsListed();
+  const drifts = windDownDrifts(useWindDownPhase());
+  const allowed = useVisualizersAllowed();
 
   useEffect(() => {
     if (place.kind === "pending") return;
@@ -59,8 +68,12 @@ export function useVisualizerResolution(trackId: number): VisualizerResolution {
       catalog,
       pluginsPending,
     };
-    return { place, input, resolution: resolveVisualizer(input) };
-  }, [global, trackDefault, albumDefault, override, albumKey, catalog, pluginsPending, place]);
+    const base = resolveVisualizer(input);
+    const calm = drifts ? calmKind(catalog, base.picked, allowed) : null;
+    if (!calm) return { place, input, resolution: base };
+    const calmed: ResolveInput = { ...input, calm };
+    return { place, input: calmed, resolution: resolveVisualizer(calmed) };
+  }, [global, trackDefault, albumDefault, override, albumKey, catalog, pluginsPending, place, drifts, allowed]);
 
   const previous = useRef<VisualizerResolution | null>(null);
   const held = place.kind === "pending" ? previous.current : null;

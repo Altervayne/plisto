@@ -50,11 +50,11 @@ export function shouldRetryDefaults(status: string, prevTrackId: number, trackId
 
 /**
  * The key a stage's dip reason compares to detect a boundary: the track, split by whether the stored
- * defaults have landed, so their arrival after mount dips as a boundary. An album key flip keeps the
- * same key and reads as manual.
+ * defaults have landed and by whether wind-down drifts, so their arrival after mount and the drift to and
+ * from the calm scene dip as a boundary. An album key flip keeps the same key and reads as manual.
  */
-export function boundaryKey(trackId: number, defaultsReady: boolean): number {
-  return trackId * 2 + (defaultsReady ? 1 : 0);
+export function boundaryKey(trackId: number, defaultsReady: boolean, drifts = false): number {
+  return (trackId * 2 + (defaultsReady ? 1 : 0)) * 2 + (drifts ? 1 : 0);
 }
 
 /**

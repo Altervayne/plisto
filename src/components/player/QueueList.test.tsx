@@ -44,6 +44,11 @@ vi.mock("../../state/player/store", () => ({
   useSeatedStream: () => h.stream,
   useHasParked: () => h.hasParked,
 }));
+vi.mock("../../state/player/windDown", () => ({
+  useWindDownMarkRow: () => null,
+  useWindDownPhase: () => "off",
+}));
+vi.mock("./windDown/RestMarker", () => ({ RestMarker: () => null }));
 vi.mock("../../state/organize/store", () => ({ useAlbumIndex: () => h.albums }));
 vi.mock("../../state/player/useResumeWriter", () => ({ clearSavedResume: h.clearSaved }));
 vi.mock("../../state/player/queueToast", () => ({ cleared: h.cleared }));

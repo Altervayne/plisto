@@ -49,6 +49,12 @@ vi.mock("../../state/player/store", () => ({
     ({ position_secs: h.position, duration_secs: h.duration, volume: 1 }) as PlayerStatus,
   usePlayingFrom: () => ({ kind: "album", id: 1, label: "Salt Flats at Dusk" }),
 }));
+vi.mock("../../state/player/windDown", () => ({
+  useWindDownPhase: () => "off",
+  useWindDownEase: () => 0,
+}));
+vi.mock("./windDown/WindDownButton", () => ({ WindDownButton: () => null }));
+vi.mock("./windDown/RestedEnd", () => ({ RestedEnd: () => null }));
 vi.mock("../../state/shell/store", () => ({ useRequestPluginPage: () => h.requestPage }));
 vi.mock("../../state/preferences/store", async (orig) => ({
   ...(await orig<typeof import("../../state/preferences/store")>()),

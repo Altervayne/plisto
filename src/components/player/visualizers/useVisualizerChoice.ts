@@ -15,6 +15,8 @@ import { usePlayerSpectrumLayout, usePlayerVisualizerReactivity } from "../../..
 import { useVisualizerDefaults, useVisualizerDefaultsStatus } from "../../../state/player/visualizerDefaults";
 import { useVisualizerPreview } from "../../../state/player/visualizerSheet";
 import { useVisualizersAllowed } from "../../../state/player/visualizerWarning";
+import { useWindDownPhase } from "../../../state/player/windDown";
+import { windDownDrifts } from "../../../state/player/windDownModel";
 import { isPendingPluginKind } from "../../../state/player/pluginVisualizers";
 import { usePluginsListed, usePluginsStore } from "../../../state/plugins/store";
 import { reloadPlugins } from "../../../state/plugins/usePluginsSync";
@@ -138,7 +140,9 @@ export function useVisualizerChoice(
   const { target } = aim;
   // A not-ready target leaves the outgoing kind at full opacity, so a pending kind holds the stage as it is.
   const ready = aim.ready && !isPendingPluginKind(aimed, listed);
-  const reason = useDipReason(boundaryKey(trackId, defaultsReady), target);
+  // The drift to the calm scene takes the slower track-change dip.
+  const drifts = windDownDrifts(useWindDownPhase());
+  const reason = useDipReason(boundaryKey(trackId, defaultsReady, drifts), target);
   useVisualizerDip(stageRef, target, ready, reason, shown, setShown, surface);
   const pickedTarget = !allowed || isPendingPluginKind(picked, listed)
     ? picked
