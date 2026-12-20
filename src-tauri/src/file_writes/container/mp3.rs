@@ -10,8 +10,14 @@
  */
 
 // -- Module Declarations --
+pub mod frames;
 pub mod id3v1;
+pub mod lame;
+mod reported;
+pub mod reservoir;
 pub mod tags;
+pub mod time_frames;
+pub mod trim;
 
 // -- Library Imports --
 use std::fs::File;

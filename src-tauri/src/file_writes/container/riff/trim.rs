@@ -654,8 +654,8 @@ fn tag_changes<R: Read + Seek>(
     })
 }
 
-// Whether a whole TXXX frame's description names a ReplayGain value.
-fn replaygain(frame: &[u8]) -> Result<bool, TrimError> {
+/// Whether a whole TXXX frame's description names a ReplayGain value.
+pub(in crate::file_writes::container) fn replaygain(frame: &[u8]) -> Result<bool, TrimError> {
     if frame[9] != 0 {
         return Err(layout("a TXXX frame with format flags"));
     }

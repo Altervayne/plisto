@@ -3,7 +3,8 @@
  * the markers it moves, whether loudness tags go, or why the file cannot be trimmed. Each format
  * answers from its own writer's plan, so the confirm and the trim can never disagree. A FLAC file
  * is answered from its metadata and first frame alone, so a fault deeper in its frames refuses the
- * trim itself. An Opus trim keeps the job's frames and touches nothing else.
+ * trim itself. An MP3 file is answered from a walk of its frame headers. An Opus trim keeps the job's
+ * frames and touches nothing else.
  */
 
 // -- Library Imports --
@@ -13,6 +14,7 @@ use std::sync::atomic::AtomicBool;
 
 // -- Local Imports --
 use super::container::flac::trim::preview_trim as preview_flac;
+use super::container::mp3::trim::preview_trim as preview_mp3;
 use super::container::pace::Pace;
 use super::container::riff::trim::{plan_trim as plan_wav, TrimError};
 use super::trim::TrimFailure;
@@ -31,7 +33,7 @@ pub fn plan_trim(source: &Path, segment: &Segment) -> Result<TrimPlan, TrimFailu
         refusal: None,
     };
     let format = Format::from_source(source);
-    if !matches!(format, Some(Format::Wav | Format::Flac)) {
+    if !matches!(format, Some(Format::Wav | Format::Flac | Format::Mp3)) {
         return Ok(unchanged);
     }
     let mut file = File::open(source).map_err(|e| TrimFailure::of_io(&e))?;
@@ -47,6 +49,8 @@ pub fn plan_trim(source: &Path, segment: &Segment) -> Result<TrimPlan, TrimFailu
     let planned = match format {
         Some(Format::Flac) => preview_flac(&mut file, asked.clone(), &mut pace)
             .map(|flac| (flac.kept, flac.markers, flac.loudness_removed)),
+        Some(Format::Mp3) => preview_mp3(&mut file, asked.clone(), &mut pace)
+            .map(|mp3| (mp3.kept, mp3.markers, mp3.loudness_removed)),
         _ => plan_wav(&mut file, asked.clone(), &mut pace)
             .map(|wav| (wav.kept, wav.markers, wav.loudness_removed)),
     };

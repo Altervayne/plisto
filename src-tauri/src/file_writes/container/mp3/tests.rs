@@ -35,7 +35,7 @@ fn size_field(major: u8, n: usize) -> [u8; 4] {
     }
 }
 
-fn frame(major: u8, id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+pub(super) fn frame(major: u8, id: &[u8; 4], body: &[u8]) -> Vec<u8> {
     let mut out = id.to_vec();
     out.extend_from_slice(&size_field(major, body.len()));
     out.extend_from_slice(&[0, 0]);
@@ -43,7 +43,7 @@ fn frame(major: u8, id: &[u8; 4], body: &[u8]) -> Vec<u8> {
     out
 }
 
-fn text(major: u8, id: &[u8; 4], value: &str) -> Vec<u8> {
+pub(super) fn text(major: u8, id: &[u8; 4], value: &str) -> Vec<u8> {
     frame(major, id, &[&[0u8][..], value.as_bytes()].concat())
 }
 
@@ -57,7 +57,7 @@ fn geob(major: u8, mime: &[u8]) -> Vec<u8> {
     frame(major, b"GEOB", &body)
 }
 
-fn tag(major: u8, frames: &[Vec<u8>], padding: usize) -> Vec<u8> {
+pub(super) fn tag(major: u8, frames: &[Vec<u8>], padding: usize) -> Vec<u8> {
     let inner = frames.concat();
     let mut out = vec![b'I', b'D', b'3', major, 0, 0];
     out.extend_from_slice(&id3v2::synchsafe((inner.len() + padding) as u64).unwrap());
@@ -682,6 +682,12 @@ pub(crate) fn with_mp3(registry: Registry) -> Registry {
             kind: Kind::Format,
             dry_run: true,
             run: title_edit,
+        })
+        .with_scenario(Scenario {
+            name: "mp3 trims",
+            kind: Kind::Format,
+            dry_run: true,
+            run: super::trim::tests::trims,
         })
 }
 
