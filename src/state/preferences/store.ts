@@ -132,6 +132,10 @@ export const PREF_KEYS = {
   coverAuto: "cover_auto",
   // The styles those covers are drawn from, as a JSON list of style ids; absent means every style.
   coverAutoStyles: "cover_auto_styles",
+  // "1" when the cover gallery runs after Plisto sits idle; absent reads off.
+  coverGallery: "cover_gallery",
+  // Minutes of idle before the gallery starts: 2, 5, 10 or 30; absent or unknown reads 5.
+  coverGalleryAfter: "cover_gallery_after",
 } as const;
 
 interface PreferencesStore {
@@ -262,6 +266,35 @@ export const serializeCoverAutoStyles = (styles: readonly string[] | null): stri
 export const useSetCoverAutoStyles = (): ((styles: readonly string[] | null) => void) => {
   const setPreference = useSetPreference();
   return (styles) => setPreference(PREF_KEYS.coverAutoStyles, serializeCoverAutoStyles(styles));
+};
+
+/** Whether the cover gallery runs when Plisto sits idle. Off by default: only an explicit "1" turns it on. */
+export const useCoverGallery = (): boolean => usePreference(PREF_KEYS.coverGallery) === "1";
+
+/** Persists the cover gallery switch. Best-effort like every other pref. */
+export const useSetCoverGallery = (): ((on: boolean) => void) => {
+  const setPreference = useSetPreference();
+  return (on) => setPreference(PREF_KEYS.coverGallery, on ? "1" : "0");
+};
+
+/** The idle waits the gallery offers, in minutes and in the order Settings shows them. */
+export const GALLERY_AFTER_MINUTES = [2, 5, 10, 30] as const;
+
+export type GalleryAfter = (typeof GALLERY_AFTER_MINUTES)[number];
+
+/** The stored wait; an absent or unknown value reads 5 minutes. */
+export function normalizeGalleryAfter(raw: string | undefined): GalleryAfter {
+  return GALLERY_AFTER_MINUTES.find((minutes) => String(minutes) === raw) ?? 5;
+}
+
+/** The remembered idle wait before the gallery starts. */
+export const useCoverGalleryAfter = (): GalleryAfter =>
+  normalizeGalleryAfter(usePreference(PREF_KEYS.coverGalleryAfter));
+
+/** Persists the idle wait. Best-effort like every other pref. */
+export const useSetCoverGalleryAfter = (): ((minutes: GalleryAfter) => void) => {
+  const setPreference = useSetPreference();
+  return (minutes) => setPreference(PREF_KEYS.coverGalleryAfter, String(minutes));
 };
 
 /** Whether the trim-bar hint is still due: prefs have loaded and no drag has retired it. */

@@ -32,6 +32,8 @@ export type SettingId =
   | "browseRecordSlide"
   | "browseSnippet"
   | "browseDust"
+  | "coverGallery"
+  | "coverGalleryAfter"
   | "equalizer"
   | "preset"
   | "preamp"
@@ -199,6 +201,20 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     label: (d) => d.settings.browseDust,
     sublabel: (d) => d.settings.browseDustHelper,
     synonyms: (d) => d.settingsIndex.browseDust,
+  },
+  {
+    id: "coverGallery",
+    section: "playback",
+    label: (d) => d.comfort.gallery.title,
+    sublabel: (d) => d.comfort.gallery.helper,
+    synonyms: (d) => d.comfort.gallery.words,
+  },
+  {
+    id: "coverGalleryAfter",
+    section: "playback",
+    label: (d) => d.comfort.gallery.startAfter,
+    sublabel: (d) => d.comfort.gallery.startAfterHelper,
+    synonyms: (d) => d.comfort.gallery.afterWords,
   },
   {
     id: "equalizer",

@@ -22,6 +22,7 @@ import {
   useSetCoverAutoStyles,
   normalizeAmbientCoverPosition,
   normalizeBrowseRecordSlide,
+  normalizeGalleryAfter,
   normalizeKaraokeSweep,
   normalizeLyricsLineEnd,
   normalizePlayerColumn,
@@ -432,5 +433,21 @@ describe("automatic cover preferences", () => {
     expect(setSetting).toHaveBeenCalledWith("cover_auto_styles", "[\"riso\"]");
     setStyles(null);
     expect(setSetting).toHaveBeenLastCalledWith("cover_auto_styles", "");
+  });
+});
+
+describe("cover gallery preferences", () => {
+  it("reads the wait as 5 minutes unless it is one of the offered four", () => {
+    expect(normalizeGalleryAfter(undefined)).toBe(5);
+    expect(normalizeGalleryAfter("7")).toBe(5);
+    expect(normalizeGalleryAfter("")).toBe(5);
+    expect(normalizeGalleryAfter("2")).toBe(2);
+    expect(normalizeGalleryAfter("10")).toBe(10);
+    expect(normalizeGalleryAfter("30")).toBe(30);
+  });
+
+  it("keeps its own keys", () => {
+    expect(PREF_KEYS.coverGallery).toBe("cover_gallery");
+    expect(PREF_KEYS.coverGalleryAfter).toBe("cover_gallery_after");
   });
 });

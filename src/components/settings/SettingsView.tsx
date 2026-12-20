@@ -17,6 +17,7 @@ import { PlaybackDeviceRow } from "./PlaybackDeviceRow";
 import { PlayHistoryRow } from "./PlayHistoryRow";
 import { BrowseListenRows } from "./BrowseListenRows";
 import { BrowseDustRow } from "./BrowseDustRow";
+import { CoverGalleryRows } from "./CoverGalleryRows";
 import { YearSwitchRow } from "./YearSwitchRow";
 import { CoverLibraryRows } from "./CoverLibraryRows";
 import { SearchSettingsDoor } from "./SearchSettingsDoor";
@@ -306,6 +307,7 @@ export function SettingsView({
               <YearSwitchRow />
               <BrowseListenRows />
               <BrowseDustRow />
+              <CoverGalleryRows />
             </section>
           </Page>
 

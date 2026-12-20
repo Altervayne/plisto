@@ -1,0 +1,4 @@
+/* The wait row sits under its switch, set in by a step so it reads as the switch's own choice. */
+.indent {
+  padding-inline-start: 22px;
+}
