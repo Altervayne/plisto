@@ -53,6 +53,7 @@ import { useGoToYear } from "../year/entry/useGoToYear";
 import { SafeModeOffer } from "../plugins/SafeModeOffer";
 import { SafeModeBanner } from "../plugins/SafeModeBanner";
 import { YearStoryLayer } from "../year/story/YearStoryLayer";
+import { CoverGallery } from "../gallery/CoverGallery";
 
 // -- Hook Imports --
 import { useDrawerResize } from "../common/Resizer/useDrawerResize";
@@ -517,6 +518,9 @@ export function AppShell({
 
       {/* A year's story covers the sidebar and the region alike, and lands on the year's page. */}
       {standalone ? null : <YearStoryLayer onShowHistory={showHistory} />}
+
+      {/* The idle cover gallery, over everything the shell draws. */}
+      {standalone ? null : <CoverGallery />}
     </div>
   );
 }

@@ -36,7 +36,7 @@ let flushScheduled = false;
 const keyOf = (albumId: number, size: CoverSize) => `${albumId}:${size}`;
 
 /** Wraps a cache path for the webview, degrading to the raw path outside the desktop shell. */
-function toSrc(path: string): string {
+export function toSrc(path: string): string {
   try {
     return convertFileSrc(path);
   } catch {

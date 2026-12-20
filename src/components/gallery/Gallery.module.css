@@ -1,0 +1,86 @@
+/* The cover gallery: a fixed layer over the whole window on the app's ambient ground, below ambient mode
+ * and above everything the shell draws. The wall is a tilted field of columns; tiles scale with the
+ * window width so seven columns always cover it. */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 880;
+  overflow: hidden;
+  background: var(--ambient);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+
+.layer[data-open] {
+  opacity: 1;
+  pointer-events: auto;
+  transition-duration: 600ms;
+}
+
+.layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 100% at 50% 50%, transparent 55%, color-mix(in srgb, var(--bg) 55%, transparent));
+}
+
+.wall {
+  --tile: 16.7vw;
+  --gap: calc(var(--tile) * 0.12);
+  position: absolute;
+  left: -10%;
+  top: -20%;
+  width: 120%;
+  height: 150%;
+  display: flex;
+  gap: var(--gap);
+  justify-content: center;
+  transform: rotate(-9deg);
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  width: var(--tile);
+  flex: none;
+  animation: drift 120s linear infinite;
+}
+
+.col:nth-child(even) {
+  animation-direction: reverse;
+  animation-duration: 160s;
+  margin-top: calc(var(--tile) * 0.42);
+}
+
+.tile {
+  display: block;
+  flex: none;
+  width: var(--tile);
+  height: var(--tile);
+  object-fit: cover;
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-soft);
+}
+
+@keyframes drift {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer,
+  .layer[data-open] {
+    transition: none;
+  }
+
+  .col {
+    animation: none;
+  }
+}
