@@ -67,6 +67,8 @@ export interface LostItems {
   pinDissolved: number;
   /** Pinned albums that go with their album. */
   pinDropped: number;
+  /** Notes that go with an album the point does not bring back. */
+  notesDropped: number;
   /** No track of the point is in the library: nothing of it comes back. */
   allUnmatched: boolean;
 }
@@ -78,6 +80,7 @@ export function lostItems(summary: RestoreSummary): LostItems {
     cleared: summary.cleared_tracks,
     pinDissolved: summary.dissolved_pin_items,
     pinDropped: summary.dropped_pin_items,
+    notesDropped: summary.dropped_notes,
     allUnmatched: summary.unmatched_tracks > 0 && summary.filed_tracks === 0,
   };
 }
@@ -105,6 +108,17 @@ export function pinnedFact(summary: RestoreSummary): PinnedFact {
     return { kind: "kept", changed: summary.dissolved_pin_items + summary.dropped_pin_items > 0 };
   }
   return { kind: "back", n: summary.pinned_boxes };
+}
+
+/**
+ * What a restore does to album notes: a point taken before notes keeps the live ones, save those of
+ * albums it does not bring back (`changed`); a later one brings back `n`. Null when it brings back none.
+ */
+export type NotesFact = { kind: "kept"; changed: boolean } | { kind: "back"; n: number } | null;
+
+export function notesFact(summary: RestoreSummary): NotesFact {
+  if (summary.noted_albums === null) return { kind: "kept", changed: summary.dropped_notes > 0 };
+  return summary.noted_albums > 0 ? { kind: "back", n: summary.noted_albums } : null;
 }
 
 /** The sheet's prompt: a point taken before ratings leaves them out of what goes back. */

@@ -45,6 +45,8 @@ const summary: RestoreSummary = {
   pinned_boxes: 0,
   dissolved_pin_items: 0,
   dropped_pin_items: 0,
+  noted_albums: 0,
+  dropped_notes: 0,
   unmatched: [],
 };
 

@@ -645,6 +645,11 @@ export interface AlbumMergeReceipt {
   moved_entries: AlbumMergeMovedEntry[];
   removed_dismissals: AlbumMergeDismissal[];
   moved_pin_items: AlbumMergeMovedPinItem[];
+  /** The keeper's note before and after the merge; the undo puts the before back. */
+  keeper_note_before: AlbumNote | null;
+  keeper_note_after: AlbumNote | null;
+  /** The twins' notes the merge removed with them. */
+  removed_notes: AlbumNote[];
 }
 
 /** Why a requested merge was not written. Mirrors the snake_case reasons of AlbumMergeRefusal. */
@@ -1584,6 +1589,13 @@ export interface AlbumHistory {
   plays: number;
 }
 
+/** The user's note on an album, trimmed, 1 to 500 characters. Mirrors AlbumNote in dto.rs. */
+export interface AlbumNote {
+  album_id: number;
+  body: string;
+  updated_at: number;
+}
+
 /** The distinct composers and labels an album's files carry, and how many could not be read. Mirrors AlbumCredits in dto.rs. */
 export interface AlbumCredits {
   composers: string[];
@@ -2296,6 +2308,10 @@ export interface RestoreSummary {
   dissolved_pin_items: number;
   /** Pinned album items that go with an album not recreated. */
   dropped_pin_items: number;
+  /** Albums whose note comes back; null for a point taken before notes, which keeps the live notes of the albums it brings back. */
+  noted_albums: number | null;
+  /** Notes that go with an album the point does not bring back. */
+  dropped_notes: number;
   unmatched: UnmatchedGroup[];
 }
 

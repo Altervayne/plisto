@@ -804,7 +804,7 @@ export const fr: Dict = {
     includeInMergeAll: "Inclure dans Tout fusionner",
     list: "{rest} et {last}",
     range: "{from} à {to}",
-    field: { title: "Titre", album_artist: "Artiste de l'album", year: "Année", genre: "Genre" },
+    field: { title: "Titre", album_artist: "Artiste de l'album", year: "Ann\u00e9e", genre: "Genre", note: "Note" },
     line: {
       move: { one: "<b>{{n}} piste</b> rejoint {title}.", other: "<b>{{n}} pistes</b> rejoignent {title}." },
       numbersStay: {
@@ -2984,6 +2984,13 @@ export const fr: Dict = {
     pinnedDropped: {
       one: "{{n}} album épinglé disparaît : il n'est pas recréé",
       other: "{{n}} albums épinglés disparaissent : ils ne sont pas recréés",
+    },
+    notesBack: { one: "Notes sur {{n}} album", other: "Notes sur {{n}} albums" },
+    notesKept: "Pris avant les notes d'album. Vos notes restent telles quelles.",
+    notesKeptExcept: "Pris avant les notes d'album. Les notes des albums ajout\u00e9s depuis dispara\u00eetront.",
+    notesDropped: {
+      one: "{{n}} note dispara\u00eet : son album n'est pas dans ce point",
+      other: "{{n}} notes disparaissent : leurs albums ne sont pas dans ce point",
     },
     allFound: "Toutes les pistes de ce point ont été trouvées dans votre audiothèque.",
     notFound: {

@@ -36,6 +36,10 @@ export const comfortEn = {
     cancel: "Cancel",
     edit: "Edit",
     staysHere: "Stays in Plisto",
+    label: "Album note",
+    readFailed: "Couldn't read the note.",
+    tryAgain: "Try again",
+    saveFailed: "Couldn't save the note.",
   },
 
   windDown: {

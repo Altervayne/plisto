@@ -15,6 +15,7 @@ import type {
   TrackCoverEntry,
   AlbumFields,
   AlbumMergeExportNote,
+  AlbumNote,
   AlbumMergeOutcome,
   AlbumMergePreview,
   AlbumMergeReceipt,
@@ -1527,6 +1528,16 @@ export function getAlbumHistory(albumId: number): Promise<AlbumHistory> {
 /** The composers and labels read from an album's files. Opens every member file, so it can be slow on a network root. */
 export function getAlbumCredits(albumId: number): Promise<AlbumCredits> {
   return invoke<AlbumCredits>("get_album_credits", { albumId });
+}
+
+/** The album's note, null when it has none. */
+export function getAlbumNote(albumId: number): Promise<AlbumNote | null> {
+  return invoke<AlbumNote | null>("get_album_note", { albumId });
+}
+
+/** Saves the album's note and returns it as stored; a null or blank body clears it and returns null. */
+export function setAlbumNote(albumId: number, body: string | null): Promise<AlbumNote | null> {
+  return invoke<AlbumNote | null>("set_album_note", { albumId, body });
 }
 
 /** What the day window `[from, to)` (unix seconds, a local day a year ago) holds. */

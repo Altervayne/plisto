@@ -329,6 +329,9 @@ describe("album merge", () => {
     moved_entries: [],
     removed_dismissals: [],
     moved_pin_items: [],
+    keeper_note_before: null,
+    keeper_note_after: null,
+    removed_notes: [],
   });
   const requests = [
     { keeper_id: 1, twin_ids: [2, 3] },

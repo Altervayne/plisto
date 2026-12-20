@@ -7,6 +7,7 @@ import {
   groupUnmatched,
   isBusyRefusal,
   lostItems,
+  notesFact,
   pinnedFact,
   pointKind,
   ratingsFact,
@@ -51,6 +52,8 @@ const summary = (over: Partial<RestoreSummary> = {}): RestoreSummary => ({
   pinned_boxes: 0,
   dissolved_pin_items: 0,
   dropped_pin_items: 0,
+  noted_albums: 0,
+  dropped_notes: 0,
   unmatched: [],
   ...over,
 });
@@ -114,6 +117,18 @@ describe("pinnedFact", () => {
   });
 });
 
+describe("notesFact", () => {
+  it("keeps notes for a point taken before them, and counts those a later point brings back", () => {
+    expect(notesFact(summary({ noted_albums: null }))).toEqual({ kind: "kept", changed: false });
+    expect(notesFact(summary({ noted_albums: 4 }))).toEqual({ kind: "back", n: 4 });
+    expect(notesFact(summary({ noted_albums: 0 }))).toBeNull();
+  });
+
+  it("says an older point still drops the notes of albums it does not hold", () => {
+    expect(notesFact(summary({ noted_albums: null, dropped_notes: 2 }))).toEqual({ kind: "kept", changed: true });
+  });
+});
+
 describe("sheetPromptKey", () => {
   it("leaves ratings out of the prompt for a point taken before them", () => {
     expect(sheetPromptKey(summary({ rated_tracks: null }))).toBe("sheetPromptBeforeRatings");
@@ -137,6 +152,7 @@ describe("lostItems", () => {
       cleared: 0,
       pinDissolved: 0,
       pinDropped: 0,
+      notesDropped: 0,
       allUnmatched: false,
     });
   });
@@ -149,6 +165,7 @@ describe("lostItems", () => {
         cleared_tracks: 9,
         dissolved_pin_items: 2,
         dropped_pin_items: 1,
+        dropped_notes: 4,
       }),
     );
     expect(lost).toEqual({
@@ -157,6 +174,7 @@ describe("lostItems", () => {
       cleared: 9,
       pinDissolved: 2,
       pinDropped: 1,
+      notesDropped: 4,
       allUnmatched: false,
     });
   });

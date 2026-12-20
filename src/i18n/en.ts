@@ -799,7 +799,7 @@ export const en = {
     includeInMergeAll: "Include in Merge all",
     list: "{rest} and {last}",
     range: "{from} to {to}",
-    field: { title: "Title", album_artist: "Album artist", year: "Year", genre: "Genre" },
+    field: { title: "Title", album_artist: "Album artist", year: "Year", genre: "Genre", note: "Note" },
     line: {
       move: { one: "<b>{{n}} track</b> moves into {title}.", other: "<b>{{n}} tracks</b> move into {title}." },
       numbersStay: {
@@ -2931,6 +2931,13 @@ export const en = {
     pinnedDropped: {
       one: "{{n}} pinned album goes: it is not recreated",
       other: "{{n}} pinned albums go: they are not recreated",
+    },
+    notesBack: { one: "Notes on {{n}} album", other: "Notes on {{n}} albums" },
+    notesKept: "Taken before album notes. Your notes stay as they are.",
+    notesKeptExcept: "Taken before album notes. Notes on albums added since will go.",
+    notesDropped: {
+      one: "{{n}} note goes: its album is not in this point",
+      other: "{{n}} notes go: their albums are not in this point",
     },
     allFound: "Every track in this point was found in your library.",
     notFound: {

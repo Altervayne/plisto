@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { andList, boldParts, exportLines, numberRange, previewLines } from "./mergeLines";
+import { andList, boldParts, exportLines, noteLine, numberRange, previewLines } from "./mergeLines";
 
 // -- i18n Imports --
 import { createT } from "../../i18n";
@@ -217,5 +217,32 @@ describe("exportLines", () => {
 
   it("gives no line for a destination the merge does not touch", () => {
     expect(exportLines([{ ...line, moved_exported: false }], "X", t)).toEqual([]);
+  });
+});
+
+describe("note lines", () => {
+  const noted = (over: { kept: string | null; filled: string | null; dropped: string[] }) =>
+    plan({ fields: [{ field: "note", ...over }] });
+  const noteTexts = (p: AlbumMergePlanView) => texts(p, "X").filter((l) => l.startsWith("Note"));
+
+  it("says which note stays and which goes", () => {
+    const p = noted({ kept: "Found on the ferry", filled: null, dropped: ["Gift from Sam"] });
+    expect(noteTexts(p)).toEqual(["Note: <b>Found on the ferry</b> kept, Gift from Sam dropped."]);
+  });
+
+  it("says a filled note and the ones dropped beside it", () => {
+    const p = noted({ kept: null, filled: "First twin", dropped: ["Second twin"] });
+    expect(noteTexts(p)).toEqual(["Note: <b>First twin</b> filled in from another album. Second twin dropped."]);
+  });
+
+  it("is silent when no note is dropped", () => {
+    expect(noteTexts(noted({ kept: "Mine", filled: null, dropped: [] }))).toEqual([]);
+    expect(noteTexts(noted({ kept: null, filled: "Theirs", dropped: [] }))).toEqual([]);
+  });
+
+  it("cuts a long or many-lined note to one line", () => {
+    expect(noteLine("short")).toBe("short");
+    expect(noteLine("first line\nsecond line")).toBe("first line...");
+    expect(noteLine("x".repeat(60))).toBe(`${"x".repeat(40)}...`);
   });
 });

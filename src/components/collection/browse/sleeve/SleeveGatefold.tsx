@@ -1,10 +1,11 @@
 // -- Framework Imports --
 import { useEffect, useRef } from "react";
-import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 
 // -- Component Imports --
 import { Cover } from "../../../common/Cover/Cover";
 import { SleeveLeftPage } from "./SleeveLeftPage";
+import { SleeveNote } from "./SleeveNote";
 import { SleeveRightPage } from "./SleeveRightPage";
 
 // -- Hook Imports --
@@ -46,15 +47,12 @@ export function SleeveGatefold({
   tracks,
   sleeve,
   reduced,
-  note = null,
   onClose,
 }: {
   album: AlbumRow;
   tracks: readonly AlbumTrackRow[];
   sleeve: SleeveBack;
   reduced: boolean;
-  /** The note at the foot of the right page. */
-  note?: ReactNode;
   onClose: () => void;
 }) {
   const t = useT();
@@ -113,7 +111,11 @@ export function SleeveGatefold({
       <div className={styles.room} data-reduced-fade={reduced ? "" : undefined}>
         <div className={styles.gate} role="group" aria-label={title}>
           <div className={styles.rightSlot}>
-            <SleeveRightPage tracks={tracks} ratings={sleeve.ratings} note={note} />
+            <SleeveRightPage
+              tracks={tracks}
+              ratings={sleeve.ratings}
+              note={<SleeveNote albumId={album.id} open={sleeve.open} />}
+            />
           </div>
           <div className={styles.leaf}>
             <div className={styles.face} aria-hidden="true">

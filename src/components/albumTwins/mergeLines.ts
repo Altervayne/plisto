@@ -6,7 +6,7 @@
 
 // -- Type Imports --
 import type { Translate } from "../../i18n";
-import type { AlbumMergeExportLine, AlbumMergePlanView } from "../../types";
+import type { AlbumMergeExportLine, AlbumMergeFieldOutcome, AlbumMergePlanView } from "../../types";
 
 /** The icon a line carries, named for what it is about. */
 export type LineIcon = "move" | "renumber" | "info" | "field" | "cover" | "playlist" | "export";
@@ -91,7 +91,7 @@ function numberLines(plan: AlbumMergePlanView, title: string, t: Translate): Pre
   return out;
 }
 
-const FIELD_LABELS = ["title", "album_artist", "year", "genre"] as const;
+const FIELD_LABELS = ["title", "album_artist", "year", "genre", "note"] as const;
 type FieldName = (typeof FIELD_LABELS)[number];
 
 function fieldLabel(field: string, t: Translate): string {
@@ -99,8 +99,25 @@ function fieldLabel(field: string, t: Translate): string {
   return name ? t((d) => d.albumTwins.field[name]) : field;
 }
 
+/** The longest a note shows in a line before it is cut. */
+const NOTE_LINE_MAX = 40;
+
+/** A note body as one short line: its first line, cut with an ellipsis when long. */
+export function noteLine(body: string): string {
+  const first = (body.split(/\r?\n/).find((line) => line.trim() !== "") ?? "").trim().replace(/\s+/g, " ");
+  const chars = Array.from(first);
+  const cut = chars.length > NOTE_LINE_MAX || body.trim() !== first;
+  return cut ? `${chars.slice(0, NOTE_LINE_MAX).join("").trimEnd()}...` : first;
+}
+
+/** A note field shows only when a twin's note is dropped; a note filled in or kept alone needs no line. */
+function shownField(f: AlbumMergeFieldOutcome): boolean {
+  return f.field !== "note" || f.dropped.length > 0;
+}
+
 function fieldLines(plan: AlbumMergePlanView, t: Translate): PreviewLine[] {
-  return plan.fields.map((f) => {
+  return plan.fields.filter(shownField).map((raw) => {
+    const f = raw.field === "note" ? cutNotes(raw) : raw;
     const field = fieldLabel(f.field, t);
     const dropped = andList(f.dropped, t);
     if (f.filled != null) {
@@ -112,6 +129,16 @@ function fieldLines(plan: AlbumMergePlanView, t: Translate): PreviewLine[] {
     const warn = f.field === "album_artist" && f.dropped.length > 0;
     return { icon: "field", warn, text: t((d) => d.albumTwins.line.fieldKept, { n: f.dropped.length, field, kept: f.kept ?? "", dropped }) };
   });
+}
+
+/** A note outcome with every body cut to one line, for the line it words. */
+function cutNotes(f: AlbumMergeFieldOutcome): AlbumMergeFieldOutcome {
+  return {
+    ...f,
+    kept: f.kept == null ? null : noteLine(f.kept),
+    filled: f.filled == null ? null : noteLine(f.filled),
+    dropped: f.dropped.map(noteLine),
+  };
 }
 
 function playlistLines(plan: AlbumMergePlanView, names: PreviewNames, t: Translate): PreviewLine[] {

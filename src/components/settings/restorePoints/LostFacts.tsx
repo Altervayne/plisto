@@ -49,6 +49,7 @@ export function LostFacts({
         <li>{t((d) => d.restorePoints.pinnedDissolved, { n: lost.pinDissolved })}</li>
       ) : null}
       {lost.pinDropped > 0 ? <li>{t((d) => d.restorePoints.pinnedDropped, { n: lost.pinDropped })}</li> : null}
+      {lost.notesDropped > 0 ? <li>{t((d) => d.restorePoints.notesDropped, { n: lost.notesDropped })}</li> : null}
     </ul>
   );
 }

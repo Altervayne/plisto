@@ -39,6 +39,10 @@ export const comfortFr: typeof comfortEn = {
     cancel: "Annuler",
     edit: "Modifier",
     staysHere: "Reste dans Plisto",
+    label: "Note de l'album",
+    readFailed: "Impossible de lire la note.",
+    tryAgain: "R\u00e9essayer",
+    saveFailed: "Impossible d'enregistrer la note.",
   },
 
   windDown: {

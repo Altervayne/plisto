@@ -5,7 +5,7 @@ import { UnmatchedList } from "./UnmatchedList";
 
 // -- Utils Imports --
 import { formatDateTime } from "../../../lib/format";
-import { lostItems, pinnedFact, ratingsFact, sheetPromptKey } from "./restorePointModel";
+import { lostItems, notesFact, pinnedFact, ratingsFact, sheetPromptKey } from "./restorePointModel";
 
 // -- i18n Imports --
 import { useLocale, useT } from "../../../i18n";
@@ -77,6 +77,14 @@ export function RestoreSheet({
       ? t((d) => d.restorePoints.pinnedBoxes, { n: pinned.n })
       : t((d) => d.restorePoints[pinned.changed ? "pinnedKeptExcept" : "pinnedKept"]);
 
+  const notes = notesFact(summary);
+  let notesLine: string | null = null;
+  if (notes?.kind === "kept") {
+    notesLine = t((d) => d.restorePoints[notes.changed ? "notesKeptExcept" : "notesKept"]);
+  } else if (notes?.kind === "back") {
+    notesLine = t((d) => d.restorePoints.notesBack, { n: notes.n });
+  }
+
   return (
     <ConfirmDialog
       open
@@ -112,6 +120,7 @@ export function RestoreSheet({
               {comeBack ? <li>{comeBack}</li> : null}
               {ratingsLine ? <li>{ratingsLine}</li> : null}
               <li>{pinnedLine}</li>
+              {notesLine ? <li>{notesLine}</li> : null}
             </>
           }
         />

@@ -56,6 +56,8 @@ const summary = (over: Partial<RestoreSummary> = {}): RestoreSummary => ({
   pinned_boxes: 0,
   dissolved_pin_items: 0,
   dropped_pin_items: 0,
+  noted_albums: 0,
+  dropped_notes: 0,
   unmatched: [],
   ...over,
 });
@@ -116,6 +118,22 @@ describe("RestoreSheet", () => {
     const later = sheet(summary({ pinned_boxes: 1, dropped_pin_items: 3 }));
     expect(later).toContain("3 pinned albums go: they are not recreated");
     expect(later).not.toContain("become their tracks");
+  });
+
+  it("counts the notes that come back, and says a point taken before notes keeps them", () => {
+    expect(sheet(summary({ noted_albums: 3 }))).toContain(">Notes on 3 albums<");
+    expect(sheet(summary({ noted_albums: 1 }))).toContain(">Notes on 1 album<");
+    expect(sheet(summary({ noted_albums: 0 }))).not.toContain("Notes on");
+    const kept = sheet(summary({ noted_albums: null }));
+    expect(kept).toContain(en.restorePoints.notesKept);
+  });
+
+  it("counts the dropped notes instead of saying every note stays", () => {
+    const older = sheet(summary({ noted_albums: null, dropped_notes: 2 }));
+    expect(older).toContain(en.restorePoints.notesKeptExcept);
+    expect(older).not.toContain(en.restorePoints.notesKept);
+    expect(older).toContain("2 notes go: their albums are not in this point");
+    expect(sheet(summary({ noted_albums: 2, dropped_notes: 1 }))).toContain("1 note goes: its album is not in this point");
   });
 
   it("lists only what is lost, and the grouped unmatched list, when tracks are missing", () => {
