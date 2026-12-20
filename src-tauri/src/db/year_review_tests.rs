@@ -7,8 +7,8 @@ use rusqlite::{params, Connection};
 // -- Local Imports --
 use super::listening::insert_play_reset;
 use super::year_review::{
-    album_last_played, load_year, on_this_day, year_bounds, year_list, ALBUM_BEFORE_SQL,
-    RECENCY_SQL, YEAR_PLAYS_SQL,
+    album_last_played, album_sleeve_history, load_year, on_this_day, year_bounds, year_list,
+    ALBUM_BEFORE_SQL, ALBUM_LISTENS_SQL, RECENCY_SQL, YEAR_PLAYS_SQL,
 };
 use crate::db::open_in_memory;
 use crate::dto::YearSinceKind;
@@ -262,6 +262,108 @@ fn album_recency_reads_each_album_s_latest_play_and_the_floors() {
     );
 }
 
+// Four-track album 1 and a single, for the listen-counting cases.
+fn history_library() -> Connection {
+    let conn = open_in_memory().unwrap();
+    for id in 1..=5 {
+        track(&conn, id, None);
+    }
+    album(&conn, 1, None, 777, &[1, 2, 3, 4]);
+    conn
+}
+
+#[test]
+fn album_history_of_a_never_played_album_is_zero_with_null_dates() {
+    let conn = history_library();
+    let history = album_sleeve_history(&conn, 1).unwrap();
+    assert_eq!(
+        (
+            history.first_played_at,
+            history.last_played_at,
+            history.plays
+        ),
+        (None, None, 0)
+    );
+}
+
+#[test]
+fn album_history_added_is_the_earliest_member_else_the_album_s_creation() {
+    let conn = history_library();
+    assert_eq!(album_sleeve_history(&conn, 1).unwrap().added_at, Some(777));
+    conn.execute("UPDATE tracks SET added_at = 500 + id WHERE id <= 3", [])
+        .unwrap();
+    assert_eq!(album_sleeve_history(&conn, 1).unwrap().added_at, Some(501));
+}
+
+#[test]
+fn album_history_counts_a_full_listen_once() {
+    let conn = history_library();
+    let day = local(&conn, "2026-03-03 12:00:00");
+    for (n, id) in (1..=4).enumerate() {
+        play(&conn, id, day + n as i64 * 240);
+    }
+    let history = album_sleeve_history(&conn, 1).unwrap();
+    assert_eq!(history.plays, 1);
+    assert_eq!(history.first_played_at, Some(day));
+    assert_eq!(history.last_played_at, Some(day + 720));
+}
+
+#[test]
+fn album_history_two_half_listens_on_one_day_count_one() {
+    let conn = history_library();
+    let morning = local(&conn, "2026-03-03 09:00:00");
+    let evening = local(&conn, "2026-03-03 21:00:00");
+    for id in [1, 2] {
+        play(&conn, id, morning + id);
+    }
+    for id in [3, 4] {
+        play(&conn, id, evening + id);
+    }
+    assert_eq!(album_sleeve_history(&conn, 1).unwrap().plays, 1);
+}
+
+#[test]
+fn album_history_half_on_each_of_two_days_counts_two() {
+    let conn = history_library();
+    let first = local(&conn, "2026-03-03 12:00:00");
+    let second = local(&conn, "2026-03-04 12:00:00");
+    for id in [1, 2] {
+        play(&conn, id, first + id);
+        play(&conn, id + 2, second + id);
+    }
+    assert_eq!(album_sleeve_history(&conn, 1).unwrap().plays, 2);
+}
+
+#[test]
+fn album_history_repeats_of_one_track_and_foreign_plays_do_not_make_a_listen() {
+    let conn = history_library();
+    let day = local(&conn, "2026-03-03 12:00:00");
+    for n in 0..5 {
+        play(&conn, 1, day + n);
+    }
+    play(&conn, 5, day + 10);
+    assert_eq!(album_sleeve_history(&conn, 1).unwrap().plays, 0);
+}
+
+#[test]
+fn album_history_counts_a_play_of_a_track_filed_later() {
+    let conn = history_library();
+    let day = local(&conn, "2026-03-03 12:00:00");
+    play(&conn, 1, day);
+    play(&conn, 5, day + 1);
+    assert_eq!(album_sleeve_history(&conn, 1).unwrap().plays, 0);
+    conn.execute(
+        "INSERT INTO album_tracks (album_id, track_id, track_no) VALUES (1, 5, 5)",
+        [],
+    )
+    .unwrap();
+    let history = album_sleeve_history(&conn, 1).unwrap();
+    assert_eq!(history.last_played_at, Some(day + 1));
+    assert_eq!(history.plays, 0, "two of five distinct tracks is not half");
+    play(&conn, 2, day + 2);
+    assert_eq!(album_sleeve_history(&conn, 1).unwrap().plays, 1);
+}
+
 #[test]
 fn on_this_day_finds_the_album_played_most_else_the_first_filed() {
     let conn = open_in_memory().unwrap();
@@ -313,7 +415,9 @@ fn the_reads_use_the_plays_indexes() {
     );
     let recency = plan(&conn, RECENCY_SQL);
     assert!(recency.contains("idx_plays_track_at"), "recency: {recency}");
-    for read in [&year, &before, &recency] {
+    let listens = plan(&conn, ALBUM_LISTENS_SQL);
+    assert!(listens.contains("idx_plays_track"), "listens: {listens}");
+    for read in [&year, &before, &recency, &listens] {
         assert!(
             !read.contains("SCAN p ") && !read.contains("SCAN plays"),
             "{read}"
@@ -394,4 +498,12 @@ fn year_reads_timing_on_the_large_fixture() {
         started.elapsed()
     );
     assert_eq!(recency.albums.len(), 5_000);
+
+    let started = std::time::Instant::now();
+    let history = album_sleeve_history(&conn, 2_500).unwrap();
+    println!(
+        "get_album_history: {} listens in {:?}",
+        history.plays,
+        started.elapsed()
+    );
 }

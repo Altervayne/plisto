@@ -1595,6 +1595,25 @@ pub struct AlbumRecency {
     pub last_reset: Option<i64>,
 }
 
+/// What the back of an album sleeve says of its history. `plays` counts album listens, the days on
+/// which at least half of the album's distinct tracks were played. Mirrors AlbumHistory in types.ts.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct AlbumHistory {
+    pub added_at: Option<i64>,
+    pub first_played_at: Option<i64>,
+    pub last_played_at: Option<i64>,
+    pub plays: i64,
+}
+
+/// The composers and labels the files of an album carry, and how many files could not be read.
+/// Mirrors AlbumCredits in types.ts.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct AlbumCredits {
+    pub composers: Vec<String>,
+    pub labels: Vec<String>,
+    pub unread: u32,
+}
+
 /// One play of the On this day album. Mirrors OnThisDayPlay in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OnThisDayPlay {

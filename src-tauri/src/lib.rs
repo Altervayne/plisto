@@ -5,6 +5,7 @@ mod audio;
 mod bootlog;
 mod commands;
 mod covers;
+mod credits;
 mod db;
 mod discovery;
 mod dto;
@@ -728,6 +729,8 @@ pub fn run() {
             commands::year::get_year_review,
             commands::year::get_year_list,
             commands::year::get_album_last_played,
+            commands::album_back::get_album_history,
+            commands::album_back::get_album_credits,
             commands::year::get_on_this_day,
             commands::year::read_album_cover_bytes,
             commands::year::save_year_image,

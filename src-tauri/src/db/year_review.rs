@@ -14,8 +14,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 // -- Local Imports --
 use super::listening::{last_reset, play_log_start, resets_between};
 use crate::dto::{
-    AlbumLastPlayed, AlbumRecency, OnThisDay, OnThisDayPlay, OnThisDayPlayed, YearFirstAdded,
-    YearSummary,
+    AlbumHistory, AlbumLastPlayed, AlbumRecency, OnThisDay, OnThisDayPlay, OnThisDayPlayed,
+    YearFirstAdded, YearSummary,
 };
 use crate::year_stats::{AddedAlbum, TrackFacts, YearInput, YearPlay};
 
@@ -56,6 +56,17 @@ pub(super) const RECENCY_SQL: &str = "SELECT album_id, MAX(last) FROM (
                 (SELECT MAX(p.played_at) FROM plays p WHERE p.track_id = at.track_id) AS last
          FROM album_tracks at)
      WHERE last IS NOT NULL GROUP BY album_id ORDER BY album_id";
+
+/// The local days on which at least half (?2) of an album's (?1) distinct member tracks were played.
+pub(super) const ALBUM_LISTENS_SQL: &str = concat!(
+    "SELECT COUNT(*) FROM (
+         SELECT 1 FROM plays p JOIN album_tracks at ON at.track_id = p.track_id
+         WHERE at.album_id = ?1
+         GROUP BY ",
+    local_of!("p.played_at"),
+    " / 86400
+         HAVING COUNT(DISTINCT p.track_id) * 2 >= ?2)"
+);
 
 /// The unix seconds of local midnight on 1 January of `year`, and of the next year.
 pub fn year_bounds(conn: &Connection, year: i32) -> rusqlite::Result<(i64, i64)> {
@@ -273,6 +284,40 @@ pub fn album_last_played(conn: &Connection) -> rusqlite::Result<AlbumRecency> {
         albums,
         log_start: play_log_start(conn)?,
         last_reset: last_reset(conn)?,
+    })
+}
+
+/// An album sleeve's history: the earliest filing of a member (else the album's own), the first and
+/// last play of any member, and the album listens. A listen is a local day on which at least half of
+/// the album's distinct member tracks were played. Each member's plays are one seek on
+/// `idx_plays_track`, so the cost follows the album's own plays, never the log's size.
+pub fn album_sleeve_history(conn: &Connection, album_id: i64) -> rusqlite::Result<AlbumHistory> {
+    let (added_at, members): (Option<i64>, i64) = conn.query_row(
+        "SELECT (SELECT MIN(t.added_at) FROM album_tracks at JOIN tracks t ON t.id = at.track_id
+                 WHERE at.album_id = ?1),
+                (SELECT COUNT(DISTINCT track_id) FROM album_tracks WHERE album_id = ?1)",
+        params![album_id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let created: Option<i64> = conn
+        .query_row(
+            "SELECT created_at FROM albums WHERE id = ?1",
+            params![album_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let (first, last): (Option<i64>, Option<i64>) = conn.query_row(
+        "SELECT MIN(p.played_at), MAX(p.played_at) FROM plays p
+         JOIN album_tracks at ON at.track_id = p.track_id WHERE at.album_id = ?1",
+        params![album_id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let plays: i64 = conn.query_row(ALBUM_LISTENS_SQL, params![album_id, members], |r| r.get(0))?;
+    Ok(AlbumHistory {
+        added_at: added_at.or(created),
+        first_played_at: first,
+        last_played_at: last,
+        plays,
     })
 }
 
