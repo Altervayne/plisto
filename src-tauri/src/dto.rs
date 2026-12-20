@@ -996,8 +996,8 @@ pub struct AlbumMergeMovedPinItem {
 }
 
 /// Everything one album merge wrote. It travels to the frontend and back, so the undo replays exactly
-/// these rows. `removed_dismissals` are the dismissed pairs the twins took with them; a receipt without
-/// `moved_pin_items` reads as none moved. Mirrors AlbumMergeReceipt in types.ts.
+/// these rows. `removed_dismissals` are the dismissed pairs the twins took with them; `removed_notes`
+/// are the twins' notes; a receipt without `moved_pin_items` or the note fields reads as none moved. Mirrors AlbumMergeReceipt in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AlbumMergeReceipt {
     pub keeper_id: i64,
@@ -1009,6 +1009,12 @@ pub struct AlbumMergeReceipt {
     pub removed_dismissals: Vec<AlbumTwinDismissal>,
     #[serde(default)]
     pub moved_pin_items: Vec<AlbumMergeMovedPinItem>,
+    #[serde(default)]
+    pub keeper_note_before: Option<AlbumNote>,
+    #[serde(default)]
+    pub keeper_note_after: Option<AlbumNote>,
+    #[serde(default)]
+    pub removed_notes: Vec<AlbumNote>,
 }
 
 /// Why one requested merge was refused, serialized snake_case. Mirrors AlbumMergeRefusal in types.ts.
@@ -1606,7 +1612,7 @@ pub struct AlbumHistory {
 }
 
 /// The user's note on an album, trimmed, 1 to 500 characters. Mirrors AlbumNote in types.ts.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AlbumNote {
     pub album_id: i64,
     pub body: String,

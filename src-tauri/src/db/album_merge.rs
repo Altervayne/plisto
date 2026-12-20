@@ -1,8 +1,9 @@
 /*
  * The album merge: folds same-named albums into one keeper, with its exact undo. A merge moves the
  * twins' members, their playlist album entries and their pinned album items onto the keeper, fills the
- * keeper's blank fields from the twins, and deletes the twins. `album_tracks`, `playlist_tracks`,
- * `home_pin_items` and `album_twin_dismissals` all cascade on an album delete, so every member, entry
+ * keeper's blank fields from the twins, and deletes the twins. The keeper's note wins; a keeper without
+ * one takes the first twin's, and every other twin note is listed as dropped. `album_tracks`, `playlist_tracks`,
+ * `home_pin_items`, `album_notes` and `album_twin_dismissals` all cascade on an album delete, so every member, entry
  * and item moves first and a twin row goes only once nothing names it; the dismissals it takes with
  * it are recorded for the undo. A moved member keeps its number when that slot is free on its disc
  * in the keeper, else it goes after the disc's top, and the keeper's own members are never
@@ -16,6 +17,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::{params, Connection, OptionalExtension, ToSql, Transaction};
 
 // -- Local Imports --
+use super::album_notes::{album_note, clear_album_note};
 use super::album_numbering::next_on_disc;
 use super::album_twin_dismissals::{dismissal_rows_touching, reinsert_dismissals};
 use super::duplicates::membership_row;
@@ -27,7 +29,7 @@ use crate::dto::{
     AlbumMergeFieldOutcome, AlbumMergeFields, AlbumMergeKeeperPreview, AlbumMergeMovedEntry,
     AlbumMergeMovedMember, AlbumMergeMovedPinItem, AlbumMergePlanView, AlbumMergePreview,
     AlbumMergeReceipt, AlbumMergeRefusal, AlbumMergeRefusalReason, AlbumMergeRemovedAlbum,
-    AlbumMergeRenumber, AlbumMergeRequest,
+    AlbumMergeRenumber, AlbumMergeRequest, AlbumNote,
 };
 use crate::normalize::normalize_genre_key;
 
@@ -251,6 +253,20 @@ pub fn plan_album_merge(
     .into_iter()
     .flatten()
     .collect();
+    let keeper_note = album_note(conn, keeper_id)?;
+    let mut twin_notes = Vec::new();
+    for twin in &twins {
+        twin_notes.push(album_note(conn, twin.id)?);
+    }
+    let merged_note = merged_note(keeper_id, &keeper_note, &twin_notes);
+    let body = |n: &Option<AlbumNote>| n.as_ref().map(|n| n.body.clone());
+    let mut fields: Vec<FieldOutcome> = fields;
+    fields.extend(field_outcome(
+        "note",
+        &body(&keeper_note),
+        &body(&merged_note),
+        twin_notes.iter().map(&body),
+    ));
     let cover = match (keeper.cover_id, twins.iter().find(|t| t.cover_id.is_some())) {
         (Some(_), None) => MergeCover::Keeper,
         (Some(_), Some(_)) => MergeCover::KeeperOverOther,
@@ -538,6 +554,19 @@ fn apply_plan(
 
     let removed_dismissals = dismissal_rows_touching(conn, &plan.twin_ids)?;
 
+    let keeper_note_before = album_note(conn, keeper_id)?;
+    let mut removed_notes = Vec::new();
+    for &twin in &plan.twin_ids {
+        removed_notes.extend(album_note(conn, twin)?);
+    }
+    let twin_notes: Vec<Option<AlbumNote>> = removed_notes.iter().cloned().map(Some).collect();
+    let keeper_note_after = merged_note(keeper_id, &keeper_note_before, &twin_notes);
+    if keeper_note_before.is_none() {
+        if let Some(n) = &keeper_note_after {
+            insert_note(conn, keeper_id, n)?;
+        }
+    }
+
     // The delete below cascades; a row still naming a twin here would be lost with it.
     for &twin in &plan.twin_ids {
         let naming: i64 = conn.query_row(
@@ -564,6 +593,9 @@ fn apply_plan(
         moved_entries,
         removed_dismissals,
         moved_pin_items,
+        keeper_note_before,
+        keeper_note_after,
+        removed_notes,
     })
 }
 
@@ -702,7 +734,40 @@ fn undo_one(conn: &Connection, receipt: &AlbumMergeReceipt) -> rusqlite::Result<
         set_updated_at(conn, keeper_id, before.updated_at)?;
     }
 
+    for n in &receipt.removed_notes {
+        insert_note(conn, n.album_id, n)?;
+    }
+    // A note the keeper took, or one the user wrote or edited since, stays unless it is still the merged one.
+    if receipt.keeper_note_before.is_none()
+        && receipt.keeper_note_after.is_some()
+        && album_note(conn, keeper_id)? == receipt.keeper_note_after
+    {
+        clear_album_note(conn, keeper_id)?;
+    }
+
     reinsert_dismissals(conn, &receipt.removed_dismissals)
+}
+
+/// The keeper's note after the merge: its own, else the first twin's in twin order, re-homed.
+fn merged_note(
+    keeper_id: i64,
+    keeper: &Option<AlbumNote>,
+    twins: &[Option<AlbumNote>],
+) -> Option<AlbumNote> {
+    keeper.clone().or_else(|| {
+        twins.iter().flatten().next().map(|n| AlbumNote {
+            album_id: keeper_id,
+            ..n.clone()
+        })
+    })
+}
+
+fn insert_note(conn: &Connection, album_id: i64, note: &AlbumNote) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT INTO album_notes (album_id, body, updated_at) VALUES (?1, ?2, ?3)",
+        params![album_id, note.body, note.updated_at],
+    )?;
+    Ok(())
 }
 
 /// The whole album row, or None when the id is absent.

@@ -169,6 +169,7 @@ fn index_state(conn: &Connection) -> Vec<Vec<Vec<Value>>> {
         dump(conn, "playlists", "id"),
         dump(conn, "album_twin_dismissals", "album_lo, album_hi"),
         dump(conn, "home_pin_items", "id"),
+        dump(conn, "album_notes", "album_id"),
     ]
 }
 
@@ -853,7 +854,11 @@ fn a_merge_repoints_pinned_twins_and_its_undo_restores_the_dump_exactly() {
             .collect::<Vec<_>>(),
         vec![(twin_in_car, car, twin), (twin_in_gym, gym, twin)]
     );
-    assert_eq!(items(&conn), 4, "no pinned item is lost to the twin's cascade");
+    assert_eq!(
+        items(&conn),
+        4,
+        "no pinned item is lost to the twin's cascade"
+    );
     let on_keeper: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM home_pin_items WHERE album_id = ?1",
@@ -1005,19 +1010,169 @@ fn undo_skips_a_dismissal_whose_other_album_is_gone() {
     assert!(db::get_album(&conn, twin).unwrap().is_some());
 }
 
+// ---- Notes ----
+
+fn note(conn: &Connection, album_id: i64, body: &str, stamp: i64) {
+    crate::db::set_album_note(conn, album_id, Some(body), stamp).unwrap();
+}
+
+fn note_of(conn: &Connection, album_id: i64) -> Option<(String, i64)> {
+    crate::db::album_note(conn, album_id)
+        .unwrap()
+        .map(|n| (n.body, n.updated_at))
+}
+
+fn note_field(plan: &MergePlan) -> Option<FieldOutcome> {
+    plan.fields.iter().find(|f| f.field == "note").cloned()
+}
+
+#[test]
+fn the_keepers_note_wins_and_the_twins_is_listed_as_dropped() {
+    let mut conn = db::open_in_memory().unwrap();
+    let (keeper, _) = album_with(&conn, "N", &run(1));
+    let (twin, _) = album_with(&conn, "N", &run(1));
+    note(&conn, keeper, "mine", 10);
+    note(&conn, twin, "theirs", 20);
+    let planned = plan(&conn, keeper, &[twin]);
+    let field = note_field(&planned).unwrap();
+    assert_eq!(field.kept.as_deref(), Some("mine"));
+    assert_eq!(field.filled, None);
+    assert_eq!(field.dropped, vec!["theirs".to_string()]);
+
+    let receipt = merge(&mut conn, keeper, &[twin], 50);
+
+    assert_eq!(note_of(&conn, keeper), Some(("mine".into(), 10)));
+    assert_eq!(note_of(&conn, twin), None);
+    assert_eq!(receipt.removed_notes.len(), 1);
+    assert_eq!(receipt.removed_notes[0].album_id, twin);
+}
+
+#[test]
+fn a_keeper_without_a_note_takes_the_first_twins_and_lists_the_rest() {
+    let mut conn = db::open_in_memory().unwrap();
+    let (keeper, _) = album_with(&conn, "N", &run(1));
+    let (a, _) = album_with(&conn, "N", &run(1));
+    let (b, _) = album_with(&conn, "N", &run(1));
+    note(&conn, a, "first", 20);
+    note(&conn, b, "second", 30);
+    let field = note_field(&plan(&conn, keeper, &[b, a])).unwrap();
+    assert_eq!(field.filled.as_deref(), Some("first"));
+    assert_eq!(field.dropped, vec!["second".to_string()]);
+
+    merge(&mut conn, keeper, &[a, b], 50);
+
+    assert_eq!(note_of(&conn, keeper), Some(("first".into(), 20)));
+}
+
+#[test]
+fn no_notes_adds_no_note_field() {
+    let conn = db::open_in_memory().unwrap();
+    let (keeper, _) = album_with(&conn, "N", &run(1));
+    let (twin, _) = album_with(&conn, "N", &run(1));
+    assert_eq!(note_field(&plan(&conn, keeper, &[twin])), None);
+}
+
+#[test]
+fn undo_restores_the_notes_of_both_cases_exactly() {
+    for keeper_has_note in [true, false] {
+        let mut conn = db::open_in_memory().unwrap();
+        let (keeper, _) = album_with(&conn, "N", &run(1));
+        let (a, _) = album_with(&conn, "N", &run(1));
+        let (b, _) = album_with(&conn, "N", &run(1));
+        if keeper_has_note {
+            note(&conn, keeper, "mine", 10);
+        }
+        note(&conn, a, "first", 20);
+        note(&conn, b, "second", 30);
+        let before = (index_state(&conn), untouchable(&conn));
+
+        let receipt = merge(&mut conn, keeper, &[a, b], 50);
+        undo_merge_albums(&mut conn, &[receipt]).unwrap();
+
+        assert_eq!((index_state(&conn), untouchable(&conn)), before);
+    }
+}
+
+#[test]
+fn a_note_edited_since_the_merge_survives_the_undo() {
+    let mut conn = db::open_in_memory().unwrap();
+    let (keeper, _) = album_with(&conn, "N", &run(1));
+    let (twin, _) = album_with(&conn, "N", &run(1));
+    note(&conn, twin, "theirs", 20);
+    let receipt = merge(&mut conn, keeper, &[twin], 50);
+    note(&conn, keeper, "edited", 60);
+
+    undo_merge_albums(&mut conn, &[receipt]).unwrap();
+
+    assert_eq!(note_of(&conn, keeper), Some(("edited".into(), 60)));
+    assert_eq!(note_of(&conn, twin), Some(("theirs".into(), 20)));
+}
+
+#[test]
+fn merge_all_over_three_groups_carries_and_undoes_each_note() {
+    let mut conn = db::open_in_memory().unwrap();
+    let mut requests = Vec::new();
+    for g in 0..3 {
+        let (keeper, _) = album_with(&conn, &format!("G{g}"), &run(1));
+        let (twin, _) = album_with(&conn, &format!("G{g}"), &run(1));
+        if g != 1 {
+            note(&conn, keeper, "mine", 10);
+        }
+        note(&conn, twin, "theirs", 20);
+        requests.push(request(keeper, &[twin]));
+    }
+    let before = (index_state(&conn), untouchable(&conn));
+    let (plans, refused) = check_album_merges(&conn, &requests).unwrap();
+    assert_eq!(refused, vec![]);
+
+    let receipts = merge_albums(&mut conn, &plans, 50).unwrap();
+
+    let bodies: Vec<_> = requests
+        .iter()
+        .map(|r| note_of(&conn, r.keeper_id).unwrap().0)
+        .collect();
+    assert_eq!(bodies, vec!["mine", "theirs", "mine"]);
+    undo_merge_albums(&mut conn, &receipts).unwrap();
+    assert_eq!((index_state(&conn), untouchable(&conn)), before);
+}
+
+#[test]
+fn a_receipt_without_note_fields_reads_and_undoes() {
+    let mut conn = db::open_in_memory().unwrap();
+    let (keeper, _) = album_with(&conn, "N", &run(1));
+    let (twin, _) = album_with(&conn, "N", &run(1));
+    let receipt = merge(&mut conn, keeper, &[twin], 50);
+    let mut json = serde_json::to_value(&receipt).unwrap();
+    for key in ["keeper_note_before", "keeper_note_after", "removed_notes"] {
+        json.as_object_mut().unwrap().remove(key);
+    }
+    let old: AlbumMergeReceipt = serde_json::from_value(json).unwrap();
+
+    undo_merge_albums(&mut conn, &[old]).unwrap();
+
+    assert!(db::get_album(&conn, twin).unwrap().is_some());
+}
+
 // ---- Preview ----
 
 // Three albums with colliding, free and unset numbers across two discs, one playlist holding the
 // second, and a cover on the third.
 fn three_albums(conn: &Connection) -> Vec<i64> {
     let (a, _) = album_with(conn, "Trio", &[(1, Some(1)), (1, Some(2)), (1, Some(3))]);
-    let (b, _) = album_with(conn, "Trio", &[(1, Some(2)), (1, Some(3)), (1, Some(4)), (1, None)]);
+    let (b, _) = album_with(
+        conn,
+        "Trio",
+        &[(1, Some(2)), (1, Some(3)), (1, Some(4)), (1, None)],
+    );
     let (c, _) = album_with(conn, "Trio", &[(1, Some(3)), (1, Some(5)), (2, Some(1))]);
     let list = playlist(conn);
     entry(conn, list, b, 0);
     let art = cover(conn, 1);
-    conn.execute("UPDATE albums SET cover_id = ?1 WHERE id = ?2", params![art, c])
-        .unwrap();
+    conn.execute(
+        "UPDATE albums SET cover_id = ?1 WHERE id = ?2",
+        params![art, c],
+    )
+    .unwrap();
     vec![a, b, c]
 }
 
@@ -1126,7 +1281,13 @@ fn the_cover_kind_serializes_camel_case() {
     use crate::dto::AlbumMergeCoverKind::*;
     let names: Vec<String> = [Keeper, KeeperOverOther, Filled, Members]
         .iter()
-        .map(|k| serde_json::to_value(k).unwrap().as_str().unwrap().to_string())
+        .map(|k| {
+            serde_json::to_value(k)
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .to_string()
+        })
         .collect();
     assert_eq!(names, ["keeper", "keeperOverOther", "filled", "members"]);
 }
