@@ -25,7 +25,8 @@ import { playerPreview, playerPreviewFade, playerPreviewStop } from "../../lib/i
 import { compareMemberOrder } from "../../components/albums/albumLayout";
 import { LINGER } from "../../components/collection/browse/linger/lingerTiming";
 import { pickSnippet } from "../../components/collection/browse/linger/snippetPick";
-import { snippetMay } from "../../components/collection/browse/linger/silencePolicy";
+import { needleMay, snippetMay } from "../../components/collection/browse/linger/silencePolicy";
+import { needleSpan } from "../../components/collection/browse/needle/needleMath";
 import { snippetOwned } from "../../components/collection/browse/linger/snippetOwned";
 
 // -- Type Imports --
@@ -167,48 +168,47 @@ function discPosition(tracks: readonly AlbumTrackRow[], index: number): number {
   return tracks.slice(0, index).filter((t) => t.disc_no === disc).length + 1;
 }
 
-/**
- * Starts a snippet of `albumId` when the silence rules allow one and a track can play. Returns false
- * when nothing was asked of the engine.
- */
-export function startBrowseSnippet(albumId: number, switches: SnippetSwitches): boolean {
-  if (document.hidden || !document.hasFocus()) return false;
-  const { status } = usePlayerStore.getState();
-  const may = snippetMay({
-    ...switches,
+/** The silence rules' view of the engine now. */
+function engineGate(status: PlayerStatus) {
+  return {
     trackId: status.track_id,
     playing: status.playing,
     stream: status.stream != null,
     holding: appLibraryHold.holding(),
     takeover: status.output_taken_over,
     ownSounding: voice != null,
-  });
-  if (!may) return false;
-  const tracks = albumTracks(albumId);
-  const pick = pickSnippet(tracks, lastPick.get(albumId) ?? null, Math.random);
-  if (!pick) return false;
-  lastPick.set(albumId, pick.trackId);
+  };
+}
 
+/** Asks the engine for a snippet of the album's track at `index`, replacing any voice still here. */
+function begin(
+  albumId: number,
+  tracks: readonly AlbumTrackRow[],
+  index: number,
+  startSecs: number,
+  lengthSecs: number,
+  status: PlayerStatus,
+): void {
   // A voice still here is replaced: the engine's new preview takes its place.
   reset();
-  const row = tracks[pick.index];
+  const row = tracks[index];
   const token = ++latest;
   const v: Voice = {
     token,
     startSeq: status.start_seq,
     albumId,
-    trackId: pick.trackId,
-    startSecs: pick.startSecs,
-    lengthSecs: pick.lengthSecs,
+    trackId: row.track_id,
+    startSecs,
+    lengthSecs,
     heardAt: null,
     tail: false,
     view: {
       albumId,
       token,
       title: row.title_override ?? row.raw_title ?? row.filename,
-      number: tracks.length > 1 ? discPosition(tracks, pick.index) : null,
-      startSecs: pick.startSecs,
-      lengthSecs: pick.lengthSecs,
+      number: tracks.length > 1 ? discPosition(tracks, index) : null,
+      startSecs,
+      lengthSecs,
       leaving: false,
     },
   };
@@ -223,10 +223,45 @@ export function startBrowseSnippet(albumId: number, switches: SnippetSwitches): 
     clear();
   });
   const envelope = { level: LINGER.level, fadeInMs: LINGER.fadeInMs, tailMs: LINGER.tailMs };
-  const end = pick.startSecs + pick.lengthSecs;
-  void playerPreview(pick.path, pick.startSecs, end, envelope, status.start_seq).catch(() => {
+  void playerPreview(row.source_path, startSecs, startSecs + lengthSecs, envelope, status.start_seq).catch(() => {
     if (voice === v) clear();
   });
+}
+
+/**
+ * Starts a snippet of `albumId` when the silence rules allow one and a track can play. Returns false
+ * when nothing was asked of the engine.
+ */
+export function startBrowseSnippet(albumId: number, switches: SnippetSwitches): boolean {
+  if (document.hidden || !document.hasFocus()) return false;
+  const { status } = usePlayerStore.getState();
+  if (!snippetMay({ ...switches, ...engineGate(status) })) return false;
+  const tracks = albumTracks(albumId);
+  const pick = pickSnippet(tracks, lastPick.get(albumId) ?? null, Math.random);
+  if (!pick) return false;
+  lastPick.set(albumId, pick.trackId);
+  begin(albumId, tracks, pick.index, pick.startSecs, pick.lengthSecs, status);
+  return true;
+}
+
+/**
+ * Starts a snippet of one track of `albumId` from `startSecs`: the needle drop. The snippet toggle does
+ * not count; every other silence rule does. Returns false when nothing was asked of the engine.
+ */
+export function startBrowseSnippetAt(
+  albumId: number,
+  trackId: number,
+  startSecs: number,
+  switches: Omit<SnippetSwitches, "snippet">,
+): boolean {
+  if (document.hidden || !document.hasFocus()) return false;
+  const { status } = usePlayerStore.getState();
+  if (!needleMay({ ...switches, ...engineGate(status) })) return false;
+  const tracks = albumTracks(albumId);
+  const index = tracks.findIndex((t) => t.track_id === trackId);
+  if (index < 0 || tracks[index].missing_at != null || tracks[index].source_path === "") return false;
+  const span = needleSpan(startSecs, tracks[index].duration_secs, Math.random);
+  begin(albumId, tracks, index, span.startSecs, span.lengthSecs, status);
   return true;
 }
 

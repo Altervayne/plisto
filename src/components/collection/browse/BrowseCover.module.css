@@ -48,7 +48,8 @@
   height: 94%;
   aspect-ratio: 1;
   border-radius: 50%;
-  transform: translateX(calc(var(--out) * 100%)) rotate(calc(var(--out) * 115deg + var(--turn, 0deg)));
+  transform: translateX(calc((var(--out) + var(--pull, 0) * var(--out-span, 0)) * 100%))
+    rotate(calc(var(--out) * 115deg + var(--turn, 0deg)));
   transition: transform 0.3s var(--ease-exit);
   pointer-events: none;
 }
@@ -69,6 +70,23 @@
 
 [data-single] > .disc[data-out] {
   --out: 0.5;
+}
+
+/* The front record's needle drop: the out record takes the pointer by the rim it shows past its sleeve
+ * and follows it without easing while held. It holds still from the first pull until the needle plays. */
+.disc[data-needle] {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.disc[data-held] {
+  cursor: grabbing;
+  transition: none;
+}
+
+.disc[data-still] .grooves {
+  animation-play-state: paused;
 }
 
 /* Play lifts the front record for its flight, as the Spin lifts its pick: the record grows, its vinyl

@@ -10,19 +10,24 @@ import { Cover } from "../../common/Cover/Cover";
 import { StaffSpinner } from "../../scan/StaffSpinner";
 import { BrowseListening } from "./BrowseListening";
 import { RecordDust } from "./dust/RecordDust";
+import { Tonearm } from "./needle/Tonearm";
 
 // -- Hook Imports --
 import { useAlbumCover } from "../../albums/useAlbumCover";
 import { useAlbumPalette } from "../../covers/useAlbumPalette";
+import { useNeedleState } from "./needle/useRecordPull";
 
 // -- Utils Imports --
 import { recordId } from "./browseRecord";
+import { pullSpan, rimHintOn } from "./needle/needleMath";
 
 // -- Type Imports --
+import type { Needle } from "./needle/useRecordPull";
 import type { AlbumRow } from "../../../types";
 
 // -- Style Imports --
 import styles from "./BrowseCover.module.css";
+import needleStyles from "./needle/Needle.module.css";
 
 /**
  * The focused record's cover at the detail tier, cross-faded in over the grid tier once it loads.
@@ -64,17 +69,54 @@ function hueOf([r, g, b]: [number, number, number]): number {
 /**
  * The vinyl behind a cover. Out, it slides partly clear of the sleeve and turns; a single's 7-inch is
  * smaller and slides further. Only the focused record's label takes the cover's hue; the others stay
- * neutral, hidden behind their sleeves.
+ * neutral, hidden behind their sleeves. Given the needle, the out record can be taken by its rim and
+ * pulled further: it holds still while held or resting fully out, and turns again while the needle plays.
  */
-function Disc({ albumId, out, tinted }: { albumId: number; out: boolean; tinted: boolean }) {
+function Disc({
+  albumId,
+  out,
+  tinted,
+  single,
+  needle,
+}: {
+  albumId: number;
+  out: boolean;
+  tinted: boolean;
+  single: boolean;
+  needle?: Needle;
+}) {
   const palette = useAlbumPalette(tinted ? albumId : null);
+  const phase = useNeedleState(needle, (s) => s.phase);
+  const pull = useNeedleState(needle, (s) => s.pull);
   const tint = tinted ? palette?.[0] : undefined;
-  const style = tint ? ({ "--label-hue": hueOf(tint).toFixed(0) } as CSSProperties) : undefined;
+  // The record can be taken only while it is out.
+  const grab = out ? needle : undefined;
+  const pullable = grab != null;
+  const held = phase === "pulling" || phase === "pushing";
+  const style = {
+    "--label-hue": tint ? hueOf(tint).toFixed(0) : undefined,
+    "--pull": pullable ? pull.toFixed(4) : undefined,
+    "--out-span": pullable ? pullSpan(single) : undefined,
+  } as CSSProperties;
   return (
-    <span className={styles.disc} data-out={out ? "" : undefined} data-tinted={tint ? "" : undefined} style={style} aria-hidden="true">
+    <span
+      ref={grab?.discRef}
+      className={styles.disc}
+      data-out={out ? "" : undefined}
+      data-tinted={tint ? "" : undefined}
+      data-needle={pullable ? "" : undefined}
+      data-held={pullable && held ? "" : undefined}
+      data-still={pullable && phase !== "out" && phase !== "playing" ? "" : undefined}
+      style={style}
+      aria-hidden="true"
+      {...grab?.disc}
+    >
       <span className={styles.grooves}>
         <span className={styles.label} />
       </span>
+      {pullable ? (
+        <span className={needleStyles.rimHint} data-on={held && rimHintOn(pull) ? "" : undefined} />
+      ) : null}
     </span>
   );
 }
@@ -103,6 +145,7 @@ export const BrowseCover = memo(function BrowseCover({
   lifted,
   dust = 0,
   wiped = false,
+  needle,
 }: {
   album: AlbumRow;
   index: number;
@@ -126,6 +169,8 @@ export const BrowseCover = memo(function BrowseCover({
   dust?: number;
   /** Play wiped the dust off. */
   wiped?: boolean;
+  /** The needle drop, on the focused record while it is offered. */
+  needle?: Needle;
 }) {
   const { src, loading } = useAlbumCover(album.id, "grid");
   const style = {
@@ -151,7 +196,9 @@ export const BrowseCover = memo(function BrowseCover({
       data-dust={dust > 0 ? (wiped ? "wiped" : "on") : undefined}
       style={style}
     >
-      {record ? <Disc albumId={album.id} out={out} tinted={focused} /> : null}
+      {record ? (
+        <Disc albumId={album.id} out={out} tinted={focused} single={album.kind === "single"} needle={needle} />
+      ) : null}
       <div className={styles.face}>
         <Cover src={src} interactive />
         {src == null && loading ? (
@@ -169,6 +216,7 @@ export const BrowseCover = memo(function BrowseCover({
         {focused ? <BrowseListening albumId={album.id} /> : null}
       </div>
       {dust > 0 ? <RecordDust albumId={album.id} level={dust} wiped={wiped} /> : null}
+      {needle && out ? <Tonearm needle={needle} /> : null}
     </div>
   );
 });

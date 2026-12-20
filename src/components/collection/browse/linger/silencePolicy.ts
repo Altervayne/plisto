@@ -27,6 +27,11 @@ export function snippetMay(g: SnippetGate): boolean {
   return g.ownSounding || !g.stream;
 }
 
+/** Whether a needle drop may sound now: the snippet rules without the snippet toggle. */
+export function needleMay(g: Omit<SnippetGate, "snippet">): boolean {
+  return snippetMay({ ...g, snippet: true });
+}
+
 /** Whether the record slides: the toggle is on and motion is not reduced. */
 export function slideMay(g: { slide: boolean; reduced: boolean }): boolean {
   return g.slide && !g.reduced;

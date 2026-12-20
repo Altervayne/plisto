@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { slideMay, snippetMay } from "./silencePolicy";
+import { needleMay, slideMay, snippetMay } from "./silencePolicy";
 import type { SnippetGate } from "./silencePolicy";
 
 const open: SnippetGate = {
@@ -51,5 +51,23 @@ describe("slideMay", () => {
     expect(slideMay({ slide: true, reduced: false })).toBe(true);
     expect(slideMay({ slide: true, reduced: true })).toBe(false);
     expect(slideMay({ slide: false, reduced: false })).toBe(false);
+  });
+});
+
+describe("needleMay", () => {
+  const { snippet: _snippet, ...gate } = open;
+
+  it("sounds with the snippet toggle off, under every other rule", () => {
+    expect(needleMay(gate)).toBe(true);
+    expect(needleMay({ ...gate, trackId: 4, playing: true })).toBe(false);
+    expect(needleMay({ ...gate, stream: true })).toBe(false);
+    expect(needleMay({ ...gate, holding: true })).toBe(false);
+    expect(needleMay({ ...gate, takeover: true })).toBe(false);
+    expect(needleMay({ ...gate, playerEnabled: false })).toBe(false);
+    expect(needleMay({ ...gate, slide: false })).toBe(false);
+  });
+
+  it("replaces its own sounding snippet", () => {
+    expect(needleMay({ ...gate, stream: true, ownSounding: true })).toBe(true);
   });
 });

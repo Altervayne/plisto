@@ -18,6 +18,7 @@ import { recordId, recordLabel } from "./browseRecord";
 import type { BrowseOrder } from "./browseOrder";
 import type { ShelfDust } from "./dust/dustLevel";
 import type { Placement } from "./shelfLayout";
+import type { Needle } from "./needle/useRecordPull";
 
 // -- i18n Imports --
 import { useT } from "../../../i18n";
@@ -37,7 +38,8 @@ const NEAR = 2;
  * record, and the focused record's cover-palette glow behind them. Only the window is mounted, so the
  * DOM holds the same few records whatever the library size. The focus itself lives above, as an album
  * id; this reports moves, activations and menu requests. With the slide on, the focused record's record
- * slides out from behind its cover once the shelf lingers on it. Given dust, each sleeve wears its own.
+ * slides out from behind its cover once the shelf lingers on it, and given the needle it can be pulled
+ * further to the tonearm. Given dust, each sleeve wears its own.
  */
 export function BrowseShelf({
   order,
@@ -50,6 +52,7 @@ export function BrowseShelf({
   recordOut,
   lifted = false,
   dust,
+  needle,
   onFocus,
   onActivate,
   onStir,
@@ -70,6 +73,8 @@ export function BrowseShelf({
   lifted?: boolean;
   /** Dust on the sleeves; without it every sleeve stays clean. */
   dust?: ShelfDust;
+  /** The needle drop on the focused record's out record. */
+  needle?: Needle | null;
   onFocus: (index: number, jump: boolean) => void;
   onActivate: () => void;
   onStir?: () => void;
@@ -124,8 +129,10 @@ export function BrowseShelf({
     return record ? Number(record.dataset.index) : null;
   };
 
-  // A neighbour click focuses it; a click on the focus activates it, once per double-click.
+  // A neighbour click focuses it; a click on the focus activates it, once per double-click. A click that
+  // ends a pull of the record or a drag of its arm is part of that gesture, never a play.
   const onClick = (event: MouseEvent) => {
+    if ((event.target as Element).closest("[data-needle]")) return;
     const index = indexAt(event);
     if (index === null) return;
     stageRef.current?.focus({ preventScroll: true });
@@ -184,6 +191,7 @@ export function BrowseShelf({
                 lifted={lifted && i === focus}
                 dust={dust ? dust.level(album) : 0}
                 wiped={dust ? dust.wiped(album.id) : false}
+                needle={i === focus ? (needle ?? undefined) : undefined}
               />
             );
           })}

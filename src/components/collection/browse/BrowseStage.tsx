@@ -15,6 +15,7 @@ import { EmptyState } from "../../common/EmptyState";
 import { useRecordActions } from "./useRecordActions";
 import { useLinger } from "./linger/useLinger";
 import { useBrowseDecide } from "./useBrowseDecide";
+import { useRecordPull } from "./needle/useRecordPull";
 
 // -- State Imports --
 import { useOrganizeEnabled, usePlayerEnabled } from "../../../state/player/store";
@@ -85,7 +86,8 @@ export interface BrowseStageProps {
  * focused record's text, actions and track list; its menu hands it to a wall or the queue. The focus is
  * an album id held by the caller and resolves to an index in the order on every render, so a regroup or
  * a rename keeps the same record; when it leaves the order the record now at its old index takes the
- * focus. Resting on a record slides its record out; any move puts it back and starts over. Reduced motion
+ * focus. Resting on a record slides its record out, and pulling it further reaches the tonearm for a
+ * needle drop; any move puts it back and starts over. Reduced motion
  * swaps the tilted shelf for a flat strip with no record. Play on the front record lifts it and flies its
  * cover into the Player.
  */
@@ -138,8 +140,23 @@ export function BrowseStage({
     onStart: dust?.wipe,
   });
   const { leaving } = decider;
+  const needle = useRecordPull({
+    albumId: focused?.id ?? null,
+    single: focused?.kind === "single",
+    tracks: actions.tracks,
+    out: linger.out,
+    enabled: player && slideMay({ slide, reduced }),
+    playerEnabled: player,
+    slide,
+    stopLinger,
+  });
+  // Play takes the album from the needle as it is: a playing drop carries on in place.
+  const play = (event?: { detail: number }) => {
+    needle?.settle();
+    decider.decide(event);
+  };
   // The menu only ever opens on the focused record, so its Play flies like the others.
-  const menuActions = { ...actions, play: () => decider.decide() };
+  const menuActions = { ...actions, play: () => play() };
   // A row's play cuts the snippet first, so a stop never lands on the track it starts.
   const playRow = (index: number) => {
     stopLinger();
@@ -209,8 +226,9 @@ export function BrowseStage({
             recordOut={linger.out}
             lifted={decider.lifting}
             dust={dust}
+            needle={needle}
             onFocus={moveTo}
-            onActivate={decider.decide}
+            onActivate={play}
             onStir={stir}
             onMenu={onMenu}
           />
@@ -223,7 +241,7 @@ export function BrowseStage({
                 note={infoNote?.(focused) ?? null}
                 player={player}
                 organize={organize}
-                onPlay={decider.decide}
+                onPlay={play}
                 onOpen={actions.open}
                 onSelect={actions.select}
               />
