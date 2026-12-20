@@ -21,7 +21,7 @@ CREATE TABLE restore_point.album_twin_dismissals (
     PRIMARY KEY (album_lo, album_hi)
 ) WITHOUT ROWID;";
 
-fn format_3() -> Frozen {
+pub(super) fn format_3() -> Frozen {
     let mut frozen = format_2();
     frozen.format = 3;
     frozen.schema_version = 26;

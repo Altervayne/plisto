@@ -1,12 +1,12 @@
 /*
- * Restore point file format 4. A point is its own small SQLite file with no foreign keys: the
+ * Restore point file format 5. A point is its own small SQLite file with no foreign keys: the
  * organization tables under their live names and columns, one identity row per track and cover they
  * reference, every root, and a one-row `meta`. The format is versioned apart from the schema, and a
  * reader checks `meta.format` before anything else, so that column stays in every later format. A
  * format only adds tables and meta columns, so an older point is read, hashed and restored over the
  * tables it holds alone, save that a format-1 or format-2 restore clears the live album twin
  * dismissals through the albums cascade. A point older than format 4 leaves the live pinned boxes as
- * they are.
+ * they are, and one older than format 5 the live album notes.
  */
 
 // -- Library Imports --
@@ -20,7 +20,7 @@ use crate::normalize::normalize_path_key;
 use crate::paths::relative_under;
 
 /// The format this build writes, and the newest it reads.
-pub const FORMAT_VERSION: i64 = 4;
+pub const FORMAT_VERSION: i64 = 5;
 
 /// The folder beside the database that holds the points.
 pub const DIR_NAME: &str = "restore-points";
@@ -224,7 +224,8 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         cover_column: None,
         since: 2,
     },
-    // Last, so a restore empties it before `albums` and fills it after.
+    // After `albums`, as every table naming an album, so a restore empties it before `albums` and fills
+    // it after.
     DataTable {
         name: "album_twin_dismissals",
         columns: &["album_lo", "album_hi", "dismissed_at"],
@@ -232,6 +233,14 @@ pub(super) const DATA_TABLES: &[DataTable] = &[
         track_column: None,
         cover_column: None,
         since: 3,
+    },
+    DataTable {
+        name: "album_notes",
+        columns: &["album_id", "body", "updated_at"],
+        key: "album_id",
+        track_column: None,
+        cover_column: None,
+        since: 5,
     },
     DataTable {
         name: "home_pins",
@@ -304,7 +313,8 @@ CREATE TABLE restore_point.meta (
     genre_tracks   INTEGER NOT NULL,
     content_hash   TEXT NOT NULL,
     rated_tracks   INTEGER,
-    pinned_boxes   INTEGER
+    pinned_boxes   INTEGER,
+    noted_albums   INTEGER
 );
 CREATE TABLE restore_point.roots (
     id       INTEGER PRIMARY KEY,
@@ -402,6 +412,11 @@ CREATE TABLE restore_point.album_twin_dismissals (
     album_hi     INTEGER NOT NULL,
     dismissed_at INTEGER NOT NULL,
     PRIMARY KEY (album_lo, album_hi)
+) WITHOUT ROWID;
+CREATE TABLE restore_point.album_notes (
+    album_id   INTEGER PRIMARY KEY,
+    body       TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
 ) WITHOUT ROWID;
 CREATE TABLE restore_point.home_pins (
     id         INTEGER PRIMARY KEY,

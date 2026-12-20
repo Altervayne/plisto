@@ -53,7 +53,8 @@ fn int(v: i64) -> Value {
 // rows as well as bring them back.
 fn wreck(conn: &Connection) {
     conn.execute_batch(
-        "DELETE FROM home_pin_items; DELETE FROM home_pins; DELETE FROM album_twin_dismissals;
+        "DELETE FROM home_pin_items; DELETE FROM home_pins; DELETE FROM album_notes;
+         DELETE FROM album_twin_dismissals;
          DELETE FROM track_ratings; DELETE FROM track_visualizers;
          DELETE FROM track_covers; DELETE FROM track_genres; DELETE FROM genres; DELETE FROM track_edits;
          DELETE FROM playlist_tracks; DELETE FROM playlists; DELETE FROM album_tracks; DELETE FROM albums;
@@ -85,6 +86,7 @@ fn a_round_trip_restores_every_captured_row() {
             filed_tracks: 3,
             rated_tracks: Some(1),
             pinned_boxes: Some(1),
+            noted_albums: Some(1),
             ..RestoreSummary::default()
         }
     );
@@ -503,14 +505,14 @@ fn a_newer_format_is_refused_and_nothing_changes() {
     let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
     Connection::open(&point)
         .unwrap()
-        .execute("UPDATE meta SET format = 5", [])
+        .execute("UPDATE meta SET format = 6", [])
         .unwrap();
     wreck(&conn);
     let wrecked = whole_state(&conn);
 
-    assert!(matches!(plan(&conn, &point), Err(RestoreError::Newer { format: 5 })));
+    assert!(matches!(plan(&conn, &point), Err(RestoreError::Newer { format: 6 })));
     let err = refused(&mut conn, &point, &dir.0);
-    assert!(matches!(err, RestoreError::Newer { format: 5 }));
+    assert!(matches!(err, RestoreError::Newer { format: 6 }));
     assert_eq!(err.refusal(), Some("newer"));
     assert_eq!(whole_state(&conn), wrecked);
     assert_eq!(names_in(&dir.0), vec!["rp-1000-daily.sqlite"], "no before-restore point");
@@ -719,7 +721,7 @@ fn a_write_that_fails_partway_leaves_the_library_unchanged() {
             [],
         )
         .unwrap();
-        let hash = super::format::content_hash(&edit, "main", 4).unwrap();
+        let hash = super::format::content_hash(&edit, "main", 5).unwrap();
         edit.execute("UPDATE meta SET content_hash = ?1", params![hash]).unwrap();
     }
     let loaded = load_point(&point).unwrap();
@@ -984,5 +986,58 @@ fn pinned_items_of_unmatched_tracks_and_albums_not_recreated_are_dropped() {
         pins(&conn).1,
         vec![vec![int(1), int(1), int(5), Value::Null, int(1)]],
         "only the item of a found track stays"
+    );
+}
+
+// ---- Album notes ----
+
+fn notes(conn: &Connection) -> Vec<Vec<Value>> {
+    rows(conn, "SELECT * FROM album_notes ORDER BY album_id")
+}
+
+#[test]
+fn a_restore_rolls_album_notes_back_to_the_point() {
+    let dir = scratch("notes_back");
+    let mut conn = db::open_in_memory().unwrap();
+    seed(&conn);
+    let noted = notes(&conn);
+    let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
+    conn.execute_batch(
+        "UPDATE album_notes SET body = 'Edited', updated_at = 300 WHERE album_id = 1;
+         INSERT INTO album_notes (album_id, body, updated_at) VALUES (2, 'Added', 301);",
+    )
+    .unwrap();
+
+    let planned = plan(&conn, &point).unwrap();
+    let applied = apply(&mut conn, &point, &dir.0, 2000);
+    assert_eq!(applied.summary, planned);
+    assert_eq!((planned.noted_albums, planned.dropped_notes), (Some(1), 0));
+    assert_eq!(notes(&conn), noted);
+}
+
+#[test]
+fn a_note_on_an_album_not_recreated_is_dropped() {
+    let dir = scratch("notes_dropped");
+    let mut conn = db::open_in_memory().unwrap();
+    seed(&conn);
+    conn.execute_batch(
+        "INSERT INTO albums (id, title, created_at, updated_at) VALUES (3, 'Later', 1, 1);
+         INSERT INTO album_tracks (album_id, track_id, track_no) VALUES (3, 6, 1);
+         INSERT INTO album_notes (album_id, body, updated_at) VALUES (3, 'Goes', 96);",
+    )
+    .unwrap();
+    let point = point_at(&conn, &dir.0, Reason::Daily, 1000);
+    conn.execute("DELETE FROM tracks WHERE id = 6", []).unwrap();
+
+    let planned = plan(&conn, &point).unwrap();
+    let applied = apply(&mut conn, &point, &dir.0, 2000);
+    assert_eq!(applied.summary, planned);
+    assert_eq!(
+        (planned.albums_not_recreated, planned.noted_albums, planned.dropped_notes),
+        (1, Some(1), 1)
+    );
+    assert_eq!(
+        rows(&conn, "SELECT album_id FROM album_notes"),
+        vec![vec![int(1)]]
     );
 }

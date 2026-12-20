@@ -829,6 +829,7 @@ mod tests {
              DROP TABLE rating_events;
              DROP TABLE library_covers;
              DROP TABLE cover_kept_art;
+             DROP TABLE album_notes;
              ALTER TABLE plays DROP COLUMN started_at;
              ALTER TABLE plays DROP COLUMN listened_secs;
              ALTER TABLE plays DROP COLUMN tz_offset_min;

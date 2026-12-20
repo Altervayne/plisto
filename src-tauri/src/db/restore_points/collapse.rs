@@ -5,8 +5,8 @@
  * several point tracks matched one live track, that track keeps the membership first by (album id,
  * track number, point id), the edits, cover, visualizer and rating of the lowest point id, the union of
  * their genres, and every playlist slot and pinned item. An album left with no member is not recreated
- * unless the point held it empty, and a twin dismissal is kept only while both its albums are. Only the
- * tables the point holds are rebuilt. Pure.
+ * unless the point held it empty, and a twin dismissal or an album note is kept only while its albums
+ * are. Only the tables the point holds are rebuilt. Pure.
  */
 
 // -- Library Imports --
@@ -55,6 +55,12 @@ pub(super) fn rebuild(
     let dismissals = point
         .held("album_twin_dismissals")
         .map(|rows| recreated_pairs(rows, point.table("albums"), &albums));
+    let notes = point.held("album_notes").map(|rows| {
+        let kept = recreated_notes(rows, point.table("albums"), &albums);
+        summary.noted_albums = Some(kept.len() as i64);
+        summary.dropped_notes = (rows.rows.len() - kept.len()) as i64;
+        kept
+    });
     let playlists = remap.with_covers(point.table("playlists"));
     summary.playlists = playlists.len() as i64;
     let (slots, dropped) = remap.slots(point.table("playlist_tracks"), &not_recreated);
@@ -90,6 +96,9 @@ pub(super) fn rebuild(
     }
     if let Some(rows) = dismissals {
         built.insert("album_twin_dismissals", rows);
+    }
+    if let Some(rows) = notes {
+        built.insert("album_notes", rows);
     }
     if let Some(rows) = point.held("home_pins") {
         summary.pinned_boxes = Some(rows.rows.len() as i64);
@@ -290,6 +299,19 @@ fn recreated_pairs(dismissals: &Rows, point_albums: &Rows, albums: &[Vec<Value>]
         .rows
         .iter()
         .filter(|r| [lo, hi].iter().all(|&at| int(&r[at]).is_some_and(|a| recreated.contains(&a))))
+        .cloned()
+        .collect()
+}
+
+// The note rows whose album is among the recreated `albums`.
+fn recreated_notes(notes: &Rows, point_albums: &Rows, albums: &[Vec<Value>]) -> Vec<Vec<Value>> {
+    let id = point_albums.col("id");
+    let recreated: HashSet<i64> = albums.iter().filter_map(|r| int(&r[id])).collect();
+    let album = notes.col("album_id");
+    notes
+        .rows
+        .iter()
+        .filter(|r| int(&r[album]).is_some_and(|a| recreated.contains(&a)))
         .cloned()
         .collect()
 }

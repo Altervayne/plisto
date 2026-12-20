@@ -7,6 +7,7 @@
 
 // -- Module Declarations --
 pub(crate) mod album_merge;
+mod album_notes;
 mod album_refs;
 #[cfg(test)]
 mod album_merge_tests;
@@ -39,6 +40,7 @@ mod year_review_tests;
 pub use album_merge::{
     check_album_merges, merge_albums, preview_album_merge, undo_merge_albums,
 };
+pub use album_notes::{album_note, set_album_note};
 pub use album_twin_dismissals::{
     dismiss_album_twins, list_album_twin_dismissals, undismiss_album_twins,
 };
@@ -2773,7 +2775,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 30);
+        assert_eq!(version, 31);
 
         for table in [
             "tracks",
@@ -2801,6 +2803,7 @@ mod tests {
             "skips",
             "play_resets",
             "rating_events",
+            "album_notes",
         ] {
             let found: i64 = conn
                 .query_row(
@@ -2871,7 +2874,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 30);
+        assert_eq!(version, 31);
     }
 
     #[test]

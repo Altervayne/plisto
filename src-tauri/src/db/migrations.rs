@@ -14,7 +14,7 @@ use std::time::Instant;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 // The latest schema version. user_version below this triggers the migrations up to it.
-const LATEST_VERSION: i64 = 30;
+const LATEST_VERSION: i64 = 31;
 
 // Version 1: the sole `tracks` table plus a single-row `meta` holding the active workspace.
 // No tag-column indexes; UNIQUE(source_path) is the only one and doubles as the upsert key.
@@ -727,6 +727,17 @@ CREATE TABLE cover_kept_art (
 );
 ";
 
+// Version 31: album notes. `album_notes` holds the user's own note on one album, kept off the `albums`
+// row so nothing that reads albums for organization or export sees the text. A blank note is no row.
+// A new table only, so every existing row is untouched.
+const MIGRATION_V31: &str = "
+CREATE TABLE album_notes (
+    album_id   INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE,
+    body       TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 500),
+    updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+";
+
 // The whole-database copy written beside the file before a schema bump.
 const PRE_MIGRATION_BACKUP: &str = "plisto.pre-migration-backup.sqlite";
 
@@ -794,6 +805,7 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<MigrationReport> {
             27 => migrate_v28(conn)?,
             28 => migrate_v29(conn)?,
             29 => migrate_v30(conn)?,
+            30 => migrate_v31(conn)?,
             _ => unreachable!("no migration defined for user_version {version}"),
         }
         version += 1;
@@ -948,6 +960,15 @@ fn migrate_v30(conn: &Connection) -> rusqlite::Result<()> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     tx.execute_batch(MIGRATION_V30)?;
     tx.pragma_update(None, "user_version", 30)?;
+    tx.commit()
+}
+
+/// Adds `album_notes` in one transaction, so a failed step leaves the v30 schema whole and the version
+/// unbumped.
+fn migrate_v31(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(MIGRATION_V31)?;
+    tx.pragma_update(None, "user_version", 31)?;
     tx.commit()
 }
 
@@ -3116,6 +3137,101 @@ mod tests {
         assert_eq!(v29_dump(&conn), before);
     }
 
+    // ---- v31 album notes ----
+
+    // Every row of the tables a v31 library ties notes to.
+    fn v30_dump(conn: &Connection) -> Vec<String> {
+        let mut out = v29_dump(conn);
+        for sql in [
+            "SELECT * FROM album_tracks ORDER BY album_id, track_id",
+            "SELECT * FROM library_covers ORDER BY cover_id",
+            "SELECT * FROM cover_kept_art ORDER BY id",
+        ] {
+            let mut stmt = conn.prepare(sql).unwrap();
+            let columns = stmt.column_count();
+            let rows = stmt
+                .query_map([], |r| {
+                    (0..columns)
+                        .map(|i| r.get::<_, rusqlite::types::Value>(i).map(|v| format!("{v:?}")))
+                        .collect::<rusqlite::Result<Vec<_>>>()
+                })
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .unwrap();
+            out.push(format!("{sql}: {rows:?}"));
+        }
+        out
+    }
+
+    // A v30 library with a filed album, a library cover and a kept cover.
+    fn v30_db_with_albums() -> Connection {
+        let conn = v29_db_with_bound_covers();
+        migrate_v30(&conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO album_tracks (album_id, track_id, track_no) VALUES (7, 2, 1);
+             INSERT INTO library_covers (cover_id, library_id, seed, title, draw_version, created_at)
+                VALUES (2, 'session-pipes', 'album:7', 'A', 1, 9);
+             INSERT INTO cover_kept_art (album_id, cover_id, kept_at) VALUES (7, 1, 9);",
+        )
+        .unwrap();
+        conn
+    }
+
+    /// A stocked v30 library gains the empty notes table and keeps every row as it was.
+    #[test]
+    fn v30_db_with_albums_gains_album_notes_with_nothing_lost() {
+        let conn = v30_db_with_albums();
+        let before = v30_dump(&conn);
+
+        let report = migrate(&conn).unwrap();
+
+        assert_eq!((report.from, report.to), (30, LATEST_VERSION));
+        assert_eq!(v30_dump(&conn), before);
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM album_notes"), 0);
+        let integrity: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(integrity, "ok");
+    }
+
+    /// A note is one per album, 1 to 500 characters, and goes with its album.
+    #[test]
+    fn v31_checks_and_cascades_hold() {
+        let conn = v30_db_with_albums();
+        migrate(&conn).unwrap();
+
+        let note = |album: i64, body: &str| {
+            conn.execute(
+                "INSERT INTO album_notes (album_id, body, updated_at) VALUES (?1, ?2, 9)",
+                rusqlite::params![album, body],
+            )
+        };
+        assert!(note(7, "").is_err(), "an empty body is refused");
+        assert!(note(7, &"x".repeat(501)).is_err(), "a long body is refused");
+        assert!(note(99, "Late").is_err(), "an unknown album is refused");
+        note(7, &"\u{e9}".repeat(500)).unwrap();
+        assert!(note(7, "Again").is_err(), "one note per album");
+
+        conn.execute("DELETE FROM cover_kept_art", []).unwrap();
+        conn.execute("DELETE FROM album_tracks", []).unwrap();
+        conn.execute("DELETE FROM albums WHERE id = 7", []).unwrap();
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM album_notes"), 0);
+    }
+
+    /// A v31 step that fails rolls back whole: the version stays 30 and every row is kept.
+    #[test]
+    fn v31_failure_leaves_v30_intact() {
+        let conn = v30_db_with_albums();
+        let before = v30_dump(&conn);
+        conn.execute_batch("CREATE TABLE album_notes (id INTEGER PRIMARY KEY);")
+            .unwrap();
+
+        assert!(migrate(&conn).is_err());
+
+        assert_eq!(user_version(&conn), 30);
+        assert_eq!(v30_dump(&conn), before);
+    }
+
     /// A file-backed library behind the latest version gets a copy beside it holding the old rows.
     #[test]
     fn a_bump_copies_the_old_database() {
@@ -3401,6 +3517,7 @@ mod tests {
         }
 
         let expected = [
+            "album_notes",
             "album_tracks",
             "album_twin_dismissals",
             "albums",

@@ -143,6 +143,7 @@ pub(super) fn seed(conn: &Connection) {
          INSERT INTO track_ratings (track_id, stars, favourite, favourite_at, updated_at) VALUES
             (2, 4, 1, 70, 71);
          INSERT INTO album_twin_dismissals (album_lo, album_hi, dismissed_at) VALUES (1, 2, 90);
+         INSERT INTO album_notes (album_id, body, updated_at) VALUES (1, 'Rainy Sunday', 95);
          INSERT INTO home_pins (id, label, mode, created_at, updated_at) VALUES (1, 'Box', 'player', 80, 81);
          INSERT INTO home_pin_items (id, pin_id, track_id, album_id, position) VALUES
             (1, 1, 5, NULL, 1), (2, 1, NULL, 1, 2);",
@@ -271,7 +272,7 @@ fn the_meta_row_records_the_point() {
     assert_eq!(
         listed[0].status,
         PointStatus::Ready(PointMeta {
-            format: 4,
+            format: 5,
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             schema_version: schema,
             created_at: 1000,
@@ -286,6 +287,7 @@ fn the_meta_row_records_the_point() {
             content_hash: taken.content_hash.clone(),
             rated_tracks: Some(1),
             pinned_boxes: Some(1),
+            noted_albums: Some(1),
         })
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -677,7 +679,7 @@ fn newer_truncated_and_foreign_files_are_flagged() {
 
     Connection::open(dir.join(&newer.file))
         .unwrap()
-        .execute("UPDATE meta SET format = 5", [])
+        .execute("UPDATE meta SET format = 6", [])
         .unwrap();
     let cut_path = dir.join(&cut.file);
     let file = std::fs::OpenOptions::new().write(true).open(&cut_path).unwrap();
@@ -698,7 +700,7 @@ fn newer_truncated_and_foreign_files_are_flagged() {
     assert!(matches!(listed[0].status, PointStatus::Unreadable { .. }));
     assert_eq!(listed[0].reason, Reason::Version);
     assert!(matches!(listed[1].status, PointStatus::Unreadable { .. }));
-    assert_eq!(listed[2].status, PointStatus::Newer { format: 5 });
+    assert_eq!(listed[2].status, PointStatus::Newer { format: 6 });
     assert!(matches!(listed[3].status, PointStatus::Ready(_)));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -869,10 +871,10 @@ fn the_guard_trips_on_a_new_table_or_column() {
     conn.execute_batch(
         "ALTER TABLE albums ADD COLUMN mood TEXT;
          ALTER TABLE track_genres ADD COLUMN weight INTEGER;
-         CREATE TABLE album_notes (album_id INTEGER, note TEXT);",
+         CREATE TABLE album_moods (album_id INTEGER, mood TEXT);",
     )
     .unwrap();
-    assert_eq!(uncovered_tables(&conn), vec!["album_notes"]);
+    assert_eq!(uncovered_tables(&conn), vec!["album_moods"]);
     assert_eq!(uncovered_columns(&conn), vec!["albums.mood", "track_genres.weight"]);
 }
 

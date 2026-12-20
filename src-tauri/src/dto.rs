@@ -1605,6 +1605,14 @@ pub struct AlbumHistory {
     pub plays: i64,
 }
 
+/// The user's note on an album, trimmed, 1 to 500 characters. Mirrors AlbumNote in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AlbumNote {
+    pub album_id: i64,
+    pub body: String,
+    pub updated_at: i64,
+}
+
 /// The composers and labels the files of an album carry, and how many files could not be read.
 /// Mirrors AlbumCredits in types.ts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -2226,7 +2234,10 @@ pub enum RestorePointStatus {
 /// `pinned_boxes` come back, None for a point taken before them, which leaves them as they are;
 /// `dissolved_pin_items` are pinned album items that become their album's tracks, for a point taken
 /// before pinned boxes that does not hold their album; `dropped_pin_items` are pinned album items that
-/// go with an album not recreated. Mirrors RestoreSummary in types.ts.
+/// go with an album not recreated; `noted_albums` are the albums whose note comes back, None for a point
+/// taken before notes, which keeps the live notes of the albums it brings back; `dropped_notes` are the
+/// notes that go with an album not recreated, or for a point taken before notes, with an album it does
+/// not bring back. Mirrors RestoreSummary in types.ts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct RestoreSummary {
     pub albums: i64,
@@ -2242,6 +2253,8 @@ pub struct RestoreSummary {
     pub pinned_boxes: Option<i64>,
     pub dissolved_pin_items: i64,
     pub dropped_pin_items: i64,
+    pub noted_albums: Option<i64>,
+    pub dropped_notes: i64,
     pub unmatched: Vec<UnmatchedGroup>,
 }
 

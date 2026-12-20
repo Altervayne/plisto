@@ -2,7 +2,8 @@
  * Restoring a point: the library's organization is replaced by the point's, never merged, in the tables
  * the point holds; a table its format predates, such as ratings in a format-1 point, is left as it is,
  * save the album twin dismissals, which cascade away with the albums they name. Pinned boxes the point
- * predates keep their album items across that cascade. The point is read and checked whole into memory
+ * predates keep their album items across that cascade, and album notes it predates stay on the albums
+ * it brings back. The point is read and checked whole into memory
  * first, with no library lock needed, and every apply rebuilds its plan inside its own write
  * transaction rather than trusting an earlier dry run. Before the write, a point of the library as it
  * is goes into the restore ring; that point is the undo, and when it cannot be saved nothing is
@@ -184,17 +185,28 @@ fn plan(conn: &Connection, data: &PointData) -> rusqlite::Result<Rebuilt> {
         rebuilt.summary.dissolved_pin_items = dissolved;
         rebuilt.summary.dropped_pin_items = dropped;
     }
+    if data.held("album_notes").is_none() {
+        let live: i64 = conn.query_row("SELECT COUNT(*) FROM album_notes", [], |r| r.get(0))?;
+        rebuilt.summary.dropped_notes = live - held_notes(conn, &rebuilt.tables)?.len() as i64;
+    }
     Ok(rebuilt)
 }
 
 // Empties the captured tables, dependents first, then inserts the rebuilt rows parents first. A point
 // that predates the album twin dismissals leaves them out, so the albums delete cascades them away. One
-// that predates the pinned boxes leaves them too, but puts their album items back after the albums.
+// that predates the pinned boxes or the album notes leaves them too, but puts their album items and the
+// notes of the albums it brings back in after the albums.
 fn write(conn: &Connection, tables: &[(&DataTable, Vec<Vec<Value>>)]) -> rusqlite::Result<()> {
-    let pinned = if tables.iter().any(|(t, _)| t.name == "home_pin_items") {
+    let holds = |name: &str| tables.iter().any(|(t, _)| t.name == name);
+    let pinned = if holds("home_pin_items") {
         Vec::new()
     } else {
         hold_pinned_albums(conn, tables)?
+    };
+    let notes = if holds("album_notes") {
+        Vec::new()
+    } else {
+        held_notes(conn, tables)?
     };
     for (table, _) in tables.iter().rev() {
         conn.execute(&format!("DELETE FROM {}", table.name), [])?;
@@ -217,7 +229,46 @@ fn write(conn: &Connection, tables: &[(&DataTable, Vec<Vec<Value>>)]) -> rusqlit
     for item in pinned {
         insert.execute(item)?;
     }
+    let mut insert =
+        conn.prepare("INSERT INTO album_notes (album_id, body, updated_at) VALUES (?1, ?2, ?3)")?;
+    for note in notes {
+        insert.execute(note)?;
+    }
     Ok(())
+}
+
+// The live album notes, as (album id, body, stamp), of the albums the restore brings back, read before
+// the albums delete cascades them away.
+fn held_notes(
+    conn: &Connection,
+    tables: &[(&DataTable, Vec<Vec<Value>>)],
+) -> rusqlite::Result<Vec<(i64, String, i64)>> {
+    let restored = restored_albums(tables);
+    let notes: Vec<(i64, String, i64, Value)> = conn
+        .prepare(
+            "SELECT n.album_id, n.body, n.updated_at, a.created_at
+             FROM album_notes n JOIN albums a ON a.id = n.album_id ORDER BY n.album_id",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(notes
+        .into_iter()
+        .filter(|(album, _, _, created_at)| restored.get(album) == Some(&created_at))
+        .map(|(album, body, at, _)| (album, body, at))
+        .collect())
+}
+
+// The albums the restore writes, by id, with their creation time. Album ids are reused, so a live album
+// counts as brought back only when the point holds its id with the same creation time.
+fn restored_albums<'a>(tables: &'a [(&DataTable, Vec<Vec<Value>>)]) -> HashMap<i64, &'a Value> {
+    let (albums, rows) = tables
+        .iter()
+        .find(|(t, _)| t.name == "albums")
+        .expect("every point holds albums");
+    let (id, created) = (column_index(albums, "id"), column_index(albums, "created_at"));
+    rows.iter()
+        .filter_map(|r| int(&r[id]).map(|a| (a, &r[created])))
+        .collect()
 }
 
 // The live pinned album items as [id, pin id, album id, position], read before the albums delete
@@ -239,22 +290,12 @@ fn hold_pinned_albums(
     .collect()
 }
 
-// The live pinned albums the restore does not bring back, with their members now. Album ids are
-// reused, so a live album counts as brought back only when the point holds its id with the same
-// creation time.
+// The live pinned albums the restore does not bring back, with their members now.
 fn unheld_pinned_albums(
     conn: &Connection,
     tables: &[(&DataTable, Vec<Vec<Value>>)],
 ) -> rusqlite::Result<Vec<(i64, Vec<i64>)>> {
-    let (albums, rows) = tables
-        .iter()
-        .find(|(t, _)| t.name == "albums")
-        .expect("every point holds albums");
-    let (id, created) = (column_index(albums, "id"), column_index(albums, "created_at"));
-    let restored: HashMap<i64, &Value> = rows
-        .iter()
-        .filter_map(|r| int(&r[id]).map(|a| (a, &r[created])))
-        .collect();
+    let restored = restored_albums(tables);
     let pinned: Vec<(i64, Value)> = conn
         .prepare(
             "SELECT DISTINCT a.id, a.created_at FROM home_pin_items i JOIN albums a ON a.id = i.album_id

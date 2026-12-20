@@ -731,6 +731,8 @@ pub fn run() {
             commands::year::get_album_last_played,
             commands::album_back::get_album_history,
             commands::album_back::get_album_credits,
+            commands::album_notes::get_album_note,
+            commands::album_notes::set_album_note,
             commands::year::get_on_this_day,
             commands::year::read_album_cover_bytes,
             commands::year::save_year_image,
