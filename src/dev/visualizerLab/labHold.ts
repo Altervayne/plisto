@@ -39,25 +39,28 @@ export type HeldRun = "capped" | "rest" | "calmRest";
  * A fixed level, loudness and swell for one held run, a beat every third of a second in the capped run.
  * Loudness is a steady brightness driver, so it equals the level in every run. The capped run also holds
  * the three hit envelopes at the cap, weights each beat at the cap and fires one surge and one cut.
+ * With `holdBands`, every run carries the same steady loud arch on the bands, the band groups and the peak, so
+ * a scene's band light cancels out of the capped-minus-rest reading and only the beat's share is left.
  */
-export function heldSignal(level: number, run: HeldRun, frame: number): VisualSignal {
+export function heldSignal(level: number, run: HeldRun, frame: number, holdBands = false): VisualSignal {
   const capped = run === "capped";
   const motion = capped ? MOTION_CAP : 0;
   const sinceBeat = frame % Math.round(60 / BEATS_PER_SECOND);
   const base = restSignal();
   // The capped run also drives the raw channels high: loud bands and band groups, peak, and flux and kick
   // pulsing with each beat, so a scene whose light follows any of them shows it.
-  const bands = capped ? Float32Array.from({ length: 24 }, (_, i) => Math.min(1, 0.95 - i * 0.015 + 0.05 * Math.sin(i + frame))) : base.bands;
+  const loud = capped || holdBands;
+  const bands = loud ? Float32Array.from({ length: 24 }, (_, i) => Math.min(1, 0.95 - i * 0.015 + (holdBands ? 0 : 0.05 * Math.sin(i + frame)))) : base.bands;
   const mean = (from: number, to: number) => bands.slice(from, to).reduce((a, b) => a + b, 0) / (to - from);
   return {
     ...base,
     bands,
     rms: level,
     level,
-    peak: capped ? 1 : base.peak,
-    bass: capped ? mean(0, 5) : base.bass,
-    mid: capped ? mean(5, 15) : base.mid,
-    high: capped ? mean(15, 24) : base.high,
+    peak: loud ? 1 : base.peak,
+    bass: loud ? mean(0, 5) : base.bass,
+    mid: loud ? mean(5, 15) : base.mid,
+    high: loud ? mean(15, 24) : base.high,
     flux: capped ? Math.exp(-sinceBeat * DT * 8) : 0,
     swell: HOLD_SWELL,
     bassMotion: motion,
@@ -77,11 +80,11 @@ export function heldSignal(level: number, run: HeldRun, frame: number): VisualSi
 }
 
 /** The mean brightness of the composited picture over the settled frames of one held run. */
-function heldMean(p: Probe, theme: Probe["themes"][number], layout: Probe["layouts"][number], level: number, run: HeldRun): number {
+function heldMean(p: Probe, theme: Probe["themes"][number], layout: Probe["layouts"][number], level: number, run: HeldRun, holdBands: boolean): number {
   const { renderer, base, read } = begin(p, theme, layout);
   let sum = 0;
   for (let i = 0; i < HOLD_FRAMES; i++) {
-    renderer.render(p.kind, { ...base, sig: heldSignal(level, run, i), t: 14 + i * DT, dt: DT });
+    renderer.render(p.kind, { ...base, sig: heldSignal(level, run, i, holdBands), t: 14 + i * DT, dt: DT });
     if (i >= HOLD_SETTLE) sum += meanLuma709(read());
   }
   renderer.dispose();
@@ -92,15 +95,16 @@ function heldMean(p: Probe, theme: Probe["themes"][number], layout: Probe["layou
  * The brightness a motion signal at its cap adds. Level and swell are held. The gate compares the capped
  * run with a rest run at the same drive, so a scene whose light is scaled by the reactivity setting itself
  * is not read as motion adding light; the means over the settled frames must stay within the tolerance of
- * each other. A third run at drive 0 is reported beside it for information.
+ * each other. A third run at drive 0 is reported beside it for information. `holdBands` gives all three runs
+ * the same steady band arch, so the reading is the beat's share of the light alone.
  */
-export function runLevel(p: Probe, level: number) {
+export function runLevel(p: Probe, level: number, holdBands = false) {
   const rows: Record<string, unknown>[] = [];
   for (const theme of themesOf(p)) {
     for (const layout of p.layouts) {
-      const rest = heldMean(p, theme, layout, level, "rest");
-      const capped = heldMean(p, theme, layout, level, "capped");
-      const calmRest = heldMean(p, theme, layout, level, "calmRest");
+      const rest = heldMean(p, theme, layout, level, "rest", holdBands);
+      const capped = heldMean(p, theme, layout, level, "capped", holdBands);
+      const calmRest = heldMean(p, theme, layout, level, "calmRest", holdBands);
       const dev = (capped - rest) * 100;
       rows.push({
         theme: sceneTheme(p.darkOnly, theme),
@@ -116,9 +120,10 @@ export function runLevel(p: Probe, level: number) {
   }
   return {
     mode: "level",
+    holdBands,
     kind: p.kind,
     lumaSpace: "Rec. 709 luma of the composited sRGB picture (ground, then the layer in its blend)",
-    held: `level ${level}, loudness ${level}, swell ${HOLD_SWELL}; capped run: drive and envelopes ${MOTION_CAP}, hits (bassHit/midHit/highHit) ${MOTION_CAP}, beats ${BEATS_PER_SECOND} per second each with beatWeight ${MOTION_CAP}, one surge and one cut at ${MOTION_CAP} (frames ${SURGE_FRAME} and ${CUT_FRAME}), bands, bass/mid/high, peak, flux and kick high; rest run: drive ${MOTION_CAP}, envelopes, hits, beats, beatWeight, surge and cut 0, bands at rest; calm rest run: the rest run with drive 0`,
+    held: `level ${level}, loudness ${level}, swell ${HOLD_SWELL}; capped run: drive and envelopes ${MOTION_CAP}, hits (bassHit/midHit/highHit) ${MOTION_CAP}, beats ${BEATS_PER_SECOND} per second each with beatWeight ${MOTION_CAP}, one surge and one cut at ${MOTION_CAP} (frames ${SURGE_FRAME} and ${CUT_FRAME}), bands, bass/mid/high, peak, flux and kick high; rest run: drive ${MOTION_CAP}, envelopes, hits, beats, beatWeight, surge and cut 0, bands at rest; calm rest run: the rest run with drive 0${holdBands ? "; hold-bands: the bands, bass/mid/high and peak sit at the capped run's steady arch in all three runs, so only the beat channels differ" : ""}`,
     gate: `devPts (capped minus rest, both at drive ${MOTION_CAP}) is the gate: ok when its size is within tolerancePts; calmRestPct and calmDevPts compare against the drive 0 run and are information only`,
     tolerancePts: LEVEL_TOLERANCE_PTS,
     frames: `${HOLD_FRAMES} at 60 fps, mean over the last ${HOLD_FRAMES - HOLD_SETTLE}, pixel ratio 1`,

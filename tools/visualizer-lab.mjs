@@ -13,7 +13,8 @@
 //   node tools/visualizer-lab.mjs bench [--kind K] [--ref K] [--theme T] [--layout L]
 //   node tools/visualizer-lab.mjs steps  --kind K [--theme T] [--layout L] [--from S] [--for S] [--react R] [--track N]
 //   node tools/visualizer-lab.mjs flash [--kind K] [--red 0|1] [--theme T] [--layout L] [--from S] [--for S] [--react R] [--track N]
-//   node tools/visualizer-lab.mjs level  --kind K [--level 0..1] [--theme T] [--layout L]
+//   node tools/visualizer-lab.mjs level  --kind K [--level 0..1] [--hold-bands] [--theme T] [--layout L]
+//     (--hold-bands: the bands sit at one steady loud arch in every run, so the reading is the beat's share alone)
 //   node tools/visualizer-lab.mjs calm   --kind K [--theme T] [--layout L]
 //   node tools/visualizer-lab.mjs view [--kind K] [--theme T] [--layout L]    Prints the URL to open.
 // Measures take --scene ID (a scene module the registry does not hold; --dark marks it dark-only, --fine says it
@@ -37,7 +38,7 @@ const [mode, ...rest] = process.argv.slice(2);
 
 const flags = {};
 const positional = [];
-const SWITCHES = ["gpu", "soft", "json", "dark", "fine"];
+const SWITCHES = ["gpu", "soft", "json", "dark", "fine", "hold-bands"];
 for (let i = 0; i < rest.length; i++) {
   if (!rest[i].startsWith("--")) positional.push(rest[i]);
   else if (SWITCHES.includes(rest[i].slice(2))) flags[rest[i].slice(2)] = true;
@@ -57,6 +58,7 @@ function labUrl() {
   for (const key of FORWARDED) if (flags[key] !== undefined) q.set(key, flags[key]);
   if (flags.dark) q.set("dark", "1");
   if (flags.fine) q.set("fine", "1");
+  if (flags["hold-bands"]) q.set("holdBands", "1");
   return `${BASE}/visualizer-lab.html?${q}`;
 }
 

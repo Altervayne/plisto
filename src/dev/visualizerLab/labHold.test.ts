@@ -88,4 +88,15 @@ describe("heldSignal", () => {
     expect(calm.drive).toBe(0);
     expect({ ...calm, drive: rest.drive }).toEqual(rest);
   });
+
+  it("holds the bands at one steady arch in every run with holdBands, leaving the beat channels live", () => {
+    const held = (run: "capped" | "rest" | "calmRest", i: number) => heldSignal(LEVEL, run, i, true);
+    expect(held("rest", 0).bands).toEqual(held("capped", 0).bands);
+    expect(held("capped", 3).bands).toEqual(held("capped", 40).bands);
+    for (const field of ["bass", "mid", "high", "peak"] as const) expect(held("rest", 9)[field]).toBe(held("capped", 9)[field]);
+    expect(held("rest", 0).bands[0]).toBeGreaterThan(0.9);
+    expect(held("capped", 0).beat).toBe(MOTION_CAP);
+    expect(held("rest", 0).beat).toBe(0);
+    expect(held("capped", 5).kick).toBeGreaterThan(0);
+  });
 });

@@ -22,7 +22,7 @@
  * Measures read the composited picture (the layout's ground, then the layer in the kind's blend): steps
  * (brightness steps over a window of the song), flash (with kind or scene: WCAG flashes over the same
  * window, red=0|1 to force the red check; with neither: Fireflies' worst case), level (level=0..1, the
- * brightness a motion signal at its cap adds) and calm (the Calm rule, on the raw framebuffer). steps and
+ * brightness a motion signal at its cap adds; holdBands=1 holds the bands in every run, for the beat's share alone) and calm (the Calm rule, on the raw framebuffer). steps and
  * flash take from=<s> and for=<s>, the song seconds read (default: the drop from 34 s, for 10 s), and
  * react=calm|balanced|lively (default lively). track=<name> plays a dumped real track
  * (.ai/lab-tracks/<name>.json) in place of the song: from and for then read track seconds, and the animated
@@ -321,7 +321,7 @@ async function main() {
       case "steps":
         return runSteps(await measureProbe());
       case "level":
-        return runLevel(await measureProbe(), Number(params.get("level") ?? 0.4));
+        return runLevel(await measureProbe(), Number(params.get("level") ?? 0.4), params.get("holdBands") === "1");
       case "calm":
         return runCalm(await measureProbe());
       case "view":
