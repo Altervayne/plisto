@@ -225,6 +225,7 @@ mod tests {
                 payload: vec![0..len + 1],
                 slack: Vec::new(),
                 derived: Vec::new(),
+                chunk_offsets: Vec::new(),
             })
         }
     }

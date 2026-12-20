@@ -76,6 +76,7 @@ fn layout_with_payload(len: u64, payload: Vec<Range<u64>>) -> Layout {
         payload,
         slack: Vec::new(),
         derived: Vec::new(),
+        chunk_offsets: Vec::new(),
     }
 }
 

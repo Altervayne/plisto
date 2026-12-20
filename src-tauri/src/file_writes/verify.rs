@@ -160,6 +160,10 @@ pub fn verify(
         slack: units::slack(&source.layout.slack, &layout.slack),
     };
     let file_blake3 = payload::check(&mut file, &layout, emitted, pace)?;
+    // A trim moves its chunks on purpose; its decode is the proof that they still play.
+    if plan.expect == Expect::Tags {
+        payload::chunks(source.path, source.layout, &mut file, &layout, pace)?;
+    }
     drop(file);
     pace.check()?;
     read_back::check(temp, expect)?;

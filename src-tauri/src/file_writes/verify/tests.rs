@@ -74,6 +74,7 @@ impl Walk for ToyRiff {
             payload: Vec::new(),
             slack: Vec::new(),
             derived: vec![derived("riff size", 4..8)],
+            chunk_offsets: Vec::new(),
         };
         let mut seen: BTreeMap<[u8; 4], u32> = BTreeMap::new();
         let mut at = 12;

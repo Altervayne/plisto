@@ -205,6 +205,7 @@ impl Mp3File {
             payload: Vec::new(),
             slack: Vec::new(),
             derived: Vec::new(),
+            chunk_offsets: Vec::new(),
         };
         if let Some(tag) = &self.tag {
             tag.add_to(&mut layout);

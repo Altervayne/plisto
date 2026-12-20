@@ -127,6 +127,7 @@ impl Walk for TagFile {
             payload: Vec::new(),
             slack: Vec::new(),
             derived: Vec::new(),
+            chunk_offsets: Vec::new(),
         };
         let mut magic = [0u8; 3];
         let leading = len >= 3 && {

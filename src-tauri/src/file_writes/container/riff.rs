@@ -139,6 +139,7 @@ impl Riff {
             payload: Vec::new(),
             slack: Vec::new(),
             derived: vec![derived(SIZE_FIELD, 4..8)],
+            chunk_offsets: Vec::new(),
         };
         for chunk in &self.chunks {
             let body = chunk.body_range();

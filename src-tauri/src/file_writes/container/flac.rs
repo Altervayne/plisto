@@ -117,6 +117,7 @@ impl FlacFile {
             payload: Vec::new(),
             slack: Vec::new(),
             derived: Vec::new(),
+            chunk_offsets: Vec::new(),
         };
         for block in &self.blocks {
             let body = block.body_range();

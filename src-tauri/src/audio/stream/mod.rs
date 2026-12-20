@@ -33,7 +33,7 @@ pub mod pcm;
 mod vorbis_setup;
 
 #[cfg(test)]
-mod test_containers;
+pub(crate) mod test_containers;
 #[cfg(test)]
 pub(crate) mod test_media;
 

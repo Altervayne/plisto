@@ -12,6 +12,7 @@ pub mod flac;
 pub mod hash;
 pub mod id3v2;
 pub mod mp3;
+pub mod mp4;
 pub mod pace;
 pub mod riff;
 pub mod vorbis;
@@ -58,6 +59,9 @@ pub struct Layout {
     /// Padding that may change length but must stay valid padding.
     pub slack: Vec<Range<u64>>,
     pub derived: Vec<Derived>,
+    /// Where the audio's chunks start, as the file's chunk offset tables give them, in table
+    /// order. Empty for a format without such tables.
+    pub chunk_offsets: Vec<u64>,
 }
 
 /// One stretch of the output, in output order.
