@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { addedText, lastPlayedText } from "./playedText";
+import { addedText, dayText, lastPlayedText, recentDayText } from "./playedText";
 import { createT } from "./index";
 
 const en = createT("en");
@@ -60,5 +60,26 @@ describe("addedText", () => {
 
   it("words the French lines", () => {
     expect(addedText(fr, "fr", secs(2026, 11, 29), now)).toBe("Ajoutée aujourd'hui");
+  });
+});
+
+describe("dayText", () => {
+  it("writes the day first in both languages", () => {
+    expect(dayText("en", secs(2024, 3, 14))).toBe("14 Mar 2024");
+    expect(dayText("fr", secs(2024, 3, 14))).toBe("14 mars 2024");
+  });
+});
+
+describe("recentDayText", () => {
+  const now = at(2026, 12, 20);
+
+  it("names the weekday within the last week", () => {
+    expect(recentDayText("en", secs(2026, 12, 17), now)).toBe("Thursday");
+    expect(recentDayText("fr", secs(2026, 12, 17), now)).toBe("jeudi");
+    expect(recentDayText("en", secs(2026, 12, 14), now)).toBe("Monday");
+  });
+
+  it("dates anything older", () => {
+    expect(recentDayText("en", secs(2026, 12, 13), now)).toBe("13 Dec 2026");
   });
 });

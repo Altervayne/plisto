@@ -20,6 +20,7 @@ import { useNeedleState } from "./needle/useRecordPull";
 // -- Utils Imports --
 import { recordId } from "./browseRecord";
 import { pullSpan, rimHintOn } from "./needle/needleMath";
+import { hueOf } from "../../covers/paletteTone";
 
 // -- Type Imports --
 import type { Needle } from "./needle/useRecordPull";
@@ -54,16 +55,6 @@ function DetailArt({ albumId }: { albumId: number }) {
       />
     </span>
   );
-}
-
-/** The hue of an RGB colour, in degrees. */
-function hueOf([r, g, b]: [number, number, number]): number {
-  const max = Math.max(r, g, b);
-  const span = max - Math.min(r, g, b);
-  if (span === 0) return 0;
-  let h = max === r ? (g - b) / span : max === g ? (b - r) / span + 2 : (r - g) / span + 4;
-  h *= 60;
-  return h < 0 ? h + 360 : h;
 }
 
 /**

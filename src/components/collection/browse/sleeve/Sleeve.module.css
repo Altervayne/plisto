@@ -1,0 +1,417 @@
+/* The back of the sleeve: a gatefold opened over the dimmed Browse stage. --page is one page edge,
+ * as large as the stage allows up to the full cover size, so the open spread always fits. The leaf swings
+ * on the spine from closed (the cover centred) to open (the left page beside the right one). */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+
+.dim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+}
+
+.room {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+.gate {
+  --page: min(430px, calc((100cqw - 48px) / 2), calc(100cqh - 48px));
+  position: relative;
+  width: calc(var(--page) * 2);
+  height: var(--page);
+  perspective: 1700px;
+}
+
+.rightSlot {
+  position: absolute;
+  left: var(--page);
+  top: 0;
+  width: var(--page);
+  height: var(--page);
+}
+
+.leaf {
+  position: absolute;
+  left: var(--page);
+  top: 0;
+  width: var(--page);
+  height: var(--page);
+  transform-style: preserve-3d;
+  transform-origin: 0 50%;
+  transform: rotateY(-180deg);
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: var(--r-md);
+  --cover-shadow: var(--shadow-pop);
+}
+
+.reverse {
+  transform: rotateY(180deg);
+}
+
+.spine {
+  position: absolute;
+  left: calc(var(--page) - 1px);
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 2px;
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.14), transparent);
+}
+
+/* -- Motion -- */
+
+.overlay[data-state="enter"] .dim {
+  animation: dim-in var(--dur-slow) var(--ease-cover) both;
+}
+
+.overlay[data-state="exit"] .dim {
+  animation: dim-out 0.7s var(--ease-exit) both;
+}
+
+.overlay[data-state="enter"] .gate {
+  animation: gate-open 0.7s var(--ease-cover) both;
+}
+
+.overlay[data-state="exit"] .gate {
+  animation: gate-close 0.7s var(--ease-standard) both;
+}
+
+.overlay[data-state="enter"] .leaf {
+  animation: leaf-open 0.7s var(--ease-cover) both;
+}
+
+.overlay[data-state="exit"] .leaf {
+  animation: leaf-close 0.7s var(--ease-standard) both;
+}
+
+.overlay[data-state="enter"] .spine {
+  animation: dim-in 0.7s var(--ease-cover) both;
+}
+
+.overlay[data-state="exit"] .spine {
+  animation: dim-out 0.7s var(--ease-standard) both;
+}
+
+/* Reduced motion: the open spread fades in, no swing. */
+.overlay[data-reduced] .gate,
+.overlay[data-reduced] .leaf,
+.overlay[data-reduced] .spine {
+  animation: none;
+}
+
+.overlay[data-reduced][data-state="enter"] .room {
+  animation: dim-in var(--dur-slow) ease both;
+}
+
+@keyframes dim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dim-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes gate-open {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--page) * -0.5));
+  }
+  20% {
+    opacity: 1;
+  }
+}
+
+@keyframes gate-close {
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--page) * -0.5));
+  }
+}
+
+@keyframes leaf-open {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes leaf-close {
+  from {
+    transform: rotateY(-180deg);
+  }
+  to {
+    transform: rotateY(0deg);
+  }
+}
+
+/* -- The pages: paper tinted by the cover's own hue -- */
+
+.page {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 18px 22px 14px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--edge);
+  color: var(--ink);
+  text-align: left;
+}
+
+.overlay[data-tinted] .page {
+  background: color-mix(in srgb, hsl(var(--paper-hue) 45% 55%) 8%, var(--surface));
+}
+
+:root[data-theme="dark"] .overlay .page {
+  background: var(--surface-2);
+}
+
+:root[data-theme="dark"] .overlay[data-tinted] .page {
+  background: color-mix(in srgb, hsl(var(--paper-hue) 45% 55%) 9%, var(--surface-2));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .overlay .page {
+    background: var(--surface-2);
+  }
+
+  :root:not([data-theme="light"]) .overlay[data-tinted] .page {
+    background: color-mix(in srgb, hsl(var(--paper-hue) 45% 55%) 9%, var(--surface-2));
+  }
+}
+
+.left {
+  gap: 0;
+}
+
+.page h4 {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.page dl {
+  margin: 0 0 8px;
+}
+
+.page dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+  font-size: 12px;
+}
+
+.page dt {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.page dd {
+  min-width: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.page dd svg {
+  flex: none;
+}
+
+.heart {
+  color: var(--heart);
+}
+
+/* A credit still being read from the files. */
+.pending {
+  width: 64px;
+  height: 8px;
+  border-radius: var(--pill);
+  background: var(--veil-2);
+}
+
+.head {
+  margin: 0 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.headArt {
+  flex: none;
+  width: 54px;
+  --cover-radius: 8px;
+}
+
+.headText {
+  flex: 1;
+  min-width: 0;
+}
+
+.headText h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.headText p {
+  margin: 1px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.turn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--veil);
+  color: var(--ink-2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.turn:hover {
+  background: var(--veil-2);
+  color: var(--ink);
+}
+
+/* Never played: a ghost record and a kind sentence. */
+.kind {
+  margin: 2px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.kind b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ghostRecord {
+  width: 64px;
+  height: 64px;
+  margin: 6px 0 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--ink-3);
+  opacity: 0.55;
+  background: radial-gradient(
+    circle,
+    var(--ink-3) 0 6px,
+    transparent 7px 18px,
+    var(--veil-2) 19px 20px,
+    transparent 21px 28px,
+    var(--veil-2) 29px 30px,
+    transparent 31px
+  );
+}
+
+/* -- Tracks -- */
+
+.tracks {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.trackScroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.tracks ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tracks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.no {
+  width: 16px;
+  flex: none;
+  text-align: right;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.length {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

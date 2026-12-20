@@ -3,6 +3,8 @@
  * never also plays it; each handled key is consumed, which keeps the window shortcuts off it. The wheel
  * scrubs: one notch is one record, and a trackpad's small deltas add up to a notch. Esc fades a sounding
  * snippet and is consumed then, so the shell does not also go back; otherwise it is left to the shell.
+ * T turns the focused sleeve over; while it is open, Esc and T close it and every other key and the
+ * wheel are inert.
  */
 
 // -- Framework Imports --
@@ -26,6 +28,7 @@ export type ShelfIntent =
   | { kind: "end" }
   | { kind: "activate" }
   | { kind: "menu" }
+  | { kind: "turn" }
   | { kind: "escape" };
 
 /** The keydown fields the shelf reads. */
@@ -66,9 +69,18 @@ export function shelfIntent(e: ShelfKey): ShelfIntent | null {
       return { kind: "menu" };
     case "Escape":
       return { kind: "escape" };
+    case "t":
+    case "T":
+      return { kind: "turn" };
     default:
       return null;
   }
+}
+
+/** What an intent does while the sleeve is open: close it, or nothing. Null while it is closed. */
+export function sleeveKeyRule(intent: ShelfIntent, open: boolean): "close" | "inert" | null {
+  if (!open) return null;
+  return intent.kind === "turn" || intent.kind === "escape" ? "close" : "inert";
 }
 
 /** Pixels of precision scroll per record. */
@@ -119,6 +131,10 @@ export interface ShelfKeysOptions {
   onStir?: () => void;
   /** Opens the focused record's menu at a viewport point; absent, the menu keys are left alone. */
   onMenu?: (x: number, y: number) => void;
+  /** Turns the focused sleeve over or back; absent, T is left alone. */
+  onTurn?: () => void;
+  /** The focused sleeve is open. */
+  sleeveOpen?: boolean;
 }
 
 /** Binds the wheel to the stage and returns the listbox's keydown handler. */
@@ -142,7 +158,8 @@ export function useShelfKeys(options: ShelfKeysOptions): (event: KeyboardEvent<H
     // Not passive: the wheel scrubs the shelf, so the page must not scroll under it.
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      const { shape, onStir } = ref.current;
+      const { shape, onStir, sleeveOpen } = ref.current;
+      if (sleeveOpen) return;
       onStir?.();
       if (shape.count < 2) return;
       if (idle !== null) clearTimeout(idle);
@@ -163,8 +180,20 @@ export function useShelfKeys(options: ShelfKeysOptions): (event: KeyboardEvent<H
   return (event) => {
     const intent = shelfIntent(event);
     if (!intent) return;
-    const { shape, onActivate, onStir, onMenu, stageRef } = ref.current;
+    const { shape, onActivate, onStir, onMenu, onTurn, sleeveOpen = false, stageRef } = ref.current;
     const move = moveRef.current;
+    const rule = sleeveKeyRule(intent, sleeveOpen);
+    if (rule) {
+      event.preventDefault();
+      if (rule === "close") onTurn?.();
+      return;
+    }
+    if (intent.kind === "turn") {
+      if (!onTurn) return;
+      event.preventDefault();
+      onTurn();
+      return;
+    }
     if (intent.kind === "escape") {
       if (!browseSnippetSounding()) return;
       event.preventDefault();

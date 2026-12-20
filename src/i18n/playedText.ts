@@ -1,7 +1,8 @@
 /*
  * The dated lines the Home boxes give a track: when it was last played ("March", or "January 2026" from
  * ten months back) and when it joined the library ("Added today", "Added Nov 26"). Pure over unix
- * seconds with the clock injected. Month names come from Intl, which gives French in lower case.
+ * seconds with the clock injected. Month names come from Intl, which gives French in lower case. The
+ * sleeve back reads its days here too: a plain date, or the weekday within the last week.
  */
 
 // -- Type Imports --
@@ -45,4 +46,27 @@ export function addedText(t: Translate, locale: Locale, addedAt: number, nowMs: 
     year: sameYear ? undefined : "numeric",
   }).format(then);
   return t((d) => d.home.recentlyAdded.on, { date });
+}
+
+// English dates read day first: "14 Mar 2024".
+const DATE_TAGS: Record<Locale, string> = { en: "en-GB", fr: "fr-FR" };
+
+/** "14 Mar 2024" ("14 mars 2024" in French). */
+export function dayText(locale: Locale, at: number): string {
+  return new Intl.DateTimeFormat(DATE_TAGS[locale], { day: "numeric", month: "short", year: "numeric" }).format(
+    new Date(at * 1000),
+  );
+}
+
+/** Days back under which a date reads as its weekday. */
+const WEEKDAY_DAYS = 7;
+
+/** The weekday ("Thursday") within the last week, else the date as `dayText` writes it. */
+export function recentDayText(locale: Locale, at: number, nowMs: number): string {
+  const then = new Date(at * 1000);
+  const days = Math.round((dayStart(new Date(nowMs)) - dayStart(then)) / (24 * 60 * 60 * 1000));
+  if (days >= 0 && days < WEEKDAY_DAYS) {
+    return new Intl.DateTimeFormat(DATE_TAGS[locale], { weekday: "long" }).format(then);
+  }
+  return dayText(locale, at);
 }

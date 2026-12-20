@@ -1573,6 +1573,24 @@ export interface AlbumRecency {
   last_reset: number | null;
 }
 
+/**
+ * An album's history for the back of its sleeve, in unix seconds. `plays` counts listens: days on which at
+ * least half of its distinct tracks were played. Mirrors AlbumHistory in dto.rs.
+ */
+export interface AlbumHistory {
+  added_at: number | null;
+  first_played_at: number | null;
+  last_played_at: number | null;
+  plays: number;
+}
+
+/** The distinct composers and labels an album's files carry, and how many could not be read. Mirrors AlbumCredits in dto.rs. */
+export interface AlbumCredits {
+  composers: string[];
+  labels: string[];
+  unread: number;
+}
+
 /** One play of the On this day album. Mirrors OnThisDayPlay in dto.rs. */
 export interface OnThisDayPlay {
   track_id: number;

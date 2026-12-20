@@ -2,10 +2,11 @@
 import type { MouseEvent } from "react";
 
 // -- Icon Imports --
-import { ArrowRight, Check, Play } from "lucide-react";
+import { ArrowRight, Check, Play, RefreshCw } from "lucide-react";
 
 // -- Component Imports --
 import { QuietButton } from "../../common/QuietButton";
+import { Tooltip } from "../../common/Tooltip";
 
 // -- State Imports --
 import { useGenres } from "../../../state/organize/store";
@@ -68,7 +69,8 @@ function filingLine(tracks: AlbumTrackRow[], genres: GenreRow[], t: Translate): 
 /**
  * The focused record's text and actions, as plain typography under the shelf: title, artist, the
  * meta line, the genre-filing line under Genre grouping, an optional quiet note, then the play disc (the one accent on
- * screen, gone while the player is off), the hand-off to its wall, and Select while organizing is on.
+ * screen, gone while the player is off), Turn over for the back of its sleeve, the hand-off to its wall,
+ * and Select while organizing is on.
  */
 export function BrowseInfo({
   album,
@@ -80,6 +82,7 @@ export function BrowseInfo({
   onPlay,
   onOpen,
   onSelect,
+  onTurn,
 }: {
   album: AlbumRow;
   tracks: AlbumTrackRow[];
@@ -93,6 +96,8 @@ export function BrowseInfo({
   onPlay: (event: MouseEvent) => void;
   onOpen: () => void;
   onSelect: () => void;
+  /** Turns the sleeve over to its back. */
+  onTurn: () => void;
 }) {
   const t = useT();
   const genres = useGenres();
@@ -119,6 +124,25 @@ export function BrowseInfo({
             <Play size={18} strokeWidth={2} fill="currentColor" />
           </button>
         ) : null}
+        <Tooltip
+          placement="right"
+          label={
+            <>
+              {t((d) => d.comfort.sleeve.turnOver)}
+              <span className={styles.tipKey}>T</span>
+            </>
+          }
+        >
+          <button
+            type="button"
+            className={styles.turn}
+            aria-label={t((d) => d.comfort.sleeve.turnOver)}
+            aria-keyshortcuts="T"
+            onClick={onTurn}
+          >
+            <RefreshCw size={16} strokeWidth={2} />
+          </button>
+        </Tooltip>
         <QuietButton onClick={onOpen}>
           <ArrowRight size={15} strokeWidth={2} />
           {album.kind === "single"

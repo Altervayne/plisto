@@ -77,6 +77,16 @@ function hslToRgb({ h, s, l }: Hsl): Rgb {
   };
 }
 
+/** The hue of an RGB colour, in degrees. */
+export function hueOf([r, g, b]: [number, number, number]): number {
+  const max = Math.max(r, g, b);
+  const span = max - Math.min(r, g, b);
+  if (span === 0) return 0;
+  let h = max === r ? (g - b) / span : max === g ? (b - r) / span + 2 : (r - g) / span + 4;
+  h *= 60;
+  return h < 0 ? h + 360 : h;
+}
+
 /**
  * Tempers a raw palette colour into the calm register: the hue stands, saturation is pulled into a
  * soft band, and lightness is drawn toward the theme's target so the field reads the same on either

@@ -6,6 +6,7 @@
 export const comfortEn = {
   sleeve: {
     turnOver: "Turn over",
+    turnBack: "Turn back",
     credits: "Credits",
     history: "Your history",
     tracks: "Tracks",
@@ -24,6 +25,7 @@ export const comfortEn = {
     playedTimes: { one: "{{n}} time", other: "{{n}} times" },
     heartsOf: "{{n}} of {{m}}",
     starsAverage: "{{n}} average",
+    andMore: { one: "{list} and {{n}} more", other: "{list} and {{n}} more" },
     notPlayed: "Not played yet",
     notPlayedLine: "Press play to start its story.",
   },

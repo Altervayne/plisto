@@ -10,6 +10,8 @@ import { invoke, Channel } from "@tauri-apps/api/core";
 // -- Type Imports --
 import type {
   AlbumCoverEntry,
+  AlbumCredits,
+  AlbumHistory,
   TrackCoverEntry,
   AlbumFields,
   AlbumMergeExportNote,
@@ -1515,6 +1517,16 @@ export function getYearList(): Promise<YearSummary[]> {
 /** Every played album's latest play, with the log's oldest play and last reset. */
 export function getAlbumLastPlayed(): Promise<AlbumRecency> {
   return invoke<AlbumRecency>("get_album_last_played");
+}
+
+/** An album's history for the back of its sleeve. */
+export function getAlbumHistory(albumId: number): Promise<AlbumHistory> {
+  return invoke<AlbumHistory>("get_album_history", { albumId });
+}
+
+/** The composers and labels read from an album's files. Opens every member file, so it can be slow on a network root. */
+export function getAlbumCredits(albumId: number): Promise<AlbumCredits> {
+  return invoke<AlbumCredits>("get_album_credits", { albumId });
 }
 
 /** What the day window `[from, to)` (unix seconds, a local day a year ago) holds. */

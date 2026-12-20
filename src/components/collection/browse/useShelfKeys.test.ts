@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { WHEEL_NOTCH_PX, WHEEL_STEP, accumulateWheel, shelfIntent } from "./useShelfKeys";
+import { WHEEL_NOTCH_PX, WHEEL_STEP, accumulateWheel, shelfIntent, sleeveKeyRule } from "./useShelfKeys";
 
 const key = (k: string, mods: Partial<Record<"shiftKey" | "ctrlKey" | "metaKey" | "altKey", boolean>> = {}) =>
   shelfIntent({ key: k, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...mods });
@@ -37,6 +37,31 @@ describe("shelfIntent", () => {
     expect(key(" ", { altKey: true })).toBeNull();
     expect(key("F10")).toBeNull();
     expect(key("a")).toBeNull();
+  });
+});
+
+describe("the sleeve keys", () => {
+  it("turns the sleeve on T, either case, and leaves a modified T alone", () => {
+    expect(key("t")).toEqual({ kind: "turn" });
+    expect(key("T")).toEqual({ kind: "turn" });
+    expect(key("T", { shiftKey: true })).toBeNull();
+    expect(key("t", { ctrlKey: true })).toBeNull();
+  });
+
+  it("closes an open sleeve on Esc and T, and holds every other key", () => {
+    expect(sleeveKeyRule({ kind: "escape" }, true)).toBe("close");
+    expect(sleeveKeyRule({ kind: "turn" }, true)).toBe("close");
+    expect(sleeveKeyRule({ kind: "step", by: 1 }, true)).toBe("inert");
+    expect(sleeveKeyRule({ kind: "page", dir: -1 }, true)).toBe("inert");
+    expect(sleeveKeyRule({ kind: "home" }, true)).toBe("inert");
+    expect(sleeveKeyRule({ kind: "activate" }, true)).toBe("inert");
+    expect(sleeveKeyRule({ kind: "menu" }, true)).toBe("inert");
+  });
+
+  it("leaves every key to the shelf while the sleeve is closed", () => {
+    expect(sleeveKeyRule({ kind: "escape" }, false)).toBeNull();
+    expect(sleeveKeyRule({ kind: "turn" }, false)).toBeNull();
+    expect(sleeveKeyRule({ kind: "step", by: 1 }, false)).toBeNull();
   });
 });
 

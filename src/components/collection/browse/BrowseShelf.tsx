@@ -57,6 +57,8 @@ export function BrowseShelf({
   onActivate,
   onStir,
   onMenu,
+  onTurn,
+  sleeveOpen = false,
 }: {
   order: BrowseOrder;
   focus: number;
@@ -79,6 +81,10 @@ export function BrowseShelf({
   onActivate: () => void;
   onStir?: () => void;
   onMenu?: (x: number, y: number) => void;
+  /** Turns the focused sleeve over or back (T). */
+  onTurn?: () => void;
+  /** The focused sleeve is open: the keys and wheel leave the shelf where it is. */
+  sleeveOpen?: boolean;
 }) {
   const t = useT();
   const untitled = t((d) => d.albums.untitled);
@@ -88,7 +94,17 @@ export function BrowseShelf({
   const count = items.length;
 
   const shape = useMemo(() => ({ count, groups, groupOf }), [count, groups, groupOf]);
-  const onKeyDown = useShelfKeys({ stageRef, shape, focus, onFocus, onActivate, onStir, onMenu });
+  const onKeyDown = useShelfKeys({
+    stageRef,
+    shape,
+    focus,
+    onFocus,
+    onActivate,
+    onStir,
+    onMenu,
+    onTurn,
+    sleeveOpen,
+  });
 
   const { lo, hi } = windowRange(focus, count);
   const placed: Placement[] = [];

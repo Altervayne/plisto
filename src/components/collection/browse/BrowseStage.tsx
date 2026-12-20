@@ -10,12 +10,14 @@ import { BrowseInfo } from "./BrowseInfo";
 import { BrowseTrackList } from "./BrowseTrackList";
 import { BrowseRecordMenu } from "./BrowseRecordMenu";
 import { EmptyState } from "../../common/EmptyState";
+import { SleeveGatefold } from "./sleeve/SleeveGatefold";
 
 // -- Hook Imports --
 import { useRecordActions } from "./useRecordActions";
 import { useLinger } from "./linger/useLinger";
 import { useBrowseDecide } from "./useBrowseDecide";
 import { useRecordPull } from "./needle/useRecordPull";
+import { useSleeveBack } from "./sleeve/useSleeveBack";
 
 // -- State Imports --
 import { useOrganizeEnabled, usePlayerEnabled } from "../../../state/player/store";
@@ -87,7 +89,8 @@ export interface BrowseStageProps {
  * an album id held by the caller and resolves to an index in the order on every render, so a regroup or
  * a rename keeps the same record; when it leaves the order the record now at its old index takes the
  * focus. Resting on a record slides its record out, and pulling it further reaches the tonearm for a
- * needle drop; any move puts it back and starts over. Reduced motion
+ * needle drop; any move puts it back and starts over. Turn over opens the focused sleeve to its back
+ * over the shelf; while it is open the record stays in and the shelf holds still. Reduced motion
  * swaps the tilted shelf for a flat strip with no record. Play on the front record lifts it and flies its
  * cover into the Player.
  */
@@ -127,7 +130,13 @@ export function BrowseStage({
     if (focused && focused.id !== focusId) onFocusId(focused.id);
   }, [focused, focusId, onFocusId]);
   const actions = useRecordActions(focused);
-  const linger = useLinger({ front: focused?.id ?? null, slide, sound: snippet, motion: !reduced });
+  const sleeve = useSleeveBack(
+    focused?.id ?? null,
+    actions.tracks.map((track) => track.track_id),
+  );
+  // An open sleeve takes the slide away, which puts the record back in and silences its snippet.
+  const lingerSlide = slide && !sleeve.open;
+  const linger = useLinger({ front: focused?.id ?? null, slide: lingerSlide, sound: snippet, motion: !reduced });
   const { stir, stop: stopLinger } = linger;
   const decider = useBrowseDecide({
     album: focused,
@@ -145,7 +154,7 @@ export function BrowseStage({
     single: focused?.kind === "single",
     tracks: actions.tracks,
     out: linger.out,
-    enabled: player && slideMay({ slide, reduced }),
+    enabled: player && slideMay({ slide: lingerSlide, reduced }),
     playerEnabled: player,
     slide,
     stopLinger,
@@ -168,9 +177,27 @@ export function BrowseStage({
 
   // The menu belongs to the focused record alone: a move closes it.
   const focusedId = focused?.id ?? null;
-  useEffect(() => setMenuAt(null), [focusedId]);
+  const { close: closeSleeveBack } = sleeve;
+  useEffect(() => {
+    setMenuAt(null);
+    closeSleeveBack();
+  }, [focusedId, closeSleeveBack]);
 
   const focusStage = useCallback(() => stageRef.current?.focus({ preventScroll: true }), []);
+
+  const closeSleeve = useCallback(() => {
+    closeSleeveBack();
+    focusStage();
+  }, [closeSleeveBack, focusStage]);
+  const turnSleeve = () => {
+    if (sleeve.open) {
+      closeSleeve();
+      return;
+    }
+    if (leaving()) return;
+    setMenuAt(null);
+    sleeve.turn();
+  };
 
   const onMenu = useCallback((x: number, y: number) => setMenuAt({ x, y }), []);
   const closeMenu = useCallback(() => {
@@ -231,6 +258,8 @@ export function BrowseStage({
             onActivate={play}
             onStir={stir}
             onMenu={onMenu}
+            onTurn={turnSleeve}
+            sleeveOpen={sleeve.open}
           />
           {focused ? (
             <>
@@ -244,6 +273,7 @@ export function BrowseStage({
                 onPlay={play}
                 onOpen={actions.open}
                 onSelect={actions.select}
+                onTurn={turnSleeve}
               />
               <BrowseTrackList
                 key={focused.id}
@@ -264,6 +294,15 @@ export function BrowseStage({
           <BrowseRail order={order} focus={focus} nowYear={nowYear} onJump={onJump} />
         </div>
       )}
+      {focused ? (
+        <SleeveGatefold
+          album={focused}
+          tracks={actions.tracks}
+          sleeve={sleeve}
+          reduced={reduced}
+          onClose={closeSleeve}
+        />
+      ) : null}
       <div className={styles.announcer} aria-live="polite">
         {previewing != null ? t((d) => d.collection.browseListening, { track: previewing }) : ""}
       </div>

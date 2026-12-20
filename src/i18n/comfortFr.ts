@@ -9,6 +9,7 @@ import type { comfortEn } from "./comfortEn";
 export const comfortFr: typeof comfortEn = {
   sleeve: {
     turnOver: "Retourner",
+    turnBack: "Refermer",
     credits: "Cr\u00e9dits",
     history: "Votre historique",
     tracks: "Titres",
@@ -27,6 +28,7 @@ export const comfortFr: typeof comfortEn = {
     playedTimes: { one: "{{n}} fois", other: "{{n}} fois" },
     heartsOf: "{{n}} sur {{m}}",
     starsAverage: "{{n}} en moyenne",
+    andMore: { one: "{list} et {{n}} autre", other: "{list} et {{n}} autres" },
     notPlayed: "Pas encore \u00e9cout\u00e9",
     notPlayedLine: "Lancez-le pour commencer son histoire.",
   },
