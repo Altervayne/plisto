@@ -561,6 +561,73 @@ pub struct KeptDiscardAllOutcome {
     pub failed: u32,
 }
 
+/// What a tag write covers: whole albums, chosen tracks, or every track it can reach. Mirrors
+/// StampScope in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum StampScope {
+    #[serde(rename_all = "camelCase")]
+    Albums { album_ids: Vec<i64> },
+    #[serde(rename_all = "camelCase")]
+    Tracks { track_ids: Vec<i64> },
+    Library,
+}
+
+/// A tag field a write can set. Mirrors StampField in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StampField {
+    Title,
+    Artist,
+    Album,
+    AlbumArtist,
+    Year,
+    Track,
+    Disc,
+    Genres,
+}
+
+/// Why a file is left alone by a tag write. Mirrors SkipReason in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SkipReason {
+    Unchanged,
+    InUse,
+    ReadOnly,
+    Comment,
+    Unsupported,
+    Offline,
+    Missing,
+    Failed,
+    Changed,
+    Edited,
+    Layout,
+    V23Genres,
+}
+
+/// One field a file would change; `from` is None when the file holds no value. Mirrors StampChange
+/// in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StampChange {
+    pub field: StampField,
+    pub from: Option<String>,
+    pub to: String,
+}
+
+/// The changes planned for one file. `genres_kept` is a file written for its other fields whose
+/// genres stay, since its tag version holds one. Mirrors StampFilePlan in types.ts.
+// Built by the stamp preview, which no command answers yet.
+#[allow(dead_code)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StampFilePlan {
+    pub track_id: i64,
+    pub title: String,
+    pub rel_path: String,
+    pub changes: Vec<StampChange>,
+    pub genres_kept: bool,
+}
+
 /// The `library:sync` tick: whether a background session runs and its running totals across passes.
 /// Mirrors LibrarySyncTick in types.ts.
 #[derive(Debug, Clone, Serialize)]

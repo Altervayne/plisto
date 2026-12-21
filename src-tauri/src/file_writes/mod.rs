@@ -4,9 +4,9 @@
  * in-use check against the player, the fault seam crash tests stop an operation with, the journaled
  * frame a write over an audio file runs in, the table of formats each kind of write handles, the two
  * writers built on them (the trim in place with its plan, and a track's `.lrc` lyrics file), the
- * listing and expiry of the backups the trim keeps, the format-free write plan with the streaming
- * executor that writes a temp from it, and the verifier that checks the temp against its plan before
- * a swap.
+ * stamp diff that works out what a tag write would change, the listing and expiry of the backups
+ * the trim keeps, the format-free write plan with the streaming executor that writes a temp from
+ * it, and the verifier that checks the temp against its plan before a swap.
  * Tests also carry the corpus check, the dry run and the fuzz pass the format writers are proven with.
  */
 
@@ -39,6 +39,9 @@ pub mod replace;
 pub mod settle;
 #[cfg(windows)]
 pub mod space;
+// Read by the stamp commands, which are not built yet; tests cover it.
+#[allow(dead_code)]
+pub mod stamp;
 #[cfg(windows)]
 pub mod trim;
 #[cfg(windows)]
