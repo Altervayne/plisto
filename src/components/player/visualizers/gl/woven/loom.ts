@@ -10,14 +10,15 @@ import { clipTile, pickY } from "./cloth";
 
 // -- Type Imports --
 import type { Loom } from "./cloth";
+import type { Home } from "../shared/coverPlay";
 import type { Ctx2D, Rgb } from "../shared/paint";
 
 /** The wood of the loom by theme. */
 export const woodOf = (dark: boolean): Rgb => (dark ? [92, 70, 52] : [150, 112, 78]);
 
-export function drawUprights(c: Ctx2D, lm: Loom, wood: Rgb, corner: boolean) {
+export function drawUprights(c: Ctx2D, lm: Loom, wood: Rgb) {
   const { hm } = lm;
-  const gap = corner ? 6 : 9;
+  const gap = 9;
   for (const sx of [hm.x - gap, hm.x + hm.w + gap]) {
     const g = c.createLinearGradient(sx - 4, 0, sx + 4, 0);
     g.addColorStop(0, css(shade(wood, 0.3)));
@@ -33,6 +34,29 @@ export function drawUprights(c: Ctx2D, lm: Loom, wood: Rgb, corner: boolean) {
     c.arc(sx, hm.y + hm.h - 5, 1.6, 0, TAU);
     c.fill();
   }
+}
+
+/** The corner tile sewn on as a patch: a hem of plain linen round it, held by a running stitch. */
+export function drawPatch(c: Ctx2D, hm: Home, dark: boolean) {
+  const m = 7;
+  c.fillStyle = css(dark ? [58, 53, 47] : [214, 204, 184]);
+  c.beginPath();
+  c.roundRect(hm.x - m, hm.y - m, hm.w + 2 * m, hm.h + 2 * m, hm.rad * 0.5);
+  c.fill();
+  c.save();
+  c.lineCap = "round";
+  for (const [dy, a] of [
+    [0.9, 0],
+    [0, 1],
+  ]) {
+    c.strokeStyle = a ? css(dark ? [226, 214, 186] : [92, 74, 58]) : "rgba(0, 0, 0, 0.45)";
+    c.lineWidth = 1.6;
+    c.setLineDash([5, 4.2]);
+    c.beginPath();
+    c.roundRect(hm.x - 3.6, hm.y - 3.6 + dy, hm.w + 7.2, hm.h + 7.2, hm.rad * 0.7);
+    c.stroke();
+  }
+  c.restore();
 }
 
 /**

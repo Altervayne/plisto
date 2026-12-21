@@ -30,36 +30,10 @@ const TH = [0.125, 0.625, 0.875, 0.375];
 
 const clampInt = (v: number, hi: number) => (v < 0 ? 0 : v > hi ? hi : v);
 
-/**
- * Reads `g`, the cover at ends x picks, into a cartoon. `lt` is the cover's lettering field and `big` the cover at
- * the field's own 256 px, where the lettering passes are sampled.
- */
-export function readCartoon(g: CoverGrid, lt: Lettering, big: CoverGrid): Cartoon {
-  const N = g.cols;
-  const rows = g.rows;
-  const n = N * rows;
-  const px = g.rgb;
-
-  // Seeded farthest first, so a colour the cover uses sparingly (white letters, a red sun) still gets its own yarn.
-  const yarn: Rgb[] = [[px[0], px[1], px[2]]];
-  while (yarn.length < YARNS) {
-    let far = 0;
-    let at = 0;
-    for (let i = 0; i < n; i += 5) {
-      let m = 1e12;
-      for (const y of yarn) m = Math.min(m, (px[i * 3] - y[0]) ** 2 + (px[i * 3 + 1] - y[1]) ** 2 + (px[i * 3 + 2] - y[2]) ** 2);
-      if (m > far) {
-        far = m;
-        at = i;
-      }
-    }
-    yarn.push([px[at * 3], px[at * 3 + 1], px[at * 3 + 2]]);
-  }
-
-  // The nearest yarn and the runner-up, by a perceptual weighting.
-  let na = 0;
-  let nb = 0;
-  const near = (r: number, gg: number, b: number) => {
+/** A search for the nearest yarn and the runner-up, by a perceptual weighting. The result is reused between calls. */
+function nearest(yarn: readonly Rgb[]) {
+  const out = { a: 0, b: 0 };
+  return (r: number, gg: number, b: number) => {
     let a = 0;
     let da = 1e12;
     let bb = 0;
@@ -77,14 +51,37 @@ export function readCartoon(g: CoverGrid, lt: Lettering, big: CoverGrid): Cartoo
         db = d;
       }
     }
-    na = a;
-    nb = bb;
+    out.a = a;
+    out.b = bb;
+    return out;
   };
+}
 
+/** Cuts the basket of yarns from `g`, the cover at ends x picks. */
+export function cutYarns(g: CoverGrid): Rgb[] {
+  const n = g.cols * g.rows;
+  const px = g.rgb;
+  // Seeded farthest first, so a colour the cover uses sparingly (white letters, a red sun) still gets its own yarn.
+  const yarn: Rgb[] = [[px[0], px[1], px[2]]];
+  while (yarn.length < YARNS) {
+    let far = 0;
+    let at = 0;
+    for (let i = 0; i < n; i += 5) {
+      let m = 1e12;
+      for (const y of yarn) m = Math.min(m, (px[i * 3] - y[0]) ** 2 + (px[i * 3 + 1] - y[1]) ** 2 + (px[i * 3 + 2] - y[2]) ** 2);
+      if (m > far) {
+        far = m;
+        at = i;
+      }
+    }
+    yarn.push([px[at * 3], px[at * 3 + 1], px[at * 3 + 2]]);
+  }
+
+  const near = nearest(yarn);
   for (let it = 0; it < 9; it++) {
     const sum = new Float64Array(YARNS * 4);
     for (let i = 0; i < n; i += 2) {
-      near(px[i * 3], px[i * 3 + 1], px[i * 3 + 2]);
+      const na = near(px[i * 3], px[i * 3 + 1], px[i * 3 + 2]).a;
       sum[na * 4] += px[i * 3];
       sum[na * 4 + 1] += px[i * 3 + 1];
       sum[na * 4 + 2] += px[i * 3 + 2];
@@ -95,6 +92,20 @@ export function readCartoon(g: CoverGrid, lt: Lettering, big: CoverGrid): Cartoo
       if (c) yarn[k] = [sum[k * 4] / c, sum[k * 4 + 1] / c, sum[k * 4 + 2] / c];
     }
   }
+  return yarn;
+}
+
+/**
+ * Reads `g`, the cover at ends x picks, into a cartoon in `yarn`. `lt` is the lettering field and `big` the cover at
+ * the field's own 256 px, where the lettering passes are sampled.
+ */
+export function readCartoon(g: CoverGrid, lt: Lettering, big: CoverGrid, yarn = cutYarns(g)): Cartoon {
+  const N = g.cols;
+  const rows = g.rows;
+  const n = N * rows;
+  const px = g.rgb;
+
+  const near = nearest(yarn);
 
   // Lettering is woven as a tapestry weaver takes an inscription: two yarns only, letter and ground, in half-height
   // passes, so a stroke thinner than a pick still gets its own line of weft.
@@ -118,8 +129,7 @@ export function readCartoon(g: CoverGrid, lt: Lettering, big: CoverGrid): Cartoo
     }
     const take = on >= 2 ? ink : gr;
     const cnt = on >= 2 ? on : 6 - on;
-    near(take[0] / cnt, take[1] / cnt, take[2] / cnt);
-    return na;
+    return near(take[0] / cnt, take[1] / cnt, take[2] / cnt).a;
   };
 
   const pick = new Uint8Array(n);
@@ -133,9 +143,7 @@ export function readCartoon(g: CoverGrid, lt: Lettering, big: CoverGrid): Cartoo
       const p0 = px[k * 3];
       const p1 = px[k * 3 + 1];
       const p2 = px[k * 3 + 2];
-      near(p0, p1, p2);
-      const a = na;
-      const b = nb;
+      const { a, b } = near(p0, p1, p2);
       // Hatch only a tone that lies between its two yarns; a tone off that line takes the nearer yarn whole.
       const A = yarn[a];
       const B = yarn[b];
