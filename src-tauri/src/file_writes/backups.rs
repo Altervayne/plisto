@@ -300,10 +300,31 @@ fn is_kept(row: &UndoRow) -> bool {
 /// and counts as failed; one that changed is left in place.
 pub fn discard_all(
     conn: &Connection,
+    reachable: impl FnMut(&Path) -> bool,
+) -> rusqlite::Result<KeptDiscardAllOutcome> {
+    discard_where(conn, |_| true, reachable)
+}
+
+/// Discards the kept backups of the stamp batch `batch_id`, as `discard_all` does for every one.
+pub fn discard_batch(
+    conn: &Connection,
+    batch_id: i64,
+    reachable: impl FnMut(&Path) -> bool,
+) -> rusqlite::Result<KeptDiscardAllOutcome> {
+    discard_where(
+        conn,
+        |row| row.kind == "stamp" && row.batch_id == batch_id,
+        reachable,
+    )
+}
+
+fn discard_where(
+    conn: &Connection,
+    keep: impl Fn(&UndoRow) -> bool,
     mut reachable: impl FnMut(&Path) -> bool,
 ) -> rusqlite::Result<KeptDiscardAllOutcome> {
     let mut out = KeptDiscardAllOutcome::default();
-    for (row, place) in kept_places(conn)? {
+    for (row, place) in kept_places(conn)?.into_iter().filter(|(row, _)| keep(row)) {
         if !reachable(&place.reach_at) {
             out.offline += 1;
             continue;

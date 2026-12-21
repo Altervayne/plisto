@@ -19,6 +19,8 @@ pub mod preview;
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(windows)]
+pub mod undo;
+#[cfg(windows)]
 pub mod write;
 
 // -- Library Imports --
@@ -447,6 +449,7 @@ fn diff_mp3<R: Read + Seek>(
         edits: StampEdits::Mp3(Mp3Changes {
             id3,
             v1: v1_changes,
+            v1_raw: None,
         }),
     })
 }

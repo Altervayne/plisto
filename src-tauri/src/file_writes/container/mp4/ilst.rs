@@ -40,6 +40,8 @@ pub enum ItemEdit {
         number: u16,
         total: u16,
     },
+    /// Writes a whole item, header included, from stored bytes, as an undo puts one back.
+    Raw(Vec<u8>),
     Remove,
 }
 
@@ -116,7 +118,10 @@ pub fn rebuild<R: Read + Seek>(
                 op: EditOp::Remove,
             }),
             Some(edit) => {
-                let bytes = edited(reader, item, edit)?;
+                let bytes = match edit {
+                    ItemEdit::Raw(raw) => raw.clone(),
+                    _ => edited(reader, item, edit)?,
+                };
                 let hash = blake3::hash(&bytes);
                 if hash == unit.blake3 {
                     out.push(Piece::Copy(item.range.clone()));
@@ -240,6 +245,7 @@ fn edited<R: Read + Seek>(
 // A new item `id` holding `edit`.
 fn fresh(id: &[u8; 4], edit: &ItemEdit) -> Result<Vec<u8>, TagsError> {
     let (kind, old): (u32, Vec<u8>) = match edit {
+        ItemEdit::Raw(raw) => return Ok(raw.clone()),
         ItemEdit::Text(_) => (UTF8, Vec::new()),
         ItemEdit::Integer { width, .. } => (SIGNED, vec![0; usize::from(*width)]),
         ItemEdit::Pair { .. } => {
@@ -277,7 +283,7 @@ fn data_boxes(head: &[u8; 8], old: &[u8], edit: &ItemEdit) -> Result<Vec<Vec<u8>
             value[4..6].copy_from_slice(&total.to_be_bytes());
             vec![value]
         }
-        ItemEdit::Remove => Vec::new(),
+        ItemEdit::Raw(_) | ItemEdit::Remove => Vec::new(),
     };
     if values.is_empty() {
         return Err(change_error("no value to write"));

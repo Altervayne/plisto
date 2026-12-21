@@ -79,6 +79,7 @@ fn undo_of_a_trim(f: &Fixture, phase: &str) -> (PathBuf, i64) {
                 size: TRIMMED.len() as i64,
             },
         ],
+        written_blake3: None,
     };
     let json = serde_json::to_string(&mark).unwrap();
     set_phase(&f.conn, &f.op, phase, Some(&json)).unwrap();

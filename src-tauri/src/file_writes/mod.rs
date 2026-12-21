@@ -3,10 +3,11 @@
  * Win32 replace that keeps the original under the backup name, free space, file attributes, the
  * in-use check against the player, the fault seam crash tests stop an operation with, the journaled
  * frame a write over an audio file runs in, the table of formats each kind of write handles, the
- * writers built on them (the trim in place with its plan, the tag stamp with its diff, preview and
- * batch run, and a track's `.lrc` lyrics file), the listing and expiry of the backups the trim and
- * the stamp keep, the format-free write plan with the streaming executor that writes a temp from
- * it, and the verifier that checks the temp against its plan before a swap.
+ * writers built on them (the trim in place with its plan, the tag stamp with its diff, preview,
+ * batch run and unit undo, and a track's `.lrc` lyrics file), the listing and expiry of the backups
+ * the trim and the stamp keep and their put back, the format-free write plan with the streaming
+ * executor that writes a temp from it, and the verifier that checks the temp against its plan
+ * before a swap.
  * Tests also carry the corpus check, the dry run and the fuzz pass the format writers are proven with.
  */
 
@@ -31,6 +32,8 @@ pub mod in_use;
 #[cfg(windows)]
 pub mod lyrics;
 pub mod names;
+#[cfg(windows)]
+pub mod put_back;
 #[cfg(windows)]
 pub mod recover;
 #[cfg(windows)]

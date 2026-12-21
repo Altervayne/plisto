@@ -425,3 +425,73 @@ pub fn clear_stamped_edits(
     conn.execute_batch("RELEASE stamp_clear")?;
     Ok(Some(cleared))
 }
+
+/// Puts back the edits a stamp of `track_id` cleared, once its undo was read back: each only where
+/// no newer edit of the field exists and the file no longer holds the cleared value. Returns whether
+/// any came back.
+pub fn reapply_cleared_edits(
+    conn: &Connection,
+    track_id: i64,
+    cleared: &ClearedEdits,
+) -> rusqlite::Result<bool> {
+    let Some(raw) = conn
+        .query_row(
+            "SELECT raw_title, raw_artist, raw_album, raw_album_artist, raw_year, raw_disc_no
+             FROM tracks WHERE id = ?1",
+            [track_id],
+            |r| {
+                Ok(ClearedEdits {
+                    title: r.get(0)?,
+                    artist: r.get(1)?,
+                    album: r.get(2)?,
+                    album_artist: r.get(3)?,
+                    year: r.get(4)?,
+                    disc_no: r.get(5)?,
+                })
+            },
+        )
+        .optional()?
+    else {
+        return Ok(false);
+    };
+    fn back<T: PartialEq + Clone>(cleared: &Option<T>, raw: &Option<T>) -> Option<T> {
+        cleared.clone().filter(|value| raw.as_ref() != Some(value))
+    }
+    let edits = ClearedEdits {
+        title: back(&cleared.title, &raw.title),
+        artist: back(&cleared.artist, &raw.artist),
+        album: back(&cleared.album, &raw.album),
+        album_artist: back(&cleared.album_artist, &raw.album_artist),
+        year: back(&cleared.year, &raw.year),
+        disc_no: back(&cleared.disc_no, &raw.disc_no),
+    };
+    if edits.is_empty() {
+        return Ok(false);
+    }
+    conn.execute(
+        "INSERT INTO track_edits (track_id, updated_at) VALUES (?1, strftime('%s', 'now'))
+         ON CONFLICT(track_id) DO NOTHING",
+        [track_id],
+    )?;
+    conn.execute(
+        "UPDATE track_edits SET
+             title = COALESCE(title, ?2),
+             artist = COALESCE(artist, ?3),
+             album = COALESCE(album, ?4),
+             album_artist = COALESCE(album_artist, ?5),
+             year = COALESCE(year, ?6),
+             disc_no = COALESCE(disc_no, ?7),
+             updated_at = strftime('%s', 'now')
+         WHERE track_id = ?1",
+        params![
+            track_id,
+            edits.title,
+            edits.artist,
+            edits.album,
+            edits.album_artist,
+            edits.year,
+            edits.disc_no,
+        ],
+    )?;
+    Ok(true)
+}

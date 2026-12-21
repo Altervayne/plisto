@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -22,11 +23,14 @@ use rusqlite::Connection;
 
 // -- Local Imports --
 use super::attrs::{clear_hidden, set_hidden};
+use super::container::pace::Pace;
+use super::frame::{hash_file, WrittenFile};
 use super::lyrics::holds_draft;
 use super::replace::{replace, ReplaceOutcome};
 use crate::db;
 use crate::db::file_writes::{
     backup_names, drop_journal, finish_file, journal_roots, journal_rows, undo_row, JournalRow,
+    UndoDraft, UndoMark,
 };
 use crate::dto::WriteRecovery;
 use crate::scan::{file_stats_checked, root_reachable};
@@ -95,7 +99,15 @@ pub fn recover_row(
         return Ok(RowOutcome::Held);
     };
     let synced = row.phase != "journaled";
-    let matches_pre = source_now == Some((row.pre_size, row.pre_mtime));
+    // A write that keeps the length and lands in the same second reads as the original on both; the
+    // hash the row records of the written file tells them apart.
+    let matches_pre = match source_now == Some((row.pre_size, row.pre_mtime)) {
+        false => false,
+        true => match holds_recorded(&place.source, row) {
+            Some(written) => !written,
+            None => return Ok(RowOutcome::Held),
+        },
+    };
     let (has_temp, has_backup) = (temp_now.is_some(), backup_now.is_some());
 
     // In order: the replace never ran; it ran; the source is gone and the original waits; only the
@@ -174,15 +186,19 @@ fn recover_create(
 }
 
 // Whether a changed source with no temp or backup left can be taken as the written file. A forward
-// write is. An undo is only when the source has the recorded size of the kept backup it puts back
-// and the size and mtime of that backup on disk, which the undo's copy keeps; finishing it sweeps
-// the backup. With no size recorded, as for a stamp undo, or the backup gone, it is held.
+// write is. An undo is when the source holds the file it recorded writing. An undo row without that
+// hash is a trim undo only when the source has the recorded size of the kept backup it puts back and
+// the size and mtime of that backup on disk, which the undo's copy keeps; finishing it sweeps the
+// backup. Any other undo, or one whose backup is gone, is held.
 fn committed(
     conn: &Connection,
     row: &JournalRow,
     dir: &Path,
     source_now: Option<(i64, i64)>,
 ) -> rusqlite::Result<bool> {
+    if row.kind.ends_with("_undo") && recorded_hash(row).is_some() {
+        return Ok(holds_recorded(&dir.join(file_name_of(row)), row) == Some(true));
+    }
     if row.kind != "trim_undo" {
         return Ok(!row.kind.ends_with("_undo"));
     }
@@ -196,6 +212,36 @@ fn committed(
     };
     let kept_now = stat(&dir.join(&name)).ok().flatten();
     Ok(kept_now.is_some_and(|(kept_size, _)| kept_size == size) && kept_now == source_now)
+}
+
+// The blake3 in hex of the file the row's write produced, as its undo data records it: a forward
+// write's `written_json`, an undo's mark. None for a row that records none.
+fn recorded_hash(row: &JournalRow) -> Option<String> {
+    let json = row.undo_json.as_deref()?;
+    match row.kind.ends_with("_undo") {
+        true => serde_json::from_str::<UndoMark>(json).ok()?.written_blake3,
+        false => {
+            let draft: UndoDraft = serde_json::from_str(json).ok()?;
+            let written: WrittenFile = serde_json::from_str(draft.written_json.as_deref()?).ok()?;
+            Some(written.blake3)
+        }
+    }
+}
+
+// Whether `path` holds the file the row recorded writing: false when the row records no hash, None
+// when the file cannot be read.
+fn holds_recorded(path: &Path, row: &JournalRow) -> Option<bool> {
+    let Some(want) = recorded_hash(row) else {
+        return Some(false);
+    };
+    let (no_yield, no_cancel) = (AtomicBool::new(false), || false);
+    let found = hash_file(path, &mut Pace::new(&no_yield, &no_cancel)).ok()?;
+    Some(found.blake3 == want)
+}
+
+// The source's name within its folder.
+fn file_name_of(row: &JournalRow) -> &std::ffi::OsStr {
+    Path::new(&row.rel_path).file_name().unwrap_or_default()
 }
 
 // True for a single file name: one normal component and no separator.

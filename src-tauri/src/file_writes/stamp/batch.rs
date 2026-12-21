@@ -180,7 +180,8 @@ fn stops_for_failures(attempted: usize, failed: usize) -> bool {
     attempted >= FAILURE_FLOOR && failed * 20 > attempted
 }
 
-fn add(groups: &mut Vec<StampResultGroup>, outcome: StampOutcome, track: TrackRef) {
+/// Adds `track` to the group of its outcome, opening the group on its first track.
+pub fn add(groups: &mut Vec<StampResultGroup>, outcome: StampOutcome, track: TrackRef) {
     match groups.iter_mut().find(|g| g.outcome == outcome) {
         Some(group) => group.tracks.push(track),
         None => groups.push(StampResultGroup {

@@ -187,7 +187,11 @@ fn mirror(field: V1Field, value: &str) -> V1Change {
 }
 
 fn changes(id3: Vec<Change>, v1: Vec<V1Change>) -> TagChanges {
-    TagChanges { id3, v1 }
+    TagChanges {
+        id3,
+        v1,
+        v1_raw: None,
+    }
 }
 
 fn titled(value: &str) -> RawTags {

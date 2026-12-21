@@ -69,6 +69,39 @@ pub struct Rebuilt {
     pub len: u64,
 }
 
+// A tag whose every frame the changes remove is dropped whole, so a reader falls back to the file's
+// other tags instead of an empty one. Returns the removals, the extended header's included.
+fn emptied(tag: &Tag, changes: &[Change]) -> Option<Vec<Edit>> {
+    let removes = |frame: &super::Frame| {
+        changes.iter().any(|c| {
+            c.edit == FrameEdit::Remove
+                && c.id == frame.id()
+                && c.occurrence == frame.unit.key.occurrence
+        })
+    };
+    let only_removes = changes.iter().all(|c| c.edit == FrameEdit::Remove);
+    if tag.range.is_empty()
+        || tag.frames.is_empty()
+        || !only_removes
+        || !tag.frames.iter().all(removes)
+    {
+        return None;
+    }
+    let units = tag
+        .extended
+        .iter()
+        .map(|e| &e.unit)
+        .chain(tag.frames.iter().map(|f| &f.unit));
+    Some(
+        units
+            .map(|unit| Edit {
+                key: unit.key.clone(),
+                op: EditOp::Remove,
+            })
+            .collect(),
+    )
+}
+
 /// Rebuilds `tag` with `changes` for an output where the tag starts at `out_at`. With no changes
 /// the output is the source tag as it is.
 pub fn rebuild(tag: &Tag, changes: &[Change], out_at: u64) -> Result<Rebuilt, RebuildError> {
@@ -76,6 +109,14 @@ pub fn rebuild(tag: &Tag, changes: &[Change], out_at: u64) -> Result<Rebuilt, Re
         return Ok(Rebuilt {
             pieces: Vec::new(),
             edits: Vec::new(),
+            derived: Vec::new(),
+            len: 0,
+        });
+    }
+    if let Some(edits) = emptied(tag, changes) {
+        return Ok(Rebuilt {
+            pieces: Vec::new(),
+            edits,
             derived: Vec::new(),
             len: 0,
         });

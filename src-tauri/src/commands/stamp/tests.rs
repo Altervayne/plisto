@@ -16,10 +16,10 @@ use std::sync::Arc;
 
 const DAY: i64 = 86_400;
 
-struct Rig {
-    state: AppState,
-    root: PathBuf,
-    root_id: i64,
+pub(super) struct Rig {
+    pub(super) state: AppState,
+    pub(super) root: PathBuf,
+    pub(super) root_id: i64,
     dir: PathBuf,
 }
 
@@ -31,7 +31,7 @@ impl Drop for Rig {
 
 impl Rig {
     // A library folder holding one FLAC per name, titled "Old", scanned, with the stamp switch on.
-    fn new(tag: &str, names: &[&str]) -> Self {
+    pub(super) fn new(tag: &str, names: &[&str]) -> Self {
         let files: Vec<(&str, Vec<u8>)> = names
             .iter()
             .map(|name| (*name, flac(&["TITLE=Old", "ARTIST=Band"])))
@@ -39,7 +39,7 @@ impl Rig {
         Rig::with_files(tag, &files)
     }
 
-    fn with_files(tag: &str, files: &[(&str, Vec<u8>)]) -> Self {
+    pub(super) fn with_files(tag: &str, files: &[(&str, Vec<u8>)]) -> Self {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         let dir =
@@ -73,7 +73,7 @@ impl Rig {
         }
     }
 
-    fn id(&self, name: &str) -> i64 {
+    pub(super) fn id(&self, name: &str) -> i64 {
         self.state
             .db
             .lock()
@@ -84,7 +84,7 @@ impl Rig {
             .unwrap()
     }
 
-    fn retitle(&self, name: &str, title: &str) {
+    pub(super) fn retitle(&self, name: &str, title: &str) {
         let id = self.id(name);
         let conn = self.state.db.lock().unwrap();
         db::set_track_edit(
@@ -100,11 +100,11 @@ impl Rig {
         .unwrap();
     }
 
-    fn preview(&self, scope: StampScope) -> StampPreview {
+    pub(super) fn preview(&self, scope: StampScope) -> StampPreview {
         preview_scope(&self.state, &scope).unwrap()
     }
 
-    fn run(
+    pub(super) fn run(
         &self,
         preview: &StampPreview,
         mode: StampMode,
@@ -112,7 +112,7 @@ impl Rig {
         self.run_with(preview, mode, Fault::NONE)
     }
 
-    fn run_with(
+    pub(super) fn run_with(
         &self,
         preview: &StampPreview,
         mode: StampMode,
@@ -130,27 +130,27 @@ impl Rig {
         (done, events)
     }
 
-    fn source(&self, name: &str) -> PathBuf {
+    pub(super) fn source(&self, name: &str) -> PathBuf {
         self.root.join(name)
     }
 
-    fn title(&self, name: &str) -> Option<String> {
+    pub(super) fn title(&self, name: &str) -> Option<String> {
         read_tags_detailed(&self.source(name)).0.title
     }
 
-    fn undo_rows(&self, batch_id: i64) -> Vec<UndoRow> {
+    pub(super) fn undo_rows(&self, batch_id: i64) -> Vec<UndoRow> {
         undo_rows(&self.state.db.lock().unwrap(), batch_id).unwrap()
     }
 }
 
-fn summary(events: &[StampEvent]) -> StampSummary {
+pub(super) fn summary(events: &[StampEvent]) -> StampSummary {
     match events.last() {
         Some(StampEvent::Finished { summary }) => summary.clone(),
         other => panic!("no finished event: {other:?}"),
     }
 }
 
-fn group(summary: &StampSummary, outcome: StampOutcome) -> Vec<i64> {
+pub(super) fn group(summary: &StampSummary, outcome: StampOutcome) -> Vec<i64> {
     summary
         .groups
         .iter()
@@ -159,7 +159,7 @@ fn group(summary: &StampSummary, outcome: StampOutcome) -> Vec<i64> {
         .collect()
 }
 
-fn tracks(ids: &[i64]) -> StampScope {
+pub(super) fn tracks(ids: &[i64]) -> StampScope {
     StampScope::Tracks {
         track_ids: ids.to_vec(),
     }

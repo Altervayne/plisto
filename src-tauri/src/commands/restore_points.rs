@@ -49,6 +49,7 @@ const ACTIONS: &[Action] = &[
     Action { key: "relocate", from_front_end: false, waits: false, burst_exempt: false },
     Action { key: "trim_replace", from_front_end: false, waits: false, burst_exempt: false },
     Action { key: "stamp", from_front_end: false, waits: true, burst_exempt: true },
+    Action { key: "stamp_undo", from_front_end: false, waits: true, burst_exempt: true },
 ];
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -499,13 +500,14 @@ mod tests {
             "relocate",
             "trim_replace",
             "stamp",
+            "stamp_undo",
         ] {
             assert!(keys.contains(&key), "{key}");
         }
         let waits: Vec<&str> = ACTIONS.iter().filter(|a| a.waits).map(|a| a.key).collect();
-        assert_eq!(waits, ["purge", "stamp"]);
+        assert_eq!(waits, ["purge", "stamp", "stamp_undo"]);
         let exempt: Vec<&str> = ACTIONS.iter().filter(|a| a.burst_exempt).map(|a| a.key).collect();
-        assert_eq!(exempt, ["stamp"]);
+        assert_eq!(exempt, ["stamp", "stamp_undo"]);
     }
 
     #[test]

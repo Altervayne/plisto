@@ -31,6 +31,7 @@ use crate::file_writes::frame::{json, write_framed, WrittenFile};
 use crate::file_writes::names::{backup_name, new_op_id, temp_name};
 use crate::file_writes::trim::{Halt, TrimFailure, TrimFile, WriteRun};
 use crate::file_writes::verify::{verify, Source};
+use crate::model::RawTags;
 use crate::scan::read_tags_detailed;
 use crate::scan::retry::reread_paths;
 
@@ -55,12 +56,46 @@ pub struct UnitWritten {
     pub blake3: Option<String>,
 }
 
-/// A stamp's `written_json`: the written file, as a trim records it, and its edited units.
+/// A stamp's `written_json`: the written file, as a trim records it, its edited units, and the
+/// managed fields as the scan read them from the file before the write, which a unit undo expects
+/// back. None on a row that predates it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StampWritten {
     #[serde(flatten)]
     pub file: WrittenFile,
     pub units: Vec<UnitWritten>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<ManagedBefore>,
+}
+
+/// The managed fields of a file's tags as the scan read them, as stored.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ManagedBefore {
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub album_artist: Option<String>,
+    pub year: Option<String>,
+    pub track_no: Option<String>,
+    pub disc_no: Option<String>,
+    pub genre: Option<String>,
+    pub genres: Option<Vec<String>>,
+}
+
+impl ManagedBefore {
+    pub fn of(raw: &RawTags) -> Self {
+        ManagedBefore {
+            title: raw.title.clone(),
+            artist: raw.artist.clone(),
+            album: raw.album.clone(),
+            album_artist: raw.album_artist.clone(),
+            year: raw.year.clone(),
+            track_no: raw.track_no.clone(),
+            disc_no: raw.disc_no.clone(),
+            genre: raw.genre.clone(),
+            genres: raw.genres.clone(),
+        }
+    }
 }
 
 /// A committed stamp of one file.
@@ -95,7 +130,9 @@ pub fn stamp_in_place(
     let planned = plan_edits(&mut reader, job.edits, &mut pace).map_err(halt_of)?;
     let (priors, units) = unit_record(&mut reader, &planned)?;
     drop(reader);
-    let expect = read_back(read_tags_detailed(&file.source).0, job.changes, job.values);
+    let before = read_tags_detailed(&file.source).0;
+    let managed = ManagedBefore::of(&before);
+    let expect = read_back(before, job.changes, job.values);
 
     let op = new_op_id()?;
     let row = JournalRow {
@@ -120,6 +157,7 @@ pub fn stamp_in_place(
         let written = StampWritten {
             file: written.clone(),
             units: units.clone(),
+            before: Some(managed.clone()),
         };
         json(&UndoDraft {
             track_id: Some(file.track_id),
@@ -169,7 +207,7 @@ pub fn stamp_in_place(
     })
 }
 
-fn halt_of(e: TagsError) -> Halt {
+pub(super) fn halt_of(e: TagsError) -> Halt {
     match e {
         TagsError::Layout(detail) | TagsError::Change(detail) => {
             Halt::Failed(TrimFailure::Layout(detail))

@@ -758,6 +758,10 @@ pub fn run() {
             #[cfg(windows)]
             commands::kept_backups::kept_backups_discard_all,
             #[cfg(windows)]
+            commands::kept_backups::kept_backups_put_back,
+            #[cfg(windows)]
+            commands::kept_backups::kept_backups_discard_batch,
+            #[cfg(windows)]
             commands::stamp::stamp_differ_count,
             #[cfg(windows)]
             commands::stamp::stamp_preview,
@@ -767,6 +771,8 @@ pub fn run() {
             commands::stamp::stamp_cancel,
             #[cfg(windows)]
             commands::stamp::stamp_retry,
+            #[cfg(windows)]
+            commands::stamp::stamp_undo,
             commands::visualizer::get_visualizer_defaults,
             commands::visualizer::set_album_visualizer,
             commands::visualizer::set_track_visualizer,

@@ -27,6 +27,9 @@ pub struct TagChanges {
     pub id3: Vec<Change>,
     /// Applied only to a file that has an ID3v1 tag; none is added.
     pub v1: Vec<V1Change>,
+    /// A whole ID3v1 tag that replaces the file's own, as an undo puts one back. Takes the place of
+    /// `v1`; ignored for a file without one.
+    pub v1_raw: Option<[u8; 128]>,
 }
 
 /// A planned tag write and the source walk it was planned against.
@@ -85,7 +88,10 @@ pub fn plan_tags<R: Read + Seek>(
         let mut stored = [0u8; V1_LEN as usize];
         reader.seek(SeekFrom::Start(v1.range.start))?;
         reader.read_exact(&mut stored)?;
-        let (rebuilt, left) = rebuild_v1(&stored, &changes.v1);
+        let (rebuilt, left) = match changes.v1_raw {
+            Some(raw) => ((raw != stored).then_some(raw), Vec::new()),
+            None => rebuild_v1(&stored, &changes.v1),
+        };
         left_alone = left;
         match rebuilt {
             Some(bytes) => {

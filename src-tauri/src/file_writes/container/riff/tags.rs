@@ -213,6 +213,11 @@ impl Out {
     ) -> Result<(), TagsError> {
         let start = self.at;
         let rebuilt = rebuild(tag, changes, start + CHUNK_HEADER_LEN)?;
+        // A tag dropped whole takes its chunk with it.
+        if rebuilt.len == 0 && !tag.range.is_empty() {
+            self.edits.extend(rebuilt.edits);
+            return Ok(());
+        }
         let rest = match source.map(|c| &c.body) {
             Some(Body::Id3(id3)) => Some(id3.rest.clone()).filter(|r| !r.is_empty()),
             _ => None,

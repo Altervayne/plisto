@@ -56,6 +56,7 @@ pub fn undo_lyrics(run: &mut WriteRun, file: &TrimFile, undo: &UndoRow) -> Resul
             name: row.backup_name.clone(),
             size: file.size,
         }],
+        written_blake3: None,
     };
     match write_undo(run, file, undo, &row, &mark, prior.as_deref()) {
         Err(Halt::Failed(why)) => {

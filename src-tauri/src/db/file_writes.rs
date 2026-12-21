@@ -91,10 +91,12 @@ pub struct UndoDraft {
 }
 
 /// What an undo operation records in `undo_json`: the files to delete once the target row is
-/// marked undone.
+/// marked undone, and the blake3 in hex of the file the undo wrote, which recovery knows it by.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UndoMark {
     pub sweep: Vec<SweepEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written_blake3: Option<String>,
 }
 
 /// One undo row. `sweep` is `sweep_json` parsed.
@@ -1007,6 +1009,7 @@ mod tests {
                 name: "keep".to_string(),
                 size: 500,
             }],
+            written_blake3: None,
         };
         set_phase(&conn, "u1", "replaced", Some(&serde_json::to_string(&mark).unwrap())).unwrap();
         let done = finish_file(&conn, "u1", 60).unwrap();
@@ -1163,6 +1166,7 @@ mod tests {
                 name: "bak".to_string(),
                 size: 9,
             }],
+            written_blake3: None,
         };
         let json = serde_json::to_string(&mark).unwrap();
         set_phase(conn, op, "replaced", Some(&json)).unwrap();

@@ -3,10 +3,14 @@
  * preview are reads on a connection of their own, so a library-wide preview never holds the index
  * other commands read. The preview's snapshot is kept in the app state; a run commits it whole, its
  * sample alone, or the rest into the sample's batch, and a retry writes named tracks again inside a
- * batch. Runs pass the file-write guard, take the stamp's restore point when a batch begins, and
- * write each file under the lock taken for it alone. They resolve once the `finished` event is out;
- * a refusal before any file rejects with the string the trim's failures display.
+ * batch. An undo puts a batch's units back. Runs pass the file-write guard, take the stamp's or the
+ * undo's restore point when a batch begins, and write each file under the lock taken for it alone.
+ * They resolve once the `finished` event is out; a refusal before any file rejects with the string
+ * the trim's failures display.
  */
+
+// -- Module Declarations --
+pub(super) mod undo;
 
 // -- Library Imports --
 use std::cell::RefCell;
@@ -121,6 +125,28 @@ pub async fn stamp_retry(
         let files: Vec<RunFile> = track_ids.into_iter().map(RunFile::Retry).collect();
         let joined = Batch::<fn() -> bool>::Join(batch_id);
         let reread = run_batch(state, joined, &files, &[], Fault::NONE, &mut send)?;
+        announce(&worker, reread);
+        Ok(())
+    })
+    .await
+}
+
+/// Puts back what the stamp batch `batch_id` wrote, unit by unit, after its restore point, streaming
+/// one event per file. A file whose units all changed since keeps what it holds.
+#[tauri::command]
+pub async fn stamp_undo(
+    batch_id: i64,
+    on_event: Channel<StampEvent>,
+    app: AppHandle,
+) -> Result<(), String> {
+    let worker = app.clone();
+    blocking(app, move |state| {
+        let boot_log = worker.state::<BootLog>();
+        let mut send = |event: StampEvent| {
+            let _ = on_event.send(event);
+        };
+        let point = || point_before(state, &boot_log, "stamp_undo");
+        let reread = undo::undo_batch(state, batch_id, point, Fault::NONE, &mut send)?;
         announce(&worker, reread);
         Ok(())
     })
@@ -280,7 +306,7 @@ fn run_batch<P: FnOnce() -> bool>(
         .map_err(|halt| halt.to_string())
 }
 
-fn refusal(why: WriteRefusal) -> String {
+pub(super) fn refusal(why: WriteRefusal) -> String {
     match why {
         WriteRefusal::Off => TrimFailure::Unavailable("tag writes are off").to_string(),
         WriteRefusal::Running => WRITE_BUSY.to_string(),
@@ -290,3 +316,5 @@ fn refusal(why: WriteRefusal) -> String {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod undo_tests;
