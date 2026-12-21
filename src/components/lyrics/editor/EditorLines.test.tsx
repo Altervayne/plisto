@@ -20,12 +20,15 @@ const render = (
     announce?: string;
     timeThem?: boolean;
     untimedWords?: { count: number; word: string };
+    routeLine?: "format" | "onlyLrc";
   } = {},
 ) =>
   renderToStaticMarkup(
     <EditorLines
       outcome={outcome}
       name="Harbour Lights.lrc"
+      fileName="Harbour Lights.opus"
+      routeLine={extra.routeLine ?? null}
       folder="D:\Music"
       encoding={extra.encoding ?? null}
       malformed={extra.malformed ?? false}
@@ -65,6 +68,7 @@ describe("the state lines", () => {
       kind: "saved",
       undoHandle: "u",
       reencoded: false,
+      wrote: ["sidecar"],
       undoFailure: { kind: "fileWrite", code: null },
     });
     expect(html).toContain("Undo");
@@ -86,9 +90,30 @@ describe("the state lines", () => {
   });
 
   it("show a save with its Undo, and a conversion to UTF-8", () => {
-    expect(render({ kind: "saved", undoHandle: "u", reencoded: false, undoFailure: null })).toContain("Saved Harbour Lights.lrc");
-    expect(render({ kind: "saved", undoHandle: "u", reencoded: false, undoFailure: null })).toContain("Undo");
-    expect(render({ kind: "saved", undoHandle: "u", reencoded: true, undoFailure: null })).toContain("written as UTF-8");
+    expect(render({ kind: "saved", undoHandle: "u", reencoded: false, wrote: ["sidecar"], undoFailure: null })).toContain("Saved Harbour Lights.lrc");
+    expect(render({ kind: "saved", undoHandle: "u", reencoded: false, wrote: ["sidecar"], undoFailure: null })).toContain("Undo");
+    expect(render({ kind: "saved", undoHandle: "u", reencoded: true, wrote: ["sidecar"], undoFailure: null })).toContain("written as UTF-8");
+  });
+
+  it("name the music file when a save landed only in its tags, and the extra write for both", () => {
+    const tags = render({ kind: "saved", undoHandle: "u", reencoded: false, wrote: ["tags"], undoFailure: null });
+    expect(tags).toContain("Saved in Harbour Lights.opus");
+    expect(tags).not.toContain("Saved Harbour Lights.lrc");
+    const both = render({
+      kind: "saved",
+      undoHandle: "u",
+      reencoded: false,
+      wrote: ["sidecar", "tags"],
+      undoFailure: null,
+    });
+    expect(both).toContain("Saved Harbour Lights.lrc");
+    expect(both).toContain("Also saved in the music file.");
+  });
+
+  it("say a file cannot hold lyrics, or that only the .lrc is saved", () => {
+    expect(render(null, { routeLine: "format" })).toContain("This file can&#x27;t hold lyrics.");
+    expect(render(null, { routeLine: "onlyLrc" })).toContain("Only the .lrc file is saved.");
+    expect(render(null)).not.toContain("hold lyrics");
   });
 
   it("offer Allow and save while lyrics files are off", () => {
@@ -104,6 +129,8 @@ describe("the state lines", () => {
     ["changed", "Not saved: Harbour Lights.lrc changed on disk", "Reload"],
     ["missing", "Not saved: the music file is gone", "no longer on disk"],
     ["fileWrite", "Not saved: Plisto is busy", "Wait for it to finish"],
+    ["format", "Not saved", "can&#x27;t hold lyrics"],
+    ["refused", "Not saved", "could not keep the file exact"],
   ])("word a %s refusal", (kind, title, text) => {
     const html = render(refused(kind));
     expect(html).toContain(title);

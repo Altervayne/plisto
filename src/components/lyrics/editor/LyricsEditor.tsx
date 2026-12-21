@@ -29,7 +29,8 @@ import { useTimingSession } from "./useTimingSession";
 import { useWordSession } from "./useWordSession";
 
 // -- State Imports --
-import { useLyricsLineEnd, useSetLyricsFiles } from "../../../state/preferences/store";
+import { useLyricsLineEnd, useLyricsTarget, useSetLyricsFiles } from "../../../state/preferences/store";
+import { useLyricsFormats } from "../../../state/fileWrites/formats";
 import { useOfflineRoots, useRoots, useTrack } from "../../../state/store";
 import {
   convertibleOf,
@@ -52,6 +53,7 @@ import { unitsOf } from "../../../lib/lyrics/wordMarks";
 import { untimedWords } from "../../../state/lyrics/wordTiming";
 import { inLyricsTiming } from "../../../lib/keyScope";
 import { reachBlock, rootOfPath } from "../../../lib/trimReplace";
+import { holdsLyrics, saveRoute } from "../../../lib/lyrics/saveRoute";
 
 // -- Type Imports --
 import type { LyricsEntry } from "../../../state/lyrics/listModel";
@@ -91,6 +93,8 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
   const offlineRootIds = useOfflineRoots();
   const setLyricsFiles = useSetLyricsFiles();
   const lineEnd = useLyricsLineEnd();
+  const saveTarget = useLyricsTarget();
+  const lyricsFormats = useLyricsFormats();
   const phase = useDraftPhase();
   const model = useDraftModel();
   const view = useDraftView();
@@ -149,8 +153,26 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     : null;
   const editable = view?.editable ?? false;
   const convertible = convertibleOf(view);
+  const route = saveRoute({
+    target: saveTarget,
+    hasSidecar: exists,
+    canHold: holdsLyrics(lyricsFormats, track?.ext ?? ""),
+    fromTagField: view?.source?.kind === "tags" && view.source.field != null,
+  });
+  const musicName = path ? baseName(path) : entry.title;
+  const targetLabels = {
+    sidecar: t((d) => d.fileWrites.settings.lyricsSidecar),
+    tags: t((d) => d.fileWrites.settings.lyricsTags),
+    both: t((d) => d.fileWrites.settings.lyricsBoth),
+  };
   const canSave =
-    phase === "ready" && !busy && editable && !needsReload && reach == null && (dirty || convertible);
+    phase === "ready" &&
+    !busy &&
+    editable &&
+    !needsReload &&
+    reach == null &&
+    route.writes !== "none" &&
+    (dirty || convertible);
 
   const requestSave = () => {
     if (!canSave) return;
@@ -395,6 +417,8 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
       <EditorLines
         outcome={outcome}
         name={name}
+        fileName={musicName}
+        routeLine={route.line}
         folder={folder}
         encoding={sidecarDoc && (legacy || malformed) ? encodingName(sidecarDoc.encoding) : null}
         malformed={malformed}
@@ -418,8 +442,10 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
       {timingOn && !wordsOn ? <LineTuner tuner={tuner} track={track} /> : null}
       {reach == null ? (
         <EditorFoot
-          name={name}
+          name={route.writes === "tags" || route.writes === "none" ? musicName : name}
           exists={exists}
+          into={route.writes === "tags" || route.writes === "none"}
+          target={route.showTarget ? targetLabels[saveTarget] : null}
           revealPath={revealPath}
           encoding={sidecarDoc ? sidecarDoc.encoding : null}
           detected={sidecarDoc != null && sidecarDoc.encoding_origin !== "forced"}

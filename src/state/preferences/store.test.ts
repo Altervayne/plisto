@@ -25,6 +25,7 @@ import {
   normalizeGalleryAfter,
   normalizeKaraokeSweep,
   normalizeLyricsLineEnd,
+  normalizeLyricsTarget,
   normalizePlayerColumn,
   normalizeTrimBackupDays,
   persistVisualizerCatalog,
@@ -323,6 +324,20 @@ describe("lyrics line-end preference", () => {
     expect(normalizeLyricsLineEnd("weird")).toBe("key");
     expect(normalizeLyricsLineEnd("key")).toBe("key");
     expect(normalizeLyricsLineEnd("hold")).toBe("hold");
+  });
+});
+
+describe("lyrics save target preference", () => {
+  it("reads beside the file when absent or unknown, and each known target as stored", () => {
+    expect(normalizeLyricsTarget(undefined)).toBe("sidecar");
+    expect(normalizeLyricsTarget("weird")).toBe("sidecar");
+    expect(normalizeLyricsTarget("sidecar")).toBe("sidecar");
+    expect(normalizeLyricsTarget("tags")).toBe("tags");
+    expect(normalizeLyricsTarget("both")).toBe("both");
+  });
+
+  it("stores under the key the backend reads", () => {
+    expect(PREF_KEYS.lyricsTarget).toBe("lyricsTarget");
   });
 });
 

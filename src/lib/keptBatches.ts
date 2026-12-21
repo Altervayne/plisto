@@ -95,6 +95,9 @@ export function putBackNotice(t: Translate, outcome: KeptPutBackOutcome): string
       : t((d) => d.fileWrites.kept.putBackNone),
     outcome.changed > 0 ? t((d) => d.fileWrites.kept.putBackChanged, { n: outcome.changed }) : null,
     outcome.missing > 0 ? t((d) => d.fileWrites.kept.putBackMissing, { n: outcome.missing }) : null,
+    (outcome.failed ?? 0) > 0
+      ? t((d) => d.fileWrites.kept.putBackBlocked, { n: outcome.failed ?? 0 })
+      : null,
   ];
   return parts.filter((part): part is string => part != null).join(" ");
 }

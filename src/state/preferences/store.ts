@@ -120,6 +120,8 @@ export const PREF_KEYS = {
   trimReplace: "trimReplace",
   trimBackupDays: "trimBackupDays",
   lyricsFiles: "lyricsFiles",
+  // Where a lyrics save lands: "sidecar", "tags" or "both"; absent or unknown reads "sidecar". The backend reads this key.
+  lyricsTarget: "lyricsTarget",
   // "0" when Year in Plisto is switched off; absent reads on.
   yearInPlisto: "year_in_plisto",
   // Per year: whether the look-back invitation was dismissed, the year opened, the January reminder shown. A JSON blob.
@@ -610,6 +612,26 @@ export const useLyricsFiles = (): boolean => usePreference(PREF_KEYS.lyricsFiles
 export const useSetLyricsFiles = (): ((on: boolean) => void) => {
   const setPreference = useSetPreference();
   return (on) => setPreference(PREF_KEYS.lyricsFiles, on ? "1" : "0");
+};
+
+/** Where a lyrics save lands: a .lrc beside the music file, the file's own tags, or both. */
+export type LyricsTarget = "sidecar" | "tags" | "both";
+
+/** The targets in the order Settings offers them. */
+export const LYRICS_TARGETS: readonly LyricsTarget[] = ["sidecar", "tags", "both"];
+
+/** The stored target; an absent or unknown value reads "sidecar". */
+export function normalizeLyricsTarget(raw: string | undefined): LyricsTarget {
+  return LYRICS_TARGETS.find((target) => target === raw) ?? "sidecar";
+}
+
+/** Where lyrics are saved. */
+export const useLyricsTarget = (): LyricsTarget => normalizeLyricsTarget(usePreference(PREF_KEYS.lyricsTarget));
+
+/** Persists the lyrics target. Best-effort like every other pref. */
+export const useSetLyricsTarget = (): ((target: LyricsTarget) => void) => {
+  const setPreference = useSetPreference();
+  return (target) => setPreference(PREF_KEYS.lyricsTarget, target);
 };
 
 /** How long a replaced file's original is kept. An absent or unknown pref reads 30 days. */

@@ -63,6 +63,7 @@ import type {
   LocateFolderPreview,
   LoudnessCoverage,
   LyricsDoc,
+  LyricsSaveExpect,
   LyricsSaveResult,
   LyricsSourceInfo,
   LyricsView,
@@ -295,16 +296,17 @@ export function lyricsSources(trackId: number): Promise<LyricsSourceInfo[]> {
 }
 
 /**
- * Saves `doc` as the .lrc file beside a library track, replacing or creating it. `expectedHash` is the
- * view's `sidecar_hash`; any other file there is refused with `changed`. Rejects with a
- * LyricsWriteFailure, `off` while the Lyrics files switch is off.
+ * Saves `doc` for a library track where the `lyricsTarget` setting says: the .lrc beside it, the music
+ * file's tags, or both. `expect` holds the view's `sidecar_hash` and `tag_hash`; a file that differs is
+ * refused with `changed`. Rejects with a LyricsWriteFailure, `off` while the Lyrics files switch is off.
  */
 export function lyricsSave(
   trackId: number,
   doc: LyricsDoc,
-  expectedHash: string | null,
+  expect: LyricsSaveExpect,
 ): Promise<LyricsSaveResult> {
-  return invoke<LyricsSaveResult>("lyrics_save", { trackId, doc, expectedHash });
+  // expectedHash is the bridge to a backend that predates `expect`; remove it with that backend.
+  return invoke<LyricsSaveResult>("lyrics_save", { trackId, doc, expect, expectedHash: expect.sidecarHash });
 }
 
 /** Undoes the save behind `handle`. Rejects with `changed` once the file no longer holds what it wrote. */

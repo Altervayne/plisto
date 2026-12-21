@@ -90,6 +90,11 @@ function refusalCopy(
       return { title: t((d) => d.lyricsEditor.lockedTitle), text: t((d) => d.lyricsEditor.lockedText), icon: alert };
     case "space":
       return { title: t((d) => d.lyricsEditor.spaceTitle), text: t((d) => d.lyricsEditor.spaceText), icon: alert };
+    case "format":
+    case "layout":
+      return { title: t((d) => d.lyricsEditor.formatTitle), text: t((d) => d.lyricsEditor.formatText), icon: alert };
+    case "refused":
+      return { title: t((d) => d.lyricsEditor.refusedTitle), text: t((d) => d.lyricsEditor.refusedText), icon: alert };
     case "unavailable":
     case "off":
       return {
@@ -111,22 +116,36 @@ function refusalCopy(
 /** Why the file cannot be reached, which stands in for the text: an offline folder or a gone file. */
 export type ReachLine = "offline" | "missing" | null;
 
+/** What the chosen save target says about this file: it cannot hold lyrics, or only the .lrc is saved. */
+export type RouteLine = "format" | "onlyLrc" | null;
+
 /** The line for how the last save or undo went, or null. */
 function outcomeLine(
   outcome: DraftOutcome | null,
-  props: { name: string; folder: string | null; busy: boolean },
+  props: { name: string; fileName: string; folder: string | null; busy: boolean },
   acts: { onUndo: () => void; onAllow: () => void; onDismiss: () => void; onReload: () => void },
   t: Translate,
 ): ReactNode[] {
-  const { name, folder, busy } = props;
+  const { name, fileName, folder, busy } = props;
   if (outcome?.kind === "saved") {
+    const tagsOnly = outcome.wrote.length > 0 && !outcome.wrote.includes("sidecar");
+    const alsoTags = outcome.wrote.includes("sidecar") && outcome.wrote.includes("tags");
+    const savedText = outcome.reencoded
+      ? t((d) => d.lyricsEditor.savedReencoded)
+      : alsoTags
+        ? t((d) => d.lyricsEditor.savedAlso)
+        : t((d) => d.lyricsEditor.savedText);
     const lines: ReactNode[] = [
       <EdLine
         key="saved"
         tone="good"
         icon={<Check {...ICON} />}
-        title={t((d) => d.lyricsEditor.savedTitle, { name })}
-        text={outcome.reencoded ? t((d) => d.lyricsEditor.savedReencoded) : t((d) => d.lyricsEditor.savedText)}
+        title={
+          tagsOnly
+            ? t((d) => d.lyricsEditor.savedInFile, { name: fileName })
+            : t((d) => d.lyricsEditor.savedTitle, { name })
+        }
+        text={tagsOnly ? undefined : savedText}
       >
         <QuietButton disabled={busy} onClick={acts.onUndo}>
           <Undo2 size={14} strokeWidth={1.8} aria-hidden="true" />
@@ -210,6 +229,8 @@ function outcomeLine(
 export function EditorLines({
   outcome,
   name,
+  fileName,
+  routeLine,
   folder,
   encoding,
   malformed,
@@ -230,6 +251,9 @@ export function EditorLines({
   outcome: DraftOutcome | null;
   /** The lyrics file's name, as the lines quote it. */
   name: string;
+  /** The music file's name, for a save that landed in its tags. */
+  fileName: string;
+  routeLine: RouteLine;
   /** The library folder the track lives under, for the offline lines. */
   folder: string | null;
   /** The encoding to name: a legacy one a save converts from, or one that read with replaced bytes. */
@@ -258,6 +282,10 @@ export function EditorLines({
   const info = (key: string, title: string, text: string, tone: Tone = "info", icon = <Info {...ICON} />) =>
     standing.push(<EdLine key={key} tone={tone} icon={icon} title={title} text={text} />);
 
+  if (routeLine) {
+    const text = routeLine === "format" ? t((d) => d.lyricsEditor.whyFormat) : t((d) => d.lyricsEditor.onlyLrc);
+    info(routeLine, text, "", "warn", <TriangleAlert {...ICON} />);
+  }
   if (reach === "offline") {
     info(
       "offline",
@@ -342,7 +370,7 @@ export function EditorLines({
     );
   }
 
-  const live = outcomeLine(outcome, { name, folder, busy }, { onUndo, onAllow, onDismiss, onReload }, t);
+  const live = outcomeLine(outcome, { name, fileName, folder, busy }, { onUndo, onAllow, onDismiss, onReload }, t);
   return (
     <div className={styles.lines}>
       <div className={styles.live} role="status">

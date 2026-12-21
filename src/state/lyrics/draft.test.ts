@@ -124,18 +124,40 @@ describe("patch", () => {
 });
 
 describe("save", () => {
-  it("hands the doc and the hash it began from, then reads the file again", async () => {
+  it("hands the doc and the hashes it began from, then reads the file again", async () => {
     ipc.lyricsSave.mockResolvedValue({ undoHandle: "u1", reencoded: false });
     dirty();
     ipc.lyricsForTrack.mockResolvedValue(sidecarView([line("Harbour lights are coming on!")], "h2"));
     await draft().save();
-    const [id, doc, hash] = ipc.lyricsSave.mock.calls[0];
-    expect([id, hash]).toEqual([7, "h1"]);
+    const [id, doc, expectHashes] = ipc.lyricsSave.mock.calls[0];
+    expect([id, expectHashes]).toEqual([7, { sidecarHash: "h1", tagHash: null }]);
     expect(doc.lines[0]).toMatchObject({ text: "Harbour lights are coming on!", edited: true });
     expect(ipc.forgetLyrics).toHaveBeenCalledWith(7);
-    expect(draft().outcome).toEqual({ kind: "saved", undoHandle: "u1", reencoded: false, undoFailure: null });
+    expect(draft().outcome).toEqual({
+      kind: "saved",
+      undoHandle: "u1",
+      reencoded: false,
+      wrote: ["sidecar"],
+      undoFailure: null,
+    });
     expect(draft().view!.sidecar_hash).toBe("h2");
     expect(draft().busy).toBe(false);
+  });
+
+  it("hands the tag source's hash with the lyrics file's", async () => {
+    ipc.lyricsForTrack.mockResolvedValue({ ...sidecarView([line("a")], "h1"), tag_hash: "t1" });
+    ipc.lyricsSave.mockResolvedValue({ undoHandle: "u1", reencoded: false });
+    await draft().begin(7);
+    dirty();
+    await draft().save();
+    expect(ipc.lyricsSave.mock.calls[0][2]).toEqual({ sidecarHash: "h1", tagHash: "t1" });
+  });
+
+  it("keeps where the save landed", async () => {
+    ipc.lyricsSave.mockResolvedValue({ undoHandle: "u1", reencoded: false, wrote: ["sidecar", "tags"] });
+    dirty();
+    await draft().save();
+    expect(draft().outcome).toMatchObject({ kind: "saved", wrote: ["sidecar", "tags"] });
   });
 
   it("announces a conversion to UTF-8", async () => {
@@ -167,6 +189,8 @@ describe("save", () => {
     ["missing", "missing"],
     ["changed", "changed"],
     ["unavailable: not a library track", "unavailable"],
+    ["format", "format"],
+    ["refused: payload change", "refused"],
     ["a file write is running", "fileWrite"],
   ])("keeps the draft when refused with %s", async (rejection, kind) => {
     ipc.lyricsSave.mockRejectedValue(rejection);
@@ -212,8 +236,8 @@ describe("save", () => {
     draft().startFromTags();
     await draft().save();
     expect(ipc.lyricsSave).toHaveBeenCalledTimes(1);
-    const [, doc, hash] = ipc.lyricsSave.mock.calls[0];
-    expect(hash).toBe("tags-only");
+    const [, doc, expectHashes] = ipc.lyricsSave.mock.calls[0];
+    expect(expectHashes.sidecarHash).toBe("tags-only");
     expect(doc.lines[0]).toBe(title);
     expect(doc.lines.slice(1).map((l: LyricsLine) => l.text)).toEqual(["from the tags"]);
   });

@@ -208,12 +208,15 @@ function NamedLine({ template, name }: { template: string; name: string }) {
 /**
  * The editor's foot: where Save writes (the lyrics file, or the new one it creates beside the music
  * file), the encoding the file was read in with its pick, "Show in Explorer" once the file exists, and
- * Save. `saveShown` is false while "Allow and save" stands in for Save, so one accent shows at a time.
+ * Save. `target` is the chosen save target when it is not the lyrics file beside the music file, shown as
+ * a pill; `into` words the source as "Saves into" the named music file. `saveShown` is false while "Allow and save" stands in for Save, so one accent shows at a time.
  * `extra` sits before the buttons: Timing mode puts its whole-song offset there.
  */
 export function EditorFoot({
   name,
   exists,
+  into = false,
+  target = null,
   revealPath,
   encoding,
   detected,
@@ -225,6 +228,8 @@ export function EditorFoot({
 }: {
   name: string;
   exists: boolean;
+  into?: boolean;
+  target?: string | null;
   revealPath: string | null;
   /** The decoder the lyrics file was read with; null when there is no file to read. */
   encoding: string | null;
@@ -236,9 +241,11 @@ export function EditorFoot({
   extra?: ReactNode;
 }) {
   const t = useT();
-  const template = exists
-    ? t((d) => d.lyricsEditor.fromFile)
-    : t((d) => d.lyricsEditor.newFile);
+  const template = into
+    ? t((d) => d.lyricsEditor.savesInto)
+    : exists
+      ? t((d) => d.lyricsEditor.fromFile)
+      : t((d) => d.lyricsEditor.newFile);
   return (
     <div className={styles.foot}>
       <span className={styles.source}>
@@ -252,6 +259,9 @@ export function EditorFoot({
           />
         ) : null}
       </span>
+      {target ? (
+        <span className={styles.target}>{t((d) => d.lyricsEditor.saveTarget, { target })}</span>
+      ) : null}
       <span className={styles.grow} />
       {extra}
       {saveShown ? (

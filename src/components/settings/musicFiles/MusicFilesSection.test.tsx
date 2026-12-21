@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 // The static renderer has no portal target, and the section reads the preferences through a stand-in.
-const prefs = vi.hoisted(() => ({ stamp: false, trim: false, lyrics: false, days: "30", stampEnabled: false }));
+const prefs = vi.hoisted(() => ({ stamp: false, trim: false, lyrics: false, days: "30", stampEnabled: false, target: "sidecar" }));
 vi.mock("../../../lib/features", () => ({
   get STAMP_ENABLED() {
     return prefs.stampEnabled;
@@ -19,6 +19,8 @@ vi.mock("../../../state/preferences/store", async (original) => ({
   useSetTrimBackupDays: () => () => {},
   useLyricsFiles: () => prefs.lyrics,
   useSetLyricsFiles: () => () => {},
+  useLyricsTarget: () => prefs.target,
+  useSetLyricsTarget: () => () => {},
 }));
 vi.mock("../../../lib/ipc", () => ({}));
 
@@ -34,6 +36,13 @@ const render = (stamp: boolean, trim: boolean, stampEnabled = true, lyrics = fal
   prefs.trim = trim;
   prefs.lyrics = lyrics;
   return renderToStaticMarkup(<MusicFilesSection />);
+};
+
+const renderLyrics = (lyrics: boolean, target: string) => {
+  prefs.target = target;
+  const html = render(false, false, true, lyrics);
+  prefs.target = "sidecar";
+  return html;
 };
 
 describe("MusicFilesSection", () => {
@@ -100,6 +109,29 @@ describe("MusicFilesSection", () => {
     expect(html).toContain(en.fileWrites.settings.lyricsLabel);
     expect(html).toContain(en.fileWrites.settings.lyricsNote);
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+  });
+
+  it("offers where to save lyrics under the switch, beside the file picked by default", () => {
+    const html = renderLyrics(true, "sidecar");
+    expect(html).toContain(en.fileWrites.settings.lyricsTarget);
+    expect(html).toContain(`aria-pressed="true">${en.fileWrites.settings.lyricsSidecar}`);
+    expect(html).toContain(en.fileWrites.settings.lyricsTags);
+    expect(html).toContain(en.fileWrites.settings.lyricsBoth);
+    expect(html).toContain(en.fileWrites.settings.lyricsNote);
+    expect(html).not.toContain(en.fileWrites.settings.lyricsNoteTags);
+  });
+
+  it("leaves the choice out while the lyrics switch is off", () => {
+    const html = renderLyrics(false, "both");
+    expect(html).not.toContain(en.fileWrites.settings.lyricsSidecar);
+  });
+
+  it("warns that the music file changes for In the file and for Both", () => {
+    for (const target of ["tags", "both"]) {
+      const html = renderLyrics(true, target);
+      expect(html).toContain(en.fileWrites.settings.lyricsNoteTags);
+      expect(html).not.toContain(en.fileWrites.settings.lyricsNote);
+    }
   });
 
   it("hides the tag-write rows while the feature is off and keeps the replace ones", () => {

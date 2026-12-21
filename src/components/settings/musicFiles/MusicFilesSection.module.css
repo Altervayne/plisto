@@ -81,3 +81,13 @@
   font-size: 12px;
   color: var(--ink-3);
 }
+
+/* The lyrics save choice: same shape as a keep row, set apart from the helper above it. */
+.targetRow {
+  composes: keepRow;
+  margin-top: 4px;
+}
+
+.targetLabel {
+  composes: keepLabel;
+}

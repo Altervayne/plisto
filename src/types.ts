@@ -2605,6 +2605,8 @@ export interface KeptPutBackOutcome {
   restored: number;
   changed: number;
   missing: number;
+  /** Files that could not be put back now (in use, denied, no room); absent from older builds. */
+  failed?: number;
 }
 
 /** What discarding every kept backup did: rows removed, files left in place, offline rows skipped, and failures. */
@@ -2690,6 +2692,8 @@ export interface LyricsSourceInfo {
   name: string | null;
   lyrics: LyricsKind;
   lang: string | null;
+  /** For a tag source, the field the lyrics were read from; absent or null otherwise. */
+  field?: { key: string; lang: string | null; desc: string | null; occurrence: number } | null;
 }
 
 /**
@@ -2713,6 +2717,8 @@ export interface LyricsView {
   editable: boolean;
   sidecar_doc?: LyricsDoc | null;
   sidecar_hash: string | null;
+  /** The hash of the shown tag source's bytes; absent or null when no tag source is shown. */
+  tag_hash?: string | null;
 }
 
 /**
@@ -2722,6 +2728,20 @@ export interface LyricsView {
 export interface LyricsSaveResult {
   undoHandle: string;
   reencoded: boolean;
+  /** Where the save landed; absent reads as the lyrics file only. */
+  wrote?: LyricsWritten[];
+}
+
+/** Where a lyrics save can land: the .lrc beside the file, or the music file's own tags. */
+export type LyricsWritten = "sidecar" | "tags";
+
+/**
+ * The files a lyrics save expects to find as the view read them: the .lrc's hash and the shown tag
+ * source's hash, each null when there is none.
+ */
+export interface LyricsSaveExpect {
+  sidecarHash: string | null;
+  tagHash: string | null;
 }
 
 /**
@@ -2730,6 +2750,8 @@ export interface LyricsSaveResult {
  * folder;
  * `changed` is a lyrics file other than the one the view read (changed, appeared or gone), or one
  * that no longer holds what the save wrote; `unavailable` is a track outside the library. The
- * others are the TrimFailure kinds, and a busy string passes through as for the trim.
+ * others are the TrimFailure kinds, and a busy string passes through as for the trim. `format` is a
+ * music file whose format cannot hold lyrics in its tags, and `refused` the write verifier stopping a
+ * file it could not prove exact.
  */
-export type LyricsWriteFailure = "off" | Exclude<TrimFailure, "inUse">;
+export type LyricsWriteFailure = "off" | "format" | Exclude<TrimFailure, "inUse">;

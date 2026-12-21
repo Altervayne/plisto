@@ -17,6 +17,7 @@ import type { WriteFormatId, WriteFormats } from "../../types";
 
 /** What the offers read before the table loads. */
 const DEFAULT_TRIM: readonly WriteFormatId[] = ["opus"];
+const NO_FORMATS: readonly string[] = [];
 
 /** The names shown to the user; each is a proper noun and reads the same in every language. */
 const LABELS: Record<WriteFormatId, string> = {
@@ -75,3 +76,7 @@ export const trimFormatsNow = (): readonly string[] => useWriteFormatsStore.getS
 /** The formats a trim may replace in place. Stable between renders. */
 export const useTrimFormats = (): readonly string[] =>
   useWriteFormatsStore((s) => s.table?.trim ?? DEFAULT_TRIM);
+
+/** The formats whose tags can hold lyrics; none until the table loads. Stable between renders. */
+export const useLyricsFormats = (): readonly string[] =>
+  useWriteFormatsStore((s) => s.table?.lyrics ?? NO_FORMATS);

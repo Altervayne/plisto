@@ -16,8 +16,10 @@ import {
   TRIM_BACKUP_DAYS,
   useLyricsFiles,
   useLyricsLineEnd,
+  useLyricsTarget,
   useSetLyricsFiles,
   useSetLyricsLineEnd,
+  useSetLyricsTarget,
   useSetStampFiles,
   useSetTrimBackupDays,
   useSetTrimReplace,
@@ -27,7 +29,7 @@ import {
 } from "../../../state/preferences/store";
 import { formatLabel, useTrimFormats } from "../../../state/fileWrites/formats";
 import { openKeptBackups, openStampSheet } from "../../../state/fileWrites/store";
-import type { LyricsLineEnd, TrimBackupDays } from "../../../state/preferences/store";
+import type { LyricsLineEnd, LyricsTarget, TrimBackupDays } from "../../../state/preferences/store";
 
 // -- Utils Imports --
 import { formatBytes } from "../../../lib/format";
@@ -96,6 +98,8 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
   const setDays = useSetTrimBackupDays();
   const lyricsOn = useLyricsFiles();
   const setLyrics = useSetLyricsFiles();
+  const target = useLyricsTarget();
+  const setTarget = useSetLyricsTarget();
   const lineEnd = useLyricsLineEnd();
   const setLineEnd = useSetLyricsLineEnd();
   // The keep limit and the kept list serve both writers: a trim keeps its original, a stamp keeps each file.
@@ -112,6 +116,11 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
     value,
     label: keepLabels[value],
   }));
+  const targetSegments: Segment<LyricsTarget>[] = [
+    { value: "sidecar", label: t((d) => d.fileWrites.settings.lyricsSidecar) },
+    { value: "tags", label: t((d) => d.fileWrites.settings.lyricsTags) },
+    { value: "both", label: t((d) => d.fileWrites.settings.lyricsBoth) },
+  ];
   const lineEndSegments: Segment<LyricsLineEnd>[] = [
     { value: "key", label: t((d) => d.fileWrites.settings.lineEndKey) },
     { value: "hold", label: t((d) => d.fileWrites.settings.lineEndHold) },
@@ -230,7 +239,25 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
             />
           </span>
         </div>
-        <Note text={t((d) => d.fileWrites.settings.lyricsNote)} />
+        <p className={pageStyles.helper}>{t((d) => d.fileWrites.settings.lyricsHelper)}</p>
+        {lyricsOn ? (
+          <div className={styles.targetRow}>
+            <span className={styles.targetLabel}>{t((d) => d.fileWrites.settings.lyricsTarget)}</span>
+            <SegmentedControl
+              segments={targetSegments}
+              value={target}
+              onChange={setTarget}
+              label={t((d) => d.fileWrites.settings.lyricsTarget)}
+            />
+          </div>
+        ) : null}
+        <Note
+          text={
+            target === "sidecar"
+              ? t((d) => d.fileWrites.settings.lyricsNote)
+              : t((d) => d.fileWrites.settings.lyricsNoteTags)
+          }
+        />
       </SettingRow>
 
       <SettingRow id="lyricsLineEnd" className={pageStyles.pref}>

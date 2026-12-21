@@ -1,9 +1,9 @@
 /*
  * The lyrics editor's draft: the selected track's lyrics as read, the text model being edited, and how
  * the last save or undo went. It follows begin / patch / save / discard and is never persisted. A save
- * hands back the file hash the draft began from, so a lyrics file changed meanwhile is refused rather
- * than overwritten; after a save or an undo the view is read again, so the next save carries the new
- * hash. Every way off a dirty draft (another track, leaving Lyrics, Escape, a door) goes through
+ * hands back the hashes the draft began from (the lyrics file and the tag source), so a file changed
+ * meanwhile is refused rather than overwritten; after a save or an undo the view is read again, so the
+ * next save carries the new hashes. Every way off a dirty draft (another track, leaving Lyrics, Escape, a door) goes through
  * `requestExit`, which asks "Discard changes?" first; a quit asks too, as the back end is told whenever
  * the draft gains or loses unsaved edits.
  */
@@ -28,21 +28,27 @@ import { trimFailureOf } from "../../lib/trimReplace";
 import type { DraftModel } from "../../lib/lyrics/draftModel";
 import type { TrimFailureInfo } from "../../lib/trimReplace";
 import type { LyricsFilter } from "./listModel";
-import type { LyricsDoc, LyricsView } from "../../types";
+import type { LyricsDoc, LyricsView, LyricsWritten } from "../../types";
 
 /** A refused save or undo: the back end's reason, or what holds the library lock. */
 export interface LyricsFailure {
-  kind: TrimFailureInfo["kind"] | "off";
+  kind: TrimFailureInfo["kind"] | "off" | "format";
   code: string | null;
 }
 
 /**
  * How the last save or undo went. `saved` carries the handle of its one undo, and why the last try of
- * that undo was refused while it can still be tried again; `undoRefused` is an undo that can no longer
+ * that undo was refused while it can still be tried again, and `wrote` where the save landed; `undoRefused` is an undo that can no longer
  * run. `optIn` is a save refused because the Lyrics files switch is off, answered by "Allow and save".
  */
 export type DraftOutcome =
-  | { kind: "saved"; undoHandle: string; reencoded: boolean; undoFailure: LyricsFailure | null }
+  | {
+      kind: "saved";
+      undoHandle: string;
+      reencoded: boolean;
+      wrote: LyricsWritten[];
+      undoFailure: LyricsFailure | null;
+    }
   | { kind: "undone" }
   | { kind: "optIn" }
   | { kind: "refused"; failure: LyricsFailure }
@@ -128,10 +134,14 @@ export function tagsDocOf(view: LyricsView | null): LyricsDoc | null {
   return view.doc;
 }
 
-/** Reads a rejected save or undo. `off` is the Lyrics files switch; the rest read as the trim's. */
+/**
+ * Reads a rejected save or undo. `off` is the Lyrics files switch and `format` a file that cannot hold
+ * lyrics; the rest read as the trim's.
+ */
 export function lyricsFailureOf(error: unknown): LyricsFailure {
   const kind = error != null && typeof error === "object" && "kind" in error ? (error as { kind: unknown }).kind : null;
   if (kind === "off" || String(error).trim() === "off") return { kind: "off", code: null };
+  if (kind === "format" || /^format\b/.test(String(error).trim())) return { kind: "format", code: null };
   return trimFailureOf(error);
 }
 
@@ -189,7 +199,10 @@ export const useLyricsDraft = create<DraftStore>((set, get) => {
       set({ busy: true, outcome: null });
       let result;
       try {
-        result = await lyricsSave(trackId, toDoc(model), view.sidecar_hash).finally(flushLibraryChanges);
+        result = await lyricsSave(trackId, toDoc(model), {
+          sidecarHash: view.sidecar_hash,
+          tagHash: view.tag_hash ?? null,
+        }).finally(flushLibraryChanges);
       } catch (error) {
         if (get().trackId !== trackId) return;
         const failure = lyricsFailureOf(error);
@@ -202,7 +215,14 @@ export const useLyricsDraft = create<DraftStore>((set, get) => {
       const filter = useLyricsWorkspace.getState().filter;
       if (filter != null && kindOf(model) !== filter) useLyricsWorkspace.getState().holdSaved(trackId);
       set({
-        outcome: { kind: "saved", undoHandle: result.undoHandle, reencoded: result.reencoded, undoFailure: null },
+        outcome: {
+          kind: "saved",
+          undoHandle: result.undoHandle,
+          reencoded: result.reencoded,
+          // A backend that predates the field answers without it; that save was the lyrics file.
+          wrote: result.wrote ?? ["sidecar"],
+          undoFailure: null,
+        },
       });
       // The file is UTF-8 now, so it is read again with the detected encoding.
       await reread(trackId, null, true);

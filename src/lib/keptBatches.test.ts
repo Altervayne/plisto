@@ -107,6 +107,12 @@ describe("batchLine and batchName", () => {
 });
 
 describe("putBackNotice", () => {
+  it("names files that could not be put back now apart from changed ones", () => {
+    expect(putBackNotice(t, { restored: 2, changed: 0, missing: 0, failed: 1 })).toBe(
+      "2 files put back. 1 file could not be put back now. Try again later.",
+    );
+  });
+
   it("names the files put back alone when nothing else happened", () => {
     expect(putBackNotice(t, { restored: 312, changed: 0, missing: 0 })).toBe("312 files put back.");
     expect(putBackNotice(t, { restored: 1, changed: 0, missing: 0 })).toBe("1 file put back.");

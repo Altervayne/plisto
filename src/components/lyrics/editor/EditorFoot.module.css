@@ -52,6 +52,17 @@
   cursor: pointer;
 }
 
+/* The chosen save target: a label, not a control. */
+.target {
+  padding: 3px 8px;
+  border-radius: var(--pill);
+  background: var(--veil);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .pill:hover {
   background: var(--veil-2);
 }
