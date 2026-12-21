@@ -1,8 +1,8 @@
 /*
  * Nero chapters: the `chpl` box under `moov/udta`, a list of chapter starts in units of 100 ns
  * from the start of the presented audio, each with a title. A trim moves every start back by its
- * head cut, written in place, so the box keeps its length. A start in the removed part, at either
- * end, refuses the trim.
+ * head cut, written in place, so the box keeps its length. The chapter the head cut falls in now
+ * starts at 0; a chapter left wholly in the removed part, at either end, refuses the trim.
  */
 
 // -- Library Imports --
@@ -73,19 +73,28 @@ impl Chapters {
             ((u128::from(samples) * u128::from(UNITS) + rate / 2) / rate) as u64
         };
         let (head, end) = (units(shift), units(shift) + units(kept));
-        let mut out = self.bytes.clone();
-        for &at in &self.starts {
-            let start = u64::from_be_bytes(out[at..at + 8].try_into().expect("eight bytes"));
-            if start < head || start > end {
-                let ms = start / (UNITS / 1000);
-                return Err(TrimError::PointInCut(format!("a chapter at {ms} ms")));
-            }
-            out[at..at + 8].copy_from_slice(&(start - head).to_be_bytes());
-        }
-        let moved = match head {
-            0 => 0,
-            _ => self.starts.len() as u32,
+        let start_of =
+            |at: usize| u64::from_be_bytes(self.bytes[at..at + 8].try_into().expect("eight bytes"));
+        let starts: Vec<u64> = self.starts.iter().map(|&at| start_of(at)).collect();
+        // Only one chapter may start before the head cut, the one it falls in, and none when
+        // another starts right at the cut: any other is wholly removed. So is one after the end.
+        let before: Vec<u64> = starts.iter().copied().filter(|&s| s < head).collect();
+        let lost = match before.as_slice() {
+            [only] if starts.contains(&head) => Some(*only),
+            [_, _, ..] => before.iter().copied().min(),
+            _ => None,
         };
+        if let Some(start) = lost.or_else(|| starts.iter().copied().find(|&s| s > end)) {
+            let ms = start / (UNITS / 1000);
+            return Err(TrimError::PointInCut(format!("a chapter at {ms} ms")));
+        }
+        let mut out = self.bytes.clone();
+        let mut moved = 0;
+        for (&at, &start) in self.starts.iter().zip(&starts) {
+            let new = start.saturating_sub(head);
+            moved += u32::from(new != start);
+            out[at..at + 8].copy_from_slice(&new.to_be_bytes());
+        }
         Ok((out, moved))
     }
 }

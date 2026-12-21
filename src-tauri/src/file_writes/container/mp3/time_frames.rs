@@ -2,7 +2,8 @@
  * The ID3v2 frames of an MP3 that a trim rewrites because they name positions in the audio or its
  * length. TLEN gets the kept length. Chapters (CHAP), event timing codes (ETCO) and synced lyrics
  * (SYLT) in milliseconds move back by the head cut, written in place at their own length, so no
- * frame is renumbered; a point in the removed part refuses the trim. ReplayGain TXXX frames are
+ * frame is renumbered. A chapter the cut falls in is shortened to the kept part, and one wholly
+ * removed refuses the trim, as does an event or a synced lyric in the removed part. ReplayGain TXXX frames are
  * removed, since a trim makes their values wrong. Frames tied to positions in another way (MLLT,
  * SYTC, POSS, ASPI, CHAP byte offsets, times counted in MPEG frames) refuse the trim. A rewritten
  * frame must be stored plainly: format flags or a tag-wide unsynchronisation refuse it.
@@ -152,9 +153,18 @@ fn chapter(body: &mut [u8], cut: &Cut) -> Result<u32, TrimError> {
     if be32(body, times + 8) != NO_OFFSET || be32(body, times + 12) != NO_OFFSET {
         return Err(layout("a CHAP frame with byte offsets"));
     }
-    for at in [times, times + 4] {
-        let moved = cut.point(be32(body, at), "a chapter")?;
-        body[at..at + 4].copy_from_slice(&moved.to_be_bytes());
+    let (start, end) = (
+        u64::from(be32(body, times)),
+        u64::from(be32(body, times + 4)),
+    );
+    let (head, last) = (*cut.kept.start(), *cut.kept.end());
+    // A chapter the cut falls in is shortened to the kept part; one wholly removed refuses.
+    if (head > 0 && end <= head) || start > last {
+        return Err(TrimError::PointInCut(format!("a chapter at {start} ms")));
+    }
+    let moved = [start.max(head) - head, end.min(last) - head];
+    for (at, ms) in [times, times + 4].into_iter().zip(moved) {
+        body[at..at + 4].copy_from_slice(&(ms as u32).to_be_bytes());
     }
     Ok(1)
 }

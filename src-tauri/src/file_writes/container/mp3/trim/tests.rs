@@ -411,12 +411,36 @@ fn synced_lyrics_and_timing_events_move_back_with_the_head_cut() {
 }
 
 #[test]
-fn a_chapter_inside_the_cut_refuses_the_trim() {
-    let rig = Rig::new(&lame_file(&[chap(50, 900)], &cbr(FRAMES)));
+fn a_chapter_wholly_inside_the_cut_refuses_the_trim() {
+    let rig = Rig::new(&lame_file(&[chap(20, 80), chap(80, 900)], &cbr(FRAMES)));
     match rig.plan(4410..TOTAL) {
-        Err(TrimError::PointInCut(d)) => assert!(d.contains("chapter"), "{d}"),
+        Err(TrimError::PointInCut(d)) => assert_eq!(d, "a chapter at 20 ms"),
         other => panic!("{other:?}"),
     }
+}
+
+#[test]
+fn a_chapter_the_cut_falls_in_is_shortened_to_the_kept_part() {
+    let rig = Rig::new(&lame_file(
+        &[chap(0, 150), chap(150, 1_000_000)],
+        &cbr(FRAMES),
+    ));
+    let (_, bytes) = rig.trim(4410..TOTAL - 4410);
+    let tag = walk_bytes(&bytes).tag.unwrap();
+    let times = |i: usize| {
+        let range = tag.frames[i].unit.range.clone();
+        let body = &bytes[range.start as usize + 10..range.end as usize];
+        (be(&body[4..8]), be(&body[8..12]))
+    };
+    // The head cut is 100 ms: the first chapter keeps its last 50 ms, the second ends with the audio.
+    assert_eq!(times(0), (0, 50));
+    let (start, end) = times(1);
+    assert_eq!(start, 50);
+    assert!(end < 1_000_000 && end > start, "{end}");
+}
+
+fn be(bytes: &[u8]) -> u32 {
+    u32::from_be_bytes(bytes.try_into().unwrap())
 }
 
 #[test]

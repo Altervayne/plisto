@@ -964,7 +964,19 @@ fn nero_chapters_move_with_the_head_cut_and_the_confirm_counts_them() {
 }
 
 #[test]
-fn a_chapter_inside_the_cut_refuses_it() {
+fn the_chapter_the_head_cut_falls_in_starts_at_zero() {
+    let spec = Spec {
+        udta: vec![chpl(&[200_000, 2_000_000])],
+        ..Spec::new(Codec::Aac)
+    };
+    let (planned, bytes) = Rig::new(&spec).trim(2048..20480);
+    // 2048 samples are 464399 units: the chapter at 200000 holds the cut and starts the kept audio.
+    assert_eq!(chapters_of(&bytes), vec![0, 1_535_601]);
+    assert_eq!(planned.preview.chapters, 2);
+}
+
+#[test]
+fn a_chapter_wholly_inside_the_cut_refuses_it() {
     let point = |starts: &[u64], cut: Range<u64>| {
         let spec = Spec {
             udta: vec![chpl(starts)],
@@ -975,14 +987,19 @@ fn a_chapter_inside_the_cut_refuses_it() {
             other => panic!("expected a point in the cut, got {other:?}"),
         }
     };
-    assert_eq!(point(&[0, 2_000_000], 2048..20480), "a chapter at 0 ms");
+    // Two chapters before the head cut: the first is wholly removed. One at the cut does the same.
+    assert_eq!(
+        point(&[0, 100_000, 2_000_000], 2048..20480),
+        "a chapter at 0 ms"
+    );
+    assert_eq!(point(&[0, 464_399], 2048..20480), "a chapter at 0 ms");
     assert_eq!(
         point(&[500_000, 4_000_000], 0..10240),
         "a chapter at 400 ms"
     );
 
     let spec = Spec {
-        udta: vec![chpl(&[0])],
+        udta: vec![chpl(&[0, 100_000])],
         ..Spec::new(Codec::Aac)
     };
     let rig = Rig::new(&spec);
