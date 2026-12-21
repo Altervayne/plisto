@@ -1,13 +1,17 @@
 use super::super::Mp4;
 use super::*;
 use crate::audio::stream::test_containers::{atom, m4a, M4a};
+use crate::dto::{MovedKind, Segment, TrimMoved};
 use crate::file_writes::container::emit::emit;
 use crate::file_writes::container::mp4::CREDENTIAL_UUID;
+use crate::file_writes::corpus::scenarios::{Ctx, Outcome};
 use crate::file_writes::corpus::TempDir;
 use crate::file_writes::fuzz::{mutate, Rng, MUTATIONS, SEED};
+use crate::file_writes::trim_plan;
 use crate::file_writes::verify::read_back::{Field, ReadBack};
 use crate::file_writes::verify::{check_plan, verify, Source, Walk};
 use crate::scan::{file_stats_checked, read_tags_detailed};
+use crate::splice::Format;
 use std::fs::{self, File};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -63,8 +67,10 @@ struct Spec {
     stbl: Vec<Vec<u8>>,
     trak: Vec<Vec<u8>>,
     moov: Vec<Vec<u8>>,
-    /// The tag's items; None leaves out `udta`.
+    /// The tag's items; None leaves out its `meta`.
     items: Option<Vec<Vec<u8>>>,
+    /// Boxes added to `udta` before the tag.
+    udta: Vec<Vec<u8>>,
     credential: bool,
 }
 
@@ -80,6 +86,7 @@ impl Spec {
             trak: Vec::new(),
             moov: Vec::new(),
             items: None,
+            udta: Vec::new(),
             credential: false,
         }
     }
@@ -201,13 +208,17 @@ impl Spec {
             });
             let mut inner = [mvhd.clone(), trak].concat();
             inner.extend(self.moov.concat());
+            let mut udta = self.udta.concat();
             if let Some(items) = &self.items {
                 let hdlr = atom(
                     b"hdlr",
                     b"\x00\x00\x00\x00\x00\x00\x00\x00mdirappl\x00\x00\x00\x00\x00\x00\x00\x00\x00",
                 );
                 let meta = [full(&[]), hdlr, atom(b"ilst", &items.concat())].concat();
-                inner.extend(atom(b"udta", &atom(b"meta", &meta)));
+                udta.extend(atom(b"meta", &meta));
+            }
+            if !udta.is_empty() {
+                inner.extend(atom(b"udta", &udta));
             }
             atom(b"moov", &inner)
         };
@@ -518,9 +529,17 @@ fn trim_verified(source: &Path, samples: Range<u64>, temp: &Path) -> Result<Trim
     let before = read_tags_detailed(source).0;
     let mut intended = before.clone();
     intended.duration_secs = Some(planned.duration_secs);
+    let mut named = vec![Field::Duration];
+    if planned.preview.loudness_removed {
+        named.push(Field::ReplayGain);
+        intended.rg_track_gain = None;
+        intended.rg_track_peak = None;
+        intended.rg_album_gain = None;
+        intended.rg_album_peak = None;
+    }
     let expect = ReadBack {
         before,
-        named: vec![Field::Duration],
+        named,
         intended,
     };
     verify(
@@ -735,6 +754,337 @@ fn the_aac_roll_group_is_kept_and_its_runs_are_cut() {
     assert_eq!(sgpd, Some(group_description(b"roll")));
 }
 
+// ---- Gapless timing, chapters and loudness tags ----
+
+fn freeform_text(name: &str, text: &str) -> Vec<u8> {
+    let mut data = vec![0, 0, 0, 1, 0, 0, 0, 0];
+    data.extend_from_slice(text.as_bytes());
+    let body = [
+        atom(b"mean", &full(b"com.apple.iTunes")),
+        atom(b"name", &full(name.as_bytes())),
+        atom(b"data", &data),
+    ]
+    .concat();
+    atom(b"----", &body)
+}
+
+// An iTunSMPB tag stating `priming`, `padding` and `length`, as iTunes writes it.
+fn smpb(priming: u64, padding: u64, length: u64) -> Vec<u8> {
+    let rest = " 00000000".repeat(8);
+    let text = format!(" 00000000 {priming:08X} {padding:08X} {length:016X}{rest}");
+    freeform_text("iTunSMPB", &text)
+}
+
+// An `edts` box of one edit at rate 1, of `version`.
+fn edits(version: u8, media_time: i64, duration: u64) -> Vec<u8> {
+    let mut body = vec![version, 0, 0, 0];
+    body.extend(words(&[1]));
+    match version {
+        0 => body.extend(words(&[duration as u32, media_time as i32 as u32])),
+        _ => {
+            body.extend_from_slice(&duration.to_be_bytes());
+            body.extend_from_slice(&media_time.to_be_bytes());
+        }
+    }
+    body.extend_from_slice(&[0, 1, 0, 0]);
+    atom(b"edts", &atom(b"elst", &body))
+}
+
+// The media time and duration of the one edit of `bytes`.
+fn edit_of(bytes: &[u8]) -> (u64, u64) {
+    let elst = find(bytes, &[b"moov", b"trak", b"edts", b"elst"]).unwrap();
+    match elst[8] {
+        0 => (u64::from(be(&elst, 20)), u64::from(be(&elst, 16))),
+        _ => {
+            let wide = |at: usize| u64::from_be_bytes(elst[at..at + 8].try_into().unwrap());
+            (wide(24), wide(16))
+        }
+    }
+}
+
+// The priming, padding and length the iTunSMPB text of `bytes` states.
+fn smpb_of(bytes: &[u8]) -> (u64, u64, u64) {
+    let name = bytes.windows(8).position(|w| w == b"iTunSMPB").unwrap();
+    let data = name + bytes[name..].windows(4).position(|w| w == b"data").unwrap();
+    let end = data - 4 + be(bytes, data - 4) as usize;
+    let text = std::str::from_utf8(&bytes[data + 12..end]).unwrap();
+    let fields: Vec<u64> = text
+        .split_whitespace()
+        .map(|f| u64::from_str_radix(f, 16).unwrap())
+        .collect();
+    (fields[1], fields[2], fields[3])
+}
+
+// Nero chapters starting at each of `starts`, in units of 100 ns.
+fn chpl(starts: &[u64]) -> Vec<u8> {
+    let mut body = vec![1, 0, 0, 0, 0, 0, 0, 0, starts.len() as u8];
+    for (i, &start) in starts.iter().enumerate() {
+        let title = format!("Chapter {i}");
+        body.extend_from_slice(&start.to_be_bytes());
+        body.push(title.len() as u8);
+        body.extend_from_slice(title.as_bytes());
+    }
+    atom(b"chpl", &body)
+}
+
+fn chapters_of(bytes: &[u8]) -> Vec<u64> {
+    let chpl = find(bytes, &[b"moov", b"udta", b"chpl"]).unwrap();
+    let mut at = 17;
+    let mut out = Vec::new();
+    for _ in 0..chpl[16] {
+        out.push(u64::from_be_bytes(chpl[at..at + 8].try_into().unwrap()));
+        at += 9 + chpl[at + 8] as usize;
+    }
+    out
+}
+
+const MDHD: [&[u8; 4]; 4] = [b"moov", b"trak", b"mdia", b"mdhd"];
+const TKHD: [&[u8; 4]; 3] = [b"moov", b"trak", b"tkhd"];
+
+// An AAC file of 20 frames that presents 18956 samples after a priming of 1024.
+fn gapless(spec: Spec) -> Spec {
+    Spec {
+        trak: vec![edits(0, 1024, 18956)],
+        items: Some(vec![smpb(1024, 500, 18956)]),
+        ..spec
+    }
+}
+
+#[test]
+fn an_aac_cut_with_an_edit_list_and_itunsmpb_presents_the_asked_samples_exactly() {
+    for moov_last in [false, true] {
+        let spec = gapless(Spec {
+            moov_last,
+            distinct: true,
+            ..Spec::new(Codec::Aac)
+        });
+        let rig = Rig::new(&spec);
+        let (planned, bytes) = rig.write(5000..15000);
+        assert_eq!(planned.preview.kept, 5000..15000);
+        assert_eq!(
+            planned.plan.expect,
+            Expect::Trim {
+                samples: 12 * 1024,
+                md5: None
+            }
+        );
+        // Sample 4 holds the first presented one; sample 3 before it is kept for the decoder.
+        assert_eq!(samples_of(&bytes), spec.samples()[3..15]);
+        assert_eq!(edit_of(&bytes), (5000 - 3 * 1024, 10_000));
+        assert_eq!(smpb_of(&bytes), (1928, 12 * 1024 - 1928 - 10_000, 10_000));
+        assert_eq!(duration_of(&bytes, &MDHD), 12 * 1024);
+        assert_eq!(duration_of(&bytes, &TKHD), 10_000);
+        assert_eq!(duration_of(&bytes, &[b"moov", b"mvhd"]), 10_000);
+    }
+}
+
+#[test]
+fn a_tail_cut_keeps_the_stored_head_and_a_head_cut_the_stored_tail() {
+    let spec = Spec {
+        trak: vec![edits(1, 1024, 18956)],
+        items: Some(vec![smpb(1024, 500, 18956)]),
+        ..Spec::new(Codec::Aac)
+    };
+    let rig = Rig::new(&spec);
+    let (planned, bytes) = rig.trim(0..15000);
+    assert_eq!(planned.preview.kept, 0..15000);
+    assert_eq!(read_table(&bytes).sizes.len(), 15);
+    assert_eq!(edit_of(&bytes), (1024, 13_976));
+    assert_eq!(smpb_of(&bytes), (1024, 360, 13_976));
+
+    let (planned, bytes) = rig.trim(4096..20480);
+    assert_eq!(planned.preview.kept, 4096..20480);
+    assert_eq!(
+        planned.plan.expect,
+        Expect::Trim {
+            samples: 17 * 1024,
+            md5: None
+        }
+    );
+    assert_eq!(edit_of(&bytes), (1024, 15_884));
+    assert_eq!(smpb_of(&bytes), (1024, 500, 15_884));
+}
+
+#[test]
+fn an_itunsmpb_tag_alone_times_the_cut() {
+    let spec = Spec {
+        items: Some(vec![smpb(2112, 600, 20480 - 2112 - 600)]),
+        ..Spec::new(Codec::Aac)
+    };
+    let (planned, bytes) = Rig::new(&spec).trim(3000..20480);
+    assert_eq!(planned.preview.kept, 3000..20480);
+    assert_eq!(read_table(&bytes).sizes.len(), 19);
+    assert_eq!(smpb_of(&bytes), (3000 - 1024, 600, 19880 - 3000));
+    assert_eq!(duration_of(&bytes, &TKHD), 19 * 1024);
+}
+
+#[test]
+fn an_alac_edit_list_follows_the_snapped_cut() {
+    let spec = Spec {
+        trak: vec![edits(0, 0, 320)],
+        ..Spec::new(Codec::Alac)
+    };
+    let (planned, bytes) = Rig::new(&spec).trim(40..250);
+    assert_eq!(planned.preview.kept, 32..256);
+    assert_eq!(edit_of(&bytes), (0, 224));
+    assert_eq!(duration_of(&bytes, &TKHD), 224);
+}
+
+#[test]
+fn nero_chapters_move_with_the_head_cut_and_the_confirm_counts_them() {
+    let spec = Spec {
+        udta: vec![chpl(&[500_000, 2_000_000])],
+        ..Spec::new(Codec::Aac)
+    };
+    let rig = Rig::new(&spec);
+    // 2048 samples at 44.1 kHz are 464399 units of 100 ns.
+    let (planned, bytes) = rig.trim(2048..20480);
+    assert_eq!(planned.preview.chapters, 2);
+    assert_eq!(chapters_of(&bytes), vec![35_601, 1_535_601]);
+    let (planned, bytes) = rig.trim(0..10240);
+    assert_eq!(planned.preview.chapters, 0);
+    assert_eq!(chapters_of(&bytes), vec![500_000, 2_000_000]);
+
+    let segment = Segment {
+        start_frame: 2048,
+        end_frame: 20480,
+        title: None,
+        artist: None,
+        track_no: None,
+    };
+    let plan = trim_plan::plan_trim(&rig.source, &segment).unwrap();
+    assert_eq!(
+        plan.moved,
+        Some(TrimMoved {
+            kind: MovedKind::Chapters,
+            n: 2
+        })
+    );
+    assert!(!plan.snapped && !plan.loudness_removed);
+}
+
+#[test]
+fn a_chapter_inside_the_cut_refuses_it() {
+    let point = |starts: &[u64], cut: Range<u64>| {
+        let spec = Spec {
+            udta: vec![chpl(starts)],
+            ..Spec::new(Codec::Aac)
+        };
+        match plan_bytes(&spec.bytes(), cut) {
+            Err(TrimError::PointInCut(d)) => d,
+            other => panic!("expected a point in the cut, got {other:?}"),
+        }
+    };
+    assert_eq!(point(&[0, 2_000_000], 2048..20480), "a chapter at 0 ms");
+    assert_eq!(
+        point(&[500_000, 4_000_000], 0..10240),
+        "a chapter at 400 ms"
+    );
+
+    let spec = Spec {
+        udta: vec![chpl(&[0])],
+        ..Spec::new(Codec::Aac)
+    };
+    let rig = Rig::new(&spec);
+    let segment = Segment {
+        start_frame: 2048,
+        end_frame: 20480,
+        title: None,
+        artist: None,
+        track_no: None,
+    };
+    let plan = trim_plan::plan_trim(&rig.source, &segment).unwrap();
+    assert_eq!(plan.refusal, Some(crate::dto::TrimRefusal::PointInCut));
+}
+
+#[test]
+fn a_quicktime_chapter_track_refuses_the_trim() {
+    let spec = Spec {
+        trak: vec![atom(b"tref", &atom(b"chap", &words(&[2])))],
+        moov: vec![track_of(Codec::Aac, b"text")],
+        ..Spec::new(Codec::Aac)
+    };
+    assert_eq!(refused(&spec), "a QuickTime chapter track");
+    let rig = Rig::new(&spec);
+    assert_eq!(
+        trim_refusal(&rig.source).as_deref(),
+        Some("a QuickTime chapter track")
+    );
+    assert_eq!(trim_refusal(&Rig::new(&Spec::new(Codec::Aac)).source), None);
+}
+
+#[test]
+fn loudness_tags_are_removed_and_other_freeform_tags_kept() {
+    let spec = Spec {
+        items: Some(vec![
+            freeform("iTunNORM"),
+            freeform("NOTE"),
+            freeform("replaygain_track_gain"),
+        ]),
+        ..Spec::new(Codec::Aac)
+    };
+    let (planned, bytes) = Rig::new(&spec).trim(1024..8192);
+    assert!(planned.preview.loudness_removed);
+    let removed: Vec<String> = planned
+        .plan
+        .edits
+        .iter()
+        .filter(|e| e.op == EditOp::Remove)
+        .map(|e| String::from_utf8_lossy(&e.key.id).into_owned())
+        .collect();
+    assert_eq!(
+        removed,
+        [
+            "com.apple.iTunes:iTunNORM",
+            "com.apple.iTunes:replaygain_track_gain"
+        ]
+    );
+    let has = |name: &[u8]| bytes.windows(name.len()).any(|w| w == name);
+    assert!(!has(b"iTunNORM") && !has(b"replaygain_track_gain") && has(b"NOTE"));
+
+    let kept = Spec {
+        items: Some(vec![freeform("NOTE")]),
+        ..Spec::new(Codec::Aac)
+    };
+    let planned = plan_bytes(&kept.bytes(), 1024..8192).unwrap();
+    assert!(!planned.preview.loudness_removed);
+}
+
+#[test]
+fn edit_lists_and_itunsmpb_tags_the_writer_does_not_read_refuse_the_trim() {
+    let with_trak = |edts: Vec<u8>| Spec {
+        trak: vec![edts],
+        ..Spec::new(Codec::Aac)
+    };
+    assert_eq!(refused(&with_trak(edits(0, -1, 18956))), "an empty edit");
+    let mut doubled = edits(0, 1024, 18956);
+    let n = doubled.len();
+    doubled[n - 4..].copy_from_slice(&[0, 2, 0, 0]);
+    assert_eq!(
+        refused(&with_trak(doubled)),
+        "an edit at a rate other than 1"
+    );
+    let mut two = full(&words(&[2, 100, u32::MAX, 0x0001_0000]));
+    two.extend(words(&[18856, 1024, 0x0001_0000]));
+    let two = atom(b"edts", &atom(b"elst", &two));
+    assert_eq!(
+        refused(&with_trak(two)),
+        "an edit list of more than one edit"
+    );
+
+    let tagged = |text: &str| Spec {
+        items: Some(vec![freeform_text("iTunSMPB", text)]),
+        ..Spec::new(Codec::Aac)
+    };
+    assert_eq!(
+        refused(&tagged(" 00000000 zz 0 0")),
+        "an iTunSMPB tag that does not read"
+    );
+    let narrow = tagged(" 0 40 1F4 4A0C");
+    let detail = layout_detail(plan_bytes(&narrow.bytes(), 5000..15000));
+    assert_eq!(detail, "an iTunSMPB field too narrow for the cut");
+}
+
 // ---- Refusals ----
 
 fn refused(spec: &Spec) -> String {
@@ -778,53 +1128,8 @@ fn a_second_audio_track_a_video_track_or_any_other_track_refuses_the_trim() {
     );
     assert_eq!(
         refused(&with(track_of(Codec::Aac, b"text"))),
-        "a text track beside the audio"
+        "a QuickTime chapter track"
     );
-}
-
-#[test]
-fn timing_data_and_loudness_tags_not_rewritten_refuse_the_trim() {
-    let mut elst = full(&words(&[1, 20 * 1024, 2112]));
-    elst.extend_from_slice(&[0, 1, 0, 0]);
-    let edts = Spec {
-        trak: vec![atom(b"edts", &atom(b"elst", &elst))],
-        ..Spec::new(Codec::Aac)
-    };
-    assert_eq!(refused(&edts), "an edit list");
-    let tagged = |name: &str| Spec {
-        items: Some(vec![freeform(name)]),
-        ..Spec::new(Codec::Aac)
-    };
-    assert_eq!(refused(&tagged("iTunSMPB")), "an iTunSMPB gapless tag");
-    assert_eq!(refused(&tagged("iTunNORM")), "loudness tags");
-    assert_eq!(refused(&tagged("replaygain_track_gain")), "loudness tags");
-    let mut spec = Spec::new(Codec::Aac);
-    spec.items = Some(vec![freeform("NOTE")]);
-    let bytes = spec.bytes();
-    plan_bytes(&bytes, 1024..8192).unwrap();
-}
-
-#[test]
-fn nero_chapters_refuse_the_trim() {
-    let spec = Spec::new(Codec::Aac);
-    let bytes = spec.bytes();
-    let chpl = atom(b"chpl", &[1, 0, 0, 0, 0, 0, 0, 0, 0]);
-    let at = bytes.windows(4).position(|w| w == b"moov").unwrap() - 4;
-    let moov_len = be(&bytes, at) as usize;
-    let moov = edit_box(&bytes[at..at + moov_len], &[], &|mut boxes| {
-        boxes.push(atom(b"udta", &chpl));
-        boxes
-    });
-    // The moov grows before the media, so the one chunk table is shifted by hand.
-    let grown = (moov.len() - moov_len) as u32;
-    let mut out = [&bytes[..at], &moov[..], &bytes[at + moov_len..]].concat();
-    let stco = out.windows(4).position(|w| w == b"stco").unwrap() + 4;
-    for i in 0..CHUNKS.len() {
-        let x = stco + 8 + i * 4;
-        let v = be(&out, x) + grown;
-        out[x..x + 4].copy_from_slice(&v.to_be_bytes());
-    }
-    assert_eq!(layout_detail(plan_bytes(&out, 1024..8192)), "Nero chapters");
 }
 
 #[test]
@@ -967,6 +1272,16 @@ fn the_planner_refuses_or_plans_every_mutated_file_without_a_panic() {
         let bytes = mutate(&source, &mut rng);
         let _ = plan_bytes(&bytes, 2048..16384);
     }
+    // Garbage in the timing, the chapters and the loudness tags, all of which the planner reads.
+    let timed = gapless(Spec {
+        udta: vec![chpl(&[0, 500_000])],
+        ..Spec::new(Codec::Aac)
+    })
+    .bytes();
+    for _ in 0..MUTATIONS {
+        let bytes = mutate(&timed, &mut rng);
+        let _ = plan_bytes(&bytes, 0..16384);
+    }
     // Garbage confined to the sample table, where every count and size is read.
     let at = source.windows(4).position(|w| w == b"stbl").unwrap() - 4;
     let len = be(&source, at) as usize;
@@ -979,5 +1294,73 @@ fn the_planner_refuses_or_plans_every_mutated_file_without_a_panic() {
         if let Ok(planned) = plan_bytes(&bytes, 2048..16384) {
             assert!(planned.plan.check_copies(bytes.len() as u64).is_ok());
         }
+    }
+}
+
+// ---- Corpus scenarios ----
+
+/// Why the trim refuses the M4A file at `path`, for a file in `refuse/` that walks.
+pub(crate) fn trim_refusal(path: &Path) -> Option<String> {
+    let mut file = File::open(path).ok()?;
+    match paced(|pace| preview_trim(&mut file, 0..u64::MAX, pace)) {
+        Err(TrimError::Layout(detail)) => Some(detail),
+        _ => None,
+    }
+}
+
+/// Head, tail and both cuts of a tenth each, through the verifier with its decode; the outputs are
+/// kept for a player to open.
+pub(crate) fn trims(ctx: &Ctx) -> Outcome {
+    if Format::from_source(ctx.path) != Some(Format::M4a) {
+        return Outcome::Skipped("not an m4a file".to_string());
+    }
+    let total = match File::open(ctx.path)
+        .map_err(TrimError::from)
+        .and_then(|mut f| paced(|pace| preview_trim(&mut f, 0..u64::MAX, pace)))
+    {
+        Ok(preview) => preview.kept.end,
+        Err(TrimError::PointInCut(d)) => return Outcome::Skipped(d),
+        Err(e) => return Outcome::Failed(format!("does not plan: {e}")),
+    };
+    let tenth = total / 10;
+    let mut skipped = Vec::new();
+    for (name, samples) in [
+        ("head", tenth..total),
+        ("tail", 0..total - tenth),
+        ("both", tenth..total - tenth),
+    ] {
+        let temp = ctx.out_path(&format!("trim-{name}.m4a"));
+        match trim_verified(ctx.path, samples, &temp) {
+            Ok(_) => {}
+            Err(e) if e.starts_with("plan: pointInCut") => skipped.push(name),
+            Err(e) => return Outcome::Failed(format!("{name}: {e}")),
+        }
+    }
+    match skipped.is_empty() {
+        true => Outcome::Passed,
+        false => Outcome::Skipped(format!("a chapter falls in the {} cut", skipped.join(", "))),
+    }
+}
+
+#[test]
+fn the_trim_scenario_passes_on_synthetic_m4as() {
+    let root = TempDir::new("m4a_trim_corpus");
+    let out = TempDir::new("m4a_trim_corpus_out");
+    let golden = crate::file_writes::corpus::golden::Golden::none();
+    for (name, spec) in [
+        ("gapless.m4a", gapless(Spec::new(Codec::Aac))),
+        ("alac.m4a", Spec::new(Codec::Alac)),
+    ] {
+        let path = root.path.join(name);
+        fs::write(&path, spec.bytes()).unwrap();
+        let ctx = Ctx {
+            path: &path,
+            folder: "m4a",
+            walker: Some(&Mp4),
+            refuses: None,
+            out: &out.path,
+            golden: &golden,
+        };
+        assert_eq!(trims(&ctx), Outcome::Passed, "{name}");
     }
 }

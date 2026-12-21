@@ -510,6 +510,7 @@ fn the_trim_scenario_passes_on_a_synthetic_flac() {
         path: &path,
         folder: "flac",
         walker: Some(walker),
+        refuses: None,
         out: &out.path,
         golden: &golden,
     };

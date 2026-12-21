@@ -406,9 +406,9 @@ mod tests {
     }
 
     #[test]
-    fn write_formats_lists_the_opus_wav_flac_and_mp3_trims_and_every_tagged_format() {
+    fn write_formats_lists_every_trimmed_and_every_tagged_format() {
         let formats = write_formats();
-        assert_eq!(formats.trim, ["opus", "wav", "flac", "mp3"].map(String::from).to_vec());
+        assert_eq!(formats.trim, ["opus", "wav", "flac", "mp3", "m4a"].map(String::from).to_vec());
         assert_eq!(formats.tags, ["wav", "flac", "mp3", "m4a"].map(String::from).to_vec());
         assert_eq!(formats.lyrics, formats.tags);
     }

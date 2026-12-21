@@ -2,7 +2,7 @@
  * Trimming a library file in place, and putting its original back. The cut is written beside the
  * file under a temp name and swapped in with `ReplaceFileW`; the original stays under a hidden
  * backup name that the trim's undo row keeps. An Opus file goes through the Opus cutter, which
- * copies the packets and the OpusTags verbatim. A WAV, FLAC or MP3 file is planned by its writer,
+ * copies the packets and the OpusTags verbatim. A WAV, FLAC, MP3 or M4A file is planned by its writer,
  * streamed by the executor and checked by the verifier before the swap. All run in the journaled
  * frame; the trim's undo row records the cut's blake3, which its undo checks the file against. A
  * trim paces its reads and writes on the lock's yield flag; a yielded trim leaves the source
@@ -28,6 +28,8 @@ use super::container::flac::trim::plan_trim as plan_flac;
 use super::container::flac::Flac;
 use super::container::mp3::trim::plan_trim as plan_mp3;
 use super::container::mp3::Mp3;
+use super::container::mp4::trim::plan_trim as plan_m4a;
+use super::container::mp4::Mp4;
 use super::container::pace::{Pace, Paused};
 use super::container::riff::trim::{plan_trim as plan_wav, TrimError};
 use super::container::riff::Wav;
@@ -415,7 +417,7 @@ pub fn restart_on_yield<T>(
     }
 }
 
-/// A WAV, FLAC or MP3 trim planned before its journal row, with the walker that reads its temp and the
+/// A WAV, FLAC, MP3 or M4A trim planned before its journal row, with the walker that reads its temp and the
 /// scan's read of the source it is checked against.
 struct Planned {
     layout: Layout,
@@ -426,11 +428,14 @@ struct Planned {
     read_back: ReadBack,
 }
 
-// Plans a WAV, FLAC or MP3 trim and reads the source's tags as the scan does, before anything is
+// Plans a WAV, FLAC, MP3 or M4A trim and reads the source's tags as the scan does, before anything is
 // written. None for a format the cutter writes.
 fn plan_file(file: &TrimFile, segment: &Segment, pace: &mut Pace) -> Result<Option<Planned>, Halt> {
     let format = Format::from_source(&file.source);
-    if !matches!(format, Some(Format::Wav | Format::Flac | Format::Mp3)) {
+    if !matches!(
+        format,
+        Some(Format::Wav | Format::Flac | Format::Mp3 | Format::M4a)
+    ) {
         return Ok(None);
     }
     let mut source = File::open(&file.source)?;
@@ -460,6 +465,19 @@ fn plan_file(file: &TrimFile, segment: &Segment, pace: &mut Pace) -> Result<Opti
                 cut.loudness_removed,
                 t.duration_secs,
                 &Mp3 as &'static dyn Walk,
+            )
+        }),
+        // The scan reads an M4A's duration from its media header, which counts every kept sample.
+        Some(Format::M4a) => plan_m4a(&mut source, range, pace).map(|t| {
+            let cut = t.preview;
+            (
+                t.layout,
+                t.plan,
+                cut.kept,
+                cut.sample_rate,
+                cut.loudness_removed,
+                Some(t.duration_secs),
+                &Mp4 as &'static dyn Walk,
             )
         }),
         _ => plan_wav(&mut source, range, pace).map(|t| {

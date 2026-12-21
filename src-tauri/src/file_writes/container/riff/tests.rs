@@ -784,6 +784,7 @@ fn the_title_scenario_passes_on_a_synthetic_wav() {
         path: &path,
         folder: "wav",
         walker: Some(&Wav),
+        refuses: None,
         out: &out.path,
         golden: &golden,
     };

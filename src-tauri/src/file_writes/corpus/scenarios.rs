@@ -3,7 +3,9 @@
  * format phase registers the walker of its format and the scenarios it adds (a title edit, the
  * stamp set, an undo, trims) into a `Registry`. The ones here are format-free and run on any
  * registered walker: the walk against its golden list, the no-op write, the fuzz pass, and the
- * refusal of a file in `refuse/`. A scenario with no walker to run on is skipped, never passed.
+ * refusal of a file in `refuse/`. A file there is refused by its walk, or, when it walks, by a write
+ * its format registered a refusal check for. A scenario with no walker to run on is skipped, never
+ * passed.
  */
 
 // -- Library Imports --
@@ -68,11 +70,16 @@ pub struct Scenario {
     pub run: fn(&Ctx) -> Outcome,
 }
 
+/// A check of a file that walks: why a write of its format refuses it, or None when none does.
+pub type Refuses = fn(&Path) -> Option<String>;
+
 /// What a scenario is given about its file. It may write only under `out`.
 pub struct Ctx<'a> {
     pub path: &'a Path,
     pub folder: &'a str,
     pub walker: Option<&'a dyn Walk>,
+    /// The refusal check of the file's format, when it registered one.
+    pub refuses: Option<Refuses>,
     pub out: &'a Path,
     pub golden: &'a Golden,
 }
@@ -95,6 +102,7 @@ impl Ctx<'_> {
 /// The walkers and scenarios a run holds.
 pub struct Registry {
     walkers: Vec<(Format, Box<dyn Walk>)>,
+    refusals: Vec<(Format, Refuses)>,
     scenarios: Vec<Scenario>,
 }
 
@@ -103,6 +111,7 @@ impl Registry {
     pub fn new() -> Self {
         Registry {
             walkers: Vec::new(),
+            refusals: Vec::new(),
             scenarios: vec![
                 scenario("walk", Kind::Format, true, walk),
                 scenario("no-op write", Kind::Format, true, no_op),
@@ -114,6 +123,11 @@ impl Registry {
 
     pub fn with_walker(mut self, format: Format, walker: Box<dyn Walk>) -> Self {
         self.walkers.push((format, walker));
+        self
+    }
+
+    pub fn with_refusal(mut self, format: Format, refuses: Refuses) -> Self {
+        self.refusals.push((format, refuses));
         self
     }
 
@@ -158,11 +172,18 @@ pub fn run_file(
     golden: &Golden,
     dry: bool,
 ) -> Vec<Row> {
-    let walker = Format::from_source(path).and_then(|f| registry.walker(f));
+    let format = Format::from_source(path);
+    let walker = format.and_then(|f| registry.walker(f));
+    let refuses = registry
+        .refusals
+        .iter()
+        .find(|(f, _)| Some(*f) == format)
+        .map(|&(_, refuses)| refuses);
     let ctx = Ctx {
         path,
         folder,
         walker,
+        refuses,
         out,
         golden,
     };
@@ -280,14 +301,17 @@ fn fuzz(ctx: &Ctx) -> Outcome {
     }
 }
 
-// A file in `refuse/` must not walk.
+// A file in `refuse/` must not walk, or must be refused by a write of its format.
 fn refused(ctx: &Ctx) -> Outcome {
     let Some(walker) = ctx.walker else {
         return no_walker();
     };
     match walk_file(walker, ctx.path) {
         Err(WalkError::Unparsed(_)) => Outcome::Passed,
-        Ok(_) => Outcome::Failed("walked, but the file must be refused".to_string()),
+        Ok(_) => match ctx.refuses.and_then(|refuses| refuses(ctx.path)) {
+            Some(_) => Outcome::Passed,
+            None => Outcome::Failed("walked, but the file must be refused".to_string()),
+        },
         Err(other) => Outcome::Failed(format!("walk failed with {other:?}")),
     }
 }

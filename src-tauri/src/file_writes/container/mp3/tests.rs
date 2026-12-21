@@ -729,6 +729,7 @@ fn the_title_scenario_passes_on_a_synthetic_mp3() {
         path: &path,
         folder: "mp3",
         walker: Some(&Mp3),
+        refuses: None,
         out: &out.path,
         golden: &golden,
     };

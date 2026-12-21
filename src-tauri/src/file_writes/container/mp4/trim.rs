@@ -1,16 +1,21 @@
 /*
  * The M4A trim writer: a plan that keeps a run of whole samples of the one audio track and rewrites
- * the boxes tied to them. The cut snaps to the nearest sample boundary, so no sample is re-encoded.
- * The sample table is rebuilt for the kept samples (see `stbl`), their bytes are copied into the
- * `mdat` back to back, and the chunk offsets point at where they land, whether `moov` sits before
- * or after the media. `mdhd`, `tkhd` and `mvhd` get the new length, and a signed content credential
- * is dropped. Timing data the writer does not rewrite refuses the trim rather than go stale: an
- * edit list, an iTunSMPB gapless tag, Nero chapters and loudness tags. So does any file but one
- * with a single AAC or ALAC track: a second audio track, a video track or any other track.
+ * the boxes tied to them, so no sample is re-encoded. An AAC track with gapless timing (see
+ * `gapless`) is cut sample-exact: the samples around the asked range are kept, the one before its
+ * start too so the decoder rebuilds it, and the timing presents exactly the asked range. Any other
+ * track is cut on the nearest sample boundaries. The sample table is rebuilt for the kept samples
+ * (see `stbl`), their bytes are copied into the `mdat` back to back, and the chunk offsets point at
+ * where they land, whether `moov` sits before or after the media. `mdhd`, `tkhd` and `mvhd` get the
+ * new length, Nero chapters move with the head cut (see `chapters`), and loudness tags and a signed
+ * content credential are dropped. Any file but one with a single AAC or ALAC track refuses the
+ * trim: a second audio track, a video track, or a QuickTime chapter track, whose text samples are
+ * not cut.
  */
 
 // -- Module Declarations --
+pub mod chapters;
 pub mod durations;
+pub mod gapless;
 pub mod mdat;
 pub mod stbl;
 
@@ -28,19 +33,28 @@ use crate::file_writes::container::pace::Pace;
 use crate::file_writes::container::riff::trim::TrimError;
 use crate::file_writes::container::{Derived, Edit, EditOp, Expect, Layout, Piece, WritePlan};
 use durations::{rescaled, Header};
+use gapless::{read_edits, read_smpb, Timing};
 use mdat::Media;
 use stbl::{be32, layout, SampleTable};
 
-/// The codecs a trim cuts on sample boundaries.
-const CODECS: [&[u8; 4]; 2] = [b"mp4a", b"alac"];
+/// The AAC codec, whose priming and padding gapless timing hides.
+const AAC: &[u8; 4] = b"mp4a";
+
+/// The codecs a trim cuts.
+const CODECS: [&[u8; 4]; 2] = [AAC, b"alac"];
 
 /// What an M4A trim keeps.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Preview {
-    /// The samples kept, in the track's timescale: the asked range snapped to sample boundaries.
+    /// The samples kept, in the track's timescale: the asked range on an AAC track with gapless
+    /// timing, snapped to sample boundaries otherwise.
     pub kept: Range<u64>,
     /// The track's timescale, which the writer requires to be its sample rate.
     pub sample_rate: u32,
+    /// The Nero chapters that move with the head cut.
+    pub chapters: u32,
+    /// Whether iTunNORM or ReplayGain tags are removed.
+    pub loudness_removed: bool,
 }
 
 /// A planned M4A trim and the source walk it was planned against.
@@ -74,10 +88,11 @@ pub fn plan_trim<R: Read + Seek>(
     let cut = p.table.cut(p.samples.clone())?;
     let media = mdat::media(&cut.chunks);
 
-    let kept = p.preview.kept.end - p.preview.kept.start;
-    let movie_scale = p.mvhd.timescale()?;
-    let movie = rescaled(kept, p.preview.sample_rate, movie_scale);
-    let mut replaced: BTreeMap<u64, Vec<u8>> = BTreeMap::new();
+    let kept = p.kept;
+    let movie = p
+        .presented
+        .unwrap_or_else(|| rescaled(kept, p.preview.sample_rate, p.movie_scale));
+    let mut replaced = p.units;
     for (header, duration) in [(&p.mdhd, kept), (&p.tkhd, movie), (&p.mvhd, movie)] {
         replaced.insert(header.at, header.with_duration(duration)?);
     }
@@ -99,7 +114,12 @@ pub fn plan_trim<R: Read + Seek>(
 
     let mut rewrite = Rewrite {
         mp4: &p.mp4,
-        removed: p.mp4.credentials().map(|n| n.range.start).collect(),
+        removed: p
+            .mp4
+            .credentials()
+            .map(|n| n.range.start)
+            .chain(p.loudness)
+            .collect(),
         replaced,
         media,
     };
@@ -140,13 +160,22 @@ struct Prepared {
     mp4: Mp4File,
     table: SampleTable,
     samples: Range<u64>,
+    /// The media samples the kept ones span.
+    kept: u64,
     mvhd: Header,
     tkhd: Header,
     mdhd: Header,
+    movie_scale: u32,
     /// The boxes of the sample table by type.
     table_boxes: Vec<([u8; 4], u64)>,
     /// The `stco` or `co64` box.
     table_at: u64,
+    /// The units rewritten in place, with their new bytes: the edit list, iTunSMPB and chapters.
+    units: BTreeMap<u64, Vec<u8>>,
+    /// The loudness tags removed.
+    loudness: Vec<u64>,
+    /// The new edit's duration, in the movie's timescale, when the track has an edit list.
+    presented: Option<u64>,
     preview: Preview,
 }
 
@@ -159,7 +188,6 @@ fn prepare<R: Read + Seek>(
     let mp4 = walk_mp4(reader, len, pace)?;
     let moov = mp4.moov();
     let track = audio_track(reader, moov)?;
-    check_timing(&mp4, track)?;
     let mdia = child(track, b"mdia")?;
     let stbl = child(child(mdia, b"minf")?, b"stbl")?;
     let table_node = stbl
@@ -171,15 +199,65 @@ fn prepare<R: Read + Seek>(
     let tkhd = durations::read(reader, child(track, b"tkhd")?)?;
     let mvhd = durations::read(reader, child(moov, b"mvhd")?)?;
     let rate = mdhd.timescale()?;
-    check_description(reader, child(stbl, b"stsd")?, rate)?;
+    let movie_scale = mvhd.timescale()?;
+    let codec = check_description(reader, child(stbl, b"stsd")?, rate)?;
     let media = one_media(&mp4)?;
     let table = stbl::read(reader, stbl, &mp4.chunk_offsets, media, pace)?;
 
-    let (first, start) = table.boundary(samples.start);
-    let (last, end) = table.boundary(samples.end);
-    if first >= last {
-        return Err(layout("the cut keeps no audio"));
+    let [udta, _, ilst] = mp4.tag_path();
+    let items: Vec<&Node> = ilst.iter().flat_map(|n| n.children()).collect();
+    let timing = Timing {
+        edits: track
+            .child(b"edts")
+            .map(|n| read_edits(reader, n))
+            .transpose()?,
+        smpb: match items.iter().find(|n| named(n, b":itunsmpb")) {
+            Some(n) => Some(read_smpb(reader, n)?),
+            None => None,
+        },
+    };
+    let chapters = match udta.and_then(|n| n.child(b"chpl")) {
+        Some(n) => Some(chapters::read(reader, n)?),
+        None => None,
+    };
+    let loudness = items
+        .iter()
+        .filter(|n| named(n, b":itunnorm") || unit_id(n).windows(11).any(|w| w == b"replaygain_"))
+        .map(|n| n.range.start)
+        .collect::<Vec<_>>();
+
+    let shown = timing.presented(table.duration(), rate, movie_scale)?;
+    let exact = timing.is_stored() && codec == *AAC;
+    let cut = plan_cut(&table, samples, shown.clone(), exact)?;
+    let base = table.time_of(cut.samples.start);
+    let kept = table.time_of(cut.samples.end) - base;
+    let (on, length) = (
+        cut.presented.start - base,
+        cut.presented.end - cut.presented.start,
+    );
+
+    let mut units = BTreeMap::new();
+    let presented = match &timing.edits {
+        Some(edits) => {
+            let duration = rescaled(length, rate, movie_scale);
+            units.insert(edits.at, edits.with(on, duration)?);
+            Some(duration)
+        }
+        None => None,
+    };
+    if let Some(smpb) = &timing.smpb {
+        units.insert(smpb.at, smpb.with(on, kept - on - length, length)?);
     }
+    let moved = match &chapters {
+        Some(chapters) => {
+            let shift = cut.presented.start - shown.start;
+            let (bytes, n) = chapters.moved(shift, length, rate)?;
+            units.insert(chapters.at, bytes);
+            n
+        }
+        None => 0,
+    };
+
     let table_boxes = stbl
         .children()
         .iter()
@@ -188,17 +266,82 @@ fn prepare<R: Read + Seek>(
     let table_at = table_node.range.start;
     Ok(Prepared {
         table,
-        samples: first..last,
+        samples: cut.samples,
+        kept,
         mvhd,
         tkhd,
         mdhd,
+        movie_scale,
         table_boxes,
         table_at,
+        units,
         preview: Preview {
-            kept: start..end,
+            kept: cut.kept,
             sample_rate: rate,
+            chapters: moved,
+            loudness_removed: !loudness.is_empty(),
         },
+        loudness,
+        presented,
         mp4,
+    })
+}
+
+/// The samples a cut keeps.
+struct Cut {
+    /// The kept samples, by index.
+    samples: Range<u64>,
+    /// The range the confirm shows, in media time.
+    kept: Range<u64>,
+    /// The media time a player presents of the kept samples.
+    presented: Range<u64>,
+}
+
+// The samples that keep `asked` of a track that presents `shown`. An exact cut keeps the samples
+// around the presented range and the one before its start, which the decoder needs to rebuild it;
+// an end the cut leaves alone keeps its samples as stored. Otherwise the cut snaps to the nearest
+// sample boundaries.
+fn plan_cut(
+    table: &SampleTable,
+    asked: Range<u64>,
+    shown: Range<u64>,
+    exact: bool,
+) -> Result<Cut, TrimError> {
+    let nothing = || layout("the cut keeps no audio");
+    let (samples, kept) = match exact {
+        true => {
+            let asked = asked.start..asked.end.min(table.duration());
+            let on = asked.start.max(shown.start)..asked.end.min(shown.end);
+            if on.start >= on.end {
+                return Err(nothing());
+            }
+            let first = match on.start == shown.start {
+                true => 0,
+                false => table.index_at(on.start).saturating_sub(1),
+            };
+            let last = match on.end == shown.end {
+                true => table.samples,
+                false => table.index_at(on.end - 1) + 1,
+            };
+            (first..last, asked)
+        }
+        false => {
+            let (first, start) = table.boundary(asked.start);
+            let (last, end) = table.boundary(asked.end);
+            if first >= last {
+                return Err(nothing());
+            }
+            (first..last, start..end)
+        }
+    };
+    let presented = kept.start.max(shown.start)..kept.end.min(shown.end);
+    if presented.start >= presented.end {
+        return Err(nothing());
+    }
+    Ok(Cut {
+        samples,
+        kept,
+        presented,
     })
 }
 
@@ -217,6 +360,7 @@ fn audio_track<'a, R: Read + Seek>(reader: &mut R, moov: &'a Node) -> Result<&'a
             b"soun" if audio.is_none() => audio = Some(trak),
             b"soun" => return Err(layout("more than one audio track")),
             b"vide" => return Err(layout("a video track")),
+            b"text" => return Err(layout("a QuickTime chapter track")),
             other => {
                 return Err(layout(format!(
                     "a {} track beside the audio",
@@ -240,39 +384,26 @@ fn handler<R: Read + Seek>(reader: &mut R, trak: &Node) -> Result<[u8; 4], TrimE
     Ok(kind)
 }
 
-// Refuses the timing data and loudness tags a trim would leave stale.
-fn check_timing(mp4: &Mp4File, track: &Node) -> Result<(), TrimError> {
-    if track.child(b"edts").is_some() {
-        return Err(layout("an edit list"));
-    }
-    let [udta, _, ilst] = mp4.tag_path();
-    if udta.is_some_and(|udta| udta.child(b"chpl").is_some()) {
-        return Err(layout("Nero chapters"));
-    }
-    for unit in ilst
-        .iter()
-        .flat_map(|n| n.children())
-        .filter_map(Node::unit)
-    {
-        let id = unit.key.id.to_ascii_lowercase();
-        let named = |suffix: &[u8]| id.ends_with(suffix);
-        if named(b":itunsmpb") {
-            return Err(layout("an iTunSMPB gapless tag"));
-        }
-        if named(b":itunnorm") || id.windows(11).any(|w| w == b"replaygain_") {
-            return Err(layout("loudness tags"));
-        }
-    }
-    Ok(())
+// The lowercased id of an `ilst` item: its fourcc, or a freeform item's mean and name.
+fn unit_id(node: &Node) -> Vec<u8> {
+    node.unit()
+        .map(|unit| unit.key.id.to_ascii_lowercase())
+        .unwrap_or_default()
+}
+
+// Whether the freeform `ilst` item `node` is named with `suffix`, lowercase.
+fn named(node: &Node, suffix: &[u8]) -> bool {
+    unit_id(node).ends_with(suffix)
 }
 
 // Checks the sample description: one entry, AAC or ALAC, at a sample rate equal to the track's
-// timescale. A rate past 16 bits does not fit the entry, which then holds 0 or a truncated value.
+// timescale, and returns its codec. A rate past 16 bits does not fit the entry, which then holds 0
+// or a truncated value.
 fn check_description<R: Read + Seek>(
     reader: &mut R,
     stsd: &Node,
     timescale: u32,
-) -> Result<(), TrimError> {
+) -> Result<[u8; 4], TrimError> {
     let body = stsd.body();
     if body.end - body.start < 44 {
         return Err(layout("stsd size"));
@@ -289,7 +420,7 @@ fn check_description<R: Read + Seek>(
     if timescale <= 0xFFFF && rate != timescale {
         return Err(layout("a media timescale other than the sample rate"));
     }
-    Ok(())
+    Ok(head[12..16].try_into().expect("four bytes"))
 }
 
 // The body of the one `mdat` box.
@@ -419,4 +550,4 @@ impl Out {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -500,6 +500,7 @@ fn the_trim_scenario_passes_on_a_synthetic_wav() {
         path: &path,
         folder: "wav",
         walker: Some(walker),
+        refuses: None,
         out: &out.path,
         golden: &golden,
     };

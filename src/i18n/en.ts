@@ -3270,8 +3270,7 @@ export const en = {
         inUse:
           "This track is playing or next in the queue, so its file cannot be replaced now. Stop playback or choose another track, then try again.",
         adHoc: "Replace the original is unavailable for a file outside the library.",
-        format:
-          "{format} files can't be replaced in place yet, only {formats}. This one is saved as a new file.",
+        format: "{format} files can't be replaced in place. This one is saved as a new file.",
         rereading: "Plisto is reading the file again. The trim can be saved once that is done.",
         pointInCut: "A marker falls inside the cut.",
         layout: "This file can't be replaced in place.",

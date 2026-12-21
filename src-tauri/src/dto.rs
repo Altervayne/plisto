@@ -467,7 +467,8 @@ pub struct TrimPlan {
     pub refusal: Option<TrimRefusal>,
 }
 
-/// The time-tied points a trim moves by its head cut: WAV cue points and sampler loops.
+/// The time-tied points a trim moves by its head cut: markers (WAV cue points and sampler loops,
+/// FLAC cue tracks, MP3 chapters and timing events) or M4A chapters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct TrimMoved {
     pub kind: MovedKind,
@@ -478,6 +479,7 @@ pub struct TrimMoved {
 #[serde(rename_all = "camelCase")]
 pub enum MovedKind {
     Markers,
+    Chapters,
 }
 
 /// Why a file cannot be trimmed in place: a shape the writer does not trim, or a marker inside the

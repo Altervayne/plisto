@@ -605,6 +605,7 @@ fn the_trim_scenario_passes_on_synthetic_mp3s() {
             path: &path,
             folder: "mp3",
             walker: Some(walker),
+            refuses: None,
             out: &out.path,
             golden: &golden,
         };

@@ -740,6 +740,7 @@ fn the_title_scenario_passes_on_a_synthetic_flac() {
         path: &path,
         folder: "flac",
         walker: Some(&Flac),
+        refuses: None,
         out: &out.path,
         golden: &golden,
     };

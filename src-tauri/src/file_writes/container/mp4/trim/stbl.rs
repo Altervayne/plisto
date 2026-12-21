@@ -289,6 +289,32 @@ impl SampleTable {
         (index, time)
     }
 
+    /// The index of the sample that holds the media time `at`; the sample count for a time past
+    /// the end of the track.
+    pub fn index_at(&self, at: u64) -> u64 {
+        let (mut index, mut time) = (0u64, 0u64);
+        for run in &self.durations {
+            let span = u64::from(run.count) * u64::from(run.value);
+            if at < time + span {
+                return index + (at - time) / u64::from(run.value);
+            }
+            index += u64::from(run.count);
+            time += span;
+        }
+        index
+    }
+
+    /// The media time the sample `index` starts at; the end of the track past its last sample.
+    pub fn time_of(&self, index: u64) -> u64 {
+        let (mut left, mut time) = (index, 0u64);
+        for run in &self.durations {
+            let n = left.min(u64::from(run.count));
+            time += n * u64::from(run.value);
+            left -= n;
+        }
+        time
+    }
+
     /// The table of the samples in `kept`, by index, and the source bytes they occupy.
     pub fn cut(&self, kept: Range<u64>) -> Result<Cut, TrimError> {
         if let Some(sync) = &self.sync {

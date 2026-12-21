@@ -3,8 +3,9 @@
  * the markers it moves, whether loudness tags go, or why the file cannot be trimmed. Each format
  * answers from its own writer's plan, so the confirm and the trim can never disagree. A FLAC file
  * is answered from its metadata and first frame alone, so a fault deeper in its frames refuses the
- * trim itself. An MP3 file is answered from a walk of its frame headers. An Opus trim keeps the job's
- * frames and touches nothing else.
+ * trim itself. An MP3 file is answered from a walk of its frame headers, an M4A file from its
+ * sample table, and its Nero chapters are reported as chapters. An Opus trim keeps the job's frames
+ * and touches nothing else.
  */
 
 // -- Library Imports --
@@ -15,6 +16,7 @@ use std::sync::atomic::AtomicBool;
 // -- Local Imports --
 use super::container::flac::trim::preview_trim as preview_flac;
 use super::container::mp3::trim::preview_trim as preview_mp3;
+use super::container::mp4::trim::preview_trim as preview_m4a;
 use super::container::pace::Pace;
 use super::container::riff::trim::{plan_trim as plan_wav, TrimError};
 use super::trim::TrimFailure;
@@ -33,7 +35,10 @@ pub fn plan_trim(source: &Path, segment: &Segment) -> Result<TrimPlan, TrimFailu
         refusal: None,
     };
     let format = Format::from_source(source);
-    if !matches!(format, Some(Format::Wav | Format::Flac | Format::Mp3)) {
+    if !matches!(
+        format,
+        Some(Format::Wav | Format::Flac | Format::Mp3 | Format::M4a)
+    ) {
         return Ok(unchanged);
     }
     let mut file = File::open(source).map_err(|e| TrimFailure::of_io(&e))?;
@@ -46,23 +51,25 @@ pub fn plan_trim(source: &Path, segment: &Segment) -> Result<TrimPlan, TrimFailu
             ..unchanged.clone()
         })
     };
+    let markers = MovedKind::Markers;
     let planned = match format {
         Some(Format::Flac) => preview_flac(&mut file, asked.clone(), &mut pace)
-            .map(|flac| (flac.kept, flac.markers, flac.loudness_removed)),
+            .map(|flac| (flac.kept, (markers, flac.markers), flac.loudness_removed)),
         Some(Format::Mp3) => preview_mp3(&mut file, asked.clone(), &mut pace)
-            .map(|mp3| (mp3.kept, mp3.markers, mp3.loudness_removed)),
+            .map(|mp3| (mp3.kept, (markers, mp3.markers), mp3.loudness_removed)),
+        Some(Format::M4a) => preview_m4a(&mut file, asked.clone(), &mut pace).map(|m4a| {
+            let moved = (MovedKind::Chapters, m4a.chapters);
+            (m4a.kept, moved, m4a.loudness_removed)
+        }),
         _ => plan_wav(&mut file, asked.clone(), &mut pace)
-            .map(|wav| (wav.kept, wav.markers, wav.loudness_removed)),
+            .map(|wav| (wav.kept, (markers, wav.markers), wav.loudness_removed)),
     };
     match planned {
-        Ok((kept, markers, loudness_removed)) => Ok(TrimPlan {
+        Ok((kept, (kind, n), loudness_removed)) => Ok(TrimPlan {
             start_frame: kept.start,
             end_frame: kept.end,
             snapped: kept != asked,
-            moved: (kept.start > 0 && markers > 0).then_some(TrimMoved {
-                kind: MovedKind::Markers,
-                n: markers,
-            }),
+            moved: (kept.start > 0 && n > 0).then_some(TrimMoved { kind, n }),
             loudness_removed,
             refusal: None,
         }),

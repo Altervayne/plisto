@@ -823,6 +823,13 @@ pub(crate) fn with_m4a(registry: Registry) -> Registry {
             dry_run: true,
             run: title_edit,
         })
+        .with_scenario(Scenario {
+            name: "m4a trims",
+            kind: ScenarioKind::Format,
+            dry_run: true,
+            run: super::trim::tests::trims,
+        })
+        .with_refusal(Format::M4a, super::trim::tests::trim_refusal)
 }
 
 // A title edit in the first title atom, or a new one: verifier pass, and the output is kept for a
@@ -855,6 +862,7 @@ fn the_title_scenario_passes_on_a_synthetic_m4a() {
         path: &path,
         folder: "m4a",
         walker: Some(&Mp4),
+        refuses: None,
         out: &out.path,
         golden: &golden,
     };

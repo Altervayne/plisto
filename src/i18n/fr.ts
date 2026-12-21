@@ -3317,8 +3317,7 @@ export const fr: Dict = {
         inUse:
           "Cette piste est en lecture ou suivante dans la file : son fichier ne peut pas être remplacé maintenant. Arrêtez la lecture ou choisissez une autre piste, puis réessayez.",
         adHoc: "Remplacer l'original n'est pas disponible pour un fichier hors de l'audiothèque.",
-        format:
-          "Les fichiers {format} ne peuvent pas encore être remplacés sur place, seulement {formats}. Celui-ci est enregistré en nouveau fichier.",
+        format: "Les fichiers {format} ne peuvent pas être remplacés sur place. Celui-ci est enregistré en nouveau fichier.",
         rereading: "Plisto relit le fichier. Le rognage pourra être enregistré une fois la lecture terminée.",
         pointInCut: "Un marqueur tombe dans la coupe.",
         layout: "Ce fichier ne peut pas être remplacé sur place.",

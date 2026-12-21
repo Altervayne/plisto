@@ -110,7 +110,7 @@ fn only_library_tracks_in_a_trimmed_format_are_trimmed() {
     let (done, _) = lib.trim(&unknown);
     assert_eq!(done.unwrap_err(), "unavailable: not a library track");
 
-    let path = lib.f.root.join("song.m4a");
+    let path = lib.f.root.join("song.ogg");
     lib.f
         .conn
         .execute(
