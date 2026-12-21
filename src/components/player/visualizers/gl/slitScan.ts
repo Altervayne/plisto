@@ -1,32 +1,38 @@
 /*
  * Slit-scan (Fluid): the cover in the tile's place, cut into rows a backing pixel high, each showing the cover as it
- * was a moment ago, drawn with Canvas 2D through the canvas layer. The art sways on a slow current and takes one push
+ * was a moment ago, drawn with Canvas 2D through the canvas layer over the film. The art sways on a slow current and takes one push
  * per beat, alternating sides; every row reads that motion through its own delay, set by its band (bass at the foot),
  * so a push travels down the picture as a wave. Each row drags fading, blurred copies of where it has been, like ink
  * drawn through water, and a faint refraction ripples the rows with the level.
  *
  * The wake fades out over the room the tile has on each side, short of the words, the queue and the stage edge.
- * Still, every row shows the same moment and the tile is the cover. Behind it a blurred copy of the cover drifts
- * across the stage, its light on the eased level; the motion never lights anything.
+ * Still, every row shows the same moment and the tile is the cover.
+ *
+ * The stage is the exposure itself: a slit stands on the cover and film runs past it, out from the tile and across
+ * the stage in two planes, so distance from the tile is time. Loudness runs the film faster and fills its lanes, the
+ * bands bend it, and a beat steps the slit, which leaves a cut that rides out to the stage edge. Its light is on the
+ * eased level; the beat only moves it.
  */
 
 // -- Local Imports --
 import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
-import { backdrop, drawBackdrop } from "./slitScan/backdrop";
+import { createFilm, lineWorth, stepFilm } from "./slitScan/film";
+import { FILM_PROGRAM } from "./slitScan/filmShader";
+import { createFilmStage, toneOf } from "./slitScan/filmStage";
 import { MAX_ROWS, createFlow, rowDelays, stepFlow, wakeRoom } from "./slitScan/flow";
 import { drawRows } from "./slitScan/rows";
-import { createEcho, echoGrab, echoPaint, echoStep, home } from "./shared/coverPlay";
-import { begin, clamp, lineKey } from "./shared/lines";
+import { throwFilm } from "./slitScan/throw";
+import { home } from "./shared/coverPlay";
+import { clamp } from "./shared/lines";
 import { mockStage } from "./shared/mockStage";
 import { readCover } from "./shared/paint";
-import { restVeil } from "./shared/rings";
 
 // -- Type Imports --
-import type { Backdrop } from "./slitScan/backdrop";
+import type { Film } from "./slitScan/film";
 import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
 
 /** The programs Slit-scan compiles, for warming the shader cache ahead of the stage. */
-export const SLIT_SCAN_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM];
+export const SLIT_SCAN_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM, FILM_PROGRAM];
 
 // The cover is read at the most rows the tile can cut it into.
 const COVER_SIZE = MAX_ROWS;
@@ -40,8 +46,12 @@ function plane(cv: OffscreenCanvas) {
 
 export function createSlitScan(kit: Kit): Candidate {
   const layer = createCanvasLayer(kit);
-  const echo = createEcho(layer.scratch);
   const ctx = layer.ctx;
+  const { gl } = kit;
+  const stage = createFilmStage(kit);
+  let film: Film | null = null;
+  let filmAxis = -1;
+  let bytes: Uint8ClampedArray | null = null;
   const flow = createFlow();
   const delay = new Float32Array(MAX_ROWS);
   const tmp = new Float32Array(MAX_ROWS);
@@ -51,14 +61,9 @@ export function createSlitScan(kit: Kit): Candidate {
   let cover: OffscreenCanvas | null = null;
   let coverKey: object | null = null;
   let coverTag = "";
-  let coverId = 0;
-  let back: Backdrop | null = null;
 
   let artCv: OffscreenCanvas | null = null;
   let wakeCv: OffscreenCanvas | null = null;
-
-  let veil: OffscreenCanvas | null = null;
-  let veilKey = "";
 
   return {
     mode: "image",
@@ -85,40 +90,23 @@ export function createSlitScan(kit: Kit): Candidate {
         plane(cover).putImageData(new ImageData(new Uint8ClampedArray(data), COVER_SIZE, COVER_SIZE), 0, 0);
         coverKey = ck;
         coverTag = tag;
-        coverId++;
+        bytes = data;
+        film = null;
+        stage.load(cover, toneOf(data));
       }
 
       const hm = home(st.geo);
       const [roomL, roomR] = wakeRoom(st.geo, hm, W);
       stepFlow(flow, sig, f.playing, f.dt, hm.w, [roomL, roomR]);
+      const way = throwFilm(st.geo, hm, W, H);
+      if (!film || filmAxis !== way.axis) {
+        film = createFilm(lineWorth(bytes ?? [], COVER_SIZE, way.axis));
+        filmAxis = way.axis;
+      }
+      stepFilm(film, sig, f.playing, f.dt);
 
-      begin(ctx, st);
-      // The backdrop across the whole stage; in the corner it is centred on the stage, and elsewhere it follows the
-      // tile only as far as keeps it over every edge, so its own edge never shows.
-      const big = Math.max(W, H) * 1.3;
-      const bx = Math.sin(flow.phase * 0.3) * W * 0.04;
-      const corner = st.geo.place === "corner";
-      back = backdrop(layer.scratch, cover, String(coverId), big, dpr, back);
-      ctx.save();
-      ctx.globalAlpha = (dark ? 0.32 : 0.4) * (0.4 + 0.6 * sig.level);
-      const reach = big / 2 - 100;
-      const bcx = corner ? W / 2 : clamp(hm.cx, W - reach, reach);
-      const bcy = corner ? H / 2 : clamp(hm.cy, H - reach, reach);
-      drawBackdrop(ctx, back, bcx + bx, bcy, big);
-      ctx.restore();
-      // The smeared tile at the size of the stage, its rows streaming across it.
-      echoStep(echo, sig, f.playing, f.dt);
-      echoPaint(ctx, st, echo, 0.3 + 0.35 * sig.level);
-      if (!dark) {
-        ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
-        ctx.fillRect(0, 0, W, H);
-      }
-      const key = lineKey(st);
-      if (!veil || key !== veilKey) {
-        veil = restVeil(st, layer.scratch);
-        veilKey = key;
-      }
-      ctx.drawImage(veil, 0, 0, W, H);
+      stage.draw(film, st, hm, way);
+      ctx.clearRect(0, 0, W, H);
 
       const bw = layer.canvas.width;
       const bh = layer.canvas.height;
@@ -126,11 +114,11 @@ export function createSlitScan(kit: Kit): Candidate {
         artCv = layer.scratch(bw, bh);
         wakeCv = layer.scratch(bw, bh);
       }
-      const art = plane(artCv);
+      const pic = plane(artCv);
       const wake = plane(wakeCv);
       const rows = clamp(Math.round(hm.h * dpr), 120, MAX_ROWS);
       rowDelays(flow.bands, rows, delay, tmp);
-      for (const g of [art, wake]) {
+      for (const g of [pic, wake]) {
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, W, H);
         g.save();
@@ -138,9 +126,9 @@ export function createSlitScan(kit: Kit): Candidate {
         g.roundRect(hm.x - roomL, hm.y, hm.w + roomL + roomR, hm.h, hm.rad);
         g.clip();
       }
-      drawRows(art, wake, cover, flow, hm, { rows, delay, ripple: flow.ripple, phase: flow.phase });
+      drawRows(pic, wake, cover, flow, hm, { rows, delay, ripple: flow.ripple, phase: flow.phase });
       // Both layers fade out over the tile's room on each side, so nothing reaches the words.
-      for (const g of [art, wake]) {
+      for (const g of [pic, wake]) {
         g.restore();
         g.save();
         g.globalCompositeOperation = "destination-out";
@@ -164,14 +152,14 @@ export function createSlitScan(kit: Kit): Candidate {
       }
 
       // A thin wet sheen lit from above, on the art only, wherever it has moved.
-      art.save();
-      art.globalCompositeOperation = "source-atop";
-      const sh = art.createLinearGradient(0, hm.y, 0, hm.y + hm.h);
+      pic.save();
+      pic.globalCompositeOperation = "source-atop";
+      const sh = pic.createLinearGradient(0, hm.y, 0, hm.y + hm.h);
       sh.addColorStop(0, `rgba(255, 255, 255, ${dark ? 0.1 : 0.16})`);
       sh.addColorStop(0.35, "rgba(255, 255, 255, 0)");
-      art.fillStyle = sh;
-      art.fillRect(hm.x - roomL, hm.y, hm.w + roomL + roomR, hm.h);
-      art.restore();
+      pic.fillStyle = sh;
+      pic.fillRect(hm.x - roomL, hm.y, hm.w + roomL + roomR, hm.h);
+      pic.restore();
 
       // The tile's drop shadow, cast by a shape drawn off the stage, so only the soft shadow lands and no hard
       // empty tile shows where the rows have moved off.
@@ -193,11 +181,15 @@ export function createSlitScan(kit: Kit): Candidate {
       ctx.drawImage(artCv, 0, 0);
       ctx.filter = "none";
       ctx.restore();
-      echoGrab(echo, layer.canvas, dpr, hm);
 
+      // The tile lies over the film, premultiplied by the layer's blit.
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       layer.present();
+      gl.disable(gl.BLEND);
     },
     dispose() {
+      stage.dispose();
       layer.dispose();
     },
   };
