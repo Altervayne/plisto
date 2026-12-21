@@ -110,22 +110,19 @@ fn only_library_tracks_in_a_trimmed_format_are_trimmed() {
     let (done, _) = lib.trim(&unknown);
     assert_eq!(done.unwrap_err(), "unavailable: not a library track");
 
-    for ext in ["mp3", "m4a"] {
-        let path = lib.f.root.join(format!("song.{ext}"));
-        lib.f
-            .conn
-            .execute(
-                "UPDATE tracks SET display_path = ?1 WHERE id = ?2",
-                rusqlite::params![path.to_string_lossy(), lib.f.track_id],
-            )
-            .unwrap();
-        let (done, _) = lib.trim(&lib.job());
-        assert_eq!(
-            done.unwrap_err(),
-            "unavailable: not a format trimmed in place",
-            "{ext}"
-        );
-    }
+    let path = lib.f.root.join("song.m4a");
+    lib.f
+        .conn
+        .execute(
+            "UPDATE tracks SET display_path = ?1 WHERE id = ?2",
+            rusqlite::params![path.to_string_lossy(), lib.f.track_id],
+        )
+        .unwrap();
+    let (done, _) = lib.trim(&lib.job());
+    assert_eq!(
+        done.unwrap_err(),
+        "unavailable: not a format trimmed in place"
+    );
     lib.untouched();
 }
 
