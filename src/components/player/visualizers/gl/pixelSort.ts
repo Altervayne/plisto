@@ -9,20 +9,30 @@
  * coloured haze by day. A beat is a write head crossing the tile, alternating direction, bursting the columns it
  * passes; the head is a pale line, never the cover's colour, so a red cover cannot flash red. A surge sorts
  * everything; a cut and a pause heal it, the pause dimmed. Under Calm only the loudness moves.
+ *
+ * Round the tile the stage is the machine: a real sorting network whose lanes run into the tile and out of it like
+ * the pins of a chip, carrying the cover's pixels in shuffled and out in order of brightness. Loudness says how many
+ * lanes carry colour and how fast, each band widens its own lanes, and every beat fires the comparators in step with
+ * the write head and shoves the stream on. A surge floods the lanes; a cut empties them.
  */
 
 // -- Local Imports --
 import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
+import { createFlow, stepFlow } from "./pixelSort/flow";
+import { layoutNet } from "./pixelSort/layout";
+import { drawFires, drawHoles, drawPlate, drawWaves, laneWidths } from "./pixelSort/plate";
 import { rasterize } from "./pixelSort/raster";
 import { SORT_SIZE, createSortState, keySort, stepSort } from "./pixelSort/sort";
-import { controlRects, coverSource, createEcho, echoGrab, echoPaint, echoStep, grid, home, letters, shadow } from "./shared/coverPlay";
-import { begin, clamp, rgba } from "./shared/lines";
+import { FINE, WAVES, routeWaves, sample, tones } from "./pixelSort/waves";
+import { coverSource, grid, home, letters, shadow } from "./shared/coverPlay";
+import { begin, clamp, lineKey } from "./shared/lines";
 import { mockStage } from "./shared/mockStage";
 import { readCover } from "./shared/paint";
-import { restRect } from "./shared/rings";
 
 // -- Type Imports --
 import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
+import type { NetLayout } from "./pixelSort/layout";
+import type { Route, Tones } from "./pixelSort/waves";
 
 /** The programs Pixel Sort compiles, for warming the shader cache ahead of the stage. */
 export const PIXEL_SORT_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM];
@@ -44,11 +54,20 @@ export function createPixelSort(kit: Kit): Candidate {
   const spill = plane();
 
   const sort = createSortState();
-  const echo = createEcho(layer.scratch);
   // The cover key while the track has no art, so its stand-in colours are read once.
   const none = {};
   let coverKey: object | null = null;
   let coverTag = "";
+
+  // The network round the tile, laid out once per layout and routed once per cover on it.
+  const flow = createFlow();
+  let netKey = "";
+  let net: NetLayout | null = null;
+  let tone: Tones | null = null;
+  let waves: Route[][] = [];
+  let plate: OffscreenCanvas | null = null;
+  let holes: OffscreenCanvas | null = null;
+  const widths = new Float32Array(32);
 
   return {
     mode: "image",
@@ -65,7 +84,8 @@ export function createPixelSort(kit: Kit): Candidate {
 
       const src = coverSource(f.cover, none, st.palette, (n) => readCover(layer.scratch, f.cover, n, st.palette));
       const cover = grid(src, N, N);
-      if (src.key !== coverKey || src.tag !== coverTag) {
+      const fresh = src.key !== coverKey || src.tag !== coverTag;
+      if (fresh) {
         coverKey = src.key;
         coverTag = src.tag;
         keySort(sort, cover.norm, letters(src).zone);
@@ -78,24 +98,30 @@ export function createPixelSort(kit: Kit): Candidate {
       bloom.c.putImageData(bloom.img, 0, 0);
 
       const h = home(st.geo);
-      begin(ctx, st);
-      // The sorted picture again at the size of the stage: the streaks the tile pours, laid wide behind it.
-      echoStep(echo, f.sig, f.playing, f.dt);
-      echoPaint(ctx, st, echo, (0.22 + 0.4 * sort.lv) * sort.wake);
-
-      // The words and the controls rest on the stage ground, under the tile so a rest never fogs its edge; the
-      // queue keeps its own card.
-      const gr = st.ground;
-      for (const r of st.geo.hush) restRect(ctx, r, gr, 0.9, 12, 46);
-      for (const r of controlRects(st.geo)) restRect(ctx, r, gr, 0.85, 8, 30);
-      const fl = st.geo.floor;
-      if (fl != null) {
-        const gd = ctx.createLinearGradient(0, fl - 30, 0, fl);
-        gd.addColorStop(0, rgba(gr, 0));
-        gd.addColorStop(1, rgba(gr, 0.9));
-        ctx.fillStyle = gd;
-        ctx.fillRect(0, fl - 30, st.w, st.h - fl + 30);
+      const key = lineKey(st);
+      if (fresh || key !== netKey || !net || !tone || !plate || !holes) {
+        netKey = key;
+        net = layoutNet(st.w, st.h, st.geo);
+        tone = tones(sample(grid(src, WAVES * FINE, net.n * FINE)), light);
+        waves = routeWaves(net, tone, light);
+        plate = layer.scratch(st.w * st.dpr, st.h * st.dpr);
+        holes = layer.scratch(st.w * st.dpr, st.h * st.dpr);
+        const pc = plate.getContext("2d");
+        const hc = holes.getContext("2d");
+        if (!pc || !hc) throw new Error("2d context unavailable");
+        drawPlate(pc, st, net, tone.ink);
+        drawHoles(hc, st, net);
       }
+      stepFlow(flow, sort, f.sig, f.playing, level, f.dt);
+
+      // The network, on the stage ground. Its lanes are routed clear of the words and end above the controls.
+      begin(ctx, st);
+      ctx.drawImage(plate, 0, 0, st.w, st.h);
+      ctx.globalAlpha = (0.72 + 0.28 * level) * sort.wake;
+      drawWaves(ctx, st, net, waves, flow, laneWidths(net.n, sort.bands, level, widths));
+      ctx.globalAlpha = 1;
+      ctx.drawImage(holes, 0, 0, st.w, st.h);
+      drawFires(ctx, st, net, flow, tone);
 
       // The tile on its own shadow. By night the moving pixels bloom out from under it; by day the panel's spill
       // is a coloured haze on the ground, not added light.
@@ -121,7 +147,6 @@ export function createPixelSort(kit: Kit): Candidate {
       ctx.drawImage(pic.cv, h.x, h.y, h.w, h.h);
       ctx.imageSmoothingEnabled = true;
       ctx.restore();
-      echoGrab(echo, layer.canvas, st.dpr, h);
 
       // The write head: a pale line with a short wake, inside the tile only.
       if (headX >= 0 && headX <= 1) {
