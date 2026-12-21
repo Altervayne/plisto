@@ -61,6 +61,8 @@ pub mod sandbox_check;
 pub mod scan_issues;
 pub mod settings;
 pub mod splice;
+#[cfg(windows)]
+pub mod stamp;
 pub mod stream;
 #[cfg(windows)]
 pub mod trim_replace;

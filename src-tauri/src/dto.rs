@@ -520,12 +520,16 @@ pub enum KeptState {
     Offline,
 }
 
-/// One hidden original kept beside a trimmed file. Times are epoch milliseconds. Mirrors KeptBackup
-/// in types.ts.
+/// One hidden original kept beside a trimmed or stamped file. Times are epoch milliseconds. Mirrors
+/// KeptBackup in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeptBackup {
     pub undo_id: i64,
+    /// `trim` or `stamp`.
+    pub kind: String,
+    pub batch_id: i64,
+    pub batch_label: Option<String>,
     /// What `trim_undo` is asked with, as on `TrimReplaceResult`.
     pub undo_handle: String,
     pub track_id: Option<i64>,
@@ -616,8 +620,6 @@ pub struct StampChange {
 
 /// The changes planned for one file. `genres_kept` is a file written for its other fields whose
 /// genres stay, since its tag version holds one. Mirrors StampFilePlan in types.ts.
-// Built by the stamp preview, which no command answers yet.
-#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StampFilePlan {
@@ -626,6 +628,127 @@ pub struct StampFilePlan {
     pub rel_path: String,
     pub changes: Vec<StampChange>,
     pub genres_kept: bool,
+}
+
+/// How many files a stamp of a scope would change. Mirrors the answer of `stampDifferCount` in ipc.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct StampCount {
+    pub files: usize,
+}
+
+/// A track named in a preview skip or a result group. `root_label` names the library folder of an
+/// offline file only. Mirrors TrackRef in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackRef {
+    pub track_id: i64,
+    pub title: String,
+    pub rel_path: String,
+    pub root_label: Option<String>,
+}
+
+/// The files a preview leaves alone for one reason. Mirrors StampSkipGroup in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StampSkipGroup {
+    pub reason: SkipReason,
+    pub tracks: Vec<TrackRef>,
+}
+
+/// A drive that cannot hold the kept copies of its files, in bytes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SpaceShort {
+    pub drive: String,
+    pub needed: u64,
+    pub free: u64,
+}
+
+/// The dry run of a tag write. `preview_id` names the snapshot a run commits; `backup_bytes` is the
+/// space the kept copies of the planned files take. Mirrors StampPreview in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StampPreview {
+    pub preview_id: String,
+    pub files: Vec<StampFilePlan>,
+    pub skips: Vec<StampSkipGroup>,
+    pub export_running: bool,
+    pub exports_affected: u32,
+    /// The file a library-wide write tries first; None when the scope has no sample step.
+    pub sample_track_id: Option<i64>,
+    pub backup_bytes: u64,
+    pub space_short: Vec<SpaceShort>,
+}
+
+/// Which files a run writes: the whole preview, its sample alone, or the rest into the sample's
+/// batch. Mirrors StampMode in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum StampMode {
+    All,
+    #[serde(rename_all = "camelCase")]
+    Sample { track_id: i64 },
+    #[serde(rename_all = "camelCase")]
+    Rest { batch_id: i64 },
+}
+
+/// What happened to one file of a batch: written, put back by an undo, or left alone. Serialized as
+/// "written", "reverted" or the skip reason. Mirrors StampOutcome in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StampOutcome {
+    Written,
+    // Set by the stamp undo.
+    #[allow(dead_code)]
+    Reverted,
+    Skipped(SkipReason),
+}
+
+impl Serialize for StampOutcome {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            StampOutcome::Written => s.serialize_str("written"),
+            StampOutcome::Reverted => s.serialize_str("reverted"),
+            StampOutcome::Skipped(reason) => reason.serialize(s),
+        }
+    }
+}
+
+/// One event of a batch on its channel. File events are never throttled. Mirrors StampEvent in
+/// types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum StampEvent {
+    Started {
+        total: u32,
+    },
+    #[serde(rename_all = "camelCase")]
+    File {
+        index: u32,
+        track_id: i64,
+        outcome: StampOutcome,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        detail: Option<String>,
+    },
+    Finished {
+        summary: StampSummary,
+    },
+}
+
+/// Every track of a run that ended with one outcome. Mirrors StampResultGroup in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StampResultGroup {
+    pub outcome: StampOutcome,
+    pub tracks: Vec<TrackRef>,
+}
+
+/// How a run ended. `cancelled` is also set when the run stopped itself for too many failures,
+/// which `stopped_for_failures` marks. Mirrors StampSummary in types.ts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StampSummary {
+    pub batch_id: i64,
+    pub cancelled: bool,
+    pub groups: Vec<StampResultGroup>,
+    pub point_saved: bool,
+    pub stopped_for_failures: bool,
 }
 
 /// The `library:sync` tick: whether a background session runs and its running totals across passes.

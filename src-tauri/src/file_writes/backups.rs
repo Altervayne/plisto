@@ -1,6 +1,6 @@
 /*
- * The kept backups a trim in place leaves beside its file: listing them, discarding one or all,
- * and deleting the ones past their expiry. A backup file is only ever deleted through the row that
+ * The kept backups a trim in place or a stamp leaves beside its file: listing them, discarding one
+ * or all, and deleting the ones past their expiry. A backup file is only ever deleted through the row that
  * names it, and only while its size is still the recorded one, so a file the user put in its place
  * is left alone. Discarding and expiry delete Plisto's own hidden copy, never a music file, so
  * neither depends on the trim switch.
@@ -23,7 +23,7 @@ use crate::commands::file_writes::UNFINISHED_WRITES;
 use crate::commands::now_unix;
 use crate::db;
 use crate::db::file_writes::{
-    delete_undo, expired_backups, kept_backups, undo_handle, undo_row, undo_targeted, UndoRow,
+    drop_backup, expired_backups, kept_backups, undo_handle, undo_row, undo_targeted, UndoRow,
 };
 use crate::dto::{KeptBackup, KeptDiscardAllOutcome, KeptState};
 use crate::scan::file_stats_checked;
@@ -49,6 +49,7 @@ pub struct Place {
     track_missing: bool,
     /// Unix seconds.
     kept_at: i64,
+    batch_label: Option<String>,
 }
 
 /// What a backup's file is on disk, against what its row recorded.
@@ -74,14 +75,14 @@ pub fn kept_places(conn: &Connection) -> rusqlite::Result<Vec<(UndoRow, Place)>>
 // root plus the row's folder, then the root path recorded at write time, so a track moved alone
 // still finds its backup where the trim left it.
 fn place_of(conn: &Connection, row: &UndoRow) -> rusqlite::Result<Place> {
-    let kept_at = conn
+    let (kept_at, batch_label) = conn
         .query_row(
-            "SELECT started_at FROM file_write_batches WHERE id = ?1",
+            "SELECT started_at, label FROM file_write_batches WHERE id = ?1",
             params![row.batch_id],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?
-        .unwrap_or(0);
+        .unwrap_or((0, None));
     let track = match row.track_id {
         Some(id) => conn
             .query_row(
@@ -107,6 +108,7 @@ fn place_of(conn: &Connection, row: &UndoRow) -> rusqlite::Result<Place> {
             live_track: false,
             track_missing: false,
             kept_at,
+            batch_label,
         });
     };
     let rel_dir = Path::new(&row.rel_path).parent().unwrap_or(Path::new(""));
@@ -135,6 +137,7 @@ fn place_of(conn: &Connection, row: &UndoRow) -> rusqlite::Result<Place> {
         live_track,
         track_missing: track.is_some_and(|(_, missing)| missing),
         kept_at,
+        batch_label,
     })
 }
 
@@ -187,7 +190,8 @@ fn root_label(root: &Path) -> String {
 }
 
 /// The list the Kept backups sheet shows, one stat of the backup and, for a row that could be
-/// undone, one of its source. `trim_on` is the trim switch: with it off nothing can be undone.
+/// undone, one of its source. `trim_on` is the trim switch: with it off no trim can be undone. A
+/// stamp's backup is put back with its batch, never by `trim_undo`, so its row cannot be undone.
 pub fn describe(
     rows: Vec<(UndoRow, Place)>,
     trim_on: bool,
@@ -205,6 +209,7 @@ pub fn describe(
             let beside = matches!(&found, Some(Backup::Intact(path))
                 if path.parent() == place.source.parent());
             let can_undo = trim_on
+                && row.kind == "trim"
                 && place.live_root
                 && place.live_track
                 && !place.track_missing
@@ -212,6 +217,9 @@ pub fn describe(
                 && file_stats_checked(&place.source).ok() == Some((row.post_size, row.post_mtime));
             KeptBackup {
                 undo_id: row.id,
+                kind: row.kind,
+                batch_id: row.batch_id,
+                batch_label: place.batch_label,
                 undo_handle: undo_handle(row.id, row.backup_name.as_deref().unwrap_or_default()),
                 track_id: row.track_id,
                 root_id: row.root_id,
@@ -247,10 +255,10 @@ fn discard_row(conn: &Connection, row: &UndoRow, place: &Place) -> rusqlite::Res
         return Ok(Discarded::Pending);
     }
     match inspect(row, place) {
-        Backup::Gone => delete_undo(conn, row.id).map(|()| Discarded::Removed),
-        Backup::Altered => delete_undo(conn, row.id).map(|()| Discarded::LeftInPlace),
+        Backup::Gone => drop_backup(conn, row.id).map(|()| Discarded::Removed),
+        Backup::Altered => drop_backup(conn, row.id).map(|()| Discarded::LeftInPlace),
         Backup::Intact(path) if remove(&path) => {
-            delete_undo(conn, row.id).map(|()| Discarded::Removed)
+            drop_backup(conn, row.id).map(|()| Discarded::Removed)
         }
         Backup::Intact(_) | Backup::Unreadable => Ok(Discarded::Kept),
     }
@@ -282,7 +290,9 @@ pub fn discard(
 }
 
 fn is_kept(row: &UndoRow) -> bool {
-    row.kind == "trim" && row.backup_name.is_some() && row.undone_at.is_none()
+    matches!(row.kind.as_str(), "trim" | "stamp")
+        && row.backup_name.is_some()
+        && row.undone_at.is_none()
 }
 
 /// Discards every kept backup it can reach. Rows on a folder that does not answer are skipped and
@@ -335,7 +345,7 @@ pub fn expire(
             Backup::Altered | Backup::Unreadable => false,
         };
         if drop_row {
-            delete_undo(conn, row.id)?;
+            drop_backup(conn, row.id)?;
             removed += 1;
         }
     }

@@ -19,6 +19,7 @@ use crate::audio::{PlayerCmd, PlayerNotice, PlayerStatus, QueueMirror};
 use crate::covers::auto::AutoCoverState;
 use crate::covers::InFlightGuard;
 use crate::dto::{ExportStatus, LibrarySyncStatus, WriteRecovery};
+use crate::file_writes::stamp::preview::Snapshot;
 use crate::library_sync::SyncCmd;
 use crate::loudness::LoudnessCmd;
 use crate::plugins::api::stream::StreamHub;
@@ -74,6 +75,8 @@ pub struct AppState {
     pub file_write_cancel: Arc<AtomicBool>,
     /// Raised by a user taker of the scan lock, so a file-write holder lets go between files.
     pub file_write_yield: AtomicBool,
+    /// The last stamp preview, which a stamp run commits; one at a time.
+    pub stamp_preview: Mutex<Option<Snapshot>>,
     /// Set by the front end while the lyrics editor holds unsaved edits, so a quit asks first.
     pub unsaved_lyrics: AtomicBool,
     /// Set by the front end while the Track Editor holds an unsaved edit, so a quit asks first. One of
@@ -173,6 +176,7 @@ impl AppState {
             file_write_running: AtomicBool::new(false),
             file_write_cancel: Arc::new(AtomicBool::new(false)),
             file_write_yield: AtomicBool::new(false),
+            stamp_preview: Mutex::new(None),
             unsaved_lyrics: AtomicBool::new(false),
             unsaved_edit: AtomicU8::new(0),
             lyrics_peaks_gen: AtomicU64::new(0),

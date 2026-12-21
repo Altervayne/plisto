@@ -6,7 +6,7 @@
  * a write commits is listed in its undo row's `sweep_json` first, so a failed delete is retried
  * by a later sweep instead of being orphaned. Stamp undo rows live until the next stamp batch
  * writes its first file, and a lyrics row until the next save of its file; a superseded row that
- * still lists files loses its undo data and stays until the sweep empties its list.
+ * still lists files or keeps a backup loses its undo data and stays until both are gone.
  */
 
 // -- Library Imports --
@@ -255,6 +255,17 @@ pub fn mark_batch_undone(conn: &Connection, batch_id: i64, now: i64) -> rusqlite
     Ok(())
 }
 
+/// One batch by id.
+pub fn batch_row(conn: &Connection, batch_id: i64) -> rusqlite::Result<Option<BatchRow>> {
+    conn.query_row(
+        "SELECT id, kind, started_at, finished_at, files_written, undone_at, label
+         FROM file_write_batches WHERE id = ?1",
+        params![batch_id],
+        batch_from_row,
+    )
+    .optional()
+}
+
 /// The newest batch that wrote at least one file, for the Settings line. Lyrics saves are left out:
 /// their undo lives in the editor.
 pub fn last_batch(conn: &Connection) -> rusqlite::Result<Option<BatchRow>> {
@@ -400,8 +411,8 @@ pub(super) fn repoint_undo_rows(
 /// A `stamp`, `trim` or `lyrics` row inserts the undo row described by its `undo_json` (an
 /// `UndoDraft`) and counts the file on its batch. On a batch's first written stamp file the previous
 /// stamp batches' undo rows are retired in the same transaction, and a lyrics write retires the
-/// earlier lyrics rows of the same file: a row with an empty sweep list is deleted, one that still
-/// lists files loses its undo data and stays until `clear_sweep` empties the list. An `_undo` row
+/// earlier lyrics rows of the same file: a row with an empty sweep list and no kept backup is deleted,
+/// any other loses its undo data and stays until `clear_sweep` empties the list or its backup goes. An `_undo` row
 /// marks its target `undone_at` and adds its `undo_json` (an `UndoMark`) sweep list to it. Nothing
 /// is written when the row is missing or its JSON is bad.
 pub fn finish_file(conn: &Connection, op_id: &str, now: i64) -> rusqlite::Result<FinishedFile> {
@@ -545,15 +556,16 @@ fn insert_sweep_only(
     Ok(conn.last_insert_rowid())
 }
 
-// Rows of other stamp batches: deleted when nothing is left to sweep, else stripped of their undo
-// data. A row that a journaled undo still targets is left whole.
+// Rows of other stamp batches: deleted when nothing is left to sweep and no backup is kept, else
+// stripped of their undo data. A row that still keeps a backup keeps the written file's hash, which
+// putting the backup back checks. A row that a journaled undo still targets is left whole.
 fn retire_previous_stamp_rows(conn: &Connection, batch_id: i64) -> rusqlite::Result<()> {
     const TARGETED: &str =
         "id NOT IN (SELECT target_undo_id FROM file_write_journal WHERE target_undo_id IS NOT NULL)";
     conn.execute(
         &format!(
             "DELETE FROM file_write_undo
-             WHERE kind = 'stamp' AND batch_id != ?1 AND {TARGETED}
+             WHERE kind = 'stamp' AND batch_id != ?1 AND {TARGETED} AND backup_name IS NULL
                AND (sweep_json IS NULL OR sweep_json = '[]')"
         ),
         params![batch_id],
@@ -561,7 +573,8 @@ fn retire_previous_stamp_rows(conn: &Connection, batch_id: i64) -> rusqlite::Res
     conn.execute(
         &format!(
             "UPDATE file_write_undo
-             SET prior_json = NULL, written_json = NULL, cleared_edits_json = NULL
+             SET prior_json = NULL, cleared_edits_json = NULL,
+                 written_json = CASE WHEN backup_name IS NULL THEN NULL ELSE written_json END
              WHERE kind = 'stamp' AND batch_id != ?1 AND {TARGETED}"
         ),
         params![batch_id],
@@ -618,13 +631,35 @@ pub fn delete_undo(conn: &Connection, id: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// The trim backups still kept: rows with a backup that have not been undone.
+/// Records the edits a stamp cleared on its undo row, as a JSON object of field to value.
+pub fn set_cleared_edits(conn: &Connection, undo_id: i64, json: &str) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE file_write_undo SET cleared_edits_json = ?2 WHERE id = ?1",
+        params![undo_id, json],
+    )?;
+    Ok(())
+}
+
+/// Forgets a kept backup whose file is gone or was deleted. A stamp row that still holds its prior
+/// values keeps them, so the stamp can still be undone unit by unit; any other row is removed.
+pub fn drop_backup(conn: &Connection, id: i64) -> rusqlite::Result<()> {
+    let kept_undo = conn.execute(
+        "UPDATE file_write_undo SET backup_name = NULL, backup_size = NULL, expires_at = NULL
+         WHERE id = ?1 AND kind = 'stamp' AND prior_json IS NOT NULL",
+        params![id],
+    )?;
+    if kept_undo == 0 {
+        delete_undo(conn, id)?;
+    }
+    Ok(())
+}
+
+// The rows whose backup is a kept one: a trim's or a stamp's, not yet undone.
+const KEPT: &str = "kind IN ('trim', 'stamp') AND backup_name IS NOT NULL AND undone_at IS NULL";
+
+/// The trim and stamp backups still kept: rows with a backup that have not been undone.
 pub fn kept_backups(conn: &Connection) -> rusqlite::Result<Vec<UndoRow>> {
-    undo_rows_where(
-        conn,
-        "kind = 'trim' AND backup_name IS NOT NULL AND undone_at IS NULL",
-        &[],
-    )
+    undo_rows_where(conn, KEPT, &[])
 }
 
 /// Whether a journal row still targets the undo row, as an undo held for an offline root does.
@@ -640,8 +675,7 @@ pub fn undo_targeted(conn: &Connection, id: i64) -> rusqlite::Result<bool> {
 pub fn expired_backups(conn: &Connection, now: i64) -> rusqlite::Result<Vec<UndoRow>> {
     undo_rows_where(
         conn,
-        "kind = 'trim' AND backup_name IS NOT NULL AND undone_at IS NULL
-         AND expires_at IS NOT NULL AND expires_at <= ?1",
+        &format!("{KEPT} AND expires_at IS NOT NULL AND expires_at <= ?1"),
         &[&now],
     )
 }
@@ -650,11 +684,13 @@ pub fn expired_backups(conn: &Connection, now: i64) -> rusqlite::Result<Vec<Undo
 /// Returns the number of rows rewritten.
 pub fn rewrite_expiry(conn: &Connection, days: Option<i64>) -> rusqlite::Result<usize> {
     conn.execute(
-        "UPDATE file_write_undo
-         SET expires_at = CASE WHEN ?1 IS NULL THEN NULL ELSE
-             (SELECT b.started_at FROM file_write_batches b WHERE b.id = file_write_undo.batch_id)
-             + ?1 * ?2 END
-         WHERE kind = 'trim' AND backup_name IS NOT NULL AND undone_at IS NULL",
+        &format!(
+            "UPDATE file_write_undo
+             SET expires_at = CASE WHEN ?1 IS NULL THEN NULL ELSE
+                 (SELECT b.started_at FROM file_write_batches b WHERE b.id = file_write_undo.batch_id)
+                 + ?1 * ?2 END
+             WHERE {KEPT}"
+        ),
         params![days, DAY_SECS],
     )
 }
@@ -711,7 +747,8 @@ pub fn clear_sweep(conn: &Connection, undo_id: i64, deleted: &[String]) -> rusql
     if sweep.is_empty() {
         tx.execute(
             "DELETE FROM file_write_undo
-             WHERE id = ?1 AND ((kind = 'stamp' AND prior_json IS NULL AND written_json IS NULL)
+             WHERE id = ?1 AND ((kind = 'stamp' AND prior_json IS NULL AND written_json IS NULL
+                                 AND backup_name IS NULL)
                              OR (kind = 'trim' AND undone_at IS NOT NULL)
                              OR (kind = 'lyrics' AND (undone_at IS NOT NULL OR written_json IS NULL)))",
             params![undo_id],

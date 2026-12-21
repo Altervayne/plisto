@@ -45,7 +45,7 @@ fn frame(major: u8, id: &[u8; 4], body: &[u8]) -> Vec<u8> {
 }
 
 // A Latin-1 text frame; several values are split by nulls.
-fn text(major: u8, id: &[u8; 4], values: &[&str]) -> Vec<u8> {
+pub(crate) fn text(major: u8, id: &[u8; 4], values: &[&str]) -> Vec<u8> {
     frame(
         major,
         id,
@@ -71,7 +71,7 @@ fn id3(major: u8, frames: &[Vec<u8>]) -> Vec<u8> {
     out
 }
 
-fn mp3(major: u8, frames: &[Vec<u8>]) -> Vec<u8> {
+pub(crate) fn mp3(major: u8, frames: &[Vec<u8>]) -> Vec<u8> {
     [id3(major, frames), mp3_silence(20)].concat()
 }
 
@@ -102,7 +102,7 @@ fn ape() -> Vec<u8> {
 }
 
 // A FLAC file with a comment block of `entries` ("KEY=value") after STREAMINFO.
-fn flac(entries: &[&str]) -> Vec<u8> {
+pub(crate) fn flac(entries: &[&str]) -> Vec<u8> {
     let bytes = flac_bytes(4, 4096);
     let mut body = 6u32.to_le_bytes().to_vec();
     body.extend_from_slice(b"vendor");
@@ -123,7 +123,7 @@ fn flac(entries: &[&str]) -> Vec<u8> {
 }
 
 // A WAV file with `chunks` appended after its data, the RIFF size fixed.
-fn wav(chunks: &[Vec<u8>]) -> Vec<u8> {
+pub(crate) fn wav(chunks: &[Vec<u8>]) -> Vec<u8> {
     let mut out = wav_bytes(8000, 1, 64);
     for chunk in chunks {
         out.extend_from_slice(chunk);
@@ -143,7 +143,7 @@ fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
     out
 }
 
-fn info(subs: &[(&[u8; 4], &str)]) -> Vec<u8> {
+pub(crate) fn info(subs: &[(&[u8; 4], &str)]) -> Vec<u8> {
     let mut body = b"INFO".to_vec();
     for (id, value) in subs {
         body.extend(chunk(id, format!("{value}\0").as_bytes()));
@@ -158,13 +158,13 @@ fn data(kind: u32, value: &[u8]) -> Vec<u8> {
     atom(b"data", &body)
 }
 
-fn item(fourcc: &[u8; 4], values: &[&str]) -> Vec<u8> {
+pub(crate) fn item(fourcc: &[u8; 4], values: &[&str]) -> Vec<u8> {
     let datas: Vec<u8> = values.iter().flat_map(|v| data(1, v.as_bytes())).collect();
     atom(fourcc, &datas)
 }
 
 // An M4A file with its moov last and an iTunes tag of `items` in it.
-fn m4a_tagged(items: &[Vec<u8>]) -> Vec<u8> {
+pub(crate) fn m4a_tagged(items: &[Vec<u8>]) -> Vec<u8> {
     let spec = M4a {
         moov_last: true,
         ..M4a::default()

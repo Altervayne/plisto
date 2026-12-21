@@ -11,7 +11,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use rusqlite::Connection;
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
 
 // -- Local Imports --
 use crate::db;
@@ -326,4 +327,101 @@ fn container(
         tracks: Vec::new(),
         skipped: Vec::new(),
     }
+}
+
+/// The edits a stamp cleared from a track, by field: each held the value the file now has.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClearedEdits {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artist: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub album: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub album_artist: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub year: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disc_no: Option<i64>,
+}
+
+impl ClearedEdits {
+    fn is_empty(&self) -> bool {
+        *self == ClearedEdits::default()
+    }
+}
+
+/// Clears the edits of `track_id` that equal the values the scan now reads from its file, once a
+/// stamp wrote them there, and returns what it cleared. Nothing is cleared when the track would then
+/// differ from its file, as an album member's album edit that only matches the file by chance does.
+pub fn clear_stamped_edits(
+    conn: &Connection,
+    track_id: i64,
+) -> rusqlite::Result<Option<ClearedEdits>> {
+    let read = conn
+        .query_row(
+            "SELECT te.title, te.artist, te.album, te.album_artist, te.year, te.disc_no,
+                    t.raw_title, t.raw_artist, t.raw_album, t.raw_album_artist, t.raw_year,
+                    t.raw_disc_no
+             FROM track_edits te JOIN tracks t ON t.id = te.track_id
+             WHERE te.track_id = ?1",
+            [track_id],
+            |r| {
+                let text = |edit: usize, raw: usize| -> rusqlite::Result<Option<String>> {
+                    let (edit, raw): (Option<String>, Option<String>) = (r.get(edit)?, r.get(raw)?);
+                    Ok(edit.filter(|e| raw.as_ref() == Some(e)))
+                };
+                let number = |edit: usize, raw: usize| -> rusqlite::Result<Option<i64>> {
+                    let (edit, raw): (Option<i64>, Option<i64>) = (r.get(edit)?, r.get(raw)?);
+                    Ok(edit.filter(|e| raw == Some(*e)))
+                };
+                Ok(ClearedEdits {
+                    title: text(0, 6)?,
+                    artist: text(1, 7)?,
+                    album: text(2, 8)?,
+                    album_artist: text(3, 9)?,
+                    year: number(4, 10)?,
+                    disc_no: number(5, 11)?,
+                })
+            },
+        )
+        .optional()?;
+    let Some(cleared) = read.filter(|c| !c.is_empty()) else {
+        return Ok(None);
+    };
+    conn.execute_batch("SAVEPOINT stamp_clear")?;
+    conn.execute(
+        "UPDATE track_edits SET
+             title = CASE WHEN ?2 THEN NULL ELSE title END,
+             artist = CASE WHEN ?3 THEN NULL ELSE artist END,
+             album = CASE WHEN ?4 THEN NULL ELSE album END,
+             album_artist = CASE WHEN ?5 THEN NULL ELSE album_artist END,
+             year = CASE WHEN ?6 THEN NULL ELSE year END,
+             disc_no = CASE WHEN ?7 THEN NULL ELSE disc_no END,
+             updated_at = strftime('%s', 'now')
+         WHERE track_id = ?1",
+        params![
+            track_id,
+            cleared.title.is_some(),
+            cleared.artist.is_some(),
+            cleared.album.is_some(),
+            cleared.album_artist.is_some(),
+            cleared.year.is_some(),
+            cleared.disc_no.is_some(),
+        ],
+    )?;
+    conn.execute(
+        "DELETE FROM track_edits WHERE track_id = ?1 AND title IS NULL AND artist IS NULL
+             AND album IS NULL AND album_artist IS NULL AND year IS NULL AND disc_no IS NULL",
+        [track_id],
+    )?;
+    // A loose track left with no edit is out of scope: it shows what its file holds.
+    let differs = stamp_target(conn, track_id)?.is_some_and(|t| !t.differing().is_empty());
+    if differs {
+        conn.execute_batch("ROLLBACK TO stamp_clear; RELEASE stamp_clear")?;
+        return Ok(None);
+    }
+    conn.execute_batch("RELEASE stamp_clear")?;
+    Ok(Some(cleared))
 }

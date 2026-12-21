@@ -31,8 +31,6 @@ mod relocate;
 mod relocate_fold;
 pub(crate) mod restore_points;
 pub(crate) mod scan_issues;
-// Read by the stamp commands, which are not built yet; tests cover it.
-#[allow(dead_code)]
 pub(crate) mod stamp_diff;
 mod tag_albums;
 mod visualizer_defaults;

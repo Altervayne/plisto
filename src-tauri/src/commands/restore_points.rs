@@ -35,17 +35,20 @@ struct Action {
     /// Whether the action must not run without a saved point, so its point is finished before the
     /// caller continues.
     waits: bool,
+    /// Whether every call takes its own point, so calls close together are never a burst.
+    burst_exempt: bool,
 }
 
 const ACTIONS: &[Action] = &[
-    Action { key: "tags_apply", from_front_end: false, waits: false },
-    Action { key: "merge_duplicates", from_front_end: false, waits: false },
-    Action { key: "merge_albums", from_front_end: false, waits: false },
-    Action { key: "delete_albums", from_front_end: true, waits: false },
-    Action { key: "remove_root", from_front_end: false, waits: false },
-    Action { key: "purge", from_front_end: false, waits: true },
-    Action { key: "relocate", from_front_end: false, waits: false },
-    Action { key: "trim_replace", from_front_end: false, waits: false },
+    Action { key: "tags_apply", from_front_end: false, waits: false, burst_exempt: false },
+    Action { key: "merge_duplicates", from_front_end: false, waits: false, burst_exempt: false },
+    Action { key: "merge_albums", from_front_end: false, waits: false, burst_exempt: false },
+    Action { key: "delete_albums", from_front_end: true, waits: false, burst_exempt: false },
+    Action { key: "remove_root", from_front_end: false, waits: false, burst_exempt: false },
+    Action { key: "purge", from_front_end: false, waits: true, burst_exempt: false },
+    Action { key: "relocate", from_front_end: false, waits: false, burst_exempt: false },
+    Action { key: "trim_replace", from_front_end: false, waits: false, burst_exempt: false },
+    Action { key: "stamp", from_front_end: false, waits: true, burst_exempt: true },
 ];
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -103,7 +106,7 @@ fn point_before_with(
         log_failed(log, Reason::Action, 0, &format!("unknown action {action}"));
         return false;
     };
-    if in_burst(db_path, log, action.key, now_ms, bursts) {
+    if !action.burst_exempt && in_burst(db_path, log, action.key, now_ms, bursts) {
         return true;
     }
     let staged = match stage_logged(db_path, log, Reason::Action, Some(action.key), now_ms) {
@@ -495,11 +498,14 @@ mod tests {
             "purge",
             "relocate",
             "trim_replace",
+            "stamp",
         ] {
             assert!(keys.contains(&key), "{key}");
         }
-        assert_eq!(ACTIONS.iter().filter(|a| a.waits).count(), 1);
-        assert!(ACTIONS.iter().find(|a| a.key == "purge").unwrap().waits);
+        let waits: Vec<&str> = ACTIONS.iter().filter(|a| a.waits).map(|a| a.key).collect();
+        assert_eq!(waits, ["purge", "stamp"]);
+        let exempt: Vec<&str> = ACTIONS.iter().filter(|a| a.burst_exempt).map(|a| a.key).collect();
+        assert_eq!(exempt, ["stamp"]);
     }
 
     #[test]
@@ -674,6 +680,17 @@ mod tests {
         }
         assert_eq!(action_points(&dir), 1);
         assert_eq!(log_text(&dir).matches(" POINT action skipped why=burst").count(), 1);
+    }
+
+    #[test]
+    fn a_burst_exempt_action_takes_a_point_on_every_call() {
+        let (dir, path, _conn, log) = library("burst_exempt");
+        let bursts = fresh_bursts();
+        let at = 1_000_000;
+        assert!(point_before_with(&path, &log, "stamp", at, &bursts, run_now));
+        assert!(point_before_with(&path, &log, "stamp", at + MIN, &bursts, run_now));
+        assert_eq!(action_points(&dir), 2);
+        assert_eq!(log_text(&dir).matches("why=burst").count(), 0);
     }
 
     #[test]

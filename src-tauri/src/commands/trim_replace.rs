@@ -113,7 +113,7 @@ pub fn trim_replace_cancel(state: State<'_, AppState>) {
 
 // The flag is raised, then lowered again when no write runs, so a cancel never outlives its run: a
 // run ending in between clears the flag after it was raised.
-fn cancel_write(state: &AppState) {
+pub(super) fn cancel_write(state: &AppState) {
     state.file_write_cancel.store(true, Ordering::SeqCst);
     if !state.file_write_running.load(Ordering::SeqCst) {
         state.file_write_cancel.store(false, Ordering::SeqCst);
@@ -248,7 +248,7 @@ fn planned_segment(file: &TrimFile, job: &TrimReplaceJob) -> Result<Segment, Tri
 
 // Waits out the user command a trim yielded to, then takes the lock again. Only a cancel ends the
 // wait early.
-fn retake_lock<'a>(
+pub(super) fn retake_lock<'a>(
     state: &'a AppState,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<ScanLockGuard<'a>, Halt> {

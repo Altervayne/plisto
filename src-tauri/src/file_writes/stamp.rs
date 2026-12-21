@@ -12,9 +12,14 @@
  */
 
 // -- Module Declarations --
+#[cfg(windows)]
+pub mod batch;
 mod fields;
+pub mod preview;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
+#[cfg(windows)]
+pub mod write;
 
 // -- Library Imports --
 use std::collections::BTreeSet;
@@ -23,19 +28,21 @@ use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
 // -- Local Imports --
-use super::container::flac::{tags as flac_tags, walk_flac};
+use super::container::flac::{tags as flac_tags, walk_flac, Flac};
 use super::container::id3v2::rebuild::Change as FrameChange;
 use super::container::id3v2::Tag;
 use super::container::mp3::tags::{self as mp3_tags, TagChanges as Mp3Changes};
-use super::container::mp3::walk_mp3;
+use super::container::mp3::{walk_mp3, Mp3};
 use super::container::mp4::ilst::ItemChange;
-use super::container::mp4::{tags as mp4_tags, walk_mp4};
+use super::container::mp4::{tags as mp4_tags, walk_mp4, Mp4};
 use super::container::pace::{Pace, Paused};
 use super::container::riff::tags::{self as riff_tags, TagChanges as WavChanges, TagsError};
-use super::container::riff::walk_riff;
+use super::container::riff::{walk_riff, Wav};
 use super::container::vorbis::Change as CommentChange;
+use super::container::{Layout, WritePlan};
 use super::formats::{writable, WriteKind};
-use super::verify::WalkError;
+use super::verify::read_back::{Field, ReadBack};
+use super::verify::{Walk, WalkError};
 use crate::dto::{SkipReason, StampChange, StampField};
 use crate::model::RawTags;
 use crate::normalize::{clean_text, normalize_track};
@@ -240,21 +247,98 @@ pub fn diff_reader<R: Read + Seek>(
         Format::Opus => return Err(FileSkip::Unsupported),
     };
     // The writer plans the edits once here, so a change it refuses is known before the run.
-    match &diff.edits {
+    plan_edits(reader, &diff.edits, pace)?;
+    Ok(diff)
+}
+
+/// A tag write planned against the file it was read from, with the walker that reads its temp.
+pub struct PlannedTags {
+    pub layout: Layout,
+    pub plan: WritePlan,
+    pub walker: &'static dyn Walk,
+}
+
+/// Plans `edits` against the file `reader` holds with its format's tag writer. Nothing is written.
+pub fn plan_edits<R: Read + Seek>(
+    reader: &mut R,
+    edits: &StampEdits,
+    pace: &mut Pace,
+) -> Result<PlannedTags, TagsError> {
+    let (layout, plan, walker): (_, _, &'static dyn Walk) = match edits {
         StampEdits::Wav(c) => {
-            riff_tags::plan_tags(reader, c, pace)?;
+            let t = riff_tags::plan_tags(reader, c, pace)?;
+            (t.layout, t.plan, &Wav)
         }
         StampEdits::Flac(c) => {
-            flac_tags::plan_tags(reader, c, pace)?;
+            let t = flac_tags::plan_tags(reader, c, pace)?;
+            (t.layout, t.plan, &Flac)
         }
         StampEdits::Mp3(c) => {
-            mp3_tags::plan_tags(reader, c, pace)?;
+            let t = mp3_tags::plan_tags(reader, c, pace)?;
+            (t.layout, t.plan, &Mp3)
         }
         StampEdits::M4a(c) => {
-            mp4_tags::plan_tags(reader, c, pace)?;
+            let t = mp4_tags::plan_tags(reader, c, pace)?;
+            (t.layout, t.plan, &Mp4)
         }
+    };
+    Ok(PlannedTags {
+        layout,
+        plan,
+        walker,
+    })
+}
+
+/// What the scan must read from a stamped file: `before` for every field the stamp leaves alone,
+/// and the library's value for each field in `changes`.
+pub fn read_back(before: RawTags, changes: &[StampChange], values: &StampValues) -> ReadBack {
+    let mut intended = before.clone();
+    let mut named = Vec::new();
+    let number = |n: Option<i64>| n.map(|n| n.to_string());
+    for change in changes {
+        let field = match change.field {
+            StampField::Title => {
+                intended.title = values.title.clone();
+                Field::Title
+            }
+            StampField::Artist => {
+                intended.artist = values.artist.clone();
+                Field::Artist
+            }
+            StampField::Album => {
+                intended.album = values.album.clone();
+                Field::Album
+            }
+            StampField::AlbumArtist => {
+                intended.album_artist = values.album_artist.clone();
+                Field::AlbumArtist
+            }
+            StampField::Year => {
+                intended.year = number(values.year);
+                Field::Year
+            }
+            StampField::Track => {
+                intended.track_no = number(values.track);
+                Field::TrackNo
+            }
+            StampField::Disc => {
+                intended.disc_no = number(values.disc);
+                Field::DiscNo
+            }
+            StampField::Genres => {
+                let genres = managed_genres(&values.genres);
+                intended.genre = genres.first().cloned();
+                intended.genres = Some(genres);
+                Field::Genres
+            }
+        };
+        named.push(field);
     }
-    Ok(diff)
+    ReadBack {
+        before,
+        named,
+        intended,
+    }
 }
 
 // The fields a tag read as `file` changes. A `v23` tag keeps its genres when the library has

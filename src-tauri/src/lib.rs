@@ -392,6 +392,7 @@ pub fn run() {
                 file_write_running: AtomicBool::new(false),
                 file_write_cancel: Arc::new(AtomicBool::new(false)),
                 file_write_yield: AtomicBool::new(false),
+                stamp_preview: Mutex::new(None),
                 unsaved_lyrics: AtomicBool::new(false),
                 unsaved_edit: AtomicU8::new(0),
                 lyrics_peaks_gen: std::sync::atomic::AtomicU64::new(0),
@@ -756,6 +757,16 @@ pub fn run() {
             commands::kept_backups::kept_backup_discard,
             #[cfg(windows)]
             commands::kept_backups::kept_backups_discard_all,
+            #[cfg(windows)]
+            commands::stamp::stamp_differ_count,
+            #[cfg(windows)]
+            commands::stamp::stamp_preview,
+            #[cfg(windows)]
+            commands::stamp::stamp_run,
+            #[cfg(windows)]
+            commands::stamp::stamp_cancel,
+            #[cfg(windows)]
+            commands::stamp::stamp_retry,
             commands::visualizer::get_visualizer_defaults,
             commands::visualizer::set_album_visualizer,
             commands::visualizer::set_track_visualizer,
