@@ -13,22 +13,23 @@ export interface Wave {
 export interface Turn {
   waves: Wave[];
   face: number;
+  // The rings kept; an older one has long since crossed what the turn is for.
+  keep: number;
 }
 
-/** The rings kept; an older one has long since crossed the stage. */
-const KEEP = 3;
 /** Ring speed in tile widths a second, and how long one tessera takes to turn. */
 export const SPEED = 1.2;
 export const TURN_SECS = 0.12;
 
-export const createTurn = (): Turn => ({ waves: [], face: 0 });
+/** A turn that keeps the last `keep` rings: three cross the tile, a whole floor needs more. */
+export const createTurn = (keep = 3): Turn => ({ waves: [], face: 0, keep });
 
 /** Ages the rings by `dt`; a beat flips the face and sends a new ring. */
 export function stepTurn(s: Turn, beat: number, dt: number) {
   if (beat > 0) {
     s.face ^= 1;
     s.waves.push({ age: 0, to: s.face });
-    if (s.waves.length > KEEP) s.waves.shift();
+    if (s.waves.length > s.keep) s.waves.shift();
   }
   for (const w of s.waves) w.age += dt;
 }

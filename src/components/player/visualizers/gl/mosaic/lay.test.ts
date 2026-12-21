@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { ROWS, backOf, layRows, layTile } from "./lay";
+import { backOf, layTile } from "./lay";
 import { makeGrid } from "../shared/coverPlay";
 import { rng } from "../shared/paint";
 
@@ -122,20 +122,5 @@ describe("layTile", () => {
     }
     const small = layTile(input(true), PALETTE, 18, rng(4127));
     expect(small).toEqual(layTile(input(false), PALETTE, 18, rng(4127)));
-  });
-});
-
-describe("layRows", () => {
-  it("lays every row outside the tile, each further out than the last", () => {
-    const hm = { r: [100, 100, 200, 200] as [number, number, number, number], x: 100, y: 100, w: 200, h: 200, cx: 200, cy: 200, rad: 12 };
-    const rows = layRows(hm, 38, input(false).g64, rng(911));
-    expect(rows.length).toBe(ROWS);
-    let last = 0;
-    for (const row of rows) {
-      expect(row.length).toBeGreaterThan(0);
-      const out = row.reduce((s, t) => s + Math.max(Math.abs(t.x - hm.cx), Math.abs(t.y - hm.cy)), 0) / row.length;
-      expect(out).toBeGreaterThan(Math.max(last, hm.w / 2));
-      last = out;
-    }
   });
 });

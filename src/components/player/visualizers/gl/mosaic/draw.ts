@@ -1,24 +1,23 @@
 /*
- * Draws Mosaic: the rows laid round the tile, then the tile itself as a grout bed with the tesserae over it. A
- * tessera is lit as glass under one light from the upper left, so one tipped toward it reads a shade lighter, and its
- * band can catch it. A turning tessera shows its own edge, never the grout under it.
+ * Draws Mosaic's tile: a grout bed with the tesserae over it. A tessera is lit as glass under one light from the upper
+ * left, so one tipped toward it reads a shade lighter, and its band can catch it. A turning tessera shows its own
+ * edge, never the grout under it.
  */
 
 // -- Local Imports --
-import { ROWS, backOf } from "./lay";
 import { SPEED, faceAt } from "./turn";
 import { clamp, mix, rgba } from "../shared/lines";
 
 // -- Type Imports --
-import type { Nicks, RowTessera, Tessera } from "./lay";
+import type { Nicks, Tessera } from "./lay";
 import type { Turn } from "./turn";
 import type { Home } from "../shared/coverPlay";
 import type { LineCtx } from "../shared/lines";
-import type { MockRgb } from "../shared/mockStage";
-import type { StageBox } from "../shared/rings";
 
 const WHITE = [255, 255, 255];
 const BLACK = [0, 0, 0];
+/** How far past the tile's edge the highest band sits, in tesserae. */
+const REACH = 6;
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
 interface Shape {
@@ -34,11 +33,7 @@ export interface MosaicLook {
   N: number;
   turn: Turn;
   bands: Float32Array;
-  palette: readonly MockRgb[];
-  ground: MockRgb;
   dark: boolean;
-  // 0.3 to 1 with the level: how strongly the rows round the tile show.
-  bright: number;
 }
 
 /** One tessera as a nicked quad; `turn` squeezes it across its own width as it flips. */
@@ -60,37 +55,10 @@ function quad(c: LineCtx, x: number, y: number, t: Shape, turn: number) {
 
 const lit = (col: readonly number[], tilt: number, k: number) => mix(mix(col, tilt > 0 ? WHITE : BLACK, Math.abs(tilt) * 0.5), WHITE, 0.45 * k);
 
-/** The band light on a tessera at x: bass at the tile's centre, the highs out at the last row. */
+/** The band light on a tessera at x: bass at the tile's centre, the highs a little past its edge. */
 function shine(L: MosaicLook, x: number, glint: number): number {
-  const bi = clamp(Math.round((Math.abs(x - L.hm.cx) / (L.hm.w * 0.5 + (ROWS * L.hm.w) / L.N)) * 23), 0, 23);
+  const bi = clamp(Math.round((Math.abs(x - L.hm.cx) / (L.hm.w * 0.5 + (REACH * L.hm.w) / L.N)) * 23), 0, 23);
   return L.bands[bi] * glint;
-}
-
-/** Draws the rows `want` asks for (0..ROWS, fractional), duller outward, inside the stage box. */
-export function drawRows(c: LineCtx, L: MosaicLook, rows: RowTessera[][], want: number, box: StageBox) {
-  const speed = L.hm.w * SPEED;
-  rows.forEach((row, k) => {
-    const share = clamp(want - k, 0, 1);
-    if (share <= 0) return;
-    const dull = (k + 1) / (ROWS + 1);
-    for (const t of row) {
-      if (t.order > share) continue;
-      if (t.y + t.hh > box.floor || t.x < box.x0 || t.x > box.x1 || t.y < 0) continue;
-      const [face, turn] = faceAt(L.turn, Math.hypot(t.x - L.hm.cx, t.y - L.hm.cy), speed);
-      let col: MockRgb = face ? backOf(t.front, L.palette) : t.front;
-      // Outward the rows fade toward the ground by night and toward a pale tint of their own colour by day, so they
-      // never go grey.
-      if (L.dark) col = mix(col, L.ground, dull * 0.55);
-      else {
-        const l = (col[0] + col[1] + col[2]) / 3;
-        const rich = col.map((v) => clamp(l + (v - l) * 1.7, 0, 255));
-        col = mix(rich, mix(L.ground, rich, 0.45), dull * 0.8);
-      }
-      c.fillStyle = rgba(lit(col, t.tilt, shine(L, t.x, t.glint) * 0.6), L.bright * (1 - dull * 0.55));
-      quad(c, t.x, t.y, t, turn);
-      c.fill();
-    }
-  });
 }
 
 /** Draws the tile: the grout bed clipped to the tile's rounded rect, then every tessera on its face. */

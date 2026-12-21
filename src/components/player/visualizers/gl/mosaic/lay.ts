@@ -2,8 +2,7 @@
  * How Mosaic lays a cover. Each tessera is a hand-cut square turned toward the local contour of the art (the
  * smoothed structure tensor of its luma), cut in four where the art has a strong edge, its corners nicked. Lettering
  * is set as an inscription: small square tesserae in straight courses, each the letter's colour or the ground's.
- * The rows round the tile follow its rounded outline, one course further out each, in the colour of the cover's
- * edge where they start. Every tessera has a back: the nearest of the cover's three colours at the front's tone.
+ * Every tessera has a back: the nearest of the cover's three colours at the front's tone.
  */
 
 // -- Local Imports --
@@ -11,11 +10,8 @@ import { letterAt } from "../shared/coverPlay";
 import { clamp } from "../shared/lines";
 
 // -- Type Imports --
-import type { CoverGrid, Home, Lettering } from "../shared/coverPlay";
+import type { CoverGrid, Lettering } from "../shared/coverPlay";
 import type { MockRgb } from "../shared/mockStage";
-
-/** The rows that can be laid round the tile. */
-export const ROWS = 6;
 
 /** Tesserae across the tile: fewer on a small tile, so each still reads as a cut stone. */
 export const acrossFor = (w: number) => (w < 200 ? 18 : 38);
@@ -34,20 +30,6 @@ export interface Tessera {
   back: MockRgb;
   glint: number;
   tilt: number;
-}
-
-/** A tessera of a row round the tile, in css px; `order` says how much of the row must be laid before it is. */
-export interface RowTessera {
-  x: number;
-  y: number;
-  ang: number;
-  hw: number;
-  hh: number;
-  nick: Nicks;
-  front: MockRgb;
-  glint: number;
-  tilt: number;
-  order: number;
 }
 
 const luma = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -182,55 +164,4 @@ export function layTile(inp: LayInput, palette: readonly MockRgb[], N: number, R
     }
   }
   return list;
-}
-
-/** A point on a rounded rect's outline, walked clockwise from the start of its top straight, and the outline's angle there. */
-function onOutline(x0: number, y0: number, w: number, h: number, rad: number, s: number): [number, number, number] {
-  const sw = w - 2 * rad;
-  const sh = h - 2 * rad;
-  const arc = (rad * Math.PI) / 2;
-  const segs: [number, number][] = [[sw, -1], [arc, 1], [sh, -2], [arc, 2], [sw, -3], [arc, 3], [sh, -4], [arc, 0]];
-  let t = s;
-  for (const [len, kind] of segs) {
-    if (t > len) {
-      t -= len;
-      continue;
-    }
-    if (kind === -1) return [x0 + rad + t, y0, 0];
-    if (kind === -2) return [x0 + w, y0 + rad + t, Math.PI / 2];
-    if (kind === -3) return [x0 + w - rad - t, y0 + h, 0];
-    if (kind === -4) return [x0, y0 + h - rad - t, Math.PI / 2];
-    const cx = kind === 1 || kind === 2 ? x0 + w - rad : x0 + rad;
-    const cy = kind === 2 || kind === 3 ? y0 + h - rad : y0 + rad;
-    const base = [Math.PI, -Math.PI / 2, 0, Math.PI / 2][kind] + t / Math.max(1e-3, rad);
-    return [cx + Math.cos(base) * rad, cy + Math.sin(base) * rad, base + Math.PI / 2];
-  }
-  return [x0 + rad, y0, 0];
-}
-
-/** The rows round the tile in css px, each a course further out along its outline, coloured from the cover's edge. */
-export function layRows(hm: Home, N: number, g64: CoverGrid, R: () => number): RowTessera[][] {
-  const P = hm.w / N;
-  const rows: RowTessera[][] = [];
-  for (let k = 1; k <= ROWS; k++) {
-    const d = k * P * 1.08 - P * 0.35;
-    const rad = hm.rad + d;
-    const x0 = hm.x - d;
-    const y0 = hm.y - d;
-    const w = hm.w + 2 * d;
-    const h = hm.h + 2 * d;
-    const total = 2 * (w - 2 * rad + h - 2 * rad) + 2 * Math.PI * rad;
-    const row: RowTessera[] = [];
-    for (let s = R() * P; s < total; s += P * (0.98 + R() * 0.16)) {
-      const [x, y, ang] = onOutline(x0, y0, w, h, rad, s);
-      const u = clamp((x - hm.x) / hm.w, 0.01, 0.99);
-      const v = clamp((y - hm.y) / hm.h, 0.01, 0.99);
-      const gk = Math.floor(v * 63) * 64 + Math.floor(u * 63);
-      const front: MockRgb = [g64.rgb[gk * 3], g64.rgb[gk * 3 + 1], g64.rgb[gk * 3 + 2]];
-      const sz = P * (0.86 + R() * 0.1);
-      row.push({ x, y, ang: ang + (R() - 0.5) * 0.12, hw: sz / 2, hh: (sz * (0.9 + R() * 0.1)) / 2, nick: nicks(R, 0.16), front, glint: R() ** 3, tilt: (R() - 0.5) * 0.16, order: R() });
-    }
-    rows.push(row);
-  }
-  return rows;
 }
