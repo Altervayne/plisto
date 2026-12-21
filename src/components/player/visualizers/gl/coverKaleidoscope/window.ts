@@ -57,23 +57,15 @@ export function pickWindow(g: CoverGrid, fine: CoverGrid, lt: Lettering): Kaleid
         }
       }
       disc /= dn;
+      const lean = 0.1 * Math.hypot(u - 0.5, v - 0.5);
+      // The spread is under 1, so a window this wordy cannot win in any direction.
+      if (1 - lean - 8 * disc <= top) continue;
       for (let d = 0; d < 24; d++) {
         const dir = (d * TAU) / 24;
         let n = 0;
         const s = [0, 0, 0];
         let s2 = 0;
         let sharp = 0;
-        let words = 0;
-        let wn = 0;
-        // Words anywhere the view can reach, out past the rim the window wanders over.
-        for (let ri = 1; ri <= 13; ri++) {
-          for (let ai = 0; ai < 5; ai++) {
-            const rr = (R * ri) / 10;
-            const an = dir + (ai * HALF) / 4;
-            words += wordsAt(u + (Math.cos(an) * rr) / G, v + (Math.sin(an) * rr) / G);
-            wn++;
-          }
-        }
         for (let ri = 1; ri <= 10; ri++) {
           for (let ai = 0; ai < 4; ai++) {
             const rr = (R * ri) / 10;
@@ -92,7 +84,21 @@ export function pickWindow(g: CoverGrid, fine: CoverGrid, lt: Lettering): Kaleid
         }
         if (!n) continue;
         const spread = Math.sqrt(Math.max(0, s2 / n - (s[0] ** 2 + s[1] ** 2 + s[2] ** 2) / (n * n))) / 255;
-        const score = spread - (0.4 * sharp) / n - 0.1 * Math.hypot(u - 0.5, v - 0.5) - (12 * words) / Math.max(1, wn) - 8 * disc;
+        const clean = spread - (0.4 * sharp) / n - lean - 8 * disc;
+        // Words only take from the score, so they are read where the art alone could win.
+        if (clean <= top) continue;
+        let words = 0;
+        let wn = 0;
+        // Words anywhere the view can reach, out past the rim the window wanders over.
+        for (let ri = 1; ri <= 13; ri++) {
+          for (let ai = 0; ai < 5; ai++) {
+            const rr = (R * ri) / 10;
+            const an = dir + (ai * HALF) / 4;
+            words += wordsAt(u + (Math.cos(an) * rr) / G, v + (Math.sin(an) * rr) / G);
+            wn++;
+          }
+        }
+        const score = clean - (12 * words) / wn;
         if (score > top) {
           top = score;
           best = [u, v, dir];

@@ -47,6 +47,8 @@ interface View {
 
 // Mirror loss per reflection: each ring outward holds this much of the light of the one inside it.
 const LOSS = 0.7;
+// The first lead, in tile widths from the tile's centre.
+const GAP = 0.74;
 
 function wedges(c: LineCtx, g: KaleidoGlass, cx: number, cy: number, phi: number, view: View, r0: number, r1: number, sweepOf: (k: number) => number) {
   for (let k = 0; k < 2 * FOLDS; k++) {
@@ -86,13 +88,6 @@ function foldedView(g: KaleidoGlass, drift: number, spin: number, S: number): Vi
   return { s: (S / U) * (Math.SQRT1_2 / WIN), theta: g.win[2] + 0.5 * HALF * Math.sin(drift * 0.7) + spin, sx: U + wu * U, sy: U + wv * U };
 }
 
-/** The ring gap from the tile centre to the first lead. */
-function ringGap(st: MockStage, S: number, cx: number, cy: number): number {
-  const corner = st.geo.place === "corner";
-  const held = st.geo.hush.some((q) => cx > q[0] && cx < q[0] + q[2] && cy > q[1] && cy < q[1] + q[3]);
-  return corner && !held ? S * 0.72 : S * 0.74;
-}
-
 /** The rings, their leads and beads, and the fades that keep them off the words. Drawn under the closing rest. */
 export function drawRings(c: LineCtx, st: MockStage, m: KaleidoMotion, g: KaleidoGlass, level: number) {
   const dark = st.light === 0;
@@ -101,14 +96,12 @@ export function drawRings(c: LineCtx, st: MockStage, m: KaleidoMotion, g: Kaleid
   const S = hm.w;
   const { cx, cy } = hm;
   const bright = levelLight(level);
-  const corner = st.geo.place === "corner";
   const folded = foldedView(g, m.drift, m.spin, S);
-  const gap = ringGap(st, S, cx, cy);
+  const gap = S * GAP;
   let r = gap;
   const leads: [number, number, number][] = [];
   RINGS.forEach((th, i) => {
-    // In the corner the words sit close beside the tile: three rings at most.
-    const a = corner && i > 2 ? 0 : clamp(m.open - i, 0, 1);
+    const a = clamp(m.open - i, 0, 1);
     const thick = S * th * (0.85 + 0.4 * m.lv[i]);
     if (a > 0.01) {
       // The window's centre on the ring's inner lead, and its farthest corner no further out than the window's rim,
@@ -161,48 +154,7 @@ export function drawRings(c: LineCtx, st: MockStage, m: KaleidoMotion, g: Kaleid
     c.fill();
   }
   if (leads.length === 0) return;
-  if (corner) fanAway(c, st, cx, cy, gap, r);
-  else if (st.layout === "ambient") fadeOffWords(c, st, cx, cy, gap, r);
-}
-
-/** In the corner the rings open only on the side with the most room, away from the words, as a fan. */
-function fanAway(c: LineCtx, st: MockStage, cx: number, cy: number, gap: number, reach: number) {
-  const quiet = quietRects(st.geo);
-  const ground = st.ground;
-  // From the rings' inner lead outward: the tile and the words joined to it end before it.
-  const free = (an: number) => {
-    for (let d = gap + 2; d < reach; d += 6) {
-      const x = cx + Math.cos(an) * d;
-      const y = cy + Math.sin(an) * d;
-      if (x < 0 || y < 0 || x > st.w || y > st.h) return d;
-      if (quiet.some((q) => x > q[0] - 20 && x < q[0] + q[2] + 20 && y > q[1] - 20 && y < q[1] + q[3] + 20)) return d;
-    }
-    return reach;
-  };
-  let away = Math.PI / 2;
-  let most = -1;
-  for (let k = 0; k < 48; k++) {
-    const an = (k * TAU) / 48;
-    const d = free(an) + free(an - 0.6) + free(an + 0.6);
-    if (d > most) {
-      most = d;
-      away = an;
-    }
-  }
-  const OPEN = 1.5;
-  const SOFT = 0.5;
-  const cg = c.createConicGradient(away + Math.PI, cx, cy);
-  cg.addColorStop(0, rgba(ground, 1));
-  cg.addColorStop(0.5 - (OPEN + SOFT) / TAU, rgba(ground, 1));
-  cg.addColorStop(0.5 - OPEN / TAU, rgba(ground, 0));
-  cg.addColorStop(0.5 + OPEN / TAU, rgba(ground, 0));
-  cg.addColorStop(0.5 + (OPEN + SOFT) / TAU, rgba(ground, 1));
-  cg.addColorStop(1, rgba(ground, 1));
-  c.fillStyle = cg;
-  c.beginPath();
-  c.arc(cx, cy, reach + 8, 0, TAU);
-  c.arc(cx, cy, gap - 3, 0, TAU, true);
-  c.fill("evenodd");
+  if (st.layout === "ambient") fadeOffWords(c, st, cx, cy, gap, r);
 }
 
 /**
