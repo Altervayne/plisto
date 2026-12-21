@@ -32,6 +32,14 @@ export function needleMay(g: Omit<SnippetGate, "snippet">): boolean {
   return snippetMay({ ...g, snippet: true });
 }
 
+/**
+ * Whether the engine is free for a needle drop to be heard: no playing track, stream or takeover.
+ * What the needle shows itself for; the drop itself still asks the full rules.
+ */
+export function needleEngineFree(g: Pick<SnippetGate, "trackId" | "playing" | "stream" | "takeover">): boolean {
+  return !(g.trackId != null && g.playing) && !g.stream && !g.takeover;
+}
+
 /** Whether the record slides: the toggle is on and motion is not reduced. */
 export function slideMay(g: { slide: boolean; reduced: boolean }): boolean {
   return g.slide && !g.reduced;

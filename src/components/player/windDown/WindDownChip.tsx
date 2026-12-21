@@ -1,3 +1,6 @@
+// -- Component Imports
+import { Tooltip } from "../../common/Tooltip/Tooltip";
+
 // -- Icon Imports --
 import { Moon } from "lucide-react";
 
@@ -14,7 +17,7 @@ import { useT } from "../../../i18n";
 // -- Style Imports --
 import styles from "./WindDown.module.css";
 
-/** The chip's presentation: its label, lit while on or easing. Hidden once rested. */
+/** The chip's presentation: an icon-only moon named by its label, lit while on or easing. Hidden once rested. */
 export function WindDownChipView({
   phase,
   label,
@@ -27,15 +30,17 @@ export function WindDownChipView({
   if (phase === "rested") return null;
   const lit = phase !== "off";
   return (
-    <button
-      type="button"
-      className={lit ? `${styles.chip} ${styles.chipLit}` : styles.chip}
-      aria-pressed={lit}
-      onClick={onToggle}
-    >
-      <Moon size={12} strokeWidth={1.8} aria-hidden="true" />
-      {label}
-    </button>
+    <Tooltip label={label}>
+      <button
+        type="button"
+        className={lit ? `${styles.chip} ${styles.chipLit}` : styles.chip}
+        aria-pressed={lit}
+        aria-label={label}
+        onClick={onToggle}
+      >
+        <Moon size={14} strokeWidth={1.8} fill={lit ? "currentColor" : "none"} aria-hidden="true" />
+      </button>
+    </Tooltip>
   );
 }
 
@@ -46,12 +51,13 @@ export function WindDownChip() {
   const stream = useIsStream();
   if (stream) return null;
   const lit = phase !== "off";
+  const label = t((d) =>
+    lit ? d.comfort.windDown.winding : d.comfort.windDown.title,
+  );
   return (
     <WindDownChipView
       phase={phase}
-      label={t((d) =>
-        lit ? d.comfort.windDown.winding : d.comfort.windDown.title,
-      )}
+      label={label}
       onToggle={() => setWindDown(!lit)}
     />
   );

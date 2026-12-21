@@ -1,6 +1,6 @@
 // -- Framework Imports --
-import { useEffect, useRef } from "react";
-import type { CSSProperties, KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 
 // -- Component Imports --
 import { Cover } from "../../../common/Cover/Cover";
@@ -18,6 +18,8 @@ import { useGenres } from "../../../../state/organize/store";
 
 // -- Utils Imports --
 import { genreFiling } from "../genreFiling";
+import { recordId } from "../browseRecord";
+import { flipFrom } from "./sleeveFlip";
 import { hueOf } from "../../../covers/paletteTone";
 import { sleeveCredits } from "./sleeveCredits";
 import { sleeveHistory } from "./sleeveHistory";
@@ -32,15 +34,16 @@ import { useLocale, useT } from "../../../../i18n";
 // -- Style Imports --
 import styles from "./Sleeve.module.css";
 
-/** The swing, matching the leaf's keyframes in the stylesheet. */
+/** The whole open or close, matching the gate and leaf keyframes in the stylesheet. */
 const SWING_MS = 700;
 
 /**
- * The back of the focused sleeve, opened like a gatefold over the dimmed shelf. The leaf carries the
- * cover on its face and the left page on its back, and swings 180 degrees on the spine to lie open beside
- * the right page; closing swings it back before it unmounts. The pages are tinted by the cover's hue.
+ * The back of the focused sleeve, opened like a gatefold over the dimmed shelf. The shelf cover itself is
+ * lifted: the gate starts on that cover's on-screen box and glides to the middle, and closing glides it
+ * back before the shelf cover shows again. The leaf carries the cover on its face and the left page on its
+ * back, and swings 180 degrees on the spine to lie open beside the right page. The pages are tinted by the cover's hue.
  * Reduced motion fades the open spread in instead. Focus moves to the turn-back button on open; Esc or
- * T anywhere inside closes it.
+ * T anywhere inside closes it, and so does a click outside the spread.
  */
 export function SleeveGatefold({
   album,
@@ -62,6 +65,36 @@ export function SleeveGatefold({
   const { src } = useAlbumCover(album.id, "detail");
   const palette = useAlbumPalette(mounted ? album.id : null);
   const turnRef = useRef<HTMLButtonElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+  const roomRef = useRef<HTMLDivElement | null>(null);
+  const slotRef = useRef<HTMLDivElement | null>(null);
+  const shelfCover = () =>
+    document.getElementById(recordId(album.id))?.querySelector<HTMLElement>("[data-face]") ?? null;
+
+  // The shelf cover is the one on the move, so it stays out of sight while the gate stands in for it.
+  useLayoutEffect(() => {
+    if (!mounted) return;
+    const face = shelfCover();
+    if (face) face.style.visibility = "hidden";
+    return () => {
+      if (face) face.style.visibility = "";
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, album.id]);
+
+  // Measured on open and again on close, so the gate leaves from and returns to where the cover is.
+  useLayoutEffect(() => {
+    const overlay = overlayRef.current;
+    const room = roomRef.current;
+    const slot = slotRef.current;
+    const face = shelfCover();
+    if (!overlay || !room || !slot || !face) return;
+    const from = flipFrom(face.getBoundingClientRect(), room.getBoundingClientRect(), slot.offsetWidth);
+    overlay.style.setProperty("--from-x", `${from?.x ?? 0}px`);
+    overlay.style.setProperty("--from-y", `${from?.y ?? 0}px`);
+    overlay.style.setProperty("--from-s", String(from?.scale ?? 1));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, state, album.id]);
 
   useEffect(() => {
     if (sleeve.open) turnRef.current?.focus({ preventScroll: true });
@@ -95,22 +128,29 @@ export function SleeveGatefold({
     onClose();
   };
 
+  const onOutside = (event: MouseEvent) => {
+    if (state !== "enter" || (event.target as Element).closest("[data-gate]")) return;
+    onClose();
+  };
+
   const tint = palette?.[0];
   const style = { "--paper-hue": tint ? hueOf(tint).toFixed(0) : undefined } as CSSProperties;
 
   return (
     <div
+      ref={overlayRef}
       className={styles.overlay}
       data-state={state}
       data-reduced={reduced ? "" : undefined}
       data-tinted={tint ? "" : undefined}
       style={style}
       onKeyDown={onKeyDown}
+      onClick={onOutside}
     >
       <div className={styles.dim} />
-      <div className={styles.room} data-reduced-fade={reduced ? "" : undefined}>
-        <div className={styles.gate} role="group" aria-label={title}>
-          <div className={styles.rightSlot}>
+      <div ref={roomRef} className={styles.room} data-reduced-fade={reduced ? "" : undefined}>
+        <div className={styles.gate} data-gate="" role="group" aria-label={title}>
+          <div ref={slotRef} className={styles.rightSlot}>
             <SleeveRightPage
               tracks={tracks}
               ratings={sleeve.ratings}

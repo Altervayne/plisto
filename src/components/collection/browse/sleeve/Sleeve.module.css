@@ -27,6 +27,8 @@
   width: calc(var(--page) * 2);
   height: var(--page);
   perspective: 1700px;
+  /* The cover slot is the right half: the glide to and from the shelf cover pivots on its centre. */
+  transform-origin: 75% 50%;
 }
 
 .rightSlot {
@@ -80,28 +82,29 @@
   animation: dim-out 0.7s var(--ease-exit) both;
 }
 
+/* Lift first, then swing; closing swings shut first, then settles back. */
 .overlay[data-state="enter"] .gate {
-  animation: gate-open 0.7s var(--ease-cover) both;
+  animation: gate-open 0.45s var(--ease-cover) both;
 }
 
 .overlay[data-state="exit"] .gate {
-  animation: gate-close 0.7s var(--ease-standard) both;
+  animation: gate-close 0.45s var(--ease-standard) 0.25s both;
 }
 
 .overlay[data-state="enter"] .leaf {
-  animation: leaf-open 0.7s var(--ease-cover) both;
+  animation: leaf-open 0.5s var(--ease-cover) 0.2s both;
 }
 
 .overlay[data-state="exit"] .leaf {
-  animation: leaf-close 0.7s var(--ease-standard) both;
+  animation: leaf-close 0.5s var(--ease-standard) both;
 }
 
 .overlay[data-state="enter"] .spine {
-  animation: dim-in 0.7s var(--ease-cover) both;
+  animation: dim-in 0.5s var(--ease-cover) 0.2s both;
 }
 
 .overlay[data-state="exit"] .spine {
-  animation: dim-out 0.7s var(--ease-standard) both;
+  animation: dim-out 0.5s var(--ease-standard) both;
 }
 
 /* Reduced motion: the open spread fades in, no swing. */
@@ -129,21 +132,13 @@
 
 @keyframes gate-open {
   from {
-    opacity: 0;
-    transform: translateX(calc(var(--page) * -0.5));
-  }
-  20% {
-    opacity: 1;
+    transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(var(--from-s, 1));
   }
 }
 
 @keyframes gate-close {
-  80% {
-    opacity: 1;
-  }
   to {
-    opacity: 0;
-    transform: translateX(calc(var(--page) * -0.5));
+    transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(var(--from-s, 1));
   }
 }
 
@@ -378,7 +373,7 @@
 .tracks ol {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 14px 0 0;
 }
 
 .tracks li {

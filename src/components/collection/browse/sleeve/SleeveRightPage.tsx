@@ -39,7 +39,7 @@ export function SleeveRightPage({
     <div className={`${styles.page} ${styles.right}`}>
       <section className={styles.tracks}>
         <h4>{t((d) => d.comfort.sleeve.tracks)}</h4>
-        <ScrollArea className={styles.trackScroll}>
+        <ScrollArea className={styles.trackScroll} edgeFade>
           <ol>
             {tracks.map((row, i) => (
               <li key={row.track_id}>

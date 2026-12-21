@@ -190,7 +190,7 @@ export const BrowseCover = memo(function BrowseCover({
       {record ? (
         <Disc albumId={album.id} out={out} tinted={focused} single={album.kind === "single"} needle={needle} />
       ) : null}
-      <div className={styles.face}>
+      <div className={styles.face} data-face="">
         <Cover src={src} interactive />
         {src == null && loading ? (
           <div className={styles.loading} aria-hidden="true">

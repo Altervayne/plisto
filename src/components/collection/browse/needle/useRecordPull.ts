@@ -24,8 +24,11 @@ import {
   useBrowseSnippetStore,
 } from "../../../../state/collection/browseSnippet";
 
+import { usePlayerStore } from "../../../../state/player/store";
+
 // -- Unit Imports --
 import { NEEDLE_OUT, needleStep } from "./needleMachine";
+import { needleEngineFree } from "../linger/silencePolicy";
 import { needleTrack, pullAt, pullSpan, secsAt } from "./needleMath";
 
 // -- Type Imports --
@@ -67,7 +70,10 @@ export interface RecordPullOptions {
   stopLinger: () => void;
 }
 
-/** The needle drop on the front record, or null while it is not offered. */
+/**
+ * The needle drop on the front record, or null while it is not offered. It is also withheld while a
+ * playing track, a stream or a takeover would keep the drop silent, unless a drop is already under way.
+ */
 export function useRecordPull(options: RecordPullOptions): Needle | null {
   const store = useMemo(() => createStore<NeedleState>(() => NEEDLE_OUT), []);
   const discRef = useRef<HTMLSpanElement | null>(null);
@@ -212,7 +218,16 @@ export function useRecordPull(options: RecordPullOptions): Needle | null {
     () => ({ store, discRef, disc, arm, timeAt, settle }),
     [store, disc, arm, timeAt, settle],
   );
-  return enabled ? needle : null;
+  const engineFree = usePlayerStore((s) =>
+    needleEngineFree({
+      trackId: s.status.track_id,
+      playing: s.status.playing,
+      stream: s.status.stream != null,
+      takeover: s.status.output_taken_over,
+    }),
+  );
+  const phase = useStore(store, (s) => s.phase);
+  return enabled && (engineFree || phase !== "out") ? needle : null;
 }
 
 // Read when no needle is offered, so the hook below is never called conditionally.
