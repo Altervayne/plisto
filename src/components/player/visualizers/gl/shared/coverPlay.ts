@@ -10,7 +10,6 @@
 
 // -- Type Imports --
 import type { MockGeo } from "./mockStage";
-import type { VisualSignal } from "../../../../../state/player/visualSignal";
 import type { VisRect } from "../../../../../visRuntime/protocol";
 
 const unit = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -277,65 +276,5 @@ export function shadow(c: OffscreenCanvasRenderingContext2D, h: Home, light: boo
   c.beginPath();
   c.roundRect(h.x + 4, h.y + 4, h.w - 8, h.h - 8, h.rad);
   c.fill();
-  c.restore();
-}
-
-// ---- The stage echo ----
-
-/** The side of the small picture an echo keeps of the tile. */
-const ECHO_SIDE = 96;
-
-/**
- * What a scene lays on the stage round its tile: the tile as the scene last drew it, taken to the size of the stage,
- * turning slowly and breathing with the beat. The stage then carries the scene's own treatment of the cover (the sorted
- * streaks, the tesserae, the ridges, the pieces) instead of an empty ground.
- */
-export interface Echo {
-  cv: OffscreenCanvas;
-  c: OffscreenCanvasRenderingContext2D;
-  ready: boolean;
-  // The slow turn, rad, and the beat's decaying kick and the breath it gives.
-  turn: number;
-  kick: number;
-  pulse: number;
-}
-
-export function createEcho(scratch: (w: number, h: number) => OffscreenCanvas): Echo {
-  const cv = scratch(ECHO_SIDE, ECHO_SIDE);
-  const c = cv.getContext("2d");
-  if (!c) throw new Error("2d context unavailable");
-  c.imageSmoothingQuality = "high";
-  return { cv, c, ready: false, turn: 0, kick: 0, pulse: 0 };
-}
-
-/**
- * Steps the echo's motion. The turn and the breath run only while the music plays with a gain above 0, so a Calm or
- * paused frame holds still.
- */
-export function echoStep(e: Echo, s: Pick<VisualSignal, "level" | "beat" | "drive">, playing: boolean, dt: number) {
-  const live = playing && s.drive > 0;
-  const hit = live && s.beat > 0 ? Math.min(1.3, 0.4 + 0.6 * s.beat) : 0;
-  e.kick = Math.max(e.kick * Math.exp(-dt / 0.4), hit);
-  e.turn += live ? dt * (0.03 + 0.1 * s.level + 0.25 * e.kick) : 0;
-  e.pulse += (e.kick - e.pulse) * (1 - Math.exp(-dt / 0.08));
-}
-
-/** Takes the tile's pixels from the scene's canvas, for the next frame's stage. Call after the tile is drawn. */
-export function echoGrab(e: Echo, from: OffscreenCanvas, dpr: number, h: Home) {
-  e.c.drawImage(from, h.x * dpr, h.y * dpr, h.w * dpr, h.h * dpr, 0, 0, ECHO_SIDE, ECHO_SIDE);
-  e.ready = true;
-}
-
-/** Lays the echo over the whole stage at `alpha`, turned and breathing; call right after the ground is filled. */
-export function echoPaint(c: OffscreenCanvasRenderingContext2D, st: { w: number; h: number }, e: Echo, alpha: number) {
-  if (!e.ready || alpha <= 0) return;
-  // The side that still covers the stage at any turn.
-  const side = Math.hypot(st.w, st.h) * (1 + 0.06 * e.pulse);
-  c.save();
-  c.globalAlpha = Math.min(1, alpha);
-  c.translate(st.w / 2, st.h / 2);
-  c.rotate(e.turn);
-  c.imageSmoothingEnabled = true;
-  c.drawImage(e.cv, -side / 2, -side / 2, side, side);
   c.restore();
 }

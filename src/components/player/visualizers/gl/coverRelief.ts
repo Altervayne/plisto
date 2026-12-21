@@ -6,44 +6,46 @@
  *
  * Bass lifts the relief and the top rows grow past the tile's upper edge, never into the words above it; each beat
  * rolls one swell up through the rows, moving the land only. Every few rows carries a contour line, lit by the eased
- * level. Quiet, every row sits in its own pixel row and the tile is the cover. Behind, faint ridgelines from the bands.
+ * level. Quiet, every row sits in its own pixel row and the tile is the cover.
+ *
+ * Round it the stage is a canyon of cut card in the cover's colours, every cut drawn from the cover's own masses. The
+ * bands raise and sink the sheets, loudness slides them apart, and the swell that climbs the tile travels on outward
+ * sheet by sheet; only the eased level touches the light.
  */
 
 // -- Local Imports --
 import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
 import { castCover } from "./coverRelief/cast";
 import { drawRelief, stepStand } from "./coverRelief/relief";
-import { createEcho, echoGrab, echoPaint, echoStep, home, shadow } from "./shared/coverPlay";
-import { band, begin, clamp, ease, lineKey, ramp, rgba } from "./shared/lines";
+import { CANYON_PROGRAM, createCanyon } from "./coverRelief/stage";
+import { home } from "./shared/coverPlay";
+import { clamp, ease } from "./shared/lines";
 import { mockStage } from "./shared/mockStage";
 import { readCover } from "./shared/paint";
-import { quietRects, restRect, restVeil, ringInks, stageBox } from "./shared/rings";
 
 // -- Type Imports --
 import type { Cast } from "./coverRelief/cast";
 import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
 
 /** The programs Cover Relief compiles, for warming the shader cache ahead of the stage. */
-export const COVER_RELIEF_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM];
+export const COVER_RELIEF_PROGRAMS: readonly ProgramSource[] = [CANYON_PROGRAM, CANVAS_LAYER_PROGRAM];
 
 interface Swell {
   age: number;
   a: number;
 }
 
-// The faint ridgelines behind the tile.
-const LINES = 14;
-const LINE_STEPS = 60;
 // A swell's life, in seconds; it climbs the tile in about half of it.
 const SWELL_LIFE = 1.2;
 
 export function createCoverRelief(kit: Kit): Candidate {
+  const { gl } = kit;
   const layer = createCanvasLayer(kit);
   const ctx = layer.ctx;
+  const canyon = createCanyon(kit, layer.scratch);
 
-  const s = { bass: 0.2, mid: 0.3, loud: 0.3, stand: 0, bands: new Float32Array(24) };
+  const s = { bass: 0.2, mid: 0.3, loud: 0.3, stand: 0 };
   let swells: Swell[] = [];
-  const echo = createEcho(layer.scratch);
 
   // The cover key while the track has no art, so its stand-in colours are cast once.
   const none = {};
@@ -55,9 +57,6 @@ export function createCoverRelief(kit: Kit): Candidate {
   let img: ImageData | null = null;
   let amp = new Float32Array(1);
   let ybuf = new Int32Array(1);
-
-  let veil: OffscreenCanvas | null = null;
-  let veilKey = "";
 
   return {
     mode: "image",
@@ -79,7 +78,6 @@ export function createCoverRelief(kit: Kit): Candidate {
       s.mid += (sig.mid - s.mid) * ease(dt, 0.2);
       s.loud += (sig.loudness - s.loud) * ease(dt, 0.8);
       s.stand = stepStand(s.stand, f.playing, f.still, dt);
-      for (let i = 0; i < 24; i++) s.bands[i] += (sig.bands[i] - s.bands[i]) * ease(dt, 0.1);
       if (sig.beat > 0) {
         swells.push({ age: 0, a: Math.min(1.3, 0.4 + 0.6 * sig.beat) });
         if (swells.length > 4) swells.shift();
@@ -87,45 +85,10 @@ export function createCoverRelief(kit: Kit): Candidate {
       for (const w of swells) w.age += dt;
       swells = swells.filter((w) => w.age < SWELL_LIFE);
 
-      begin(ctx, st);
-      // The raised tile at the size of the stage, under the ridgelines.
-      echoStep(echo, sig, f.playing, dt);
-      echoPaint(ctx, st, echo, 0.4 + 0.4 * sig.level);
-      const box = stageBox(st);
       const hm = home(st.geo);
+      canyon.draw(f, st, hm);
+      ctx.clearRect(0, 0, st.w, st.h);
       const bright = 0.3 + 0.7 * sig.level;
-      const ground = st.ground;
-      const ink = ringInks(st.palette, st.light);
-
-      // Behind: faint ridgelines from the mirrored bands, receding toward the top of the stage.
-      ctx.lineWidth = 1.1;
-      for (let j = 0; j < LINES; j++) {
-        const t = j / (LINES - 1);
-        const y = box.floor * (0.25 + 0.7 * Math.pow(t, 1.4));
-        const a = 18 + 60 * t;
-        ctx.beginPath();
-        for (let i = 0; i <= LINE_STEPS; i++) {
-          const x = box.x0 + (i / LINE_STEPS) * box.w;
-          const b = band(s.bands, Math.abs(i / LINE_STEPS - 0.5) * 2 * 23);
-          const nz = Math.sin(i * 0.9 + j * 2.1) * 0.15;
-          const yy = y - a * (b + nz) * (0.4 + 0.6 * t);
-          if (i) ctx.lineTo(x, yy);
-          else ctx.moveTo(x, yy);
-        }
-        ctx.lineTo(box.x1, box.floor + 20);
-        ctx.lineTo(box.x0, box.floor + 20);
-        ctx.closePath();
-        ctx.fillStyle = rgba(ground, 0.14);
-        ctx.fill();
-        ctx.strokeStyle = rgba(ramp(ink, t), (0.12 + 0.22 * t) * bright);
-        ctx.stroke();
-      }
-      const key = lineKey(st);
-      if (!veil || key !== veilKey) {
-        veil = restVeil(st, layer.scratch);
-        veilKey = key;
-      }
-      ctx.drawImage(veil, 0, 0, st.w, st.h);
 
       // The relief may rise past the tile's top edge, but stops short of any words above it.
       const lift = clamp((s.bass - 0.15) * 1.4 + 0.3 * (s.loud - 0.4), 0, 1.25);
@@ -180,7 +143,6 @@ export function createCoverRelief(kit: Kit): Candidate {
       if (!bc) throw new Error("2d context unavailable");
       bc.putImageData(img, 0, 0);
 
-      shadow(ctx, hm, !dark);
       ctx.save();
       const y0 = hm.y - room;
       ctx.beginPath();
@@ -189,13 +151,14 @@ export function createCoverRelief(kit: Kit): Candidate {
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(buf, hm.x, y0, n / dpr, BH / dpr);
       ctx.restore();
-      echoGrab(echo, layer.canvas, dpr, hm);
-      // Whatever rose above the tile stays clear of the words over it.
-      for (const r of quietRects(st.geo)) if (r[1] + r[3] <= hm.y + 4) restRect(ctx, r, ground, 0.9);
 
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       layer.present();
+      gl.disable(gl.BLEND);
     },
     dispose() {
+      canyon.dispose();
       layer.dispose();
     },
   };
