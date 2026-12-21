@@ -18,6 +18,13 @@
 <meta property="og:image" content="https://plisto.douay.me/media/player-dark-readme.png">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
+<script>
+  // A saved choice applies before the first paint; without one the page follows the system.
+  try {
+    var saved = localStorage.getItem('plisto-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+</script>
 <style>
   /* -- Tokens, copied from src/styles/tokens.css -- */
   :root {
@@ -223,6 +230,10 @@
   }
   .top .hdr-lang a:hover { color: var(--ink); }
   .top .hdr-lang a[aria-current] { background: var(--veil-2); color: var(--ink); }
+  /* The theme switch shows the theme it leads to. The script reveals it, since it does nothing without one. */
+  .top .hdr-theme { width: 34px; padding: 0; justify-content: center; }
+  .top .hdr-theme[hidden] { display: none; }
+  .top .hdr-theme .on-dark, .top .hdr-theme .on-light { width: 16px; height: 16px; }
   @media (max-width: 860px) {
     .top nav { display: none; }
     .top .wrap { justify-content: space-between; gap: 8px; }
@@ -230,10 +241,15 @@
     :root { --hdr-ctl: 40px; }
     .top .btn { height: 40px; padding: 0 13px; }
     .top .hdr-lang a { min-width: 40px; height: 36px; }
+    .top .hdr-theme { width: 40px; padding: 0; }
   }
-  @media (max-width: 420px) {
-    .top .gh-label { display: none; }
-    .top .btn.gh { width: 40px; padding: 0; justify-content: center; }
+  /* The hero carries the same GitHub link, so a phone's header leaves it out. */
+  @media (max-width: 540px) {
+    .top .btn.gh { display: none; }
+  }
+  @media (max-width: 400px) {
+    .top .hdr-dl svg { display: none; }
+    .top .hdr-lang a { min-width: 34px; padding: 0 6px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .top::before, .top * { transition: none !important; }
@@ -291,6 +307,9 @@
   /* -- Real captures and clips: the bare app window at its captured size (1920 x 1030), never enlarged -- */
   .crop { position: relative; overflow: hidden; border-radius: 10px; aspect-ratio: 1920 / 1030; box-shadow: 0 0 0 1px var(--hairline), var(--shadow-pop); background: var(--sunken); }
   .crop img, .crop video { display: block; width: 100%; height: 100%; margin: 0; object-fit: cover; object-position: top left; }
+  /* A clip lies over a still of its own first frame and shows only once it has a frame to draw. */
+  .crop.clip video { position: absolute; left: 0; top: 0; opacity: 0; }
+  .crop.clip video.is-live { opacity: 1; }
   /* Karaoke is the full-screen stage, 1920 x 1080. */
   .crop.clip.tall { aspect-ratio: 16 / 9; }
   /* The hero shows the shelf and track list only: its own 708 x 552 cut of the capture, at full resolution. */
@@ -341,12 +360,14 @@
   .band > .wrap > h2 { text-wrap: balance; margin: 0 0 12px; font-size: clamp(30px, 3.6vw, 46px); line-height: 1.05; letter-spacing: -0.035em; font-weight: 700; }
   .band > .wrap > .lead { margin: 0 0 44px; color: var(--ink-2); max-width: 60ch; }
   .band > .wrap > .lead.short { margin-bottom: 32px; }
-  .step { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 36px; margin-bottom: 60px; align-items: start; }
+  /* Every step is as tall as the tallest one, so each takes the same distance to scroll. */
+  .steps { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; row-gap: 60px; }
+  .step { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 36px; align-items: start; align-content: start; }
   .step .n { display: block; font: 500 12px/1 var(--font-mono); color: var(--ink-3); margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
   .step h3 { margin: 0 0 8px; line-height: 1.2; text-wrap: balance; font-size: 24px; font-weight: 660; letter-spacing: -0.025em; }
   .step p { margin: 0; color: var(--ink-2); }
   .step p code, .pair p code { white-space: nowrap; }
-  .band .wrap > .step:last-child, .band .wrap > .feature:last-child, .band .wrap > .pair:last-child { margin-bottom: 0; }
+  .band .wrap > .feature:last-child, .band .wrap > .pair:last-child { margin-bottom: 0; }
   .snap { margin: 0; }
   .snap-box { position: relative; overflow: hidden; }
   .snap-foot { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
@@ -459,10 +480,10 @@
     .open-hint { display: block; }
     /* Phone karaoke keeps the full 16:9 stage: a cropped box cut the current lyric line at both edges. */
     .crop.clip.tall { aspect-ratio: 16 / 9; }
-    .crop.clip.tall video { object-position: 50% 50%; }
+    .crop.clip.tall :is(img, video) { object-position: 50% 50%; }
     /* On a phone the editor clip shows its lines and waveform. */
     .crop.clip.editor { aspect-ratio: 610 / 530; }
-    .crop.clip.editor video { width: 262.3%; height: auto; margin-left: -85.25%; margin-top: -44.26%; aspect-ratio: 1920 / 1030; object-fit: fill; }
+    .crop.clip.editor :is(img, video) { width: 262.3%; height: auto; margin-left: -85.25%; margin-top: -44.26%; aspect-ratio: 1920 / 1030; object-fit: fill; }
     .hero-art .win .status { display: none; }
     .dev-grid { grid-template-columns: minmax(0, 1fr); }
     .split-demo { grid-template-columns: minmax(0, 1fr); }
@@ -470,7 +491,8 @@
     .band { padding-top: 112px; }
     .band > .wrap::before { margin-bottom: 28px; }
     #dev { margin-top: 80px; padding: 48px 0 88px; background: linear-gradient(var(--raise), var(--raise) calc(100% - 88px), transparent); }
-    .step, .pair { margin-bottom: 44px; }
+    .steps { row-gap: 44px; }
+    .pair { margin-bottom: 44px; }
     .feature { margin-bottom: 48px; }
     .end { padding-top: 56px; }
     .covers-row { gap: 12px; }
@@ -489,6 +511,8 @@
   <symbol id="i-list" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" d="M2 4h9M2 8h9M2 12h6M12.5 9.5v4.5M10.3 11.8h4.4"/></symbol>
   <symbol id="i-gh" viewBox="0 0 16 16"><path fill="currentColor" d="M8 .3a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.4.7 0-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.6 7.6 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.6 4 .3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .3z"/></symbol>
   <symbol id="i-down" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M8 2v8.5M4.5 7.2L8 10.7l3.5-3.5M2.5 13.8h11"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.4v1.4M8 13.2v1.4M1.4 8h1.4M13.2 8h1.4M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M13.6 9.7A5.9 5.9 0 0 1 6.3 2.4a5.9 5.9 0 1 0 7.3 7.3z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 16 16"><path fill="currentColor" d="M4.5 3h2.6v10H4.5zM8.9 3h2.6v10H8.9z"/></symbol>
   <symbol id="i-play" viewBox="0 0 16 16"><path fill="currentColor" d="M5 3l8 5-8 5z"/></symbol>
 </svg>
@@ -514,6 +538,7 @@
         <a href="./" lang="en" hreflang="en" aria-current="page" aria-label="English">EN</a>
         <a href="fr/" lang="fr" hreflang="fr" aria-label="Fran&ccedil;ais">FR</a>
       </div>
+      <button class="btn hdr-theme" type="button" hidden data-to-dark="Switch to dark theme" data-to-light="Switch to light theme"><svg class="on-dark" aria-hidden="true"><use href="#i-sun"/></svg><svg class="on-light" aria-hidden="true"><use href="#i-moon"/></svg></button>
       <a class="btn gh" href="https://github.com/Altervayne/plisto" aria-label="Plisto on GitHub"><svg aria-hidden="true"><use href="#i-gh"/></svg><span class="gh-label">GitHub</span></a>
       <a class="btn tint hdr-dl" href="https://github.com/Altervayne/plisto/releases/latest"><svg aria-hidden="true"><use href="#i-down"/></svg>Download</a>
     </div>
@@ -574,6 +599,7 @@
       <h2 id="sort-title">The same folder, in six steps.</h2>
       <p class="lead">What Plisto does with those 20 items, one step at a time. The drawings are illustrations, not Plisto's screens.</p>
 
+      <div class="steps">
       <section class="step" aria-labelledby="s1">
         <div class="txt"><span class="n">1 / 6</span><h3 id="s1">Scan the folder</h3>
           <p>Point Plisto at a folder and it reads the tags of every music file into its index. Nothing is written to your files.</p></div>
@@ -632,6 +658,7 @@
           </noscript>
         </figure>
       </section>
+      </div>
     </div>
   </section>
 
@@ -649,8 +676,9 @@
           </div>
         </div>
         <div class="crop clip">
-          <video muted loop playsinline preload="none" poster="media/site/player-dark.jpg" data-clip="player"
-                 data-poster-dark="media/site/player-dark.jpg" data-poster-light="media/site/player-light.jpg"
+          <img class="on-dark" loading="lazy" src="media/site/player-dark.jpg" alt="">
+          <img class="on-light" loading="lazy" src="media/site/player-light.jpg" alt="">
+          <video muted loop playsinline preload="none" data-clip="player"
                  aria-label="The Plisto Player playing Midnight Platform from Night Transit by Neon Fathom: the cover in the middle of a synthwave visualizer, the up-next queue on the right."
                  data-label-light="The Plisto Player in the light theme playing First Light by Mara Velling: the cover in the middle of a visualizer, the up-next queue on the right.">
             <source src="media/site/player-dark.mp4" type="video/mp4">
@@ -686,8 +714,9 @@
           <div><p>Synced lyrics sit beside the queue, and karaoke takes over the full-screen stage: the current line large, the next one waiting below it.</p></div>
         </div>
         <div class="crop clip tall">
-          <video muted loop playsinline preload="none" poster="media/site/karaoke-dark.jpg" data-clip="karaoke"
-                 data-poster-dark="media/site/karaoke-dark.jpg" data-poster-light="media/site/karaoke-light.jpg"
+          <img class="on-dark" loading="lazy" src="media/site/karaoke-dark.jpg" alt="">
+          <img class="on-light" loading="lazy" src="media/site/karaoke-light.jpg" alt="">
+          <video muted loop playsinline preload="none" data-clip="karaoke"
                  aria-label="Karaoke on the full-screen stage: the sung line large in the middle with the lines before and after it in smaller type, over an animated meadow of drifting sparks, with the Paper Satellites cover and title in the corner.">
             <source src="media/site/karaoke-dark.mp4" type="video/mp4">
           </video>
@@ -700,8 +729,9 @@
           <div><p>To time your own, tap along to stamp each line as it is sung, then fine-tune its start and end on a zoomable waveform.</p></div>
         </div>
         <div class="crop clip editor">
-          <video muted loop playsinline preload="none" poster="media/site/lyrics-editor-dark.jpg" data-clip="lyrics-editor"
-                 data-poster-dark="media/site/lyrics-editor-dark.jpg" data-poster-light="media/site/lyrics-editor-light.jpg"
+          <img class="on-dark" loading="lazy" src="media/site/lyrics-editor-dark.jpg" alt="">
+          <img class="on-light" loading="lazy" src="media/site/lyrics-editor-light.jpg" alt="">
+          <video muted loop playsinline preload="none" data-clip="lyrics-editor"
                  aria-label="The Lyrics workspace timing Porch Light Static: timestamped lines with one selected, and its start and end handles on a zoomable waveform below.">
             <source src="media/site/lyrics-editor-dark.mp4" type="video/mp4">
           </video>
@@ -817,7 +847,7 @@ npm run tauri build   # NSIS .exe and WiX .msi installers</pre>
     el.style.backgroundImage = 'url("' + COVERS[el.dataset.cover] + '")';
   });
 
-  // ---- Captures and clips follow the theme: images are paired in the markup, posters are set here ----
+  // ---- Captures and clips follow the theme: images are paired in the markup, clips are swapped here ----
 
   var links = Array.prototype.slice.call(document.querySelectorAll('a.zoom'));
   links.forEach(function (a) { a.dataset.hrefDark = a.getAttribute('href'); });
@@ -826,44 +856,82 @@ npm run tauri build   # NSIS .exe and WiX .msi installers</pre>
     v.dataset.labelDark = v.getAttribute('aria-label');
     // The source in the markup is already selected; load() is only needed once the theme swaps it.
     v.dataset.loaded = '1';
-    // Playback starts only in view and never under reduced motion; until then the poster (the clip's first frame) shows.
+    // Playback starts only in view and never under reduced motion; until then the still under the clip shows.
   });
 
   function applyTheme() {
     var t = theme();
     links.forEach(function (a) { a.href = t === 'light' ? a.dataset.hrefLight : a.dataset.hrefDark; });
     videos.forEach(function (v) {
-      v.poster = t === 'light' ? v.dataset.posterLight : v.dataset.posterDark;
       v.setAttribute('aria-label', t === 'light' && v.dataset.labelLight ? v.dataset.labelLight : v.dataset.labelDark);
       var src = 'media/site/' + v.dataset.clip + '-' + t + '.mp4';
       var source = v.querySelector('source');
       if (source.getAttribute('src') !== src) {
         source.setAttribute('src', src);
         v.dataset.loaded = '';
-        if (!v.paused) playClip(v);
+        var playing = !v.paused;
+        v.pause();
+        // The new theme's still takes over until the new clip has a frame.
+        v.classList.remove('is-live');
+        if (playing) playClip(v);
       }
     });
+  }
+
+  // Shows the clip once a frame of the current source is really on screen, never the empty box before it.
+  function reveal(v) {
+    if (v.classList.contains('is-live')) return;
+    var src = v.querySelector('source').getAttribute('src');
+    function show() {
+      if (v.querySelector('source').getAttribute('src') === src) v.classList.add('is-live');
+    }
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(show);
+    else v.addEventListener('timeupdate', show, { once: true });
   }
 
   function playClip(v) {
     if (noMotion()) return;
     if (!v.dataset.loaded) { v.load(); v.dataset.loaded = '1'; }
+    reveal(v);
     var started = v.play();
-    // A missing clip rejects here; the poster stays.
+    // A missing clip rejects here; the still stays.
     if (started && started.catch) started.catch(function () {});
   }
 
+  // The frame is watched, not the video: a phone enlarges the editor clip past its frame, so little of it is ever in view.
   if ('IntersectionObserver' in window) {
     var clipWatch = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { if (e.isIntersecting) playClip(e.target); else e.target.pause(); });
+      entries.forEach(function (e) {
+        var v = e.target.querySelector('video');
+        if (e.isIntersecting) playClip(v); else v.pause();
+      });
     }, { threshold: 0.25 });
-    videos.forEach(function (v) { clipWatch.observe(v); });
+    videos.forEach(function (v) { clipWatch.observe(v.parentNode); });
   }
   reducedQuery.addEventListener && reducedQuery.addEventListener('change', function () {
     if (reducedQuery.matches) videos.forEach(function (v) { v.pause(); });
   });
-  darkQuery.addEventListener && darkQuery.addEventListener('change', applyTheme);
-  applyTheme();
+  // ---- The theme switch: a choice is saved; choosing the system's own theme goes back to following it ----
+
+  var themeButton = document.querySelector('.hdr-theme');
+  function labelThemeButton() {
+    var label = theme() === 'dark' ? themeButton.dataset.toLight : themeButton.dataset.toDark;
+    themeButton.setAttribute('aria-label', label);
+    themeButton.title = label;
+  }
+  function themeChanged() { applyTheme(); labelThemeButton(); }
+  themeButton.addEventListener('click', function () {
+    var next = theme() === 'dark' ? 'light' : 'dark';
+    var followsSystem = next === (darkQuery.matches ? 'dark' : 'light');
+    if (followsSystem) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', next);
+    try {
+      if (followsSystem) localStorage.removeItem('plisto-theme'); else localStorage.setItem('plisto-theme', next);
+    } catch (e) {}
+    themeChanged();
+  });
+  themeButton.hidden = false;
+  darkQuery.addEventListener && darkQuery.addEventListener('change', themeChanged);
+  themeChanged();
 
   // ---- The sort drawings: every file and where it sits once each of the six steps is done ----
   // State 0 is the folder as found; step k draws the change from state k-1 to state k.
