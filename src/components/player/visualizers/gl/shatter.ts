@@ -6,16 +6,22 @@
  *
  * Each lock jolts the frame, lets dust out of the seams and may chip an arris; the chips stay until the next track.
  * Locked, the seams close to hairlines and the tile is the cover again. Nothing lights: depth reads from the family's
- * one light at the upper left. Every input goes through the shared follower, so under Calm nothing moves.
+ * one light at the upper left.
+ *
+ * The wall around it is broken too: the panel's cuts run on through it as cracks, a mural in the cover's colours lies
+ * under the casting, loudness slides the slabs apart over it and each blow crosses them as a shock. Every input goes
+ * through the shared follower, so under Calm the wall only opens and closes with the loudness.
  */
 
 // -- Local Imports --
 import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
 import { cutPanel, landBeat, settle } from "./shatter/blow";
 import { buildGrit, buildWall, drawMesh, drawPieces } from "./shatter/draw";
-import { createFollower, dust, grow, mend, recess, rgb, rng, stepFollower, tones, wash } from "./shared/concrete";
-import { controlRects, createEcho, echoGrab, echoPaint, echoStep, home } from "./shared/coverPlay";
+import { createBrokenStage } from "./shatter/stage";
+import { createFollower, dust, grow, mend, recess, rgb, rng, stageKey, stepFollower, tones } from "./shared/concrete";
+import { controlRects, coverSource, grid, home } from "./shared/coverPlay";
 import { mockStage } from "./shared/mockStage";
+import { readCover } from "./shared/paint";
 
 // -- Type Imports --
 import type { Piece, Pt } from "./shatter/blow";
@@ -50,9 +56,9 @@ export function createShatter(kit: Kit): Candidate {
   const layer = createCanvasLayer(kit);
   const ctx = layer.ctx;
   const S = createFollower();
-  const echo = createEcho(layer.scratch);
   const D = dust(layer.scratch, 600);
   const hit: Pt = [0.5, 0.5];
+  const broken = createBrokenStage(layer.scratch, ctx);
 
   let pieces: Piece[] = [];
   let pieceKey = "";
@@ -121,6 +127,20 @@ export function createShatter(kit: Kit): Candidate {
       const stops = hush.concat(ctl.concat(st.geo.avoid).map((r) => grow(r, 6)));
 
       const landed = landBeat(pieces, S, f.sig.bassHit, on, hm, hush, corner, hit);
+      const art = coverSource(f.cover, none, st.palette, (k) => readCover(layer.scratch, f.cover, k, st.palette));
+      const spec = {
+        w: W,
+        h: H,
+        dpr,
+        s: Math.sqrt((W * H) / 680000),
+        light,
+        tile: hm.r,
+        words: st.geo.hush.concat(ctl),
+        corner,
+        seed: 1013 + 977 * f.trackSeq,
+      };
+      if (landed) broken.blow(hm.x + landed.hit[0] * hm.w, hm.y + landed.hit[1] * hm.h, landed.weight * (0.3 + 0.7 * S.loud));
+      broken.step(f, S, spec, `${stageKey(st)}|${dpr}|${f.trackSeq}|${art.tag}`, art.key, () => grid(art, 64, 64), wall, D);
       if (landed) {
         // Grit off the struck point.
         const { r, weight } = landed;
@@ -160,39 +180,26 @@ export function createShatter(kit: Kit): Candidate {
       ctx.globalAlpha = 1;
       ctx.save();
       ctx.translate(sx, sy);
-      ctx.drawImage(wall, 0, 0, W, H);
-      // The broken panel taken to the size of the wall and cast into it, so the concrete carries the cover's tones and
-      // the cracks. It only tints the wall; nothing here adds light.
-      echoStep(echo, f.sig, f.playing, dt);
-      ctx.globalCompositeOperation = "overlay";
-      echoPaint(ctx, st, echo, light ? 0.6 : 0.75);
-      ctx.globalCompositeOperation = "source-over";
+      broken.draw(ctx, wall, W, H);
       // The wall's light follows the eased loudness: a wide soft pool above the panel.
       const pool = ctx.createRadialGradient(hm.cx - hm.w * 0.3, hm.cy - hm.w * 0.6, 10, hm.cx, hm.cy, Math.max(W, H) * 0.7);
       pool.addColorStop(0, `rgba(255, 246, 228, ${(light ? 0.18 : 0.1) * (0.3 + S.loud)})`);
       pool.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = pool;
       ctx.fillRect(-10, -10, W + 20, H + 20);
-      if (!light) {
-        ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
-        ctx.fillRect(-10, -10, W + 20, H + 20);
-      }
       recess(ctx, hm.r, hm.rad, light, 9);
       drawMesh(ctx, hm, light);
       drawPieces(ctx, pieces, hm, face, wall, dpr, grit, light);
       D.draw(ctx, t.dust, light ? 0.65 : 0.55);
-      echoGrab(echo, layer.canvas, dpr, hm);
       ctx.restore();
       mend(ctx, W, sx, sy);
-
-      // A wash in the wall's own tone behind the words and the controls.
-      wash(ctx, st.geo.hush.concat(ctl), t.face, light ? 0.85 : 0.8);
 
       layer.present();
     },
     dispose() {
       pieces = [];
       wall = null;
+      broken.dispose();
       face = null;
       layer.dispose();
     },
