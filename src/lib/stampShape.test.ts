@@ -5,12 +5,15 @@ import {
   buildUndone,
   describeScope,
   fieldsPresent,
+  formatOfPath,
   groupByChange,
   groupByRoot,
   isRetryable,
   mergeRetry,
   orderedSkips,
+  skipLines,
   summaryFromEvents,
+  wasStopped,
 } from "./stampShape";
 import type { FlowSummary } from "./stampShape";
 import type { AlbumRow, StampFilePlan, StampPreview, StampSummary, TrackRef } from "../types";
@@ -21,6 +24,7 @@ const plan = (id: number, changes: StampFilePlan["changes"]): StampFilePlan => (
   title: `T${id}`,
   relPath: `a/${id}.flac`,
   changes,
+  genresKept: false,
 });
 
 function preview(over: Partial<StampPreview> = {}): StampPreview {
@@ -30,6 +34,9 @@ function preview(over: Partial<StampPreview> = {}): StampPreview {
     skips: [{ reason: "unchanged", tracks: [ref(3)] }],
     exportRunning: false,
     exportsAffected: 0,
+    sampleTrackId: null,
+    backupBytes: 0,
+    spaceShort: [],
     ...over,
   };
 }
@@ -38,6 +45,7 @@ const summary = (groups: StampSummary["groups"], over: Partial<StampSummary> = {
   batchId: 7,
   cancelled: false,
   pointSaved: true,
+  stoppedForFailures: false,
   groups,
   ...over,
 });
@@ -241,5 +249,78 @@ describe("summaryFromEvents", () => {
       events: [file(5, "written")],
     });
     expect(built.groups).toEqual([{ outcome: "written", tracks: [ref(5)] }]);
+  });
+});
+
+describe("format lines", () => {
+  it("names a format from the path", () => {
+    expect(formatOfPath("a/b.opus")).toBe("Opus");
+    expect(formatOfPath("a/b.OGG")).toBe("Ogg Vorbis");
+    expect(formatOfPath("a/b.wma")).toBe("WMA");
+    expect(formatOfPath("a.b/c")).toBe("?");
+    expect(formatOfPath("noext")).toBe("?");
+  });
+
+  it("splits an unsupported group into one line per format and leaves the rest whole", () => {
+    const lines = skipLines([
+      { outcome: "unsupported", tracks: [ref(1), { ...ref(2), relPath: "a/2.ogg" }, { ...ref(3), relPath: "a/3.flac" }] },
+      { outcome: "layout", tracks: [ref(4)] },
+      { outcome: "written", tracks: [ref(5)] },
+    ]);
+    expect(lines.map((l) => [l.key, l.format, l.tracks.length])).toEqual([
+      ["unsupported:FLAC", "FLAC", 2],
+      ["unsupported:Ogg Vorbis", "Ogg Vorbis", 1],
+      ["layout", null, 1],
+    ]);
+  });
+
+  it("orders layout and several-genres skips among the other reasons", () => {
+    const ordered = orderedSkips(
+      preview({
+        skips: [
+          { reason: "unchanged", tracks: [ref(1)] },
+          { reason: "v23Genres", tracks: [ref(2)] },
+          { reason: "layout", tracks: [ref(3)] },
+          { reason: "unsupported", tracks: [ref(4)] },
+        ],
+      }),
+    );
+    expect(ordered.map((g) => g.outcome)).toEqual(["unsupported", "layout", "v23Genres", "unchanged"]);
+  });
+});
+
+describe("a failure stop", () => {
+  const stopped: FlowSummary = {
+    batchId: 1,
+    cancelled: false,
+    stoppedForFailures: true,
+    pointSaved: true,
+    groups: [{ outcome: "written", tracks: [ref(1)] }],
+  };
+
+  it("counts as a stop and lists the files it left unstarted", () => {
+    expect(wasStopped(stopped)).toBe(true);
+    expect(buildResults(stopped, preview()).notStarted.map((t) => t.trackId)).toEqual([2]);
+  });
+
+  it("is not a stop when neither flag is set", () => {
+    expect(wasStopped({ ...stopped, stoppedForFailures: false })).toBe(false);
+  });
+});
+
+describe("genres kept", () => {
+  it("counts only the written files whose plan kept their genres", () => {
+    const p = preview({
+      files: [{ ...plan(1, [{ field: "album", from: null, to: "X" }]), genresKept: true }, plan(2, [])],
+    });
+    const done: FlowSummary = {
+      batchId: 1,
+      cancelled: false,
+      stoppedForFailures: false,
+      pointSaved: true,
+      groups: [{ outcome: "written", tracks: [ref(1), ref(2)] }],
+    };
+    expect(buildResults(done, p).genresKept).toBe(1);
+    expect(buildResults(done, null).genresKept).toBe(0);
   });
 });

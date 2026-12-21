@@ -13,6 +13,7 @@ import { ScrollArea } from "../common/ScrollArea/ScrollArea";
 import { StampBody } from "./StampBody";
 import { scopeLine } from "./stampScopeLine";
 import { StampFooter } from "./StampFooter";
+import { libraryLookup, useStampRun } from "./stamp/useStampRun";
 
 // -- Hook Imports --
 import { useMountTransition } from "../../hooks/useMountTransition";
@@ -23,17 +24,24 @@ import { useAlbums, useOrganizeStore, useSingles } from "../../state/organize/st
 import { useFileWritesStore } from "../../state/fileWrites/store";
 
 // -- Utils Imports --
-import { canRetry, canUndo, canWrite, flowReducer, initialFlow, isBusy, undoTotal } from "../../lib/stampFlow";
+import {
+  canRetry,
+  canUndo,
+  flowReducer,
+  initialFlow,
+  isBusy,
+  runPlan,
+  undoTotal,
+} from "../../lib/stampFlow";
 import {
   buildResults,
   buildUndone,
   describeScope,
   isNothingToWrite,
-  retryIds,
+  wasStopped,
   writtenOf,
 } from "../../lib/stampShape";
-import { busyKind } from "../../lib/busyError";
-import { createStampChannel, lastFileWrite, stampCancel, stampPreview, stampRetry, stampRun, stampUndo } from "../../lib/ipc";
+import { lastFileWrite, stampPreview } from "../../lib/ipc";
 import { buildAlbumIndex } from "../tracks/trackAlbum";
 import { escapeTarget, wrapTab } from "../gone/goneFocus";
 
@@ -41,24 +49,13 @@ import { escapeTarget, wrapTab } from "../gone/goneFocus";
 import { useT } from "../../i18n";
 
 // -- Type Imports --
-import type { StampEvent, StampScope, TrackRef } from "../../types";
-import type { Channel } from "@tauri-apps/api/core";
+import type { StampScope } from "../../types";
 
 // -- Style Imports --
 import styles from "./StampSheet.module.css";
 
-/** Names a track the batch never listed, from the library, for results built from file events alone. */
-function libraryLookup(trackId: number): TrackRef | undefined {
-  const row = useAppStore.getState().tracks.find((r) => r.id === trackId);
-  if (!row) return undefined;
-  return { trackId, title: row.title_edit ?? row.raw_title ?? row.filename, relPath: row.source_path, rootLabel: null };
-}
-
 /** The card's exit before it unmounts, matching --dur-soft on the exit keyframe. */
 const EXIT_MS = 200;
-/** How long after a batch call resolves its finished event may still be on the way. */
-const SETTLE_MS = 2000;
-
 /**
  * The tag-write sheet over `scope`: one card that confirms the write with its diff, runs it, lists the
  * results with Retry, and undoes it. The phase machine lives in `stampFlow`; this wires it to the
@@ -81,8 +78,6 @@ export function StampSheet({
   const card = useMountTransition(open, EXIT_MS);
   const holdSync = useHoldSync();
   const releaseSync = useReleaseSync();
-  const startRun = useFileWritesStore((s) => s.startRun);
-  const setRunDone = useFileWritesStore((s) => s.setRunDone);
   const endRun = useFileWritesStore((s) => s.endRun);
 
   const busy = isBusy(state);
@@ -156,87 +151,8 @@ export function StampSheet({
   useEffect(() => endRun, [endRun]);
 
   // -- Running a batch --
-  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (settle.current) clearTimeout(settle.current);
-    },
-    [],
-  );
-
-  // The file events of the run in flight, kept to build results if its finished event never comes.
-  const seen = useRef<StampEvent[]>([]);
-  // Each run takes a token; anything a run reports after another has begun is dropped.
-  const token = useRef(0);
-  const run = useCallback(
-    (runId: number, call: (channel: Channel<StampEvent>) => Promise<void>, firstWrite: boolean) => {
-      if (settle.current) clearTimeout(settle.current);
-      seen.current = [];
-      const channel = createStampChannel((event) => {
-        if (runId !== token.current) return;
-        if (event.kind === "file") {
-          seen.current.push(event);
-          setRunDone(event.index + 1);
-        }
-        dispatch({ type: "event", runId, event });
-      });
-      call(channel).then(
-        () => {
-          // The finished event rides the channel. A call that returns without one settles on the files seen;
-          // a finished event that still arrives replaces those results.
-          settle.current = setTimeout(async () => {
-            if (!busyRef.current || runId !== token.current) return;
-            // A first write has no batch id yet; the latest write names it.
-            const batchId = firstWrite ? await lastFileWrite().then((l) => l?.batchId ?? null, () => null) : null;
-            if (runId !== token.current) return;
-            dispatch({ type: "settled", runId, events: [...seen.current], batchId, lookup: libraryLookup });
-          }, SETTLE_MS);
-        },
-        (error: unknown) =>
-          dispatch({ type: "callFailed", runId, error: busyKind(error) === "fileWrite" ? "busy" : "failed" }),
-      );
-    },
-    [setRunDone],
-  );
-
-  const write = () => {
-    const { preview } = state;
-    if (!preview || !canWrite(state)) return;
-    const runId = ++token.current;
-    startRun("stamp", preview.files.length);
-    dispatch({ type: "runRequested", runId });
-    run(runId, (channel) => stampRun(preview.previewId, channel), true);
-  };
-
-  const batchId = state.summary?.batchId ?? null;
+  const { write, writeRest, retry, undo, stop, confirmedUndo } = useStampRun(state, dispatch, busyRef);
   const retryOk = canRetry(state);
-  const retry = useCallback(
-    (tracks: TrackRef[]) => {
-      if (batchId == null || !retryOk) return;
-      const ids = retryIds(tracks);
-      const runId = ++token.current;
-      startRun("stamp", ids.length);
-      dispatch({ type: "retryRequested", trackIds: ids, runId });
-      run(runId, (channel) => stampRetry(batchId, ids, channel), false);
-    },
-    [batchId, retryOk, run, startRun],
-  );
-
-  // The confirm closes itself after a confirm too; this tells that apart from a cancel.
-  const confirmedUndo = useRef(false);
-  const undo = () => {
-    if (batchId == null || !canUndo(state)) return;
-    confirmedUndo.current = true;
-    const runId = ++token.current;
-    startRun("undo", undoTotal(state));
-    dispatch({ type: "undoRequested", runId });
-    run(runId, (channel) => stampUndo(batchId, channel), false);
-  };
-
-  const stop = () => {
-    dispatch({ type: "stopRequested" });
-    stampCancel().catch(() => {});
-  };
 
   // -- Keyboard and focus --
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -272,7 +188,9 @@ export function StampSheet({
   const undoneView = useMemo(() => (undone ? buildUndone(undone) : null), [undone]);
   const current = useMemo(() => {
     if (!progress) return null;
-    if (progress.mode === "stamp") return preview?.files[progress.done]?.relPath ?? null;
+    if (progress.mode === "stamp" || progress.mode === "sample" || progress.mode === "rest") {
+      return preview ? (runPlan(preview, progress.mode)[progress.done]?.relPath ?? null) : null;
+    }
     if (progress.mode === "undo") {
       const listed = writtenOf(summary)[progress.done]?.relPath;
       if (listed) return listed;
@@ -295,18 +213,20 @@ export function StampSheet({
         : state.phase === "undone"
           ? t((d) => d.fileWrites.run.titleUndone)
           : state.phase === "results"
-            ? t((d) => (summary?.cancelled ? d.fileWrites.run.titleStopped : d.fileWrites.run.titleDone))
+            ? t((d) => (summary && wasStopped(summary) ? d.fileWrites.run.titleStopped : d.fileWrites.run.titleDone))
             : t((d) => d.fileWrites.stamp.title);
-  const sub = confirming ? t((d) => d.fileWrites.stamp.sub) : line;
+  const sub = confirming || state.phase === "sampled" ? t((d) => d.fileWrites.stamp.sub) : line;
 
   const errorLine =
     state.error === "busy"
       ? t((d) => d.fileWrites.busy)
-      : state.error === "failed"
-        ? t((d) => d.fileWrites.run.failed)
-        : confirming && state.previewState === "failed"
-          ? t((d) => d.fileWrites.stamp.checkFailed)
-          : null;
+      : state.error === "restFailed"
+        ? t((d) => d.fileWrites.stamp.restNotWritten)
+        : state.error === "failed"
+          ? t((d) => d.fileWrites.run.failed)
+          : confirming && state.previewState === "failed"
+            ? t((d) => d.fileWrites.stamp.checkFailed)
+            : null;
   const confirmDead = state.error != null || state.previewState === "failed";
   const nothing = confirming && !confirmDead && preview != null && isNothingToWrite(preview);
 
@@ -356,7 +276,7 @@ export function StampSheet({
             canUndo={canUndo(state)}
             nothing={nothing}
             confirmDead={confirmDead}
-            actions={{ close: requestClose, write, stop, askUndo: () => dispatch({ type: "undoAsked" }) }}
+            actions={{ close: requestClose, write, writeRest, stop, askUndo: () => dispatch({ type: "undoAsked" }) }}
           />
         </div>
 

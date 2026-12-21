@@ -11,6 +11,7 @@ const plan = (id: number, changes: StampFilePlan["changes"]): StampFilePlan => (
   title: `T${id}`,
   relPath: `a/${id}.flac`,
   changes,
+  genresKept: false,
 });
 
 function preview(over: Partial<StampPreview> = {}): StampPreview {
@@ -20,6 +21,9 @@ function preview(over: Partial<StampPreview> = {}): StampPreview {
     skips: [{ reason: "unchanged", tracks: [ref(3)] }],
     exportRunning: false,
     exportsAffected: 0,
+    sampleTrackId: null,
+    backupBytes: 0,
+    spaceShort: [],
     ...over,
   };
 }
@@ -34,6 +38,7 @@ const summary = (groups: StampSummary["groups"], over: Partial<StampSummary> = {
   batchId: 7,
   cancelled: false,
   pointSaved: true,
+  stoppedForFailures: false,
   groups,
   ...over,
 });

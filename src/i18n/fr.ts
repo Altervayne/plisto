@@ -3100,12 +3100,14 @@ export const fr: Dict = {
         label: "Commentaire non réécrivable",
         text: "Son commentaire ne peut pas être réécrit sans le perdre : le fichier reste tel quel.",
       },
-      unsupported: { label: "Format non pris en charge", text: "Les fichiers WMA ne peuvent pas être écrits." },
+      unsupported: { label: "Format non pris en charge", text: "Ces fichiers ne peuvent pas être écrits." },
+      layout: { label: "Disposition non prise en charge", text: "Plisto ne peut pas écrire la structure de ce fichier. Il reste tel quel." },
+      v23Genres: { label: "Plusieurs genres, conservés", text: "Seuls ses genres changeraient, et ce fichier ne peut en contenir qu'un." },
       offline: { label: "Répertoire hors ligne", text: "Son répertoire est hors ligne. Rebranchez d'abord le disque." },
       missing: { label: "Fichier absent", text: "Le fichier a disparu du disque." },
       failed: {
         label: "Échec",
-        text: "Windows a refusé de remplacer le fichier (accès refusé). Le fichier est inchangé.",
+        text: "Plisto n'a pas pu remplacer le fichier. Il est inchangé.",
       },
       changed: {
         label: "Modifié depuis",
@@ -3209,6 +3211,19 @@ export const fr: Dict = {
       footer:
         "Un point de restauration est enregistré d'abord. Vous pouvez l'annuler jusqu'à votre prochaine écriture. Les modifications faites dans Plisto qui figurent maintenant dans le fichier cessent d'être des modifications : le fichier devient la référence. Votre prochain export recopiera ces fichiers.",
       write: { one: "Écrire {{n}} fichier", other: "Écrire {{n}} fichiers" },
+      sampleTitle: "Essayer d'abord un fichier",
+      sampleAction: "Écrire d'abord 1 fichier",
+      restAction: "Écrire le reste ({{n}})",
+      sampleReread: "Plisto a relu le fichier : voici ce qu'il contient maintenant.",
+      genresKept: "Genres conservés",
+      genresKeptHint: "ce fichier ne peut en contenir qu'un",
+      genresKeptN: { one: "{{n}} fichier : genres conservés", other: "{{n}} fichiers : genres conservés" },
+      backups: "Garde une copie de chaque fichier : {size}",
+      spaceShort: "Pas assez de place sur {drive}",
+      spaceNeeds: "Il faut {needed}, {free} disponibles.",
+      restNotWritten: "Le reste n'a pas été écrit. Le premier fichier reste écrit.",
+      restPending: "Seul le premier fichier a été écrit. Le reste ne l'a pas été.",
+      unsupportedFormat: "{format} - non pris en charge",
     },
 
     run: {
@@ -3228,6 +3243,7 @@ export const fr: Dict = {
       stop: "Arrêter après ce fichier",
       stopping: "Arrêt après ce fichier...",
       stoppedTitle: "Arrêt après {{i}} fichiers sur {{n}}.",
+      stoppedFailures: "Arrêt : trop de fichiers ont échoué.",
       stoppedInfo: {
         one: "Le fichier non traité diffère toujours de Plisto. Les fichiers écrits peuvent être annulés.",
         other: "Les {{n}} fichiers non traités diffèrent toujours de Plisto. Les fichiers écrits peuvent être annulés.",
@@ -3235,7 +3251,7 @@ export const fr: Dict = {
       notStarted: "Non traités ({{n}})",
       writtenGroup: "Écrits ({{n}})",
       failedGroup: "Échec ({{n}})",
-      skippedGroup: "Ignorés ({{n}})",
+      skippedGroup: "Laissés tels quels ({{n}})",
       keptGroup: "Laissé tel quel ({{n}})",
       revertedGroup: "Rétablis ({{n}})",
       undoUntil: "Vous pouvez l'annuler jusqu'à votre prochaine écriture.",

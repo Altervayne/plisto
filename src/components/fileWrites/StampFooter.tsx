@@ -6,8 +6,9 @@ import { PrimaryButton } from "../common/PrimaryButton";
 import { QuietButton } from "../common/QuietButton";
 
 // -- Utils Imports --
-import { canWrite } from "../../lib/stampFlow";
+import { canWrite, canWriteRest, runPlan, sampleOf } from "../../lib/stampFlow";
 import type { FlowState } from "../../lib/stampFlow";
+import { wasStopped } from "../../lib/stampShape";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -19,6 +20,7 @@ import styles from "./StampSheet.module.css";
 export interface StampFooterActions {
   close: () => void;
   write: () => void;
+  writeRest: () => void;
   stop: () => void;
   askUndo: () => void;
 }
@@ -65,11 +67,26 @@ export function StampFooter({
       </>
     );
   }
+  if (phase === "sampled") {
+    return (
+      <>
+        <span className={styles.safety}>
+          <Info className={styles.safetyIcon} size={13} strokeWidth={1.8} aria-hidden="true" />
+          {t((d) => d.fileWrites.run.undoUntil)}
+        </span>
+        {canUndo ? <QuietButton onClick={actions.askUndo}>{t((d) => d.fileWrites.run.undoThis)}</QuietButton> : null}
+        <QuietButton onClick={actions.close}>{t((d) => d.fileWrites.close)}</QuietButton>
+        <PrimaryButton onClick={actions.writeRest} disabled={!canWriteRest(state)}>
+          {t((d) => d.fileWrites.stamp.restAction, { n: preview ? runPlan(preview, "rest").length : 0 })}
+        </PrimaryButton>
+      </>
+    );
+  }
   if (phase === "results") {
     return (
       <>
         <span className={styles.safety}>
-          {summary?.cancelled ? (
+          {summary && wasStopped(summary) ? (
             t((d) => d.fileWrites.run.undoUntil)
           ) : (
             <>
@@ -80,7 +97,7 @@ export function StampFooter({
         </span>
         {canUndo ? (
           <QuietButton onClick={actions.askUndo}>
-            {summary?.cancelled
+            {summary && wasStopped(summary)
               ? t((d) => d.fileWrites.run.undoStopped, { n: undoCount })
               : t((d) => d.fileWrites.run.undoThis)}
           </QuietButton>
@@ -105,7 +122,9 @@ export function StampFooter({
       </span>
       <QuietButton onClick={actions.close}>{t((d) => d.fileWrites.cancel)}</QuietButton>
       <PrimaryButton onClick={actions.write} disabled={!canWrite(state)}>
-        {t((d) => d.fileWrites.stamp.write, { n: preview?.files.length ?? 0 })}
+        {preview && sampleOf(preview)
+          ? t((d) => d.fileWrites.stamp.sampleAction)
+          : t((d) => d.fileWrites.stamp.write, { n: preview?.files.length ?? 0 })}
       </PrimaryButton>
     </>
   );

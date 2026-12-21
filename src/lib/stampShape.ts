@@ -72,7 +72,13 @@ export function mergeRetry(prev: FlowSummary, next: FlowSummary, retried: number
     if (into) into.tracks = [...into.tracks, ...group.tracks];
     else groups.push({ outcome: group.outcome, tracks: [...group.tracks] });
   }
-  return { ...prev, cancelled: next.cancelled, pointSaved: mergePoint(prev.pointSaved, next.pointSaved), groups };
+  return {
+    ...prev,
+    cancelled: next.cancelled,
+    stoppedForFailures: next.stoppedForFailures,
+    pointSaved: mergePoint(prev.pointSaved, next.pointSaved),
+    groups,
+  };
 }
 
 // -- Results --
@@ -83,10 +89,12 @@ const SKIP_ORDER: SkipReason[] = [
   "readOnly",
   "comment",
   "unsupported",
+  "layout",
   "offline",
   "missing",
   "edited",
   "changed",
+  "v23Genres",
   "unchanged",
 ];
 
@@ -122,6 +130,8 @@ export interface ResultsView {
   skippedCount: number;
   /** Files a stop left unstarted: planned, but named in no group. */
   notStarted: TrackRef[];
+  /** Written files that kept their genres because their tag version holds one. */
+  genresKept: number;
 }
 
 export function buildResults(summary: FlowSummary, preview: StampPreview | null): ResultsView {
@@ -136,7 +146,7 @@ export function buildResults(summary: FlowSummary, preview: StampPreview | null)
   const skipped = ordered(rest);
   const named = new Set<number>();
   for (const group of summary.groups) for (const track of group.tracks) named.add(track.trackId);
-  const notStarted = summary.cancelled
+  const notStarted = wasStopped(summary)
     ? (preview?.files ?? [])
         .filter((file) => !named.has(file.trackId))
         .map(planRef)
@@ -147,7 +157,60 @@ export function buildResults(summary: FlowSummary, preview: StampPreview | null)
     skipped,
     skippedCount: skipped.reduce((sum, g) => sum + g.tracks.length, 0),
     notStarted,
+    genresKept: genresKeptAmong(written, preview),
   };
+}
+
+/** Whether the batch ended before every file had its turn, by the user or by its failure stop. */
+export function wasStopped(summary: FlowSummary): boolean {
+  return summary.cancelled || summary.stoppedForFailures;
+}
+
+/** How many of `written` the preview planned with their genres kept. */
+function genresKeptAmong(written: TrackRef[], preview: StampPreview | null): number {
+  const kept = new Set((preview?.files ?? []).filter((f) => f.genresKept).map((f) => f.trackId));
+  return written.filter((track) => kept.has(track.trackId)).length;
+}
+
+// -- Format lines --
+
+/** The format a file is named by, from its extension: how an unsupported group splits into lines. */
+export function formatOfPath(relPath: string): string {
+  const dot = relPath.lastIndexOf(".");
+  const ext = dot < 0 ? "" : relPath.slice(dot + 1).toLowerCase();
+  if (ext === "ogg") return "Ogg Vorbis";
+  if (ext === "opus") return "Opus";
+  return ext === "" || /[\\/]/.test(ext) ? "?" : ext.toUpperCase();
+}
+
+/** One line of a skip list: a reason, or for an unsupported group, one format of it. */
+export interface SkipLine {
+  key: string;
+  outcome: SkipReason;
+  /** The format an unsupported line is about; null for every other reason. */
+  format: string | null;
+  tracks: TrackRef[];
+}
+
+/** Skip groups as lines, with the unsupported group split into one line per format. */
+export function skipLines(groups: StampResultGroup[]): SkipLine[] {
+  const lines: SkipLine[] = [];
+  for (const group of groups) {
+    if (!isSkip(group.outcome)) continue;
+    if (group.outcome !== "unsupported") {
+      lines.push({ key: group.outcome, outcome: group.outcome, format: null, tracks: group.tracks });
+      continue;
+    }
+    const byFormat = new Map<string, TrackRef[]>();
+    for (const track of group.tracks) {
+      const format = formatOfPath(track.relPath);
+      byFormat.set(format, [...(byFormat.get(format) ?? []), track]);
+    }
+    for (const [format, tracks] of byFormat) {
+      lines.push({ key: `unsupported:${format}`, outcome: "unsupported", format, tracks });
+    }
+  }
+  return lines;
 }
 
 /** The track ids a group's Retry sends. */
@@ -326,5 +389,5 @@ export function summaryFromEvents(args: {
     if (event.kind !== "file") continue;
     add(event.outcome, refs.get(event.trackId) ?? args.lookup?.(event.trackId) ?? bareRef(event.trackId));
   }
-  return { batchId: args.batchId, cancelled: args.cancelled, pointSaved: null, groups };
+  return { batchId: args.batchId, cancelled: args.cancelled, stoppedForFailures: false, pointSaved: null, groups };
 }

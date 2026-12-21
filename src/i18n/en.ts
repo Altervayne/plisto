@@ -3048,12 +3048,14 @@ export const en = {
         label: "Comment cannot be rewritten",
         text: "Its comment frame cannot be rewritten without losing it, so the file is left as it is.",
       },
-      unsupported: { label: "Format not supported", text: "WMA files cannot be written." },
+      unsupported: { label: "Format not supported", text: "These files cannot be written." },
+      layout: { label: "Layout not supported", text: "Plisto cannot write this file's structure. It is left as it is." },
+      v23Genres: { label: "Several genres, kept as is", text: "Only its genres would change, and this file can hold one." },
       offline: { label: "Folder offline", text: "Its folder is offline. Reconnect the drive first." },
       missing: { label: "File missing", text: "The file is gone from disk." },
       failed: {
         label: "Failed",
-        text: "Windows refused to replace the file (access denied). The file is unchanged.",
+        text: "Plisto could not replace the file. It is unchanged.",
       },
       changed: {
         label: "Changed since",
@@ -3160,6 +3162,19 @@ export const en = {
       footer:
         "A restore point is saved first. You can undo it until your next write. Edits you made in Plisto that are now in the file stop being edits: the file becomes the truth. Your next export copies these files again.",
       write: { one: "Write {{n}} file", other: "Write {{n}} files" },
+      sampleTitle: "Try one file first",
+      sampleAction: "Write 1 file first",
+      restAction: "Write the rest ({{n}})",
+      sampleReread: "Plisto re-read the file: this is what it holds now.",
+      genresKept: "Genres kept",
+      genresKeptHint: "this file can hold one",
+      genresKeptN: { one: "{{n}} file kept its genres", other: "{{n}} files kept their genres" },
+      backups: "Keeps a copy of each file: {size}",
+      spaceShort: "Not enough room on {drive}",
+      spaceNeeds: "Needs {needed}, {free} free.",
+      restNotWritten: "The rest was not written. The first file stays written.",
+      restPending: "Only the first file was written. The rest was not.",
+      unsupportedFormat: "{format} - not supported",
     },
 
     // Progress, results and undo (scene D).
@@ -3180,6 +3195,7 @@ export const en = {
       stop: "Stop after this file",
       stopping: "Stopping after this file...",
       stoppedTitle: "Stopped after {{i}} of {{n}} files.",
+      stoppedFailures: "Stopped: too many files failed.",
       stoppedInfo: {
         one: "The file not started still differs from Plisto. The written files can be undone.",
         other: "The {{n}} files not started still differ from Plisto. The written files can be undone.",
@@ -3187,7 +3203,7 @@ export const en = {
       notStarted: "Not started ({{n}})",
       writtenGroup: "Written ({{n}})",
       failedGroup: "Failed ({{n}})",
-      skippedGroup: "Skipped ({{n}})",
+      skippedGroup: "Left alone ({{n}})",
       keptGroup: "Kept as they are ({{n}})",
       revertedGroup: "Reverted ({{n}})",
       undoUntil: "You can undo it until your next write.",

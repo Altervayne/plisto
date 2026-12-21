@@ -145,7 +145,7 @@ function toneOf(outcome: StampOutcome): "warn" | "bad" | "" {
 /**
  * One skip reason with its files: a pill, the count and the reason's explanation. Collapsed or open by
  * default, and a chevron folds it. `listFiles` false leaves a group with nothing worth listing (Unchanged)
- * as a header alone; `onRetry` adds the Retry button.
+ * as a header alone; `onRetry` adds the Retry button; `format` turns an unsupported group into the line of one format.
  */
 export const StampReasonGroup = memo(function StampReasonGroup({
   reason,
@@ -153,6 +153,7 @@ export const StampReasonGroup = memo(function StampReasonGroup({
   defaultOpen,
   listFiles = true,
   hint,
+  format,
   onRetry,
   retryLabel,
 }: {
@@ -161,12 +162,14 @@ export const StampReasonGroup = memo(function StampReasonGroup({
   defaultOpen: boolean;
   listFiles?: boolean;
   hint?: string;
+  format?: string;
   onRetry?: (tracks: TrackRef[]) => void;
   retryLabel?: string;
 }) {
   const t = useT();
   const [open, setOpen] = useState(defaultOpen);
   const tone = toneOf(reason);
+  const label = format ? t((d) => d.fileWrites.stamp.unsupportedFormat, { format }) : t((d) => d.fileWrites.reason[reason].label);
   const expandable = listFiles && tracks.length > 0;
   return (
     <div className={styles.group}>
@@ -177,7 +180,7 @@ export const StampReasonGroup = memo(function StampReasonGroup({
             className={styles.toggle}
             data-open={open}
             aria-expanded={open}
-            aria-label={t((d) => d.fileWrites.reason[reason].label)}
+            aria-label={label}
             onClick={() => setOpen((v) => !v)}
           >
             <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
@@ -186,7 +189,7 @@ export const StampReasonGroup = memo(function StampReasonGroup({
           <span className={styles.toggleSpace} />
         )}
         <span className={`${styles.reason} ${tone ? styles[tone] : ""}`}>
-          {t((d) => d.fileWrites.reason[reason].label)}
+          {label}
         </span>
         <span className={styles.headText}>
           <b>{tracks.length.toLocaleString()}</b>

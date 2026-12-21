@@ -62,6 +62,7 @@ export default tseslint.config(
       "src/components/splice/picker/**/*.{ts,tsx}",
       "src/state/trackEditor/**/*.ts",
       "src/components/albumTwins/**/*.{ts,tsx}",
+      "src/components/fileWrites/stamp/**/*.{ts,tsx}",
       "src/components/home/items/**/*.{ts,tsx}",
       "src/components/home/pinned/**/*.{ts,tsx}",
       "src/components/home/picker/**/*.{ts,tsx}",

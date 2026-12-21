@@ -128,6 +128,7 @@ import type {
   SpliceProgress,
   SpliceReport,
   StampEvent,
+  StampMode,
   StampPreview,
   StampScope,
   StreamNow,
@@ -2238,9 +2239,9 @@ export function stampPreview(scope: StampScope): Promise<StampPreview> {
   return invoke<StampPreview>("stamp_preview", { scope });
 }
 
-/** Writes the previewed batch, streaming one event per file and ending with the summary. */
-export function stampRun(previewId: string, onEvent: Channel<StampEvent>): Promise<void> {
-  return invoke("stamp_run", { previewId, onEvent });
+/** Writes the previewed batch (or its sample, or the rest), streaming one event per file and ending with the summary. */
+export function stampRun(previewId: string, mode: StampMode, onEvent: Channel<StampEvent>): Promise<void> {
+  return invoke("stamp_run", { previewId, mode, onEvent });
 }
 
 /** Stops the running batch after the file it is on. */

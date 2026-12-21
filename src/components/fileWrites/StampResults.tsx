@@ -2,15 +2,14 @@
 import { useMemo } from "react";
 
 // -- Icon Imports --
-import { Info } from "lucide-react";
+import { Info, TriangleAlert } from "lucide-react";
 
 // -- Component Imports --
 import { StampBanner, StampBigLine, StampCounters, StampFileList, StampLabel, StampReasonGroup } from "./StampRows";
 
 // -- Utils Imports --
-import { isSkip } from "../../lib/stampShape";
+import { skipLines, wasStopped } from "../../lib/stampShape";
 import type { FlowSummary, ResultsView } from "../../lib/stampShape";
-import type { RunProgress } from "../../lib/stampFlow";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -26,18 +25,23 @@ import type { TrackRef } from "../../types";
 export function StampResults({
   summary,
   view,
-  run,
+  stoppedAt,
+  restPending,
   onRetry,
 }: {
   summary: FlowSummary;
   view: ResultsView;
-  /** The finished run, for the "stopped after" line. */
-  run: RunProgress | null;
+  /** The files done and planned, for the "stopped after" line. */
+  stoppedAt: { i: number; n: number };
+  /** Only the sample of a library write was written. */
+  restPending: boolean;
   /** Absent when the batch has no real id, so Retry is not offered. */
   onRetry: ((tracks: TrackRef[]) => void) | undefined;
 }) {
   const t = useT();
   // One stable callback, so a group that did not change is not redrawn when another one does.
+  const lines = useMemo(() => skipLines(view.skipped), [view.skipped]);
+  const stopped = wasStopped(summary);
   const retry = useMemo(() => (onRetry ? (tracks: TrackRef[]) => onRetry(tracks) : undefined), [onRetry]);
 
   if (summary.pointSaved === false && view.written.length === 0) {
@@ -47,17 +51,23 @@ export function StampResults({
   return (
     <>
       <StampBigLine>
-        {summary.cancelled
-          ? t((d) => d.fileWrites.run.stoppedTitle, { i: run?.done ?? view.written.length, n: run?.total ?? 0 })
+        {stopped
+          ? t((d) => d.fileWrites.run.stoppedTitle, stoppedAt)
           : t((d) => d.fileWrites.run.wrote, { n: view.written.length })}
       </StampBigLine>
       <StampCounters written={view.written.length} skipped={view.skippedCount} failed={view.failed.length} />
 
-      {summary.cancelled ? (
+      {stopped ? (
         <>
-          <StampBanner icon={<Info size={16} strokeWidth={1.8} aria-hidden="true" />}>
-            {t((d) => d.fileWrites.run.stoppedInfo, { n: view.notStarted.length })}
-          </StampBanner>
+          {summary.stoppedForFailures ? (
+            <StampBanner warn icon={<TriangleAlert size={16} strokeWidth={1.8} aria-hidden="true" />}>
+              {t((d) => d.fileWrites.run.stoppedFailures)}
+            </StampBanner>
+          ) : (
+            <StampBanner icon={<Info size={16} strokeWidth={1.8} aria-hidden="true" />}>
+              {t((d) => d.fileWrites.run.stoppedInfo, { n: view.notStarted.length })}
+            </StampBanner>
+          )}
           {view.notStarted.length > 0 ? (
             <>
               <StampLabel>{t((d) => d.fileWrites.run.notStarted, { n: view.notStarted.length })}</StampLabel>
@@ -65,6 +75,18 @@ export function StampResults({
             </>
           ) : null}
         </>
+      ) : null}
+
+      {restPending ? (
+        <StampBanner icon={<Info size={16} strokeWidth={1.8} aria-hidden="true" />}>
+          {t((d) => d.fileWrites.stamp.restPending)}
+        </StampBanner>
+      ) : null}
+
+      {view.genresKept > 0 ? (
+        <StampBanner icon={<Info size={16} strokeWidth={1.8} aria-hidden="true" />}>
+          {t((d) => d.fileWrites.stamp.genresKeptN, { n: view.genresKept })}
+        </StampBanner>
       ) : null}
 
       {view.failed.length > 0 ? (
@@ -81,22 +103,21 @@ export function StampResults({
         </>
       ) : null}
 
-      {view.skipped.length > 0 && !summary.cancelled ? (
+      {view.skipped.length > 0 && !stopped ? (
         <>
           <StampLabel>{t((d) => d.fileWrites.run.skippedGroup, { n: view.skippedCount })}</StampLabel>
-          {view.skipped.map((group) =>
-            isSkip(group.outcome) ? (
-              <StampReasonGroup
-                key={group.outcome}
-                reason={group.outcome}
-                tracks={group.tracks}
-                defaultOpen
-                listFiles={group.outcome !== "unchanged"}
-                onRetry={retry}
-                retryLabel={t((d) => d.fileWrites.run.retryN, { n: group.tracks.length })}
-              />
-            ) : null,
-          )}
+          {lines.map((line) => (
+            <StampReasonGroup
+              key={line.key}
+              reason={line.outcome}
+              format={line.format ?? undefined}
+              tracks={line.tracks}
+              defaultOpen={line.format == null && line.outcome !== "layout"}
+              listFiles={line.outcome !== "unchanged"}
+              onRetry={retry}
+              retryLabel={t((d) => d.fileWrites.run.retryN, { n: line.tracks.length })}
+            />
+          ))}
         </>
       ) : null}
 

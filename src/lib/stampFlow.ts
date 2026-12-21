@@ -1,5 +1,5 @@
 /*
- * The tag-write sheet's phase machine (confirm, running, results, undoing, undone) as a pure reducer. It
+ * The tag-write sheet's phase machine (confirm, running, sampled, results, undoing, undone) as a pure reducer. It
  * holds no React and no backend, so every transition is tested on its own; the grouping of a preview or
  * a summary lives in stampShape.
  */
@@ -9,20 +9,21 @@ import { isNothingToWrite, mergeRetry, skippedCount, summaryFromEvents, writtenO
 import type { FlowSummary, TrackLookup } from "./stampShape";
 
 // -- Type Imports --
-import type { StampEvent, StampOutcome, StampPreview } from "../types";
+import type { StampEvent, StampFilePlan, StampMode, StampOutcome, StampPreview } from "../types";
 
 // -- Phase machine --
 
-export type StampPhase = "confirm" | "running" | "results" | "undoing" | "undone";
+/** `sampled` is the pause after a library write's first file, before the rest is written. */
+export type StampPhase = "confirm" | "running" | "sampled" | "results" | "undoing" | "undone";
 
 /** Whether the preview is still loading, ready to confirm, or could not be built. */
 export type PreviewState = "loading" | "ready" | "failed";
 
-/** What a run is doing: the first write, a retry of some of its files, or an undo. */
-export type RunMode = "stamp" | "retry" | "undo";
+/** What a run is doing: the first write (all of it, or its sample), the rest after a sample, a retry, or an undo. */
+export type RunMode = "stamp" | "sample" | "rest" | "retry" | "undo";
 
 /** Why a batch call was rejected, for the line the sheet shows. */
-export type FlowError = "busy" | "failed";
+export type FlowError = "busy" | "failed" | "restFailed";
 
 /** The live counters of a run. File events fold in one at a time. */
 export interface RunProgress {
@@ -62,6 +63,8 @@ export interface FlowState {
   previewRun: number;
   /** Set while the results stand on file events alone, the call having returned without a finished event. */
   provisional: { before: FlowSummary | null } | null;
+  /** Only the sample of a library write has been written, so the rest is still to come. */
+  sampleOnly: boolean;
   error: FlowError | null;
 }
 
@@ -70,6 +73,7 @@ export type FlowAction =
   | { type: "previewFailed" }
   | { type: "exportChanged"; held: boolean }
   | { type: "runRequested"; runId: number }
+  | { type: "restRequested"; runId: number }
   | { type: "retryRequested"; trackIds: number[]; runId: number }
   | { type: "undoOpened"; batchId: number; files: number }
   | { type: "undoAsked" }
@@ -94,6 +98,7 @@ export const initialFlow: FlowState = {
   exportHeld: false,
   previewRun: 0,
   provisional: null,
+  sampleOnly: false,
   error: null,
 };
 
@@ -109,7 +114,33 @@ function countOutcome(run: RunProgress, outcome: StampOutcome): RunProgress {
   return { ...run, skipped: run.skipped + 1 };
 }
 
-/** Whether the confirm may start a write: a ready preview with files and no export holding the lock. */
+/** The file a library write tries first, or null when the preview has no sample step. */
+export function sampleOf(preview: StampPreview): StampFilePlan | null {
+  if (preview.sampleTrackId == null || preview.files.length < 2) return null;
+  return preview.files.find((file) => file.trackId === preview.sampleTrackId) ?? null;
+}
+
+/** What the confirm's write button asks the backend for: the sample alone when there is one, else everything. */
+export function writeMode(preview: StampPreview): StampMode {
+  const sample = sampleOf(preview);
+  return sample ? { kind: "sample", trackId: sample.trackId } : { kind: "all" };
+}
+
+/** The files a run of `mode` writes, in the order it takes them. A retry or an undo has no plan of its own. */
+export function runPlan(preview: StampPreview, mode: RunMode): StampFilePlan[] {
+  const sample = sampleOf(preview);
+  if (mode === "sample") return sample ? [sample] : [];
+  if (mode === "rest") return preview.files.filter((file) => file.trackId !== sample?.trackId);
+  return mode === "stamp" ? preview.files : [];
+}
+
+/** Whether the first file of a library write is the one that was written: the pause only follows a good sample. */
+function sampleWritten(preview: StampPreview | null, summary: FlowSummary): boolean {
+  const id = preview?.sampleTrackId;
+  return id != null && writtenOf(summary).some((track) => track.trackId === id);
+}
+
+/** Whether the confirm may start a write: a ready preview with files, room for the copies and no export holding the lock. */
 export function canWrite(state: FlowState): boolean {
   const preview = state.preview;
   return (
@@ -119,8 +150,14 @@ export function canWrite(state: FlowState): boolean {
     preview != null &&
     !preview.exportRunning &&
     !state.exportHeld &&
+    preview.spaceShort.length === 0 &&
     !isNothingToWrite(preview)
   );
+}
+
+/** Whether the pause after a sample may go on to the rest: the batch is known and no export holds the lock. */
+export function canWriteRest(state: FlowState): boolean {
+  return state.phase === "sampled" && state.batchKnown && !state.exportHeld;
 }
 
 /** Whether Retry may be offered: the batch has a real id. */
@@ -138,13 +175,34 @@ export function undoTotal(state: FlowState): number {
   return writtenOf(state.summary).length || state.undoCount || 0;
 }
 
+/**
+ * Where a finished run lands while the rest of a library write may still be pending: a sample, or a retry of
+ * it, that wrote the sample goes back to the pause; anything else shows the results.
+ */
+function afterFirstFile(state: FlowState, mode: RunMode, summary: FlowSummary): Pick<FlowState, "phase" | "sampleOnly"> {
+  const pending = mode === "sample" || (mode === "retry" && state.sampleOnly);
+  return { phase: pending && sampleWritten(state.preview, summary) ? "sampled" : "results", sampleOnly: pending };
+}
+
+/** The "stopped after i of n" counts. A rest run adds the sample written before it to its own. */
+export function stoppedAt(state: FlowState): { i: number; n: number } {
+  const { run, preview } = state;
+  if (run?.mode === "rest" && preview) return { i: run.done + 1, n: preview.files.length };
+  return { i: run?.done ?? 0, n: run?.total ?? 0 };
+}
+
+/** Whether a run's summary joins the batch before it instead of replacing it. */
+function foldsInto(mode: RunMode): boolean {
+  return mode === "retry" || mode === "rest";
+}
+
 /** The finished event that arrived after its results were built from file events: it replaces them. */
 function lateFinish(state: FlowState, summary: FlowSummary): FlowState {
   const { run, provisional } = state;
   if (!run || !provisional) return state;
   if (run.mode === "undo") return { ...state, phase: "undone", undone: summary, batchKnown: true, provisional: null };
-  const merged = run.mode === "retry" && provisional.before ? mergeRetry(provisional.before, summary, run.retried) : summary;
-  return { ...state, phase: "results", summary: merged, batchKnown: true, provisional: null };
+  const merged = foldsInto(run.mode) && provisional.before ? mergeRetry(provisional.before, summary, run.retried) : summary;
+  return { ...state, ...afterFirstFile(state, run.mode, merged), summary: merged, batchKnown: true, provisional: null };
 }
 
 /** Whether a run is in flight, so the sheet must stay open and offer its way out. */
@@ -174,11 +232,25 @@ export function flowReducer(state: FlowState, action: FlowAction): FlowState {
 
     case "runRequested": {
       if (!canWrite(state) || !state.preview) return state;
+      const { preview } = state;
+      // A sample run counts its one file; the preview's skips are counted with the rest.
+      const run = sampleOf(preview)
+        ? startRun("sample", 1, 0)
+        : startRun("stamp", preview.files.length, skippedCount(preview));
+      return { ...state, phase: "running", runId: action.runId, run };
+    }
+
+    case "restRequested": {
+      if (!canWriteRest(state) || !state.preview) return state;
+      const { preview } = state;
       return {
         ...state,
         phase: "running",
+        provisional: null,
+        error: null,
+        sampleOnly: false,
         runId: action.runId,
-        run: startRun("stamp", state.preview.files.length, skippedCount(state.preview)),
+        run: startRun("rest", runPlan(preview, "rest").length, skippedCount(preview)),
       };
     }
 
@@ -191,20 +263,20 @@ export function flowReducer(state: FlowState, action: FlowAction): FlowState {
       return {
         ...state,
         phase: "results",
-        summary: { batchId: action.batchId, cancelled: false, pointSaved: null, groups: [] },
+        summary: { batchId: action.batchId, cancelled: false, stoppedForFailures: false, pointSaved: null, groups: [] },
         batchKnown: true,
         undoCount: action.files,
         undoAsk: true,
       };
 
     case "undoAsked":
-      return state.phase === "results" ? { ...state, undoAsk: true } : state;
+      return state.phase === "results" || state.phase === "sampled" ? { ...state, undoAsk: true } : state;
 
     case "undoDismissed":
       return { ...state, undoAsk: false };
 
     case "undoRequested": {
-      if (state.phase !== "results") return state;
+      if (state.phase !== "results" && state.phase !== "sampled") return state;
       return {
         ...state,
         phase: "undoing",
@@ -228,8 +300,12 @@ export function flowReducer(state: FlowState, action: FlowAction): FlowState {
 
     case "callFailed": {
       if (!isBusy(state) || action.runId !== state.runId) return state;
-      // A first write that never ran has nothing to show but the error; a retry or undo falls back to the results.
-      if (state.run?.mode === "stamp") return { ...state, phase: "confirm", run: null, error: action.error };
+      // A first write that never ran has nothing to show but the error; the rest falls back to the pause, a retry or undo to the results.
+      const mode = state.run?.mode;
+      if (mode === "stamp" || mode === "sample") return { ...state, phase: "confirm", run: null, error: action.error };
+      if (mode === "rest") {
+        return { ...state, phase: "sampled", run: null, error: action.error === "busy" ? "busy" : "restFailed" };
+      }
       return { ...state, phase: "results", run: null, error: action.error };
     }
   }
@@ -254,14 +330,18 @@ function settle(state: FlowState, events: StampEvent[], batchId: number | null, 
     const undone = summaryFromEvents({ ...built, preview: null, known: summary?.groups.flatMap((g) => g.tracks) ?? [] });
     return { ...state, phase: "undone", undone, batchKnown, provisional: { before: summary } };
   }
-  if (run.mode === "retry" && summary) {
-    const next = summaryFromEvents({ ...built, preview: null, known: summary.groups.flatMap((g) => g.tracks) });
-    return { ...state, phase: "results", summary: mergeRetry(summary, next, run.retried), batchKnown, provisional: { before: summary } };
+  if (foldsInto(run.mode) && summary) {
+    // The rest names its files and skips from the preview; a retry works on the batch's own files.
+    const from = run.mode === "rest" ? preview : null;
+    const next = summaryFromEvents({ ...built, preview: from, known: summary.groups.flatMap((g) => g.tracks) });
+    const merged = mergeRetry(summary, next, run.retried);
+    return { ...state, ...afterFirstFile(state, run.mode, merged), summary: merged, batchKnown, provisional: { before: summary } };
   }
+  const first = summaryFromEvents({ ...built, preview, known: [] });
   return {
     ...state,
-    phase: "results",
-    summary: summaryFromEvents({ ...built, preview, known: [] }),
+    ...afterFirstFile(state, run.mode, first),
+    summary: first,
     batchKnown,
     provisional: { before: null },
   };
@@ -278,6 +358,6 @@ function applyEvent(state: FlowState, event: StampEvent): FlowState {
   }
   if (state.phase === "undoing") return { ...state, phase: "undone", undone: event.summary, batchKnown: true };
   const summary =
-    run.mode === "retry" && state.summary ? mergeRetry(state.summary, event.summary, run.retried) : event.summary;
-  return { ...state, phase: "results", summary, batchKnown: true };
+    foldsInto(run.mode) && state.summary ? mergeRetry(state.summary, event.summary, run.retried) : event.summary;
+  return { ...state, ...afterFirstFile(state, run.mode, summary), summary, batchKnown: true };
 }

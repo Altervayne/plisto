@@ -1,10 +1,16 @@
+// -- Icon Imports --
+import { TriangleAlert } from "lucide-react";
+
 // -- Component Imports --
 import { StampConfirm } from "./StampConfirm";
 import { StampResults } from "./StampResults";
 import { StampRunning } from "./StampRunning";
 import { StampUndone } from "./StampUndone";
+import { StampBanner } from "./StampRows";
+import { StampSample } from "./stamp/StampSample";
 
 // -- Utils Imports --
+import { sampleOf, stoppedAt } from "../../lib/stampFlow";
 import type { FlowState } from "../../lib/stampFlow";
 import type { ResultsView, ScopeInfo, UndoneView } from "../../lib/stampShape";
 
@@ -13,6 +19,7 @@ import { useT } from "../../i18n";
 
 // -- Type Imports --
 import type { TrackRef } from "../../types";
+
 
 // -- Style Imports --
 import styles from "./StampSheet.module.css";
@@ -48,10 +55,24 @@ export function StampBody({
   if (phase === "running" || phase === "undoing") {
     return run ? <StampRunning run={run} current={views.current} /> : null;
   }
+  if (phase === "sampled") {
+    const sample = preview ? sampleOf(preview) : null;
+    return preview && sample ? (
+      <>
+        <div className={styles.sub}>{scopeLine}</div>
+        {state.exportHeld ? (
+          <StampBanner warn icon={<TriangleAlert size={16} strokeWidth={1.8} aria-hidden="true" />}>
+            {t((d) => d.fileWrites.stamp.bannerExport)}
+          </StampBanner>
+        ) : null}
+        <StampSample plan={sample} written />
+      </>
+    ) : null;
+  }
   if (phase === "undone") return views.undone ? <StampUndone view={views.undone} /> : null;
   if (phase === "results") {
     return summary && views.results && !views.bare ? (
-      <StampResults summary={summary} view={views.results} run={run} onRetry={onRetry} />
+      <StampResults summary={summary} view={views.results} stoppedAt={stoppedAt(state)} restPending={state.sampleOnly} onRetry={onRetry} />
     ) : null;
   }
   if (confirmDead) return null;
