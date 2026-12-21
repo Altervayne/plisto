@@ -66,8 +66,11 @@ export type GlBlendMode = Exclude<BlendMode, "soft-light">;
  */
 export type CoverTileMode = "show" | "drawn" | "none";
 
-/** The edge a drawn tile keeps around the kind's art: a plain hairline ring, or a glossy rim. */
-export type CoverTileEdge = "ring" | "gloss";
+/**
+ * The edge a drawn tile keeps around the kind's art: a plain hairline ring, a glossy rim, or `none`, which drops
+ * the cover's shadow too, for a picture that runs on past the tile.
+ */
+export type CoverTileEdge = "ring" | "gloss" | "none";
 
 /**
  * A kind's tile mode with the cover centered and with the cover in the corner, and the edge of a drawn
@@ -352,7 +355,7 @@ export const VISUALIZER_DESCRIPTORS = [
     fillsStage: true,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
-    coverTile: { center: "drawn", corner: "drawn" },
+    coverTile: { center: "drawn", corner: "drawn", edge: "none" },
   },
   {
     id: "liquid",
@@ -641,7 +644,7 @@ export const VISUALIZER_DESCRIPTORS = [
     fillsStage: true,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
-    coverTile: { center: "drawn", corner: "drawn" },
+    coverTile: { center: "drawn", corner: "drawn", edge: "none" },
   },
   // The clockwork kinds are whole-stage mechanisms in brass and enamel, in both themes.
   {
