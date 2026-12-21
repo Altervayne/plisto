@@ -3,12 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 // The static renderer has no portal target, and the section reads the preferences through a stand-in.
-const prefs = vi.hoisted(() => ({ stamp: false, trim: false, lyrics: false, days: "30", stampEnabled: false, target: "sidecar" }));
-vi.mock("../../../lib/features", () => ({
-  get STAMP_ENABLED() {
-    return prefs.stampEnabled;
-  },
-}));
+const prefs = vi.hoisted(() => ({ stamp: false, trim: false, lyrics: false, days: "30", target: "sidecar" }));
 vi.mock("../../../state/preferences/store", async (original) => ({
   ...(await original<typeof import("../../../state/preferences/store")>()),
   useStampFiles: () => prefs.stamp,
@@ -30,8 +25,7 @@ import { MusicFilesSection } from "./MusicFilesSection";
 // -- i18n Imports --
 import { en } from "../../../i18n/en";
 
-const render = (stamp: boolean, trim: boolean, stampEnabled = true, lyrics = false) => {
-  prefs.stampEnabled = stampEnabled;
+const render = (stamp: boolean, trim: boolean, lyrics = false) => {
   prefs.stamp = stamp;
   prefs.trim = trim;
   prefs.lyrics = lyrics;
@@ -40,7 +34,7 @@ const render = (stamp: boolean, trim: boolean, stampEnabled = true, lyrics = fal
 
 const renderLyrics = (lyrics: boolean, target: string) => {
   prefs.target = target;
-  const html = render(false, false, true, lyrics);
+  const html = render(false, false, lyrics);
   prefs.target = "sidecar";
   return html;
 };
@@ -75,10 +69,6 @@ describe("MusicFilesSection", () => {
     expect(render(false, false)).not.toContain(en.fileWrites.settings.keepLabel);
   });
 
-  it("hides the backup limit for a stamp switch that is on while the feature is off", () => {
-    expect(render(true, false, false)).not.toContain(en.fileWrites.settings.keepLabel);
-  });
-
   it("tells the tag writer note that a copy of each file is kept", () => {
     expect(render(false, false)).toContain("A copy of each file is kept.");
   });
@@ -105,7 +95,7 @@ describe("MusicFilesSection", () => {
   });
 
   it("keeps the lyrics warning on screen with its switch on", () => {
-    const html = render(false, false, true, true);
+    const html = render(false, false, true);
     expect(html).toContain(en.fileWrites.settings.lyricsLabel);
     expect(html).toContain(en.fileWrites.settings.lyricsNote);
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
@@ -132,16 +122,5 @@ describe("MusicFilesSection", () => {
       expect(html).toContain(en.fileWrites.settings.lyricsNoteTags);
       expect(html).not.toContain(en.fileWrites.settings.lyricsNote);
     }
-  });
-
-  it("hides the tag-write rows while the feature is off and keeps the replace ones", () => {
-    const html = render(true, true, false);
-    expect(html).not.toContain('data-setting-id="stampFiles"');
-    expect(html).not.toContain(en.fileWrites.settings.stampNote);
-    expect(html).not.toContain(en.fileWrites.settings.differLabel);
-    expect(html.match(/role="switch"/g)).toHaveLength(2);
-    expect(html).toContain('data-setting-id="trimReplace"');
-    expect(html).toContain('data-setting-id="lyricsFiles"');
-    expect(html).toContain(en.fileWrites.settings.keepLabel);
   });
 });

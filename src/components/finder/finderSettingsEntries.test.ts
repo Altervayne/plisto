@@ -63,8 +63,8 @@ describe("settingEntries", () => {
     ]);
   });
 
-  it("never offers the tag-write setting while the feature is off", () => {
-    expect(idsOf(build(en, true))).not.toContain("stampFiles");
+  it("offers the tag-write setting", () => {
+    expect(idsOf(build(en, true))).toContain("stampFiles");
   });
 
   it("leaves out a setting the registry hides in this app state", () => {

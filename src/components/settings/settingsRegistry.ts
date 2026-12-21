@@ -6,7 +6,6 @@
  */
 
 // -- Utils Imports --
-import { STAMP_ENABLED } from "../../lib/features";
 import { formatLabel, trimFormatsNow } from "../../state/fileWrites/formats";
 
 // -- Type Imports --
@@ -117,7 +116,6 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     label: (d) => d.fileWrites.settings.stampLabel,
     sublabel: (d) => d.fileWrites.settings.stampHelper,
     synonyms: (d) => d.settingsIndex.stampFiles,
-    visible: () => STAMP_ENABLED,
   },
   {
     id: "trimReplace",

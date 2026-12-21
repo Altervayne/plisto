@@ -1,12 +1,5 @@
 // -- Test Imports --
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const flags = vi.hoisted(() => ({ stampEnabled: true }));
-vi.mock("../../lib/features", () => ({
-  get STAMP_ENABLED() {
-    return flags.stampEnabled;
-  },
-}));
+import { beforeEach, describe, expect, it } from "vitest";
 
 // -- Unit Imports --
 import { hasRecoveryNews, openKeptBackups, openStampSheet, openStampUndo, useFileWritesStore } from "./store";
@@ -27,12 +20,9 @@ describe("sheets", () => {
     expect(state().sheet).toBeNull();
   });
 
-  it("opens no tag-write sheet while the feature is off", () => {
-    flags.stampEnabled = false;
-    openStampSheet({ kind: "library" });
+  it("opens the stamp sheet on the undo confirm of a batch", () => {
     openStampUndo(4);
-    expect(state().sheet).toBeNull();
-    flags.stampEnabled = true;
+    expect(state().sheet).toEqual({ kind: "stampUndo", batchId: 4 });
   });
 });
 
