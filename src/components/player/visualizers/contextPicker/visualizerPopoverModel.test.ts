@@ -158,8 +158,8 @@ describe("visualizerPopoverModel", () => {
 describe("visualizerPopoverModel over a catalog", () => {
   it("tabs and markers cover the offered families only", () => {
     const m = visualizerPopoverModel(album, none, without([], ["fluid"]));
-    expect(m.groups.map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
-    expect(Object.keys(m.markers)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
+    expect(m.groups.map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"]);
+    expect(Object.keys(m.markers)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"]);
   });
 
   it("opens the Cosmic tab for a stored cosmic kind", () => {
@@ -175,7 +175,7 @@ describe("visualizerPopoverModel over a catalog", () => {
   });
 
   it("a family with every kind off loses its tab", () => {
-    const m = visualizerPopoverModel(album, none, without(["liquid", "ink", "mercury", "silk", "pond"]));
+    const m = visualizerPopoverModel(album, none, without(["liquid", "ink", "mercury", "silk", "pond", "slit-scan"]));
     expect(m.groups.map((g) => g.id)).not.toContain("fluid");
   });
 

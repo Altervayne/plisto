@@ -61,11 +61,15 @@ describe("built-in kinds", () => {
     ["falling-sand", true, false, false, true, false, "ridge", "falling-sand"],
     ["life", true, false, false, true, false, "ridge", "life"],
     ["marquee", true, false, false, true, false, "ridge", "marquee"],
+    ["cover-kaleidoscope", true, false, true, true, false, "ridge", "ridge"],
+    ["cover-relief", true, false, true, true, false, "ridge", "ridge"],
+    ["mosaic", true, false, true, true, false, "ridge", "ridge"],
     ["liquid", true, false, true, true, false, "ridge", "ridge"],
     ["ink", true, false, true, true, false, "ridge", "ridge"],
     ["mercury", true, false, true, true, false, "ridge", "ridge"],
     ["silk", true, false, false, true, false, "ridge", "silk"],
     ["pond", true, false, true, true, false, "ridge", "ridge"],
+    ["slit-scan", true, false, true, true, false, "ridge", "ridge"],
     ["glass", true, false, true, true, false, "ridge", "ridge"],
     ["train", true, false, true, true, false, "ridge", "ridge"],
     ["record", true, false, true, true, false, "ridge", "ridge"],
@@ -79,6 +83,7 @@ describe("built-in kinds", () => {
     ["circuit-board", true, false, true, true, false, "ridge", "ridge"],
     ["oscilloscope", true, false, true, true, false, "ridge", "ridge"],
     ["hologram", true, false, true, true, false, "ridge", "ridge"],
+    ["pixel-sort", true, false, true, true, false, "ridge", "ridge"],
     ["gravitational-waves", true, false, true, true, true, "ridge", "ridge"],
     ["ringed-planet", true, false, true, true, true, "ridge", "ridge"],
     ["station", true, false, true, true, true, "ridge", "ridge"],
@@ -89,11 +94,20 @@ describe("built-in kinds", () => {
     ["doorway", true, false, true, true, false, "ridge", "ridge"],
     ["metamorphosis", true, false, false, true, false, "ridge", "metamorphosis"],
     ["perpetual-aqueduct", true, false, false, true, false, "ridge", "perpetual-aqueduct"],
+    ["droste-cover", true, false, true, true, false, "ridge", "ridge"],
     ["gear-train", true, false, false, true, false, "ridge", "gear-train"],
     ["tourbillon", true, false, true, true, false, "ridge", "ridge"],
     ["music-box", true, false, false, true, false, "ridge", "music-box"],
     ["orrery", true, false, true, true, false, "ridge", "ridge"],
     ["rattrapante", true, false, false, true, false, "ridge", "rattrapante"],
+    ["spill", true, false, true, true, false, "ridge", "ridge"],
+    ["vu-meter", true, false, true, true, false, "ridge", "ridge"],
+    ["desk", true, false, false, true, false, "ridge", "desk"],
+    ["nixie", true, false, false, true, false, "ridge", "nixie"],
+    ["spring-reverb", true, false, true, true, false, "ridge", "ridge"],
+    ["chart-recorder", true, false, false, true, false, "ridge", "chart-recorder"],
+    ["lathe", true, false, false, true, false, "ridge", "lathe"],
+    ["piano-roll", true, false, true, true, false, "ridge", "ridge"],
     ["shadow-plan", true, false, false, true, false, "ridge", "shadow-plan"],
     ["dead-load", true, false, false, true, false, "ridge", "dead-load"],
     ["light-cannons", true, false, false, true, false, "ridge", "light-cannons"],
@@ -102,12 +116,14 @@ describe("built-in kinds", () => {
     ["monument", true, false, false, true, false, "ridge", "monument"],
     ["interchange", true, false, false, true, false, "ridge", "interchange"],
     ["oculus", true, false, false, true, false, "ridge", "oculus"],
+    ["shatter", true, false, true, true, false, "ridge", "ridge"],
     ["alla-prima", true, false, true, true, false, "ridge", "ridge"],
     ["stencil", true, false, true, true, false, "ridge", "ridge"],
     ["drip", true, false, false, true, false, "ridge", "drip"],
     ["palette", true, false, false, true, false, "ridge", "palette"],
     ["cutouts", true, false, false, true, false, "ridge", "cutouts"],
     ["squeegee", true, false, false, true, false, "ridge", "squeegee"],
+    ["woven", true, false, true, true, false, "ridge", "ridge"],
     ["off", false, false, false, false, false, "off", "off"],
   ];
 
@@ -123,8 +139,8 @@ describe("built-in kinds", () => {
       effectiveVisualizerKind(k, { glFailed: false, coverPixels: false }),
     ]);
 
-  it("answers every predicate for all 71 kinds and Off as before", () => {
-    expect(VISUALIZER_KINDS).toHaveLength(72);
+  it("answers every predicate for all 87 kinds and Off as before", () => {
+    expect(VISUALIZER_KINDS).toHaveLength(88);
     expect(answers()).toEqual(before);
   });
 

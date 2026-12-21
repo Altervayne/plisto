@@ -43,6 +43,22 @@ import { createMusicBox } from "./gl/musicBox";
 import { createNebula } from "./gl/nebula";
 import { createNeonHighway } from "./gl/neonHighway";
 import { createOculus } from "./gl/oculus";
+import { createPixelSort } from "./gl/pixelSort";
+import { createDrosteCover } from "./gl/drosteCover";
+import { createCoverKaleidoscope } from "./gl/coverKaleidoscope";
+import { createCoverRelief } from "./gl/coverRelief";
+import { createMosaic } from "./gl/mosaic";
+import { createSlitScan } from "./gl/slitScan";
+import { createShatter } from "./gl/shatter";
+import { createWoven } from "./gl/woven";
+import { createSpill } from "./gl/spill";
+import { createVuMeter } from "./gl/vuMeter";
+import { createDesk } from "./gl/desk";
+import { createNixie } from "./gl/nixie";
+import { createSpringReverb } from "./gl/springReverb";
+import { createChartRecorder } from "./gl/chartRecorder";
+import { createLathe } from "./gl/lathe";
+import { createPianoRoll } from "./gl/pianoRoll";
 import { createOrbital } from "./gl/orbital";
 import { createOrrery } from "./gl/orrery";
 import { createOscilloscope } from "./gl/oscilloscope";
@@ -137,6 +153,14 @@ describe("VISUALIZER_VIEWS", () => {
       "music-box": createMusicBox,
       orrery: createOrrery,
       rattrapante: createRattrapante,
+      spill: createSpill,
+      "vu-meter": createVuMeter,
+      desk: createDesk,
+      nixie: createNixie,
+      "spring-reverb": createSpringReverb,
+      "chart-recorder": createChartRecorder,
+      lathe: createLathe,
+      "piano-roll": createPianoRoll,
       "shadow-plan": createShadowPlan,
       "dead-load": createDeadLoad,
       "light-cannons": createLightCannons,
@@ -151,6 +175,14 @@ describe("VISUALIZER_VIEWS", () => {
       palette: createPalette,
       cutouts: createCutouts,
       squeegee: createSqueegee,
+      "pixel-sort": createPixelSort,
+      "droste-cover": createDrosteCover,
+      "cover-kaleidoscope": createCoverKaleidoscope,
+      "cover-relief": createCoverRelief,
+      mosaic: createMosaic,
+      "slit-scan": createSlitScan,
+      shatter: createShatter,
+      woven: createWoven,
     };
     for (const [kind, create] of Object.entries(factories) as [GlVisualizerId, unknown][]) {
       expect(VISUALIZER_VIEWS[kind].factory).toBe(create);

@@ -186,7 +186,7 @@ describe("Keep only Cozy", () => {
     setCozyOnly(true);
     const state = parseCatalog(prefs().values[CATALOG], false).state;
     expect(state.kinds).toEqual(["glass"]);
-    expect(state.groups).toEqual(["future", "classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
+    expect(state.groups).toEqual(["future", "classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"]);
     expect(isCozyOnly(catalogOf(prefs().values[CATALOG], false))).toBe(true);
   });
 

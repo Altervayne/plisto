@@ -73,51 +73,56 @@ beforeEach(() => {
 
 describe("VisualizerSheet chips", () => {
   it("has no chip row with one family and Off", () => {
-    const html = renderSheet("train", [], ["classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
+    const html = renderSheet("train", [], ["classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"]);
     expect(chipLabels(html)).toEqual([]);
     expect(html).toContain('data-group="cozy"');
     expect(html).toContain('data-group="off"');
   });
 
   it("has a chip row with two families and Off", () => {
-    const html = renderSheet("ridge", [], ["fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
+    const html = renderSheet("ridge", [], ["fluid", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"]);
     expect(chipLabels(html)).toEqual(["Classic", "Cozy", "Off"]);
   });
 
   it("lists the Cyber family after Cozy when it is on", () => {
-    const html = renderSheet("ridge", [], ["fluid", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
+    const html = renderSheet("ridge", [], ["fluid", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"]);
     expect(chipLabels(html)).toEqual(["Classic", "Cozy", "Cyber", "Off"]);
   });
 
   it("lists the Cosmic family after Cyber when it is on", () => {
-    const html = renderSheet("ridge", [], ["fluid", "liminal", "clockwork", "brutalist", "canvas"]);
+    const html = renderSheet("ridge", [], ["fluid", "liminal", "clockwork", "analog", "brutalist", "canvas"]);
     expect(chipLabels(html)).toEqual(["Classic", "Cozy", "Cyber", "Cosmic", "Off"]);
   });
 
   it("lists the Liminal family after Cosmic when it is on", () => {
-    const html = renderSheet("ridge", [], ["fluid", "clockwork", "brutalist", "canvas"]);
+    const html = renderSheet("ridge", [], ["fluid", "clockwork", "analog", "brutalist", "canvas"]);
     expect(chipLabels(html)).toEqual(["Classic", "Cozy", "Cyber", "Cosmic", "Liminal", "Off"]);
   });
 
   it("lists the Clockwork family after Liminal when it is on", () => {
-    const html = renderSheet("ridge", [], ["fluid", "brutalist", "canvas"]);
+    const html = renderSheet("ridge", [], ["fluid", "analog", "brutalist", "canvas"]);
     expect(chipLabels(html)).toEqual(["Classic", "Cozy", "Cyber", "Cosmic", "Liminal", "Clockwork", "Off"]);
   });
 
-  it("lists the Brutalist family after Clockwork when it is on", () => {
+  it("lists the Analog family after Clockwork when it is on", () => {
+    const html = renderSheet("ridge", [], ["fluid", "brutalist", "canvas"]);
+    expect(chipLabels(html)).toEqual(["Classic", "Cozy", "Cyber", "Cosmic", "Liminal", "Clockwork", "Analog", "Off"]);
+  });
+
+  it("lists the Brutalist family after Analog when it is on", () => {
     const html = renderSheet("ridge", [], ["fluid", "canvas"]);
-    expect(chipLabels(html)).toEqual(["Classic", "Cozy", "Cyber", "Cosmic", "Liminal", "Clockwork", "Brutalist", "Off"]);
+    expect(chipLabels(html)).toEqual(["Classic", "Cozy", "Cyber", "Cosmic", "Liminal", "Clockwork", "Analog", "Brutalist", "Off"]);
   });
 
   it("lists the Canvas family after Brutalist when it is on", () => {
     const html = renderSheet("ridge", [], ["fluid"]);
-    expect(chipLabels(html)).toEqual(["Classic", "Cozy", "Cyber", "Cosmic", "Liminal", "Clockwork", "Brutalist", "Canvas", "Off"]);
+    expect(chipLabels(html)).toEqual(["Classic", "Cozy", "Cyber", "Cosmic", "Liminal", "Clockwork", "Analog", "Brutalist", "Canvas", "Off"]);
   });
 
   it("runs the strip over the offered families only, Off last", () => {
     const html = renderSheet("ridge", ["train"], ["fluid"]);
     const groups = [...html.matchAll(/data-group="([^"]+)"/g)].map((m) => m[1]);
-    expect(groups).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas", "off"]);
+    expect(groups).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas", "off"]);
     expect(html).not.toContain('data-kind="train"');
   });
 });
@@ -130,7 +135,7 @@ describe("VisualizerSheet warning line and marks", () => {
   });
 
   it("shows the line with only Cozy offered, where the chips are hidden", () => {
-    const html = renderSheet("train", [], ["classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
+    const html = renderSheet("train", [], ["classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"]);
     expect(chipLabels(html)).toEqual([]);
     expect(html).toContain(LINE);
   });
@@ -144,7 +149,7 @@ describe("VisualizerSheet warning line and marks", () => {
   });
 
   it("marks the lone Cozy heading when the chips are hidden", () => {
-    const html = renderSheet("train", [], ["classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]);
+    const html = renderSheet("train", [], ["classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"]);
     expect(html.match(/>Calmer</g)).toHaveLength(1);
   });
 });
@@ -225,6 +230,6 @@ describe("useSheetGroups", () => {
     const first = probe();
     setCatalog([], ["fluid"]);
     expect(probe()).not.toBe(first);
-    expect(probe().map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas", "off"]);
+    expect(probe().map((g) => g.id)).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas", "off"]);
   });
 });

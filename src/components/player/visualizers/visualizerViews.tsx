@@ -8,6 +8,22 @@
 import type { ReactNode } from "react";
 
 // -- Local Imports --
+import { createPixelSort, PIXEL_SORT_PROGRAMS } from "./gl/pixelSort";
+import { createDrosteCover, DROSTE_COVER_PROGRAMS } from "./gl/drosteCover";
+import { createCoverKaleidoscope, COVER_KALEIDOSCOPE_PROGRAMS } from "./gl/coverKaleidoscope";
+import { createCoverRelief, COVER_RELIEF_PROGRAMS } from "./gl/coverRelief";
+import { createMosaic, MOSAIC_PROGRAMS } from "./gl/mosaic";
+import { createSlitScan, SLIT_SCAN_PROGRAMS } from "./gl/slitScan";
+import { createShatter, SHATTER_PROGRAMS } from "./gl/shatter";
+import { createWoven, WOVEN_PROGRAMS } from "./gl/woven";
+import { createSpill, SPILL_PROGRAMS } from "./gl/spill";
+import { createVuMeter, VU_METER_PROGRAMS } from "./gl/vuMeter";
+import { createDesk, DESK_PROGRAMS } from "./gl/desk";
+import { createNixie, NIXIE_PROGRAMS } from "./gl/nixie";
+import { createSpringReverb, SPRING_REVERB_PROGRAMS } from "./gl/springReverb";
+import { createChartRecorder, CHART_RECORDER_PROGRAMS } from "./gl/chartRecorder";
+import { createLathe, LATHE_PROGRAMS } from "./gl/lathe";
+import { createPianoRoll, PIANO_ROLL_PROGRAMS } from "./gl/pianoRoll";
 import { createAllaPrima, ALLA_PRIMA_PROGRAMS } from "./gl/allaPrima";
 import { createStencil, STENCIL_PROGRAMS } from "./gl/stencil";
 import { createDrip, DRIP_PROGRAMS } from "./gl/drip";
@@ -844,6 +860,106 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     factory: createRattrapante,
     programs: RATTRAPANTE_PROGRAMS,
   },
+  spill: {
+    label: (d) => d.player.visualizerSpill,
+    glyph: (
+      <>
+        <circle cx="7" cy="8" r="3.2" />
+        <circle cx="17" cy="8" r="3.2" />
+        <path d="M7 11.2 C7 17 12 13 12 18 C12 21 16 20 21 20" opacity={0.6} />
+      </>
+    ),
+    factory: createSpill,
+    programs: SPILL_PROGRAMS,
+  },
+  "vu-meter": {
+    label: (d) => d.player.visualizerVuMeter,
+    glyph: (
+      <>
+        <path d="M3.5 18 A9.5 9.5 0 0 1 20.5 18" opacity={0.6} />
+        <path d="M12 18 L16.5 8.5" />
+        <circle cx="12" cy="18" r="1.4" fill="currentColor" />
+      </>
+    ),
+    factory: createVuMeter,
+    programs: VU_METER_PROGRAMS,
+  },
+  desk: {
+    label: (d) => d.player.visualizerDesk,
+    glyph: (
+      <>
+        <path d="M6 4 V20" opacity={0.6} />
+        <path d="M12 4 V20" opacity={0.6} />
+        <path d="M18 4 V20" opacity={0.6} />
+        <path d="M4 15 H8" />
+        <path d="M10 8 H14" />
+        <path d="M16 12 H20" />
+      </>
+    ),
+    factory: createDesk,
+    programs: DESK_PROGRAMS,
+  },
+  nixie: {
+    label: (d) => d.player.visualizerNixie,
+    glyph: (
+      <>
+        <rect x="7" y="3" width="10" height="18" rx="5" opacity={0.6} />
+        <path d="M10.5 9.5 L12.5 8 V16" />
+      </>
+    ),
+    factory: createNixie,
+    programs: NIXIE_PROGRAMS,
+  },
+  "spring-reverb": {
+    label: (d) => d.player.visualizerSpringReverb,
+    glyph: (
+      <>
+        <path d="M2.5 12 C4.5 4 6.5 4 7.5 12 C8.5 20 10.5 20 11.5 12 C12.5 4 14.5 4 15.5 12 C16.5 20 18.5 20 21.5 12" />
+      </>
+    ),
+    factory: createSpringReverb,
+    programs: SPRING_REVERB_PROGRAMS,
+  },
+  "chart-recorder": {
+    label: (d) => d.player.visualizerChartRecorder,
+    glyph: (
+      <>
+        <path d="M3 4 V20" opacity={0.35} />
+        <path d="M3 8 H21" opacity={0.35} />
+        <path d="M3 14 H21" opacity={0.35} />
+        <path d="M3 17 L8 9 L12 15 L16 6 L21 12" />
+      </>
+    ),
+    factory: createChartRecorder,
+    programs: CHART_RECORDER_PROGRAMS,
+  },
+  lathe: {
+    label: (d) => d.player.visualizerLathe,
+    glyph: (
+      <>
+        <circle cx="12" cy="13" r="8" opacity={0.6} />
+        <circle cx="12" cy="13" r="4" opacity={0.35} />
+        <circle cx="12" cy="13" r="1.2" fill="currentColor" />
+        <path d="M21 3 L14.5 9.5" />
+      </>
+    ),
+    factory: createLathe,
+    programs: LATHE_PROGRAMS,
+  },
+  "piano-roll": {
+    label: (d) => d.player.visualizerPianoRoll,
+    glyph: (
+      <>
+        <path d="M3 6 H10" />
+        <path d="M7 11 H16" />
+        <path d="M12 16 H21" />
+        <path d="M3 20 H8" opacity={0.6} />
+        <path d="M14 20 H19" opacity={0.6} />
+      </>
+    ),
+    factory: createPianoRoll,
+    programs: PIANO_ROLL_PROGRAMS,
+  },
   "shadow-plan": {
     label: (d) => d.player.visualizerShadowPlan,
     glyph: (
@@ -1020,6 +1136,106 @@ export const VISUALIZER_VIEWS: Record<BuiltinKind, VisualizerView> = {
     ),
     factory: createSqueegee,
     programs: SQUEEGEE_PROGRAMS,
+  },
+  "pixel-sort": {
+    label: (d) => d.player.visualizerPixelSort,
+    glyph: (
+      <>
+        <path d="M6 4 V20" opacity={0.35} />
+        <path d="M12 4 V20" opacity={0.35} />
+        <path d="M18 4 V20" opacity={0.35} />
+        <path d="M6 5 V9 M6 13 V19" />
+        <path d="M12 4 V12 M12 15 V18" />
+        <path d="M18 8 V17" />
+      </>
+    ),
+    factory: createPixelSort,
+    programs: PIXEL_SORT_PROGRAMS,
+  },
+  "droste-cover": {
+    label: (d) => d.player.visualizerDrosteCover,
+    glyph: (
+      <>
+        <rect x="3.5" y="3.5" width="17" height="17" rx="2" />
+        <rect x="7.5" y="7.5" width="9" height="9" rx="1" opacity={0.7} />
+        <rect x="10.2" y="10.2" width="3.6" height="3.6" rx="0.5" opacity={0.5} />
+      </>
+    ),
+    factory: createDrosteCover,
+    programs: DROSTE_COVER_PROGRAMS,
+  },
+  "cover-kaleidoscope": {
+    label: (d) => d.player.visualizerCoverKaleidoscope,
+    glyph: (
+      <>
+        <circle cx="12" cy="12" r="9" opacity={0.6} />
+        <path d="M12 12 L12 3 M12 12 L19.8 7.5 M12 12 L19.8 16.5 M12 12 L12 21 M12 12 L4.2 16.5 M12 12 L4.2 7.5" />
+      </>
+    ),
+    factory: createCoverKaleidoscope,
+    programs: COVER_KALEIDOSCOPE_PROGRAMS,
+  },
+  "cover-relief": {
+    label: (d) => d.player.visualizerCoverRelief,
+    glyph: (
+      <>
+        <path d="M3 18 C7 18 8 12 12 12 C16 12 17 18 21 18" opacity={0.6} />
+        <path d="M3 13 C7 13 8 7 12 7 C16 7 17 13 21 13" />
+        <path d="M3 8.5 C7 8.5 8 4 12 4 C16 4 17 8.5 21 8.5" opacity={0.4} />
+      </>
+    ),
+    factory: createCoverRelief,
+    programs: COVER_RELIEF_PROGRAMS,
+  },
+  mosaic: {
+    label: (d) => d.player.visualizerMosaic,
+    glyph: (
+      <>
+        <rect x="3.5" y="3.5" width="7" height="7" rx="1" />
+        <rect x="13.5" y="3.5" width="7" height="7" rx="1" opacity={0.6} />
+        <rect x="3.5" y="13.5" width="7" height="7" rx="1" opacity={0.6} />
+        <rect x="13.5" y="13.5" width="7" height="7" rx="1" />
+      </>
+    ),
+    factory: createMosaic,
+    programs: MOSAIC_PROGRAMS,
+  },
+  "slit-scan": {
+    label: (d) => d.player.visualizerSlitScan,
+    glyph: (
+      <>
+        <path d="M4 6 H20" />
+        <path d="M5 10 H21" opacity={0.7} />
+        <path d="M7 14 H19" opacity={0.5} />
+        <path d="M9 18 H17" opacity={0.35} />
+      </>
+    ),
+    factory: createSlitScan,
+    programs: SLIT_SCAN_PROGRAMS,
+  },
+  shatter: {
+    label: (d) => d.player.visualizerShatter,
+    glyph: (
+      <>
+        <rect x="3.5" y="3.5" width="17" height="17" rx="1.5" />
+        <path d="M3.5 10 L12 8 L20.5 12 M12 8 L9 20.5 M12 8 L14 3.5" />
+      </>
+    ),
+    factory: createShatter,
+    programs: SHATTER_PROGRAMS,
+  },
+  woven: {
+    label: (d) => d.player.visualizerWoven,
+    glyph: (
+      <>
+        <path d="M5 4 V20 M10 4 V20 M15 4 V20 M20 4 V20" opacity={0.4} />
+        <path d="M3 7 H7 M12 7 H17" />
+        <path d="M8 12 H13 M18 12 H21" />
+        <path d="M3 17 H7 M12 17 H17" />
+      </>
+    ),
+    factory: createWoven,
+    programs: WOVEN_PROGRAMS,
   },
   off: {
     label: (d) => d.player.visualizerOff,

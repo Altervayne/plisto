@@ -13,21 +13,22 @@ const without = (kinds: string[], groups: string[] = []) =>
 
 describe("sheetGroupsOf", () => {
   it("lists every family in registry order, Off last", () => {
-    expect(sheetGroupsOf(ALL_OFFERED).map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas", "off"]);
+    expect(sheetGroupsOf(ALL_OFFERED).map((g) => g.id)).toEqual(["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas", "off"]);
     const groups = sheetGroupsOf(ALL_OFFERED);
     expect(groups[groups.length - 1].kinds).toEqual(["off"]);
   });
 
   it("drops a turned-off family and a family with no offered kind", () => {
     const ids = (c: ReturnType<typeof without>) => sheetGroupsOf(c).map((g) => g.id);
-    expect(ids(without([], ["fluid"]))).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas", "off"]);
-    expect(ids(without(["liquid", "ink", "mercury", "silk", "pond"]))).toEqual([
+    expect(ids(without([], ["fluid"]))).toEqual(["classic", "cozy", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas", "off"]);
+    expect(ids(without(["liquid", "ink", "mercury", "silk", "pond", "slit-scan"]))).toEqual([
       "classic",
       "cozy",
       "cyber",
       "cosmic",
       "liminal",
       "clockwork",
+      "analog",
       "brutalist",
       "canvas",
       "off",
@@ -41,19 +42,19 @@ describe("sheetGroupsOf", () => {
   });
 
   it("keeps Off alone when one family is left", () => {
-    const groups = sheetGroupsOf(without([], ["classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"]));
+    const groups = sheetGroupsOf(without([], ["classic", "fluid", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"]));
     expect(groups.map((g) => g.id)).toEqual(["cozy", "off"]);
     expect(showsChips(groups)).toBe(false);
   });
 
   it("shows chips from two families up", () => {
     expect(showsChips(sheetGroupsOf(ALL_OFFERED))).toBe(true);
-    expect(showsChips(sheetGroupsOf(without([], ["cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"])))).toBe(true);
+    expect(showsChips(sheetGroupsOf(without([], ["cozy", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"])))).toBe(true);
   });
 
   it("holds the resolved kind in a run under any catalog (seeded)", () => {
     const ids = VISUALIZER_DESCRIPTORS.map((d) => d.id);
-    const families = ["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"];
+    const families = ["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"];
     let seed = 7;
     const rand = () => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -95,6 +96,8 @@ describe("sheetGroupLabel", () => {
     expect(sheetGroupLabel("clockwork", fr)).toBe("Horlogerie");
     expect(sheetGroupLabel("brutalist", en)).toBe("Brutalist");
     expect(sheetGroupLabel("brutalist", fr)).toBe("Brutaliste");
+    expect(sheetGroupLabel("analog", en)).toBe("Analog");
+    expect(sheetGroupLabel("analog", fr)).toBe("Analogique");
     expect(sheetGroupLabel("canvas", en)).toBe("Canvas");
     expect(sheetGroupLabel("canvas", fr)).toBe("Toile");
     expect(sheetGroupLabel("off", en)).toBe("Off");

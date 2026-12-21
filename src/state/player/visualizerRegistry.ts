@@ -12,7 +12,7 @@ import type { Translate } from "../../i18n";
 import type { Dict } from "../../i18n/en";
 
 /** The picker's labelled sections, in order. */
-export const GROUP_ORDER = ["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "brutalist", "canvas"] as const;
+export const GROUP_ORDER = ["classic", "fluid", "cozy", "cyber", "cosmic", "liminal", "clockwork", "analog", "brutalist", "canvas"] as const;
 
 export type VisualizerGroupId = (typeof GROUP_ORDER)[number];
 
@@ -25,6 +25,7 @@ export const GROUP_LABELS: Record<VisualizerGroupId, (d: Dict) => string> = {
   cosmic: (d) => d.player.visualizerGroupCosmic,
   liminal: (d) => d.player.visualizerGroupLiminal,
   clockwork: (d) => d.player.visualizerGroupClockwork,
+  analog: (d) => d.player.visualizerGroupAnalog,
   brutalist: (d) => d.player.visualizerGroupBrutalist,
   canvas: (d) => d.player.visualizerGroupCanvas,
 };
@@ -324,6 +325,36 @@ export const VISUALIZER_DESCRIPTORS = [
     blend: { light: "normal", dark: "normal" },
   },
   {
+    id: "cover-kaleidoscope",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+    coverTile: { center: "drawn", corner: "drawn" },
+  },
+  {
+    id: "cover-relief",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+    coverTile: { center: "drawn", corner: "drawn" },
+  },
+  {
+    id: "mosaic",
+    group: "classic",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+    coverTile: { center: "drawn", corner: "drawn" },
+  },
+  {
     id: "liquid",
     group: "fluid",
     engine: "gl",
@@ -368,6 +399,16 @@ export const VISUALIZER_DESCRIPTORS = [
     fillsStage: true,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "slit-scan",
+    group: "fluid",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+    coverTile: { center: "drawn", corner: "drawn" },
   },
   // The cozy kinds are whole-stage scenes built around the cover's pixels.
   {
@@ -490,6 +531,16 @@ export const VISUALIZER_DESCRIPTORS = [
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
   },
+  {
+    id: "pixel-sort",
+    group: "cyber",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+    coverTile: { center: "drawn", corner: "drawn" },
+  },
   // The cosmic kinds are dark-only whole-stage scenes: in the light theme they draw their dark look.
   {
     id: "gravitational-waves",
@@ -582,6 +633,16 @@ export const VISUALIZER_DESCRIPTORS = [
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
   },
+  {
+    id: "droste-cover",
+    group: "liminal",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+    coverTile: { center: "drawn", corner: "drawn" },
+  },
   // The clockwork kinds are whole-stage mechanisms in brass and enamel, in both themes.
   {
     id: "gear-train",
@@ -624,6 +685,79 @@ export const VISUALIZER_DESCRIPTORS = [
     group: "clockwork",
     engine: "gl",
     needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  // The analog kinds are working equipment drawn as one device: ballistic instruments, a mechanism that moves on the beat, no flashing.
+  {
+    id: "spill",
+    group: "analog",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "vu-meter",
+    group: "analog",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "desk",
+    group: "analog",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "nixie",
+    group: "analog",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "spring-reverb",
+    group: "analog",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "chart-recorder",
+    group: "analog",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "lathe",
+    group: "analog",
+    engine: "gl",
+    needs: { fine: false, cover: false },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "piano-roll",
+    group: "analog",
+    engine: "gl",
+    needs: { fine: false, cover: true },
     fillsStage: true,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
@@ -701,6 +835,16 @@ export const VISUALIZER_DESCRIPTORS = [
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
   },
+  {
+    id: "shatter",
+    group: "brutalist",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+    coverTile: { center: "drawn", corner: "drawn" },
+  },
   // The canvas kinds lay paint that stays; a beat lays one mark, never a flash.
   {
     id: "alla-prima",
@@ -755,6 +899,16 @@ export const VISUALIZER_DESCRIPTORS = [
     fillsStage: true,
     darkOnly: false,
     blend: { light: "normal", dark: "normal" },
+  },
+  {
+    id: "woven",
+    group: "canvas",
+    engine: "gl",
+    needs: { fine: false, cover: true },
+    fillsStage: true,
+    darkOnly: false,
+    blend: { light: "normal", dark: "normal" },
+    coverTile: { center: "drawn", corner: "drawn" },
   },
 ] as const satisfies readonly VisualizerDescriptor[];
 

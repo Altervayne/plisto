@@ -17,6 +17,8 @@ import vm from "node:vm";
 
 import ts from "typescript";
 
+import { declarationsOf, mergeModules } from "./lib/visPortMerge.mjs";
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const VISUALIZERS = join(ROOT, "src/components/player/visualizers");
 const GL = join(VISUALIZERS, "gl");
@@ -34,8 +36,10 @@ const KINDS = [
   "lake", "neon-highway", "server-room", "circuit-board", "oscilloscope", "hologram", "gravitational-waves",
   "ringed-planet", "station", "solar-flare", "event-horizon", "endless-stair", "three-gravities", "doorway",
   "metamorphosis", "perpetual-aqueduct", "gear-train", "tourbillon", "music-box", "orrery", "rattrapante",
+  "spill", "vu-meter", "desk", "nixie", "spring-reverb", "chart-recorder", "lathe", "piano-roll",
   "shadow-plan", "dead-load", "light-cannons", "fault-line", "cantilever", "monument", "interchange", "oculus",
   "alla-prima", "stencil", "drip", "palette", "cutouts", "squeegee",
+  "pixel-sort", "droste-cover", "cover-kaleidoscope", "cover-relief", "mosaic", "slit-scan", "shatter", "woven",
 ];
 
 // What a scene carries only for the lab, which a plugin has no use for.
@@ -170,13 +174,14 @@ function portModule(file, own, drop, exportsOf, fail) {
   }
   const body = lf(out.outputText).trim();
   if (/^\s*(import|export)\b/m.test(body)) fail(`an import or export is left in gl/${name} after the rewrite`);
-  return { name, body, bindings, deps, declared };
+  return { name, file, body, bindings, deps, declared, decls: declarationsOf(body) };
 }
 
 /*
  * Ports a kind from gl/<camel>.ts. The modules it imports from its own folder, gl/<camel>/, or from gl/shared/,
  * are ported the same way and inlined ahead of the module that imports them, each once, so the fixture stays one
- * script. A top-level name two modules both declare or bind fails the run, as does an import cycle.
+ * script. A top-level name two modules both declare or bind fails the run unless the declarations are the same
+ * text after transpile, which emits it once; an import cycle fails too.
  */
 function portKind(kind, view, exportsOf) {
   const fail = (why) => {
@@ -211,21 +216,7 @@ function portKind(kind, view, exportsOf) {
   if (!root.declared.has(view.factory)) fail(`${view.factory} is not declared in gl/${module}.ts`);
   if (!root.declared.has(view.programs)) fail(`${view.programs} is not declared in gl/${module}.ts`);
 
-  const owner = new Map();
-  const bindings = [];
-  const claim = (local, key, where) => {
-    const held = owner.get(local);
-    if (held && held.key !== key) fail(`${local} is a top-level name in both ${held.where} and ${where}`);
-    if (!held) owner.set(local, { key, where });
-  };
-  for (const m of order) {
-    for (const n of m.declared) claim(n, `gl/${m.name}`, `gl/${m.name}`);
-    for (const b of m.bindings) {
-      claim(b.split(": ").pop(), `plistoVis.${b}`, `gl/${m.name}`);
-      if (!bindings.includes(b)) bindings.push(b);
-    }
-  }
-  const body = order.map((m) => m.body).join("\n");
+  const { body, bindings } = mergeModules(order, fail);
   if (drop && /uPin|fireflyProbe/.test(body)) fail("a dropped probe is still referenced");
   const names = bindings.length > 0 ? `const { ${bindings.join(", ")} } = plistoVis;\n` : "";
   const from = (dir) => order.some((m) => m.name.startsWith(`${dir}/`));
