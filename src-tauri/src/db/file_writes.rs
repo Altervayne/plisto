@@ -410,10 +410,10 @@ pub(super) fn repoint_undo_rows(
 
 /// Retires a journal row and records its outcome in one transaction.
 ///
-/// A `stamp`, `trim` or `lyrics` row inserts the undo row described by its `undo_json` (an
-/// `UndoDraft`) and counts the file on its batch. On a batch's first written stamp file the previous
-/// stamp batches' undo rows are retired in the same transaction, and a lyrics write retires the
-/// earlier lyrics rows of the same file: a row with an empty sweep list and no kept backup is deleted,
+/// A `stamp`, `trim`, `lyrics` or `lyrics_tag` row inserts the undo row described by its
+/// `undo_json` (an `UndoDraft`) and counts the file on its batch. On a batch's first written stamp
+/// file the previous stamp batches' undo rows are retired in the same transaction, and a lyrics or
+/// lyrics tag write retires the earlier rows of its kind for the same file: a row with an empty sweep list and no kept backup is deleted,
 /// any other loses its undo data and stays until `clear_sweep` empties the list or its backup goes. An `_undo` row
 /// marks its target `undone_at` and adds its `undo_json` (an `UndoMark`) sweep list to it. Nothing
 /// is written when the row is missing or its JSON is bad.
@@ -433,12 +433,12 @@ pub fn finish_file(conn: &Connection, op_id: &str, now: i64) -> rusqlite::Result
         .ok_or_else(|| misuse(format!("journal row {op_id} has no undo_json")))?;
 
     let finished = match journal.kind.as_str() {
-        "stamp" | "trim" | "lyrics" => {
+        "stamp" | "trim" | "lyrics" | "lyrics_tag" => {
             let draft: UndoDraft =
                 serde_json::from_str(json).map_err(|e| misuse(format!("undo_json: {e}")))?;
-            if journal.kind == "stamp" && (draft.prior_json.is_none() || draft.written_json.is_none())
-            {
-                return Err(misuse("a stamp undo row needs prior_json and written_json"));
+            let unit_undo = matches!(journal.kind.as_str(), "stamp" | "lyrics_tag");
+            if unit_undo && (draft.prior_json.is_none() || draft.written_json.is_none()) {
+                return Err(misuse("a unit undo row needs prior_json and written_json"));
             }
             let first_of_batch = journal.kind == "stamp"
                 && tx.query_row(
@@ -451,6 +451,9 @@ pub fn finish_file(conn: &Connection, op_id: &str, now: i64) -> rusqlite::Result
             }
             if journal.kind == "lyrics" {
                 retire_previous_lyrics_rows(&tx, &draft)?;
+            }
+            if journal.kind == "lyrics_tag" {
+                retire_previous_lyrics_tag_rows(&tx, &draft)?;
             }
             tx.execute(
                 "INSERT INTO file_write_undo
@@ -489,7 +492,7 @@ pub fn finish_file(conn: &Connection, op_id: &str, now: i64) -> rusqlite::Result
                 first_of_batch,
             }
         }
-        "stamp_undo" | "trim_undo" | "lyrics_undo" => {
+        "stamp_undo" | "trim_undo" | "lyrics_undo" | "lyrics_tag_undo" => {
             let mark: UndoMark =
                 serde_json::from_str(json).map_err(|e| misuse(format!("undo_json: {e}")))?;
             let target = journal
@@ -588,6 +591,27 @@ fn retire_previous_stamp_rows(conn: &Connection, batch_id: i64) -> rusqlite::Res
 // can be undone.
 fn retire_previous_lyrics_rows(conn: &Connection, draft: &UndoDraft) -> rusqlite::Result<()> {
     const SAME_FILE: &str = "kind = 'lyrics' AND root_id IS ?1 AND rel_path = ?2
+        AND id NOT IN (SELECT target_undo_id FROM file_write_journal WHERE target_undo_id IS NOT NULL)";
+    conn.execute(
+        &format!(
+            "DELETE FROM file_write_undo
+             WHERE {SAME_FILE} AND (sweep_json IS NULL OR sweep_json = '[]')"
+        ),
+        params![draft.root_id, draft.rel_path],
+    )?;
+    conn.execute(
+        &format!(
+            "UPDATE file_write_undo SET prior_json = NULL, written_json = NULL WHERE {SAME_FILE}"
+        ),
+        params![draft.root_id, draft.rel_path],
+    )?;
+    Ok(())
+}
+
+// The earlier lyrics tag rows of the file `draft` writes, as for lyrics files. Their originals were
+// swept when each save was recorded, so none keeps a backup.
+fn retire_previous_lyrics_tag_rows(conn: &Connection, draft: &UndoDraft) -> rusqlite::Result<()> {
+    const SAME_FILE: &str = "kind = 'lyrics_tag' AND root_id IS ?1 AND rel_path = ?2
         AND id NOT IN (SELECT target_undo_id FROM file_write_journal WHERE target_undo_id IS NOT NULL)";
     conn.execute(
         &format!(
@@ -752,7 +776,8 @@ pub fn clear_sweep(conn: &Connection, undo_id: i64, deleted: &[String]) -> rusql
              WHERE id = ?1 AND ((kind = 'stamp' AND prior_json IS NULL AND written_json IS NULL
                                  AND backup_name IS NULL)
                              OR (kind = 'trim' AND undone_at IS NOT NULL)
-                             OR (kind = 'lyrics' AND (undone_at IS NOT NULL OR written_json IS NULL)))",
+                             OR (kind IN ('lyrics', 'lyrics_tag')
+                                 AND (undone_at IS NOT NULL OR written_json IS NULL)))",
             params![undo_id],
         )?;
     }

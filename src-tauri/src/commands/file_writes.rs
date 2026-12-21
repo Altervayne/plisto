@@ -410,6 +410,6 @@ mod tests {
         let formats = write_formats();
         assert_eq!(formats.trim, ["opus", "wav", "flac", "mp3"].map(String::from).to_vec());
         assert_eq!(formats.tags, ["wav", "flac", "mp3", "m4a"].map(String::from).to_vec());
-        assert!(formats.lyrics.is_empty());
+        assert_eq!(formats.lyrics, formats.tags);
     }
 }

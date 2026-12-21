@@ -10,6 +10,8 @@ use std::fs;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
+mod tags;
+
 /// What the editor holds: a doc and the hash of the lyrics file as it was read, None for no file.
 struct Read {
     doc: LyricsDoc,
@@ -18,15 +20,18 @@ struct Read {
 
 // The command state over a lyrics fixture with the Lyrics files switch on. The fixture is the last
 // field, so the state's index closes before its folder is removed.
-struct Lib {
-    state: AppState,
-    cache: LyricsCache,
-    l: Lyrics,
+pub(super) struct Lib {
+    pub(super) state: AppState,
+    pub(super) cache: LyricsCache,
+    pub(super) l: Lyrics,
 }
 
 impl Lib {
     fn new(tag: &str, prior: Option<&[u8]>) -> Self {
-        let l = Lyrics::new(tag, prior);
+        Lib::of(Lyrics::new(tag, prior))
+    }
+
+    pub(super) fn of(l: Lyrics) -> Self {
         db::set_setting(&l.f.conn, "lyricsFiles", "1").unwrap();
         let mut state = AppState::for_test(
             db::open_db(&l.f.db_path).unwrap(),
@@ -41,19 +46,31 @@ impl Lib {
     }
 
     fn save(&self, track_id: i64, read: &Read) -> Result<LyricsSaveResult, String> {
-        let hash = read.hash.as_deref();
+        let expect = LyricsSaveExpect {
+            sidecar_hash: read.hash.clone(),
+            tag_hash: None,
+        };
+        self.save_expecting(track_id, &read.doc, &expect)
+    }
+
+    pub(super) fn save_expecting(
+        &self,
+        track_id: i64,
+        doc: &LyricsDoc,
+        expect: &LyricsSaveExpect,
+    ) -> Result<LyricsSaveResult, String> {
         save_track(
             &self.state,
             &self.cache,
             track_id,
-            &read.doc,
-            hash,
+            doc,
+            expect,
             Fault::NONE,
             &mut Vec::new(),
         )
     }
 
-    fn undo(&self, handle: &str) -> Result<(), String> {
+    pub(super) fn undo(&self, handle: &str) -> Result<(), String> {
         undo_track(
             &self.state,
             &self.cache,
@@ -99,12 +116,16 @@ fn a_save_writes_the_file_indexes_it_and_announces_the_track() {
     let read = lib.edited();
     let mut changed = Vec::new();
 
+    let expect = LyricsSaveExpect {
+        sidecar_hash: read.hash.clone(),
+        tag_hash: None,
+    };
     let done = save_track(
         &lib.state,
         &lib.cache,
         lib.l.f.track_id,
         &read.doc,
-        read.hash.as_deref(),
+        &expect,
         Fault::NONE,
         &mut changed,
     )

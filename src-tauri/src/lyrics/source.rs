@@ -3,6 +3,8 @@
  * synced lyrics, then embedded plain lyrics; within the two embedded groups a source in the app language
  * comes first. Embedded text that parses as LRC counts as synced whatever tag field held it. ID3v2 is
  * read through its native frames, because the generic tag knows neither SYLT nor a language per frame.
+ * Each tag source is then named by the field the write walker finds it in, with the hash a save of
+ * that field compares against.
  */
 
 // -- Library Imports --
@@ -29,6 +31,7 @@ use super::model::{LyricsDoc, LyricsKind};
 use super::{content_hash, parse_bytes};
 use crate::audio::stream::isolate::bounded::run_within;
 use crate::dto::{LyricsSourceInfo, LyricsSourceKind};
+use crate::file_writes::lyrics_tag::field::{read_fields, LyricsUnit};
 use crate::normalize::is_audio;
 
 /// One place lyrics were found and what was read from it.
@@ -36,17 +39,21 @@ use crate::normalize::is_audio;
 pub struct Found {
     pub info: LyricsSourceInfo,
     pub doc: LyricsDoc,
+    /// The blake3 of the tag field the source was read from; None for the sidecar.
+    pub tag_hash: Option<String>,
 }
 
 /// Every lyrics source of a file in display order, and the sidecar as read: its document and the hash
 /// of its bytes (see `content_hash`), both None when there is no sidecar or it cannot be read. Both are
 /// kept whichever source is shown first, so a save can edit the sidecar even when it holds only tag
-/// lines, and can tell it was not touched since.
+/// lines, and can tell it was not touched since. `field_hash` is the hash of the file's first
+/// writable lyrics tag field, which a save into the tags writes when no tag source is shown.
 #[derive(Debug, Clone, Default)]
 pub struct Sources {
     pub found: Vec<Found>,
     pub sidecar_doc: Option<LyricsDoc>,
     pub sidecar_hash: Option<String>,
+    pub field_hash: Option<String>,
 }
 
 /// The sidecar beside an audio file: same folder and stem, `.lrc`.
@@ -97,11 +104,20 @@ pub fn read_sources(
             .as_ref()
             .and_then(|doc| sidecar_found(audio, doc)),
     );
-    found.extend(embedded_order(read_embedded(audio), Some(locale)));
+    let mut embedded = read_embedded(audio);
+    // A file the write walker cannot read has tag sources that no save can name.
+    let units = read_fields(audio)
+        .ok()
+        .flatten()
+        .map(|f| f.units)
+        .unwrap_or_default();
+    name_fields(&mut embedded, &units);
+    found.extend(embedded_order(embedded, Some(locale)));
     Ok(Sources {
         found,
         sidecar_doc,
         sidecar_hash: bytes.as_deref().map(content_hash),
+        field_hash: units.iter().find(|u| !u.synced).map(|u| u.hash.clone()),
     })
 }
 
@@ -160,8 +176,10 @@ pub fn tag_source(text: &str, lang: Option<String>) -> Option<Found> {
             name: None,
             lyrics: doc.kind,
             lang,
+            field: None,
         },
         doc,
+        tag_hash: None,
     })
 }
 
@@ -227,9 +245,33 @@ fn sidecar_found(audio: &Path, doc: &LyricsDoc) -> Option<Found> {
             name,
             lyrics: doc.kind,
             lang: None,
+            field: None,
         },
         doc: doc.clone(),
+        tag_hash: None,
     })
+}
+
+// Names each tag source by the field it was read from: a text field by the document its text
+// parses to, then a SYLT frame, whose text the reader rebuilds, by its language in file order.
+fn name_fields(found: &mut [Found], units: &[LyricsUnit]) {
+    let mut used = vec![false; units.len()];
+    let mut name = |f: &mut Found, pick: &dyn Fn(&LyricsUnit, &Found) -> bool| {
+        let at = (0..units.len()).find(|&i| !used[i] && pick(&units[i], f));
+        if let Some(i) = at {
+            used[i] = true;
+            f.info.field = Some(units[i].field.clone());
+            f.tag_hash = Some(units[i].hash.clone());
+        }
+    };
+    for f in found.iter_mut() {
+        name(f, &|u, f| {
+            !u.synced && u.text.as_deref().is_some_and(|t| parse_str(t) == f.doc)
+        });
+    }
+    for f in found.iter_mut().filter(|f| f.info.field.is_none()) {
+        name(f, &|u, f| u.synced && u.field.lang == f.info.lang);
+    }
 }
 
 // A stable sort, so file order holds inside each side of the split.
@@ -288,7 +330,10 @@ fn id3_sources(audio: &Path, file_type: FileType, options: ParseOptions) -> Opti
     match file_type {
         FileType::Mpeg => {
             let mpeg = MpegFile::read_from(&mut file, options).ok()?;
-            Some(tag_sources(mpeg.id3v2()?, Some(frame_size(mpeg.properties()))))
+            Some(tag_sources(
+                mpeg.id3v2()?,
+                Some(frame_size(mpeg.properties())),
+            ))
         }
         FileType::Wav => {
             let wav = WavFile::read_from(&mut file, options).ok()?;

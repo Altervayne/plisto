@@ -18,7 +18,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 
 // -- Local Imports --
-use super::write::{halt_of, ManagedBefore, StampWritten, UnitPrior};
+use super::write::{halt_of, ManagedBefore, StampWritten, UnitPrior, UnitWritten};
 use super::{plan_edits, FileValues, StampEdits};
 use crate::db::file_writes::{undo_row, JournalRow, SweepEntry, UndoMark, UndoRow};
 use crate::db::stamp_diff::{reapply_cleared_edits, ClearedEdits};
@@ -61,7 +61,7 @@ pub enum Unstamped {
 
 /// What putting one unit back does to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Revert {
+pub(in crate::file_writes) enum Revert {
     Raw(Vec<u8>),
     Remove,
 }
@@ -86,7 +86,7 @@ pub fn unstamp(run: &mut WriteRun, file: &TrimFile, undo: &UndoRow) -> Result<Un
     let layout = walker
         .walk(&mut File::open(&file.source)?, &mut pace)
         .map_err(walk_halt)?;
-    let (reverts, changed) = reverts(&layout, &priors, &written);
+    let (reverts, changed) = reverts(&layout, &priors, &written.units);
     let expected = Expected::of(&reverts, &changed, written.before.clone());
     if reverts.is_empty() {
         return Ok(Unstamped::Changed);
@@ -177,7 +177,7 @@ pub fn unstamp(run: &mut WriteRun, file: &TrimFile, undo: &UndoRow) -> Result<Un
     )))
 }
 
-fn walk_halt(e: WalkError) -> Halt {
+pub fn walk_halt(e: WalkError) -> Halt {
     match e {
         WalkError::Unparsed(detail) => Halt::Failed(TrimFailure::Layout(detail)),
         WalkError::Paused(why) => why.into(),
@@ -312,7 +312,7 @@ const STAMP_FIELDS: [Field; 8] = [
     Field::Genres,
 ];
 
-fn walker_of(source: &Path) -> Result<&'static dyn Walk, Halt> {
+pub(in crate::file_writes) fn walker_of(source: &Path) -> Result<&'static dyn Walk, Halt> {
     Ok(match Format::from_source(source) {
         Some(Format::Wav) => &Wav,
         Some(Format::Flac) => &Flac,
@@ -329,10 +329,10 @@ fn walker_of(source: &Path) -> Result<&'static dyn Walk, Halt> {
 // The units that can go back, each with what putting it back does, and the keys of those changed
 // since. A unit the stamp replaced or added must still hash to what it wrote; one it removed must
 // still be absent.
-fn reverts(
+pub(in crate::file_writes) fn reverts(
     layout: &Layout,
     priors: &[UnitPrior],
-    written: &StampWritten,
+    written: &[UnitWritten],
 ) -> (Vec<(UnitKey, Revert)>, Vec<UnitKey>) {
     let mut out = Vec::new();
     let mut changed = Vec::new();
@@ -341,7 +341,6 @@ fn reverts(
             continue;
         };
         let wrote = written
-            .units
             .iter()
             .find(|w| w.path == prior.path && w.id == prior.id && w.occurrence == prior.occurrence);
         let Some(wrote) = wrote else {
@@ -391,7 +390,10 @@ fn restorable(key: &UnitKey, removed: bool) -> bool {
 }
 
 // The reverts in the shape the file's tag writer takes.
-fn edits_of(source: &Path, reverts: &[(UnitKey, Revert)]) -> Result<StampEdits, Halt> {
+pub(in crate::file_writes) fn edits_of(
+    source: &Path,
+    reverts: &[(UnitKey, Revert)],
+) -> Result<StampEdits, Halt> {
     let four = |key: &UnitKey| -> [u8; 4] { key.id.as_slice().try_into().expect("a four-byte id") };
     let mut id3 = Vec::new();
     let mut info = Vec::new();

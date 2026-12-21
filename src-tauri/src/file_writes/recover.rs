@@ -122,7 +122,7 @@ pub fn recover_row(
         (true, false, true) if !matches_pre && !place.backup_kept => swap_back(&place),
         (false, _, true) if !place.backup_kept => rename_back(&place),
         // A lyrics file deleted under a write stays deleted: the finished temp is not moved in.
-        (false, true, false) if row.kind.starts_with("lyrics") => {
+        (false, true, false) if matches!(row.kind.as_str(), "lyrics" | "lyrics_undo") => {
             if !remove(&place.temp) {
                 return Ok(RowOutcome::Held);
             }

@@ -207,7 +207,7 @@ pub fn stamp_in_place(
     })
 }
 
-pub(super) fn halt_of(e: TagsError) -> Halt {
+pub(in crate::file_writes) fn halt_of(e: TagsError) -> Halt {
     match e {
         TagsError::Layout(detail) | TagsError::Change(detail) => {
             Halt::Failed(TrimFailure::Layout(detail))
@@ -219,7 +219,7 @@ pub(super) fn halt_of(e: TagsError) -> Halt {
 
 // The prior bytes of each unit the plan replaces or removes, read from the source, and the hash of
 // each unit it writes.
-fn unit_record<R: Read + Seek>(
+pub(in crate::file_writes) fn unit_record<R: Read + Seek>(
     reader: &mut R,
     planned: &PlannedTags,
 ) -> Result<(Vec<UnitPrior>, Vec<UnitWritten>), Halt> {

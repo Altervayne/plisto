@@ -199,7 +199,8 @@ fn load_opened(
     })
 }
 
-// `sidecar_hash` is the sidecar file's, whichever source is shown.
+// `sidecar_hash` is the sidecar file's, whichever source is shown; `tag_hash` the shown tag source's,
+// else the file's first writable lyrics field.
 fn view_of(loaded: &Loaded, source: Option<usize>) -> LyricsView {
     let found = &loaded.sources.found;
     let at = source.filter(|&i| i < found.len()).unwrap_or(0);
@@ -224,6 +225,10 @@ fn view_of(loaded: &Loaded, source: Option<usize>) -> LyricsView {
             loaded.sources.sidecar_doc.clone()
         },
         sidecar_hash: loaded.sources.sidecar_hash.clone(),
+        tag_hash: match found.get(at) {
+            Some(f) if f.info.kind == LyricsSourceKind::Tags => f.tag_hash.clone(),
+            _ => loaded.sources.field_hash.clone(),
+        },
     }
 }
 

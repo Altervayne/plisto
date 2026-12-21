@@ -10,7 +10,7 @@ import { lyricsSave } from "./ipc";
 // -- Type Imports --
 import type { LyricsDoc } from "../types";
 
-it("sends the expected hashes in both shapes", async () => {
+it("sends the expected hashes", async () => {
   core.invoke.mockResolvedValue({ undoHandle: "u", reencoded: false });
   const doc = {} as LyricsDoc;
   await lyricsSave(3, doc, { sidecarHash: "s1", tagHash: "t1" });
@@ -18,6 +18,5 @@ it("sends the expected hashes in both shapes", async () => {
     trackId: 3,
     doc,
     expect: { sidecarHash: "s1", tagHash: "t1" },
-    expectedHash: "s1",
   });
 });

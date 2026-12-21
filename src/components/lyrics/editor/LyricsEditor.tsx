@@ -157,7 +157,8 @@ export function LyricsEditor({ entry, focusAsk }: { entry: LyricsEntry; focusAsk
     target: saveTarget,
     hasSidecar: exists,
     canHold: holdsLyrics(lyricsFormats, track?.ext ?? ""),
-    fromTagField: view?.source?.kind === "tags" && view.source.field != null,
+    // A SYLT frame is read-only, so lyrics read from one go where the target says.
+    fromTagField: view?.source?.kind === "tags" && view.source.field != null && view.source.field.key !== "SYLT",
   });
   const musicName = path ? baseName(path) : entry.title;
   const targetLabels = {

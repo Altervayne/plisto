@@ -72,12 +72,23 @@ pub struct Saved {
 
 /// Writes `bytes` as the lyrics file `side`, replacing the file there is or creating it.
 pub fn save_lyrics(run: &mut WriteRun, side: &LyricsFile, bytes: &[u8]) -> Result<Saved, Halt> {
+    let batch_id = begin_batch(run.conn, "lyrics", Some(&side.file.title), run.now)?;
+    save_lyrics_in(run, batch_id, side, bytes)
+}
+
+/// `save_lyrics` as one write of the batch `batch_id`.
+pub fn save_lyrics_in(
+    run: &mut WriteRun,
+    batch_id: i64,
+    side: &LyricsFile,
+    bytes: &[u8],
+) -> Result<Saved, Halt> {
     let file = &side.file;
     let name = file.name()?;
     let op = new_op_id()?;
     let row = JournalRow {
         op_id: op.clone(),
-        batch_id: begin_batch(run.conn, "lyrics", Some(&file.title), run.now)?,
+        batch_id,
         kind: "lyrics".to_string(),
         root_id: file.root_id,
         rel_path: file.rel_path.clone(),

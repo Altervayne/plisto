@@ -502,13 +502,32 @@ pub struct TrimReplaceResult {
     pub expires_at: Option<i64>,
 }
 
-/// A finished lyrics save: the handle of the undo it can take, and whether the text was converted to
-/// UTF-8 from the encoding it was read in. Mirrors LyricsSaveResult in types.ts.
+/// A finished lyrics save: the handle of the undo it can take, whether the text was converted to
+/// UTF-8 from the encoding it was read in, and where it landed. Mirrors LyricsSaveResult in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LyricsSaveResult {
     pub undo_handle: String,
     pub reencoded: bool,
+    pub wrote: Vec<LyricsWritten>,
+}
+
+/// Where a lyrics save lands: the `.lrc` beside the file, or the music file's own tags. Mirrors
+/// LyricsWritten in types.ts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LyricsWritten {
+    Sidecar,
+    Tags,
+}
+
+/// What a lyrics save expects to find, as the view read it: the hash of the `.lrc` and of the tag
+/// field, each None when there was none. Mirrors LyricsSaveExpect in types.ts.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsSaveExpect {
+    pub sidecar_hash: Option<String>,
+    pub tag_hash: Option<String>,
 }
 
 /// Where a kept backup stands: on disk, gone from disk, or on a folder that does not answer.
@@ -2536,19 +2555,34 @@ pub enum LyricsSourceKind {
 }
 
 /// One lyrics source of a track. `name` is the sidecar's file name (None for tags), `lyrics` what it
-/// holds, `lang` the ISO 639-2 code a tag frame declares. Mirrors LyricsSourceInfo in types.ts.
+/// holds, `lang` the ISO 639-2 code a tag frame declares, `field` the tag field it was read from
+/// (None for the sidecar, or a field the write walker cannot name). Mirrors LyricsSourceInfo in
+/// types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LyricsSourceInfo {
     pub kind: LyricsSourceKind,
     pub name: Option<String>,
     pub lyrics: LyricsKind,
     pub lang: Option<String>,
+    pub field: Option<LyricsField>,
+}
+
+/// A lyrics tag field: its key as stored ("USLT", "SYLT", a Vorbis key, the iTunes lyrics atom),
+/// the language and description of an ID3v2 frame, and its index among the fields of that key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LyricsField {
+    pub key: String,
+    pub lang: Option<String>,
+    pub desc: Option<String>,
+    pub occurrence: u32,
 }
 
 /// What `lyrics_for_track` returns: the chosen source's document (None when the track has no lyrics, its
 /// folder is offline or it is not a library track), that source, the others in precedence order, whether
 /// another audio file with the same stem shares the sidecar, whether the lyrics can be edited, and the
 /// hash of the sidecar's bytes as read, which a save hands back as the file it expects to replace.
+/// `tag_hash` is the same for the tag field a save writes: the shown source's when it comes from the
+/// tags, else the file's first writable lyrics field, None when it has none.
 /// `source_index` is the chosen source's place in the precedence order; `others` are the rest in that
 /// order. `sidecar_doc` is the sidecar's own document when one exists but is not the chosen source (it
 /// holds only tag lines, say), so an edit starts from it instead of replacing it. Mirrors LyricsView in
@@ -2563,4 +2597,5 @@ pub struct LyricsView {
     pub editable: bool,
     pub sidecar_doc: Option<LyricsDoc>,
     pub sidecar_hash: Option<String>,
+    pub tag_hash: Option<String>,
 }

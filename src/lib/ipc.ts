@@ -305,8 +305,7 @@ export function lyricsSave(
   doc: LyricsDoc,
   expect: LyricsSaveExpect,
 ): Promise<LyricsSaveResult> {
-  // expectedHash is the bridge to a backend that predates `expect`; remove it with that backend.
-  return invoke<LyricsSaveResult>("lyrics_save", { trackId, doc, expect, expectedHash: expect.sidecarHash });
+  return invoke<LyricsSaveResult>("lyrics_save", { trackId, doc, expect });
 }
 
 /** Undoes the save behind `handle`. Rejects with `changed` once the file no longer holds what it wrote. */

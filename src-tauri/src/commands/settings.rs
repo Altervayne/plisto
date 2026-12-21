@@ -223,6 +223,8 @@ mod tests {
             "stampFiles",
             "trimReplace",
             "trimBackupDays",
+            "lyricsFiles",
+            "lyricsTarget",
             "",
             "a_plugin",
             "plug",
