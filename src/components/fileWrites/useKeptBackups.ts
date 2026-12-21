@@ -1,5 +1,6 @@
 /*
- * The Kept backups sheet's data and actions: the list, and Undo trim, Discard and Discard all over it.
+ * The Kept backups sheet's data and actions: the list, and Undo trim, Discard, Discard all, and Put back and
+ * Discard for a stamp batch over it.
  * Every action re-reads the list afterwards, so a row always shows what the backend holds. A refusal
  * because a file write holds the lock raises the shared busy notice instead of a line of its own.
  */
@@ -12,17 +13,26 @@ import { showFileWriteBusy } from "../../state/fileWrites/store";
 import { flushLibraryChanges } from "../../state/store";
 
 // -- IPC Imports --
-import { keptBackupDiscard, keptBackupsDiscardAll, keptBackupsList, trimUndo } from "../../lib/ipc";
+import {
+  keptBackupDiscard,
+  keptBackupsDiscardAll,
+  keptBackupsDiscardBatch,
+  keptBackupsList,
+  keptBackupsPutBack,
+  trimUndo,
+} from "../../lib/ipc";
 
 // -- Utils Imports --
 import { busyKind } from "../../lib/busyError";
 import { discardAllNotice, discardFailureLine, discardOneNotice, undoFailureLine } from "../../lib/keptBackups";
+import { putBackNotice } from "../../lib/keptBatches";
 import { trimFailureOf } from "../../lib/trimReplace";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
 
 // -- Type Imports --
+import type { KeptBatch } from "../../lib/keptBatches";
 import type { KeptBackup } from "../../types";
 
 export function useKeptBackups() {
@@ -79,6 +89,16 @@ export function useKeptBackups() {
       act(
         () => keptBackupDiscard(backup.undoId).then((outcome) => discardOneNotice(t, backup, outcome)),
         (error) => discardFailureLine(t, error),
+      ),
+    putBack: (batch: KeptBatch) =>
+      act(
+        () => keptBackupsPutBack(batch.batchId).finally(flushLibraryChanges).then((outcome) => putBackNotice(t, outcome)),
+        () => t((d) => d.fileWrites.kept.putBackFailed),
+      ),
+    discardBatch: (batch: KeptBatch) =>
+      act(
+        () => keptBackupsDiscardBatch(batch.batchId).then((outcome) => discardAllNotice(t, outcome)),
+        () => t((d) => d.fileWrites.kept.discardFailed),
       ),
     discardAll: () =>
       act(

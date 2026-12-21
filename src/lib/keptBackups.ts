@@ -5,11 +5,13 @@
 
 // -- Utils Imports --
 import { isUnfinishedWrites } from "./busyError";
+import { batchState, groupKept } from "./keptBatches";
 import { formatBytes } from "./format";
 import { undoFailureText } from "./trimFailureText";
 
 // -- Type Imports --
 import type { Translate } from "../i18n";
+import type { KeptBatch } from "./keptBatches";
 import type { TrimFailureInfo } from "./trimReplace";
 import type { KeptBackup, KeptDiscardAllOutcome, KeptDiscardOutcome } from "../types";
 
@@ -25,7 +27,9 @@ export type KeptRowKind = "ready" | "changed" | "missing" | "offline" | "notInLi
 export type KeptAsk =
   | { kind: "undo"; backup: KeptBackup }
   | { kind: "discard"; backup: KeptBackup }
-  | { kind: "all" };
+  | { kind: "all" }
+  | { kind: "putBack"; batch: KeptBatch }
+  | { kind: "discardBatch"; batch: KeptBatch };
 
 /** The backups whose track is one of `trackIds`. A backup outliving its track has no id and never matches. */
 export function keptForTracks(backups: readonly KeptBackup[], trackIds: readonly number[]): KeptBackup[] {
@@ -51,7 +55,7 @@ export function discardable(backups: readonly KeptBackup[]): KeptBackup[] {
   return backups.filter((b) => b.state === "kept");
 }
 
-/** The numbers of the summary line. `count` and `bytes` cover the backups still on disk. */
+/** The numbers of the summary line. A stamp batch counts once; `bytes` covers the files still on disk. */
 export interface KeptSummary {
   count: number;
   bytes: number;
@@ -60,12 +64,13 @@ export interface KeptSummary {
 }
 
 export function summarizeKept(backups: readonly KeptBackup[]): KeptSummary {
-  const present = backups.filter((b) => b.state !== "missing");
+  const states = groupKept(backups).map((g) => (g.kind === "batch" ? batchState(g.batch) : keptRowKind(g.backup)));
+  const missing = states.filter((s) => s === "missing").length;
   return {
-    count: present.length,
-    bytes: present.reduce((sum, b) => sum + b.size, 0),
-    missing: backups.length - present.length,
-    offline: backups.filter((b) => b.state === "offline").length,
+    count: states.length - missing,
+    bytes: backups.filter((b) => b.state !== "missing").reduce((sum, b) => sum + b.size, 0),
+    missing,
+    offline: states.filter((s) => s === "offline").length,
   };
 }
 

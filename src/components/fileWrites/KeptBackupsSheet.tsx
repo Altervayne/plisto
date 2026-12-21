@@ -12,6 +12,7 @@ import { QuietButton } from "../common/QuietButton";
 import { ScrollArea } from "../common/ScrollArea/ScrollArea";
 import { KeptBackupDialogs } from "./KeptBackupDialogs";
 import { KeptBackupRow } from "./KeptBackupRow";
+import { KeptBatchRow } from "./KeptBatchRow";
 
 // -- Hook Imports --
 import { useMountTransition } from "../../hooks/useMountTransition";
@@ -24,6 +25,7 @@ import { openSettings } from "../../state/shell/store";
 // -- Utils Imports --
 import { discardable, summaryLine } from "../../lib/keptBackups";
 import type { KeptAsk } from "../../lib/keptBackups";
+import { groupKept } from "../../lib/keptBatches";
 import { escapeTarget, wrapTab } from "../gone/goneFocus";
 
 // -- i18n Imports --
@@ -36,8 +38,8 @@ import styles from "./KeptBackupsSheet.module.css";
 const EXIT_MS = 200;
 
 /**
- * The hidden originals kept beside trimmed files, as a dimmed modal. Each row offers Undo trim and
- * Discard behind their own confirm; Discard all clears every backup it can reach. The list is re-read
+ * The hidden originals kept beside trimmed and stamped files, as a dimmed modal. A trim row offers Undo
+ * trim and Discard, a stamp batch one row with Put back and Discard, each behind its own confirm; Discard all clears every backup it can reach. The list is re-read
  * after every action, so a row is never shown in a state the backend has moved on from.
  */
 export function KeptBackupsSheet({ onClose }: { onClose: () => void }) {
@@ -84,6 +86,7 @@ export function KeptBackupsSheet({ onClose }: { onClose: () => void }) {
   const { backups } = kept;
   // Ages and expiry read one clock per list, so rows do not drift while the sheet stays open.
   const nowMs = useMemo(() => Date.now(), [backups]);
+  const groups = useMemo(() => groupKept(backups ?? []), [backups]);
   const reachable = useMemo(() => discardable(backups ?? []), [backups]);
 
   if (!card.mounted) return null;
@@ -148,17 +151,28 @@ export function KeptBackupsSheet({ onClose }: { onClose: () => void }) {
               <p className={styles.emptyLine}>{t((d) => d.fileWrites.kept.emptyLine)}</p>
             </div>
           ) : (
-            (backups ?? []).map((backup) => (
-              <KeptBackupRow
-                key={backup.undoId}
-                backup={backup}
-                nowMs={nowMs}
-                disabled={kept.working}
-                onUndo={() => setAsk({ kind: "undo", backup })}
-                onDiscard={() => setAsk({ kind: "discard", backup })}
-                onRemove={() => void kept.discard(backup)}
-              />
-            ))
+            groups.map((group) =>
+              group.kind === "batch" ? (
+                <KeptBatchRow
+                  key={`batch-${group.batch.batchId}`}
+                  batch={group.batch}
+                  nowMs={nowMs}
+                  disabled={kept.working}
+                  onPutBack={() => setAsk({ kind: "putBack", batch: group.batch })}
+                  onDiscard={() => setAsk({ kind: "discardBatch", batch: group.batch })}
+                />
+              ) : (
+                <KeptBackupRow
+                  key={group.backup.undoId}
+                  backup={group.backup}
+                  nowMs={nowMs}
+                  disabled={kept.working}
+                  onUndo={() => setAsk({ kind: "undo", backup: group.backup })}
+                  onDiscard={() => setAsk({ kind: "discard", backup: group.backup })}
+                  onRemove={() => void kept.discard(group.backup)}
+                />
+              ),
+            )
           )}
         </ScrollArea>
 
@@ -181,6 +195,8 @@ export function KeptBackupsSheet({ onClose }: { onClose: () => void }) {
           onUndo={(backup) => void kept.undo(backup)}
           onDiscard={(backup) => void kept.discard(backup)}
           onDiscardAll={() => void kept.discardAll()}
+          onPutBack={(batch) => void kept.putBack(batch)}
+          onDiscardBatch={(batch) => void kept.discardBatch(batch)}
           onClose={() => setAsk(null)}
         />
       </div>

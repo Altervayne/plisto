@@ -1,8 +1,8 @@
-/* One kept backup: text, time left and actions on a single line, the path dimmed beneath the meta. */
+/* One kept backup: icon tile, text, time left and actions on a single line, the path dimmed beneath the meta. */
 
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 14px;
   padding: 9px 8px;
@@ -11,6 +11,26 @@
 
 .row:hover {
   background: var(--veil);
+}
+
+.icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--veil);
+  color: var(--ink-3);
+}
+
+/* A stamp batch: the tile and the row take a faint accent tint. */
+.batch .icon {
+  background: var(--accent-weak);
+  color: var(--accent-text);
+}
+
+.row.batch {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
 .text {

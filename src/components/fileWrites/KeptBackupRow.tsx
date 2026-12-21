@@ -1,3 +1,6 @@
+// -- Icon Imports --
+import { Scissors } from "lucide-react";
+
 // -- Component Imports --
 import { QuietButton } from "../common/QuietButton";
 
@@ -60,6 +63,9 @@ export function KeptBackupRow({
 
   return (
     <div className={styles.row}>
+      <span className={styles.icon} aria-hidden="true">
+        <Scissors size={15} strokeWidth={1.8} />
+      </span>
       <div className={styles.text}>
         <span className={styles.title}>{backup.title}</span>
         <span className={styles.meta}>{meta}</span>

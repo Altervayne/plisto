@@ -14,13 +14,14 @@ import { useT } from "../../i18n";
 
 // -- Type Imports --
 import type { KeptBackup } from "../../types";
+import type { KeptBatch } from "../../lib/keptBatches";
 
 // -- Style Imports --
 import styles from "./KeptBackupDialogs.module.css";
 
 /**
- * The three confirms of the Kept backups sheet, one open at a time: put an original back, discard one
- * backup, discard every backup that can be reached. `all` is that set, the backups Discard all will delete.
+ * The confirms of the Kept backups sheet, one open at a time: put an original back, discard one
+ * backup, discard every backup that can be reached, put a stamp batch back, discard a stamp batch. `all` is that set, the backups Discard all will delete.
  */
 export function KeptBackupDialogs({
   ask,
@@ -28,6 +29,8 @@ export function KeptBackupDialogs({
   onUndo,
   onDiscard,
   onDiscardAll,
+  onPutBack,
+  onDiscardBatch,
   onClose,
 }: {
   ask: KeptAsk | null;
@@ -35,12 +38,17 @@ export function KeptBackupDialogs({
   onUndo: (backup: KeptBackup) => void;
   onDiscard: (backup: KeptBackup) => void;
   onDiscardAll: () => void;
+  onPutBack: (batch: KeptBatch) => void;
+  onDiscardBatch: (batch: KeptBatch) => void;
   onClose: () => void;
 }) {
   const t = useT();
   const cancel = t((d) => d.fileWrites.cancel);
   const n = all.length;
   const allBytes = formatBytes(all.reduce((sum, b) => sum + b.size, 0));
+  const batch = ask?.kind === "putBack" || ask?.kind === "discardBatch" ? ask.batch : null;
+  const batchN = batch?.backups.length ?? 0;
+  const batchBytes = formatBytes(batch?.size ?? 0);
 
   return (
     <>
@@ -83,6 +91,33 @@ export function KeptBackupDialogs({
         cancelLabel={cancel}
         destructive
         onConfirm={onDiscardAll}
+        onClose={onClose}
+      />
+
+      <ConfirmDialog
+        open={ask?.kind === "putBack"}
+        title={t((d) => d.fileWrites.kept.putBackConfirm)}
+        prompt={t((d) => d.fileWrites.kept.putBackBody, { n: batchN, size: batchBytes })}
+        confirmLabel={t((d) => d.fileWrites.kept.putBackOk)}
+        cancelLabel={cancel}
+        accent
+        onConfirm={() => ask?.kind === "putBack" && onPutBack(ask.batch)}
+        onClose={onClose}
+      >
+        <div className={styles.note}>
+          <Info size={15} strokeWidth={1.8} aria-hidden="true" />
+          <span>{t((d) => d.fileWrites.kept.putBackNote)}</span>
+        </div>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={ask?.kind === "discardBatch"}
+        title={t((d) => d.fileWrites.kept.discardAllTitle, { n: batchN })}
+        prompt={t((d) => d.fileWrites.kept.discardAllBody, { n: batchN, size: batchBytes })}
+        confirmLabel={t((d) => d.fileWrites.kept.discardAllConfirm, { n: batchN })}
+        cancelLabel={cancel}
+        destructive
+        onConfirm={() => ask?.kind === "discardBatch" && onDiscardBatch(ask.batch)}
         onClose={onClose}
       />
     </>

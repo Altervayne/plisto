@@ -2557,9 +2557,17 @@ export type TrimCancelled = "cancelled";
 /** Where a kept backup stands: on disk, gone from disk, or on a folder that is offline. */
 export type KeptBackupState = "kept" | "missing" | "offline";
 
-/** One hidden original kept beside a trimmed file. Times are epoch ms. Mirrors KeptBackup. */
+/** What made a kept backup: a trim in place, or a tag write of a stamp batch. */
+export type KeptBackupKind = "trim" | "stamp";
+
+/** One hidden original kept beside a trimmed or stamped file. Times are epoch ms. Mirrors KeptBackup. */
 export interface KeptBackup {
   undoId: number;
+  kind: KeptBackupKind;
+  /** The stamp batch the backup belongs to; meaningful for `stamp` rows. */
+  batchId: number;
+  /** The batch's name, or null when it has none. */
+  batchLabel: string | null;
   /** The opaque handle `trimUndo` is asked with. */
   undoHandle: string;
   trackId: number | null;
@@ -2590,6 +2598,13 @@ export type WriteRecovery = {
 /** What discarding one kept backup did. `leftInPlace` is a file changed since it was kept: the entry went, the file stayed. */
 export interface KeptDiscardOutcome {
   leftInPlace: boolean;
+}
+
+/** What putting a stamp batch back did: files restored, files changed since the write and left as they are, backups gone. */
+export interface KeptPutBackOutcome {
+  restored: number;
+  changed: number;
+  missing: number;
 }
 
 /** What discarding every kept backup did: rows removed, files left in place, offline rows skipped, and failures. */

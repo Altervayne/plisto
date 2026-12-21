@@ -3080,7 +3080,7 @@ export const en = {
       stampHelper:
         "Adds a Write tags to files action to albums and track selections. It writes the title, artist, album, album artist, year, track, disc and genres Plisto shows into your files. It never writes the cover and never clears a field.",
       stampNote:
-        "This changes your files on disk. Other apps and devices will see the new tags, and your next export copies those files again. Every write asks first and can be undone from here.",
+        "This changes your files on disk. Other apps and devices will see the new tags, and your next export copies those files again. Every write asks first and can be undone from here. A copy of each file is kept.",
       differLabel: "Files that differ from Plisto:",
       differChecking: "Checking...",
       review: "Review...",
@@ -3439,6 +3439,25 @@ export const en = {
       discardFailed: "The backup could not be discarded. Nothing was changed.",
       discardUnfinished: "A write to this file is still unfinished, so its backup is kept for now.",
       loadFailed: "Could not read the kept backups.",
+      batchLine: { one: "{label} - {{n}} file - {size}", other: "{label} - {{n}} files - {size}" },
+      batchFallback: "Tags written {date}",
+      batchMeta: "Each original kept beside its file",
+      putBack: "Put back",
+      putBackConfirm: "Put back the originals?",
+      putBackBody: {
+        one: "The file is replaced by its original ({size}). The tags written are not kept.",
+        other: "The {{n}} files are replaced by their originals ({size}). The tags written are not kept.",
+      },
+      putBackNote: "Plisto only does this for a file exactly as the write left it.",
+      putBackOk: "Put back",
+      putBackDone: { one: "{{n}} file put back.", other: "{{n}} files put back." },
+      putBackNone: "No file put back.",
+      putBackChanged: {
+        one: "{{n}} file changed since the write and was left as it is.",
+        other: "{{n}} files changed since the write and were left as they are.",
+      },
+      putBackMissing: { one: "{{n}} backup was missing.", other: "{{n}} backups were missing." },
+      putBackFailed: "The originals could not be put back.",
     },
 
     // Lines added to confirms that already exist (purge, remove folder).

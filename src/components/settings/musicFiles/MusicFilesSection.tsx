@@ -31,6 +31,7 @@ import type { LyricsLineEnd, TrimBackupDays } from "../../../state/preferences/s
 
 // -- Utils Imports --
 import { formatBytes } from "../../../lib/format";
+import { summarizeKept } from "../../../lib/keptBackups";
 import { joinParts } from "../coverLibraryModel";
 import { lastWriteWhen } from "./lastWriteWhen";
 import { sectionAttr } from "../settingsSections";
@@ -97,7 +98,9 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
   const setLyrics = useSetLyricsFiles();
   const lineEnd = useLyricsLineEnd();
   const setLineEnd = useSetLyricsLineEnd();
-  const { last, differ, kept } = useMusicFilesStatus(stampOn, trimOn);
+  // The keep limit and the kept list serve both writers: a trim keeps its original, a stamp keeps each file.
+  const keepOn = trimOn || (STAMP_ENABLED && stampOn);
+  const { last, differ, kept } = useMusicFilesStatus(stampOn, keepOn);
   const formats = joinParts(useTrimFormats().map(formatLabel), locale);
 
   const keepLabels: Record<TrimBackupDays, string> = {
@@ -116,7 +119,7 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
 
   const showLast = stampOn && last != null;
   const canUndo = showLast && last.kind === "stamp" && last.undoable && onUndo !== undefined;
-  const keptSize = kept ? kept.reduce((sum, b) => sum + b.size, 0) : 0;
+  const keptSummary = summarizeKept(kept ?? []);
 
   return (
     <section className={pageStyles.section} {...sectionAttr("musicFiles")}>
@@ -185,7 +188,7 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
         </div>
         <p className={pageStyles.helper}>{t((d) => d.fileWrites.settings.trimHelper, { formats })}</p>
         <Note text={t((d) => d.fileWrites.settings.trimNote)} />
-        {trimOn ? (
+        {keepOn ? (
           <>
             <div className={styles.keep}>
               <div className={styles.keepRow}>
@@ -202,11 +205,11 @@ export function MusicFilesSection({ onUndo }: { onUndo?: (batchId: number) => vo
                 <StatLine action={t((d) => d.fileWrites.settings.manage)} onAction={openKeptBackups}>
                   {t((d) => d.fileWrites.settings.keptLabel)}{" "}
                   <b>
-                    {kept.length === 0
+                    {keptSummary.count === 0
                       ? t((d) => d.fileWrites.settings.keptNone)
                       : t((d) => d.fileWrites.settings.keptLine, {
-                          n: kept.length,
-                          size: formatBytes(keptSize),
+                          n: keptSummary.count,
+                          size: formatBytes(keptSummary.bytes),
                         })}
                   </b>
                 </StatLine>

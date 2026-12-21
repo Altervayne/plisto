@@ -61,6 +61,19 @@ describe("MusicFilesSection", () => {
     expect(html).toContain(en.fileWrites.settings.keepNever);
   });
 
+  it("shows the backup limit with only the tag writer on, and hides it with both off", () => {
+    expect(render(true, false)).toContain(en.fileWrites.settings.keepLabel);
+    expect(render(false, false)).not.toContain(en.fileWrites.settings.keepLabel);
+  });
+
+  it("hides the backup limit for a stamp switch that is on while the feature is off", () => {
+    expect(render(true, false, false)).not.toContain(en.fileWrites.settings.keepLabel);
+  });
+
+  it("tells the tag writer note that a copy of each file is kept", () => {
+    expect(render(false, false)).toContain("A copy of each file is kept.");
+  });
+
   it("holds the differ row in its checking state until the backend answers", () => {
     const html = render(true, false);
     expect(html).toContain(en.fileWrites.settings.differChecking);

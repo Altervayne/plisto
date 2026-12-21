@@ -3131,7 +3131,7 @@ export const fr: Dict = {
       stampHelper:
         "Ajoute l'action Écrire les tags dans les fichiers aux albums et aux sélections de pistes. Elle écrit dans vos fichiers le titre, l'artiste, l'album, l'artiste de l'album, l'année, la piste, le disque et les genres que Plisto affiche. Jamais la pochette, et elle n'efface aucun champ.",
       stampNote:
-        "Cela modifie vos fichiers sur le disque. Les autres applications et appareils verront les nouveaux tags, et votre prochain export recopiera ces fichiers. Chaque écriture demande confirmation et peut être annulée d'ici.",
+        "Cela modifie vos fichiers sur le disque. Les autres applications et appareils verront les nouveaux tags, et votre prochain export recopiera ces fichiers. Chaque écriture demande confirmation et peut être annulée d'ici. Une copie de chaque fichier est conservée.",
       differLabel: "Fichiers qui diffèrent de Plisto :",
       differChecking: "Vérification...",
       review: "Examiner...",
@@ -3486,6 +3486,25 @@ export const fr: Dict = {
       discardFailed: "La sauvegarde n'a pas pu être supprimée. Rien n'a été modifié.",
       discardUnfinished: "Une écriture dans ce fichier n'est pas terminée : sa sauvegarde est conservée pour le moment.",
       loadFailed: "Impossible de lire les sauvegardes conservées.",
+      batchLine: { one: "{label} - {{n}} fichier - {size}", other: "{label} - {{n}} fichiers - {size}" },
+      batchFallback: "Tags écrits le {date}",
+      batchMeta: "Chaque original conservé à côté de son fichier",
+      putBack: "Remettre",
+      putBackConfirm: "Remettre les originaux ?",
+      putBackBody: {
+        one: "Le fichier est remplacé par son original ({size}). Les tags écrits ne sont pas conservés.",
+        other: "Les {{n}} fichiers sont remplacés par leurs originaux ({size}). Les tags écrits ne sont pas conservés.",
+      },
+      putBackNote: "Plisto ne le fait que pour un fichier tel que l'écriture l'a laissé.",
+      putBackOk: "Remettre",
+      putBackDone: { one: "{{n}} fichier remis.", other: "{{n}} fichiers remis." },
+      putBackNone: "Aucun fichier remis.",
+      putBackChanged: {
+        one: "{{n}} fichier a changé depuis l'écriture et a été laissé tel quel.",
+        other: "{{n}} fichiers ont changé depuis l'écriture et ont été laissés tels quels.",
+      },
+      putBackMissing: { one: "{{n}} sauvegarde était absente.", other: "{{n}} sauvegardes étaient absentes." },
+      putBackFailed: "Les originaux n'ont pas pu être remis.",
     },
 
     purge: {

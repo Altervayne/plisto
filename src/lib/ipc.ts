@@ -54,6 +54,7 @@ import type {
   KeptBackup,
   KeptDiscardAllOutcome,
   KeptDiscardOutcome,
+  KeptPutBackOutcome,
   LastFileWrite,
   LibraryCoverImport,
   LibrarySyncStatus,
@@ -2307,4 +2308,14 @@ export function keptBackupDiscard(undoId: number): Promise<KeptDiscardOutcome> {
 /** Deletes every kept backup it can reach; rows on an offline folder are skipped and counted. */
 export function keptBackupsDiscardAll(): Promise<KeptDiscardAllOutcome> {
   return invoke<KeptDiscardAllOutcome>("kept_backups_discard_all");
+}
+
+/** Puts back the originals of one stamp batch; a file changed since the write is left as it is and counted. */
+export function keptBackupsPutBack(batchId: number): Promise<KeptPutBackOutcome> {
+  return invoke<KeptPutBackOutcome>("kept_backups_put_back", { batchId });
+}
+
+/** Deletes every kept backup of one stamp batch it can reach; rows on an offline folder are skipped. */
+export function keptBackupsDiscardBatch(batchId: number): Promise<KeptDiscardAllOutcome> {
+  return invoke<KeptDiscardAllOutcome>("kept_backups_discard_batch", { batchId });
 }
