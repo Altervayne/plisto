@@ -1,7 +1,8 @@
 /*
  * The lathe's moving parts. The cut history holds the pitch each ring of the disc was cut at, so loud passages stay
  * as wider, greyer bands; the beat kicks the pitch screw and whips the swarf thread, both damped springs; the
- * microscope lamp follows the loudness with a thermal lag.
+ * microscope lamp follows the loudness with a thermal lag. Each group of bands also feeds a short history of the
+ * cutter's drive; the grooves leaving the stylus carry it as a wake that slides away along the disc.
  *
  * Every beat and curl term is gated on a nonzero drive and on playing, so under Calm the frames follow the loudness
  * alone and a pause holds still. A new track clears the history; a still or the first frame lands on the signal, and
@@ -11,7 +12,8 @@
 // -- Local Imports --
 import { beatFollow, followBeat } from "../shared/rings";
 import { clamp, ease } from "../shared/lines";
-import { seeded } from "../shared/analog";
+import { analogBands, seeded } from "../shared/analog";
+import { band } from "../shared/lines";
 
 // -- Type Imports --
 import type { BeatFollow } from "../shared/rings";
@@ -23,6 +25,21 @@ export const CUT_BUCKETS = 900;
 const UNCUT = 0.3;
 // The springs step at most this long.
 const STEP = 1 / 60;
+const TAU_C = Math.PI * 2;
+
+// The cutter's drive history: samples a second, how many it keeps, and the three groups' carrier rates in Hz.
+const DRIVE_HZ = 90;
+const DRIVE_N = 512;
+const CARRIER = [2.6, 5.4, 9.5];
+// Weights of the bass, mids and highs in the wake.
+const WEIGHT = [1, 0.62, 0.42];
+// The speed the disc's surface slides away from the stylus, in px a second at scale 1.
+export const WAKE_SPEED = 230;
+// The wake's samples, their spacing along the groove in px at scale 1, and the drive's attack and release in s.
+export const WAKE_N = 220;
+export const WAKE_STEP = 4;
+const ATTACK = 0.03;
+const RELEASE = 0.16;
 
 export interface LatheMotion {
   cut: Float32Array;
@@ -37,6 +54,16 @@ export interface LatheMotion {
   lamp: number;
   // The swarf thread's curl phase, in radians.
   curl: number;
+  // The bass, mid and high drive of the cutter, eased like a meter's ballistics, and the three of them as one 0..1.
+  drive: [number, number, number];
+  cutLevel: number;
+  // The drive history, newest sample at `head`, and the groove wake read from it.
+  history: Float32Array;
+  head: number;
+  clock: number;
+  acc: number;
+  wake: Float32Array;
+  wakeAmp: number;
   trackSeq: number;
   seeded: boolean;
 }
@@ -52,6 +79,14 @@ export const createLatheMotion = (): LatheMotion => ({
   kickV: 0,
   lamp: 0.4,
   curl: 0,
+  drive: [0, 0, 0],
+  cutLevel: 0,
+  history: new Float32Array(DRIVE_N * 3),
+  head: 0,
+  clock: 0,
+  acc: 0,
+  wake: new Float32Array(WAKE_N),
+  wakeAmp: 0,
   trackSeq: -1,
   seeded: false,
 });
@@ -66,6 +101,67 @@ function clear(m: LatheMotion) {
   m.kick = 0;
   m.kickV = 0;
   m.curl = 0;
+  m.drive = [0, 0, 0];
+  m.cutLevel = 0;
+  m.history.fill(0);
+  m.head = 0;
+  m.clock = 0;
+  m.acc = 0;
+  m.wake.fill(0);
+  m.wakeAmp = 0;
+}
+
+/** The three groups' levels from the bands: the bass, the mids, the highs. */
+function groups(b: ArrayLike<number>): [number, number, number] {
+  const lo = (band(b, 0) + band(b, 2) + band(b, 4)) / 3;
+  const mid = (band(b, 7) + band(b, 10) + band(b, 13)) / 3;
+  const hi = (band(b, 16) + band(b, 19) + band(b, 22)) / 3;
+  return [lo, mid, clamp(hi * 1.5, 0, 1)];
+}
+
+/** Moves the drive toward the bands (toward nothing when paused) with a quick attack and a slower release, and keeps its history. */
+function stepDrive(m: LatheMotion, f: Pick<Frame, "sig" | "dt" | "playing">) {
+  const g = f.playing ? groups(analogBands(f.sig)) : [0, 0, 0];
+  for (let i = 0; i < 3; i++) m.drive[i] += (g[i] - m.drive[i]) * ease(f.dt, g[i] > m.drive[i] ? ATTACK : RELEASE);
+  m.cutLevel = clamp((m.drive[0] * WEIGHT[0] + m.drive[1] * WEIGHT[1] + m.drive[2] * WEIGHT[2]) / 1.4, 0, 1);
+  m.clock += f.dt;
+  m.acc += f.dt;
+  const h = 1 / DRIVE_HZ;
+  while (m.acc >= h) {
+    m.acc -= h;
+    m.head = (m.head + 1) % DRIVE_N;
+    for (let i = 0; i < 3; i++) m.history[m.head * 3 + i] = m.drive[i];
+  }
+}
+
+/**
+ * Fills the groove wake for scale `s`: the drive of the cutter as it was when the stylus cut the groove now at each
+ * sample's distance, riding on a carrier per group. Reads 0 while nothing is live.
+ */
+export function readWake(m: LatheMotion, s: number, live: boolean) {
+  if (!live || m.clock <= 0) {
+    m.wake.fill(0);
+    m.wakeAmp = 0;
+    return;
+  }
+  const speed = WAKE_SPEED * s;
+  let peak = 0;
+  for (let i = 0; i < WAKE_N; i++) {
+    const age = (i * WAKE_STEP * s) / speed;
+    const back = age * DRIVE_HZ;
+    const k0 = Math.floor(back);
+    const fr = back - k0;
+    const t = m.clock - age;
+    let w = 0;
+    for (let g = 0; g < 3; g++) {
+      const a = m.history[((m.head - k0 + DRIVE_N * 2) % DRIVE_N) * 3 + g];
+      const b = m.history[((m.head - k0 - 1 + DRIVE_N * 2) % DRIVE_N) * 3 + g];
+      w += (a + (b - a) * fr) * WEIGHT[g] * Math.sin(TAU_C * CARRIER[g] * t + g * 2.1);
+    }
+    m.wake[i] = clamp(w / 1.4, -1, 1);
+    peak = Math.max(peak, Math.abs(m.wake[i]));
+  }
+  m.wakeAmp = peak;
 }
 
 /** Steps the springs, the lamp and the beat envelope by the frame's `dt`. */
@@ -85,6 +181,7 @@ export function stepLathe(m: LatheMotion, f: Pick<Frame, "sig" | "dt" | "playing
     m.kickV += sig.beat * 40;
   }
   if (live) m.curl += dt * 7;
+  if (sig.drive > 0 && !f.still) stepDrive(m, f);
   const n = Math.max(1, Math.ceil(dt / STEP - 1e-9));
   const h = dt / n;
   for (let i = 0; i < n; i++) {

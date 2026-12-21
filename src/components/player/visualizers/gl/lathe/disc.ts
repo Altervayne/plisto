@@ -2,11 +2,12 @@
  * The deck and the disc: the lathe's machined top plate, the platter with its strobe ring, and the lacquer on its
  * aluminium blank. Outward of the stylus lie the cut grooves, spaced and greyed by the pitch they were cut at; inward
  * lies the uncut lacquer, a black mirror holding the studio's strip lights and the microscope lamp, whose light the
- * fresh grooves split into the cover's inks.
+ * fresh grooves split into the cover's inks. The grooves nearest the stylus carry the cutter's drive as a wake: a
+ * ripple born at the stylus that slides away along the disc, so the music reads in the cut as it is made.
  */
 
 // -- Local Imports --
-import { CUT_BUCKETS, ringPitch } from "./motion";
+import { CUT_BUCKETS, WAKE_N, WAKE_STEP, ringPitch } from "./motion";
 import { bucketAt } from "./pose";
 import { brushedPlate, dropShadow, heat, lampGlow, shadeBy } from "../shared/analog";
 import { TAU, mix, rgba } from "../shared/lines";
@@ -43,6 +44,50 @@ function stageSpan(cx: number, cy: number, w: number, h: number): [number, numbe
     hi = Math.max(hi, d);
   }
   return [mid + lo, mid + hi];
+}
+
+// How far from the stylus the wake still shows, in px at scale 1, and its swing at the stylus.
+const WAKE_FIELD = 420;
+const WAKE_SWING = 9;
+// The bright trace on the freshest groove swings this much further than the grooves beside it.
+const TRACE_GAIN = 1.9;
+
+/**
+ * Strokes one groove of radius `rr` over the angles a0..a1, with the wake riding on it from angle `th0` along
+ * direction `wd`: the ripple has no swing at its start and its far end, so it joins the plain arc on both sides.
+ * With `bare` only the ripple is traced.
+ */
+function wakeGroove(c: LineCtx, cx: number, cy: number, rr: number, a0: number, a1: number, th0: number, wd: 1 | -1, wake: Float32Array, swing: number, s: number, bare = false) {
+  const start = Math.min(a1, Math.max(a0, th0));
+  const lim = wd > 0 ? a1 : a0;
+  let n = 1;
+  while (n < WAKE_N && (wd > 0 ? start + (n * WAKE_STEP * s) / rr < lim : start - (n * WAKE_STEP * s) / rr > lim)) n++;
+  const at = (i: number) => {
+    const th = start + (wd * i * WAKE_STEP * s) / rr;
+    const u = i / WAKE_N;
+    const rise = Math.min(1, i / 4);
+    const rad = rr + wake[i] * swing * rise * rise * (1 - u) * (1 - u);
+    return [cx + Math.cos(th) * rad, cy + Math.sin(th) * rad] as const;
+  };
+  const far = start + (wd * (n - 1) * WAKE_STEP * s) / rr;
+  c.beginPath();
+  if (wd > 0) {
+    if (!bare) c.arc(cx, cy, rr, a0, start);
+    for (let i = 1; i < n; i++) {
+      const [x, y] = at(i);
+      if (bare && i === 1) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    if (!bare) c.arc(cx, cy, rr, far, a1);
+  } else {
+    if (!bare) c.arc(cx, cy, rr, a0, far);
+    for (let i = n - 1; i >= 1; i--) {
+      const [x, y] = at(i);
+      if (bare && i === n - 1) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    if (!bare) c.arc(cx, cy, rr, start, a1);
+  }
 }
 
 /** The studio's two strip lights, fixed to the room. */
@@ -140,22 +185,41 @@ export function drawDisc(
 
   // Cut grooves, outward of the stylus.
   const [a0, a1] = stageSpan(cx, cy, st.w, st.h);
+  // The disc turns clockwise under the stylus, so the wake leaves toward the larger angles.
+  const wakeOn = m.wakeAmp > 0.02 && a1 - a0 < TAU - 0.01;
+  const th0 = P.th + TAU * Math.round(((a0 + a1) / 2 - P.th) / TAU);
+  const field = WAKE_FIELD * s;
   let r = rc + 1.4 * s;
   while (r < R - 1) {
     const v = ringPitch(m, bucketAt(R, r, CUT_BUCKETS));
     const gap = (1.5 + v * 3.2) * s;
     const g = 120 + v * 110;
+    const near = wakeOn && r - rc < field;
+    const swing = near ? (1 - (r - rc) / field) ** 1.2 * WAKE_SWING * s : 0;
     c.strokeStyle = `rgba(${g},${g},${g + 8},${0.1 + v * 0.24})`;
     c.lineWidth = Math.max(0.6, 0.55 * gap);
-    c.beginPath();
-    c.arc(cx, cy, r + gap / 2, a0, a1);
+    if (near) wakeGroove(c, cx, cy, r + gap / 2, a0, a1, th0, P.wd, m.wake, swing, s);
+    else {
+      c.beginPath();
+      c.arc(cx, cy, r + gap / 2, a0, a1);
+    }
     c.stroke();
     c.strokeStyle = "rgba(0,0,0,0.55)";
     c.lineWidth = 0.6;
-    c.beginPath();
-    c.arc(cx, cy, r, a0, a1);
+    if (near) wakeGroove(c, cx, cy, r, a0, a1, th0, P.wd, m.wake, swing, s);
+    else {
+      c.beginPath();
+      c.arc(cx, cy, r, a0, a1);
+    }
     c.stroke();
     r += gap;
+  }
+  // The freshest groove glints under the lamp and draws the drive's trace out from the stylus.
+  if (wakeOn) {
+    c.strokeStyle = `rgba(255,238,205,${0.3 + 0.5 * m.cutLevel})`;
+    c.lineWidth = Math.max(1, 1.5 * s);
+    wakeGroove(c, cx, cy, rc + 2 * s, a0, a1, th0, P.wd, m.wake, WAKE_SWING * TRACE_GAIN * s, s, true);
+    c.stroke();
   }
 
   // Diffraction: the lamp's light thrown across the fresh grooves along the radius, split into the cover's inks.

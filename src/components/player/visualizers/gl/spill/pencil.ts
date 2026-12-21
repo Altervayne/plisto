@@ -1,7 +1,7 @@
 /*
  * Draws the pencil pushed into Spill's right hub, standing out of the shell toward the eye as one winds a cassette by
  * hand. The view looks down at a slant, so the upright pencil runs up the screen foreshortened, its end nearer and a
- * little wider. `rot` turns the hex shaft in the hub, so the stamped grade and the ridges move with each beat.
+ * little wider. `rot` turns the hex shaft in the hub clockwise on screen, the way the hubs turn, so the stamped grade and the ridges move with each beat.
  */
 
 // -- Local Imports --
@@ -49,7 +49,7 @@ export function drawPencil(c: LineCtx, st: Pick<MockStage, "light">, bx: number,
   c.rotate(lean);
   // The hex shaft: the faces turned toward the eye, each shaded by how it meets the light.
   for (let k = 0; k < 6; k++) {
-    const e0 = rot + (k * Math.PI) / 3;
+    const e0 = -rot + (k * Math.PI) / 3;
     const e1 = e0 + Math.PI / 3;
     const m = e0 + Math.PI / 6;
     if (Math.cos(m) <= 0.02) continue;

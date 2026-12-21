@@ -153,6 +153,16 @@ export function drawCarriage(
     c.lineTo(196 + Math.cos(a) * 16, -82 + Math.sin(a) * 16);
     c.stroke();
   }
+  // The cutting-depth needle follows the drive like a meter; it rests at the first tick.
+  if (m.cutLevel > 0.005) {
+    const a = -2.4 + m.cutLevel * 3.6;
+    c.strokeStyle = "rgba(220,60,40,0.95)";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(196, -82);
+    c.lineTo(196 + Math.cos(a) * 15, -82 + Math.sin(a) * 15);
+    c.stroke();
+  }
 
   // Stylus heater leads and the stylus.
   c.strokeStyle = "rgba(200,120,60,0.9)";
@@ -163,7 +173,7 @@ export function drawCarriage(
   c.moveTo(30, 10);
   c.quadraticCurveTo(10, 16, 1, 2);
   c.stroke();
-  lampGlow(c, st, 0, 0, 16, heat(0.55), 0.5);
+  lampGlow(c, st, 0, 0, 16 + 14 * m.cutLevel, heat(0.55 + 0.3 * m.cutLevel), 0.5 + 0.35 * m.cutLevel);
   c.fillStyle = "rgba(255,214,170,1)";
   c.beginPath();
   c.arc(0, 0, 2.2, 0, TAU);
@@ -233,7 +243,7 @@ export function drawCarriage(
   for (let k = 1; k <= 48; k++) {
     const u = k / 48;
     const a = u * 22 + m.curl;
-    const w = Math.sin(a) * 7 * (1 - u) + whip * 16 * Math.sin(u * Math.PI);
+    const w = Math.sin(a) * 7 * (1 + 0.9 * m.cutLevel) * (1 - u) + whip * 16 * Math.sin(u * Math.PI);
     c.lineTo(nx * u - Math.sin(a * 0.5) * 6 * (1 - u) + w * 0.4, ny * u + w + Math.cos(a) * 3 * (1 - u));
   }
   c.stroke();

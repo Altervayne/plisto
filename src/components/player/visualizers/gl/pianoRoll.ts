@@ -16,7 +16,7 @@ import { drawBox, drawCase, drawSpools, rollTones } from "./pianoRoll/case";
 import { layRoll, rollStage } from "./pianoRoll/layout";
 import { createRollMotion, stepRoll } from "./pianoRoll/motion";
 import { drawKeys, drawPaper, drawTracker, shownRows } from "./pianoRoll/paper";
-import { analogBands, analogFinish } from "./shared/analog";
+import { analogBands, analogFinish, unmasked } from "./shared/analog";
 import { begin, lineKey } from "./shared/lines";
 import { mockStage } from "./shared/mockStage";
 import { ringInks } from "./shared/rings";
@@ -103,7 +103,7 @@ export function createPianoRoll(kit: Kit): Candidate {
         const lay = L;
         plates.over = sheet(st, plates.over, (c) => {
           drawBox(c, st, lay, ink, f.cover);
-          analogFinish(c, rollStage(st), 0.74);
+          analogFinish(c, unmasked(rollStage(st)), 0.74);
         });
       }
       if (f.words !== wordsOf) {

@@ -74,19 +74,28 @@ export function drawPaper(c: LineCtx, st: MockStage, L: RollLayout, m: RollMotio
     if (sustainAt(m, r)) c.fillRect(px + pw * 0.035, y - row / 2 + 0.3, pw * 0.055, row - 0.6);
   }
 
-  // Printed in the cover inks: the expression line in the first, the words in the second.
+  // Printed in the cover inks: the expression line in the first, the words in the second. Only punched rows carry a
+  // value, and the vertices sit on rows of one parity, so the same points are drawn every frame and ride with the
+  // paper; the line runs on down to the bar from the newest of them.
+  c.save();
+  c.beginPath();
+  c.rect(px, topY, pw, span);
+  c.clip();
   c.strokeStyle = rgba(mix(shadeBy(ink[0], -0.25), [190, 40, 30], 0.35), 0.9);
   c.lineWidth = 1.6 * s;
+  c.lineJoin = "round";
   c.beginPath();
-  for (let q = 0; q < rows; q += 2) {
-    const r = rNow - q;
-    if (r < 0) break;
-    const y = barY - (m.off - r * row);
+  const newest = rNow - 1;
+  for (let r = newest - (((newest % 2) + 2) % 2), n = 0; r >= 0 && n < rows; r -= 2, n += 2) {
+    const y = barY - (m.off - r * row) - row / 2;
     const x = px + pw * 0.885 + (m.expr[ringIndex(r)] - 0.5) * pw * 0.08;
-    if (q) c.lineTo(x, y);
-    else c.moveTo(x, y);
+    if (n === 0) {
+      c.moveTo(x, barY);
+      c.lineTo(x, y);
+    } else c.lineTo(x, y);
   }
   c.stroke();
+  c.restore();
   if (words.length) {
     c.fillStyle = rgba(shadeBy(ink[1], -0.55), 0.8);
     c.font = `italic ${Math.round(12 * s)}px Georgia, serif`;

@@ -19,6 +19,8 @@ export interface LathePose {
   py: number;
   th: number;
   s: number;
+  // The way the disc's surface slides away from the stylus along the groove: +1 toward larger angles, -1 toward smaller.
+  wd: 1 | -1;
 }
 
 export interface LatheDisc {
@@ -43,10 +45,10 @@ export function latheStops(st: MockStage): VisRect[] {
   return blocked(tileBesideWords(st.geo) ? { ...st, geo: { ...st.geo, place: "corner" } } : st, 8);
 }
 
-export function findPose(st: MockStage, F: AnalogFrame = analogFrame(st)): LathePose {
+export function findPose(st: MockStage, F: AnalogFrame = analogFrame(st), W: AnalogFrame = F): LathePose {
   const block = latheStops(st);
   const s0 = Math.min(F.w, F.floor) / 720;
-  let best: LathePose = { px: F.x0 + F.w * 0.3, py: F.floor * 0.5, th: 0, s: s0 };
+  let best: LathePose = { px: F.x0 + F.w * 0.3, py: F.floor * 0.5, th: 0, s: s0, wd: 1 };
   let bestN = Infinity;
   for (const s of [s0, s0 * 0.8, s0 * 0.64, s0 * 0.52, s0 * 0.44]) {
     for (let gx = 0.12; gx <= 0.88; gx += 0.04) {
@@ -67,25 +69,43 @@ export function findPose(st: MockStage, F: AnalogFrame = analogFrame(st)): Lathe
               const x = px + (ux * d - uy * w) * s;
               const y = py + (uy * d + ux * w) * s;
               if (inside(x, y, block)) n += d < 150 ? 4 : 0.6;
-              else if (x < F.x0 + 36 || x > F.x1 - 36 || y < 10 || y > F.floor - 30) n += d < 150 ? 14 : 2;
+              else if (x < W.x0 + 36 || x > W.x1 - 36 || y < 10 || y > F.floor - 30) n += d < 150 ? 14 : 2;
             }
           }
           if (n < bestN) {
             bestN = n;
-            best = { px, py, th, s };
+            best = { px, py, th, s, wd: 1 };
           }
         }
       }
     }
   }
+  best.wd = wakeSide(best, block, W);
   return best;
+}
+
+/** The side of the stylus, along the groove, with the longer clear run: the wake leaves that way. */
+function wakeSide(P: LathePose, block: readonly VisRect[], W: AnalogFrame): 1 | -1 {
+  const run = (sign: number) => {
+    // The groove's tangent at the stylus runs along +v of the carriage's frame.
+    const tx = -Math.sin(P.th) * sign;
+    const ty = Math.cos(P.th) * sign;
+    let d = 0;
+    for (; d < 400; d += 10) {
+      const x = P.px + tx * d * P.s;
+      const y = P.py + ty * d * P.s;
+      if (inside(x, y, block) || x < W.x0 || x > W.x1 || y < 0) break;
+    }
+    return d;
+  };
+  return run(1) >= run(-1) ? 1 : -1;
 }
 
 /** The disc under the stylus at track position `p`; `kick` pushes the head outward a hair. */
 export function discAt(F: AnalogFrame, P: LathePose, p: number, kick: number): LatheDisc {
   const R = 2.4 * Math.max(F.w, F.floor);
   const rIn = R * 0.38;
-  const rc = R - (R - rIn) * p - kick * 2.5 * P.s;
+  const rc = R - (R - rIn) * p - kick * 4 * P.s;
   return { R, rc, cx: P.px - Math.cos(P.th) * rc, cy: P.py - Math.sin(P.th) * rc };
 }
 

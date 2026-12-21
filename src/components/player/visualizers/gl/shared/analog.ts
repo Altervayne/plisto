@@ -60,6 +60,12 @@ export function analogFrame(st: MockStage): AnalogFrame {
   return { ...b, cx: (b.x0 + b.x1) / 2 };
 }
 
+/** The stage with its hero-column mask dropped: a scene that runs behind the queue rests only at the seek bar and the words. */
+export const unmasked = (st: MockStage): MockStage => (st.geo.mask ? { ...st, geo: { ...st.geo, mask: null } } : st);
+
+/** The frame across the whole stage, behind the queue, for a scene that fills the panel; the same as `analogFrame` in ambient. */
+export const wideFrame = (st: MockStage): AnalogFrame => analogFrame(unmasked(st));
+
 /** Every rect a moving subject keeps off: words, tile, cover (centered), controls, the queue; each padded by `pad`. */
 export function blocked(st: MockStage, pad = 14): VisRect[] {
   const g = st.geo;

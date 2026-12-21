@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { CUT_BUCKETS, createLatheMotion, cutPitch, cutRing, ringPitch, seedCut, stepLathe } from "./motion";
+import { CUT_BUCKETS, createLatheMotion, cutPitch, cutRing, readWake, ringPitch, seedCut, stepLathe } from "./motion";
 import { restSignal } from "../../../../../state/player/visualSignal";
 
 // -- Type Imports --
@@ -86,5 +86,32 @@ describe("seedCut", () => {
     expect(Math.max(...cut) - Math.min(...cut)).toBeGreaterThan(0.3);
     expect(cut.reduce((x, y) => x + y, 0) / cut.length).toBeGreaterThan(0.6);
     expect(a.seen.length).toBe(CUT_BUCKETS);
+  });
+});
+
+describe("readWake", () => {
+  const loud = { bands: new Float32Array(24).fill(0.8) };
+
+  it("carries the music out from the stylus while live and stays flat under Calm, paused and in a still", () => {
+    const m = createLatheMotion();
+    for (let i = 0; i < 120; i++) stepLathe(m, frame(loud));
+    readWake(m, 1, true);
+    expect(m.wakeAmp).toBeGreaterThan(0.1);
+    expect(m.cutLevel).toBeGreaterThan(0.3);
+    for (const f of [frame({ ...loud, drive: 0 }), frame(loud, 1, true)]) {
+      const c = createLatheMotion();
+      for (let i = 0; i < 120; i++) stepLathe(c, f);
+      readWake(c, 1, false);
+      expect(c.wakeAmp).toBe(0);
+      expect(c.cutLevel).toBe(0);
+    }
+  });
+
+  it("lets the drive die away once paused", () => {
+    const m = createLatheMotion();
+    for (let i = 0; i < 120; i++) stepLathe(m, frame(loud));
+    for (let i = 0; i < 600; i++) stepLathe(m, frame(loud, 1, false, false));
+    readWake(m, 1, true);
+    expect(m.wakeAmp).toBeLessThan(0.02);
   });
 });

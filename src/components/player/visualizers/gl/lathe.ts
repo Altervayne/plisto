@@ -14,9 +14,9 @@
 import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
 import { drawCarriage } from "./lathe/carriage";
 import { drawDisc } from "./lathe/disc";
-import { CUT_BUCKETS, createLatheMotion, cutPitch, cutRing, seedCut, stepLathe } from "./lathe/motion";
+import { CUT_BUCKETS, createLatheMotion, cutPitch, cutRing, readWake, seedCut, stepLathe } from "./lathe/motion";
 import { bucketAt, discAt, findPose } from "./lathe/pose";
-import { analogFinish, analogFrame, trackProgress } from "./shared/analog";
+import { analogFinish, analogFrame, trackProgress, unmasked, wideFrame } from "./shared/analog";
 import { begin, lineKey } from "./shared/lines";
 import { mockStage } from "./shared/mockStage";
 import { ringInks } from "./shared/rings";
@@ -51,7 +51,7 @@ export function createLathe(kit: Kit): Candidate {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, w, h);
     c.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
-    analogFinish(c, st, 0.74);
+    analogFinish(c, unmasked(st), 0.74);
     return cv;
   };
 
@@ -66,15 +66,18 @@ export function createLathe(kit: Kit): Candidate {
       layer.begin();
       const st = mockStage(kit, f);
       if (st.w < 2 || st.h < 2) return;
-      const F = analogFrame(st);
+      // The pose is found on the hero column; the disc and the room's lights run across the whole stage.
+      const H = analogFrame(st);
+      const F = wideFrame(st);
       const want = lineKey(st);
       if (!P || !rest || want !== key) {
         key = want;
-        P = findPose(st, F);
+        P = findPose(st, H, F);
         rest = restSheet(st);
       }
 
       stepLathe(motion, f);
+      readWake(motion, P.s, f.sig.drive > 0 && !f.still);
       const p = f.progress == null ? UNKNOWN_PROGRESS : trackProgress(f);
       const D = discAt(F, P, p, motion.kick);
       const k = bucketAt(D.R, D.rc, CUT_BUCKETS);

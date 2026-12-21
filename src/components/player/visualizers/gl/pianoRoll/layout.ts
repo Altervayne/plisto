@@ -9,7 +9,7 @@
  */
 
 // -- Local Imports --
-import { analogFrame, blocked, inside } from "../shared/analog";
+import { analogFrame, blocked, inside, wideFrame } from "../shared/analog";
 import { clamp } from "../shared/lines";
 
 // -- Type Imports --
@@ -119,10 +119,12 @@ function boxSpot(st: MockStage, F: AnalogFrame, s: number, slipY: number, bx: nu
 
 export function layRoll(stage: MockStage): RollLayout {
   const st = rollStage(stage);
-  const F = analogFrame(st);
+  // The paper and its scale frame on the hero column; the case, keys and box run across the whole stage behind the queue.
+  const H = analogFrame(st);
+  const F = wideFrame(st);
   const A = st.geo.cover;
-  const s = clamp(Math.min(F.w, F.floor) / 700, 0.6, 1.3);
-  const pw = Math.min(F.w - 60 * s, Math.max(A[2] * 1.7, 400 * s));
+  const s = clamp(Math.min(H.w, H.floor) / 700, 0.6, 1.3);
+  const pw = Math.min(H.w - 60 * s, Math.max(A[2] * 1.7, 400 * s));
   const px = clamp(A[0] + A[2] / 2 - pw / 2, F.x0 + 30 * s, F.x1 - 30 * s - pw);
   const keyH = 62 * s;
   const keyY = F.floor - 30 - keyH;
