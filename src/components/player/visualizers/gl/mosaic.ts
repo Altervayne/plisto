@@ -15,7 +15,7 @@ import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
 import { drawRows, drawTile } from "./mosaic/draw";
 import { ROWS, acrossFor, layRows, layTile } from "./mosaic/lay";
 import { createTurn, stepTurn } from "./mosaic/turn";
-import { coverSource, grid, home, letters, shadow } from "./shared/coverPlay";
+import { coverSource, createEcho, echoGrab, echoPaint, echoStep, grid, home, letters, shadow } from "./shared/coverPlay";
 import { begin, clamp, ease, lineKey } from "./shared/lines";
 import { mockStage } from "./shared/mockStage";
 import { readCover, rng } from "./shared/paint";
@@ -33,6 +33,7 @@ export function createMosaic(kit: Kit): Candidate {
   const ctx = layer.ctx;
 
   const turn = createTurn();
+  const echo = createEcho(layer.scratch);
   const bands = new Float32Array(24);
   let laid = 0.3;
 
@@ -92,6 +93,9 @@ export function createMosaic(kit: Kit): Candidate {
       }
 
       begin(ctx, st);
+      // The laid tile at the size of the stage: big tesserae in the colours of the art.
+      echoStep(echo, sig, f.playing, dt);
+      echoPaint(ctx, st, echo, 0.3 + 0.4 * sig.level);
       const look = { hm, N, turn, bands, palette: st.palette, ground: st.ground, dark, bright: 0.3 + 0.7 * sig.level };
       const want = clamp((laid - 0.35) / 0.5, 0, 1) * ROWS;
       const box = stageBox(st);
@@ -108,6 +112,7 @@ export function createMosaic(kit: Kit): Candidate {
       // The tile goes over the rest, so the corner words' rest never dims it.
       shadow(ctx, hm, !dark);
       drawTile(ctx, look, list);
+      echoGrab(echo, layer.canvas, st.dpr, hm);
 
       layer.present();
     },

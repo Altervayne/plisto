@@ -32,19 +32,23 @@ export interface KaleidoMotion {
   // How many rings are laid, fractional: ring i shows by clamp(open - i, 0, 1).
   open: number;
   flip: number;
+  // The window's wander phase, and the turn of the view through the mirrors, rad.
   drift: number;
+  spin: number;
+  // The beat's push on the turn, decaying.
+  kick: number;
   seeded: boolean;
 }
 
 export function createKaleidoMotion(): KaleidoMotion {
-  return { fold: 0, base: 0, fpk: 0, rot: RINGS.map(() => 0), to: RINGS.map(() => 0), lv: RINGS.map(() => 0.2), open: 1.5, flip: 0, drift: 0, seeded: false };
+  return { fold: 0, base: 0, fpk: 0, rot: RINGS.map(() => 0), to: RINGS.map(() => 0), lv: RINGS.map(() => 0.2), open: 1.5, flip: 0, drift: 0, spin: 0, kick: 0, seeded: false };
 }
 
 /** The ring count loudness asks for. */
 export const openFor = (loudness: number) => 0.6 + 3.8 * clamp((loudness - 0.3) / 0.6, 0, 1);
 
 /** The fold loudness alone asks for; under Calm the mirrors swing in less far. */
-const foldFor = (s: KaleidoSignal) => clamp((s.loudness - 0.6) / 0.3, 0, 1) * (s.drive > 0 ? 1 : 0.7);
+const foldFor = (s: KaleidoSignal) => clamp((s.loudness - 0.4) / 0.3, 0, 1) * (s.drive > 0 ? 1 : 0.7);
 
 function ringBand(s: KaleidoSignal, i: number): number {
   let b = 0;
@@ -67,8 +71,12 @@ export function stepKaleido(m: KaleidoMotion, s: KaleidoSignal, dt: number) {
       if (i % 2 === m.flip) m.to[i] += (i % 4 < 2 ? 1 : -1) * HALF;
     });
   }
-  m.drift += dt * 0.03 * (0.3 + s.level);
-  const push = s.beat > 0 ? 0.25 * Math.min(1.4, 0.4 + 0.6 * s.beat) * clamp((s.loudness - 0.56) / 0.24, 0, 1) : 0;
+  // The art keeps turning through the mirrors whenever the music plays: slowly on the level, with a kick on a beat.
+  if (s.beat > 0) m.kick = Math.max(m.kick, Math.min(1.4, 0.5 + 0.5 * s.beat));
+  m.kick *= Math.exp(-dt / 0.45);
+  m.drift += dt * (0.2 + 0.5 * s.level);
+  m.spin += dt * (0.12 + 0.4 * s.level + 1.3 * m.kick);
+  const push = s.beat > 0 ? 0.25 * Math.min(1.4, 0.4 + 0.6 * s.beat) * clamp((s.loudness - 0.46) / 0.24, 0, 1) : 0;
   m.fpk = Math.max(m.fpk * Math.exp(-dt / 0.35), push);
   const foldTo = foldFor(s) + m.fpk;
   m.fold += (clamp(foldTo, 0, 1) - m.fold) * ease(dt, foldTo > m.fold ? 0.05 : 0.6);

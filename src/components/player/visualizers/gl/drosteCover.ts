@@ -120,41 +120,26 @@ vec3 litWall(vec2 css, vec4 t) {
   return plaster(css) + warm * exp(-max(d, 0.0) * mix(3.2, 1.4, uWarm)) * mix(0.12 + 0.35 * uWarm, 0.04 + 0.05 * uWarm, uLight);
 }
 
-vec3 wall(vec2 css, vec4 t) {
-  vec2 c = t.xy + t.zw * 0.5;
-  vec2 q = (css - c) / (t.z * 0.5);
-  float d = max(abs(q.x), abs(q.y)) - 1.0 - FR * 1.4;
-  vec3 col = litWall(css, t);
-  // The frame's cast shadow, down and to the right.
-  vec2 sq = q - vec2(0.05, 0.08);
-  float sd = max(abs(sq.x), abs(sq.y)) - 1.0 - FR * 1.4;
-  col *= 1.0 - 0.5 * smoothstep(0.18, -0.02, sd) * step(0.0, d);
-  // The outer frame: the same moulding as every inner copy.
-  if (d < 0.0) col = moulding(q, 1.0 + FR * 0.15, FR * 1.4);
-  return col;
-}
-
 void main() {
   vec2 css = cssPx();
   vec4 t = uTile;
   vec2 c = t.xy + t.zw * 0.5;
   float half_ = t.z * 0.5;
-  vec3 col;
-  if (sdRound(css - c, t.zw * 0.5, uRad) > 0.0) {
-    col = wall(css, t);
-  } else {
-    vec2 fix = uHole * S / (S - 1.0);
-    vec2 p = (css - c) / half_ - fix;
-    // The wound spiral spreads from the vanishing point: inside radius r it is wound, outside still flat.
-    float r = log(length(p) + 1e-6);
-    float edge = mix(-7.0, 1.2, uWind);
-    float m = smoothstep(edge + 0.5, edge - 0.5, r);
-    if (uWind <= 0.0) m = 0.0;
-    if (uWind >= 1.0) m = 1.0;
-    vec3 a = m < 1.0 ? droste(p, fix, 0.0, uFlat, half_) : vec3(0.0);
-    vec3 b = m > 0.0 ? droste(p, fix, log(S) / TAU, uFlow, half_) : vec3(0.0);
-    col = mix(a, b, m) * mix(0.8 + 0.2 * uLevel, 1.0, uLight);
-  }
+  // The recursion fills the whole stage: past the tile it is the next level out, the tile hung in its frame.
+  vec2 fix = uHole * S / (S - 1.0);
+  vec2 p = (css - c) / half_ - fix;
+  // The wound spiral spreads from the vanishing point: inside radius r it is wound, outside still flat.
+  float r = log(length(p) + 1e-6);
+  float edge = mix(-7.0, 2.8, uWind);
+  float m = smoothstep(edge + 0.5, edge - 0.5, r);
+  if (uWind <= 0.0) m = 0.0;
+  if (uWind >= 1.0) m = 1.0;
+  vec3 a = m < 1.0 ? droste(p, fix, 0.0, uFlat, half_) : vec3(0.0);
+  vec3 b = m > 0.0 ? droste(p, fix, log(S) / TAU, uFlow, half_) : vec3(0.0);
+  vec3 col = mix(a, b, m) * mix(0.8 + 0.2 * uLevel, 1.0, uLight);
+  // The tile stays the brightest thing on the stage: the levels round it sit back.
+  float away = max(sdRound(css - c, t.zw * 0.5, uRad), 0.0) / t.z;
+  col *= mix(1.0, mix(0.55, 0.8, uLight), smoothstep(0.0, 0.5, away));
   // The rest stays on the wall: the framed cover is never fogged by the words beside it.
   float qm = quietAt(css, 10.0, 46.0) * smoothstep(0.0, 6.0, sdRound(css - c, t.zw * 0.5, uRad) - t.z * FR * 0.7);
   // The words rest on the bare wall, not on a pad of the app's ground laid over the plaster.

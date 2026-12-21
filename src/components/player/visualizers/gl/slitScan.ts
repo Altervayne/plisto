@@ -15,7 +15,7 @@ import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
 import { backdrop, drawBackdrop } from "./slitScan/backdrop";
 import { MAX_ROWS, createFlow, rowDelays, stepFlow, wakeRoom } from "./slitScan/flow";
 import { drawRows } from "./slitScan/rows";
-import { home } from "./shared/coverPlay";
+import { createEcho, echoGrab, echoPaint, echoStep, home } from "./shared/coverPlay";
 import { begin, clamp, lineKey } from "./shared/lines";
 import { mockStage } from "./shared/mockStage";
 import { readCover } from "./shared/paint";
@@ -40,6 +40,7 @@ function plane(cv: OffscreenCanvas) {
 
 export function createSlitScan(kit: Kit): Candidate {
   const layer = createCanvasLayer(kit);
+  const echo = createEcho(layer.scratch);
   const ctx = layer.ctx;
   const flow = createFlow();
   const delay = new Float32Array(MAX_ROWS);
@@ -105,6 +106,9 @@ export function createSlitScan(kit: Kit): Candidate {
       const bcy = corner ? H / 2 : clamp(hm.cy, H - reach, reach);
       drawBackdrop(ctx, back, bcx + bx, bcy, big);
       ctx.restore();
+      // The smeared tile at the size of the stage, its rows streaming across it.
+      echoStep(echo, sig, f.playing, f.dt);
+      echoPaint(ctx, st, echo, 0.3 + 0.35 * sig.level);
       if (!dark) {
         ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
         ctx.fillRect(0, 0, W, H);
@@ -189,6 +193,7 @@ export function createSlitScan(kit: Kit): Candidate {
       ctx.drawImage(artCv, 0, 0);
       ctx.filter = "none";
       ctx.restore();
+      echoGrab(echo, layer.canvas, dpr, hm);
 
       layer.present();
     },

@@ -118,7 +118,9 @@ export function stepSort(s: PixelSort, sig: VisualSignal, playing: boolean, t: n
   const gain = cyberGain(sig, playing);
   cyberBands(s.bands, sig, gain, dt);
   // Loudness, not level: level sits near the top on any loud master, loudness tells the intro from the drop.
-  s.lv += ((playing ? clamp((sig.loudness - 0.38) / 0.55, 0, 1) : 0) - s.lv) * ease(dt, 0.5);
+  // Under Calm the loudness alone stays under the sort's start, so a Calm frame is the cover.
+  const want = playing ? clamp((sig.loudness - 0.22) / 0.5, 0, 1) : 0;
+  s.lv += ((gain > 0 ? want : Math.min(want, 0.15)) - s.lv) * ease(dt, 0.5);
   s.wake += ((playing ? 1 : 0.55) - s.wake) * ease(dt, 0.5);
   if (gain > 0 && sig.beat > 0 && s.head < 0) {
     s.head = 0;
@@ -157,7 +159,7 @@ export function stepSort(s: PixelSort, sig: VisualSignal, playing: boolean, t: n
     // A beat in a quiet passage only grazes the cover; at the drop it tears it open.
     const b = s.burst[x] * (0.15 + 0.85 * level);
     // The bands only add to a passage that is already loud, so the intro holds the cover whole.
-    const push = clamp(1.15 * level + 0.35 * band * clamp(level * 2.5, 0, 1) + 0.6 * b + s.surge, 0, 1.4);
+    const push = clamp(1.3 * level + 0.5 * band * clamp(level * 2.5, 0, 1) + 1.0 * b + s.surge, 0, 1.5);
     // Each column cuts at its own height: mostly a slow wave across the columns, so neighbours melt together
     // into bands, with a little grit.
     const hx = Math.sin(x * 127.1 + 31.7) * 43758.5453;
@@ -165,10 +167,10 @@ export function stepSort(s: PixelSort, sig: VisualSignal, playing: boolean, t: n
     const rnd = 0.5 + 0.38 * Math.sin(x * 0.11 + 1.3) * Math.sin(x * 0.037 + 0.4) + 0.3 * (grit - 0.5);
     const drift = 0.06 * Math.sin(x * 0.21 + t * 0.9) + 0.04 * Math.sin(x * 0.053 - t * 0.4);
     // The darkest third holds unless a surge melts it, so the subject keeps its shape at the drop.
-    const floor = 0.34 - 0.3 * s.surge;
-    const thr = clamp(1.25 - 0.9 * push + 0.34 * (rnd - 0.5) + drift, floor, 1);
+    const floor = 0.26 - 0.24 * s.surge;
+    const thr = clamp(1.2 - 1.0 * push + 0.3 * (rnd - 0.5) + drift, floor, 1);
     // Passes per second: a run the length of the column needs N passes to sort end to end.
-    const sortRate = push > 0.3 ? 40 + 260 * push + 900 * b : 0;
+    const sortRate = push > 0.2 ? 60 + 320 * push + 1500 * b : 0;
     const healRate = 70 + 220 * s.cut + (80 * clamp(0.35 - push, 0, 0.35)) / 0.35;
     s.acc[x] += sortRate * dt;
     while (s.acc[x] >= 1) {

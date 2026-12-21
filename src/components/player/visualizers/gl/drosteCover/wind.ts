@@ -1,15 +1,18 @@
 /*
- * The motion behind Droste Cover, as one step a frame: whether the recursion is wound into the spiral, how far it
- * has flowed inward, the breath a flat beat gives it, and the warmth of the light on the wall.
+ * The motion behind Droste Cover, as one step a frame: how far the recursion has flowed inward, whether it is wound
+ * into the spiral, and the warmth of the light on the wall.
  *
- * A wind is a passage, not a state: loud music winds it, with a gap between the two thresholds so it does not
- * flicker, it holds a phrase at most, then the picture rests flat before the next loud stretch may wind it again.
- * A surge winds it whatever the rest. Every reaction enters only while `on` (playing with a gain above 0), so under
- * Calm and while paused the picture settles on a whole level and only the warmth follows the loudness.
+ * While the music plays the picture never stops going deeper: the inner copy grows to fill the tile and the next
+ * copy hangs in it, one whole level at a time and the same picture every level, so nothing resets. Loudness sets the
+ * pace and each beat lurches it a little further in. A wind is a passage on top of that: loud music twists the flow
+ * into Escher's Print Gallery spiral, holds a phrase at most, then the picture rests flat before the next loud
+ * stretch may wind it again; a surge winds it whatever the rest. Every reaction enters only while `on` (playing with
+ * a gain above 0), so under Calm and while paused the picture settles on a whole level and only the warmth follows
+ * the loudness.
  */
 
 // -- Local Imports --
-import { ease } from "../shared/lines";
+import { clamp, ease } from "../shared/lines";
 
 // -- Tunables --
 // Loudness that winds the spiral, and the loudness it unwinds below.
@@ -18,12 +21,14 @@ export const WIND_OFF = 0.65;
 // The longest a wind holds, and the flat rest after it, s.
 export const WIND_MAX = 9;
 export const WIND_REST = 10;
+// Levels a second the flow travels at the quietest, and added at full loudness.
+export const PACE_BASE = 0.12;
+export const PACE_LOUD = 0.22;
 
 export interface DrosteState {
-  // The flat recursion's offset in levels: the flow's fraction while winding, plus the breath.
+  // The flat recursion's offset in levels: the fraction of the flow.
   flat: number;
-  breath: number;
-  // Levels travelled inward along the spiral.
+  // Levels travelled inward.
   flow: number;
   vel: number;
   // 0 flat, 1 fully wound.
@@ -47,7 +52,7 @@ export interface DrosteInput {
 }
 
 export function createDrosteState(): DrosteState {
-  return { flat: 0, breath: 0, flow: 0, vel: 0, wind: 0, wound: false, held: 0, cool: 0, warm: 0.3 };
+  return { flat: 0, flow: 0, vel: 0, wind: 0, wound: false, held: 0, cool: 0, warm: 0.3 };
 }
 
 /** Advances the state by one frame. */
@@ -69,21 +74,16 @@ export function stepDroste(st: DrosteState, x: DrosteInput): void {
   st.wind += (want - st.wind) * ease(dt, st.wound ? 0.45 : 0.9);
   if (Math.abs(st.wind - want) < 0.004) st.wind = want;
 
-  // Wound: the spiral flows inward at the level's pace and each beat pushes it on. Flat: it settles on a whole
-  // level, and a beat breathes it a little way in and back.
-  if (on && x.beat > 0) {
-    st.vel += 1.1 * Math.min(1.3, 0.5 + x.beatWeight + 0.3 * x.beat);
-    st.breath = Math.max(st.breath, 0.14 * x.beat);
-  }
+  // The flow never stops while the music plays and each beat lurches it on; off, it settles on a whole level.
+  if (on && x.beat > 0) st.vel += 0.6 * Math.min(1.3, 0.5 + x.beatWeight + 0.3 * x.beat);
   st.vel *= Math.exp(-dt / 0.35);
-  if (st.wind > 0) st.flow += dt * ((on ? 0.12 + 0.35 * x.level : 0) + st.vel);
-  if (st.wind < 1) {
+  if (on) st.flow += dt * (PACE_BASE + PACE_LOUD * clamp((x.loudness - 0.2) / 0.6, 0, 1) + st.vel);
+  else {
     const home = Math.ceil(st.flow - 0.02);
-    st.flow += (home - st.flow) * ease(dt, 0.6) * (1 - st.wind);
+    st.flow += (home - st.flow) * ease(dt, 0.6);
   }
   // Whole levels look the same, so dropping a thousand of them keeps the float small without a visible jump.
   if (st.flow > 1000) st.flow -= 1000;
-  st.breath *= Math.exp(-dt / 0.28);
-  st.flat = (st.wind > 0 ? st.flow % 1 : 0) + st.breath;
+  st.flat = st.flow % 1;
   st.warm += (x.loudness - st.warm) * ease(dt, 0.8);
 }

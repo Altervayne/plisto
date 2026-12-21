@@ -20,6 +20,8 @@ import type { MockStage } from "../shared/mockStage";
 
 /** The size the cover is laid at in the glass. */
 export const GLASS = 512;
+/** The side of the small glass the tile luma is read from. */
+export const LUMA_GLASS = 96;
 
 /**
  * The cover as glass: `up` is the art the right way up, `cv` the art laid 3 x 3 with every copy mirrored at its
@@ -77,11 +79,11 @@ function wedges(c: LineCtx, g: KaleidoGlass, cx: number, cy: number, phi: number
 }
 
 /** The folded view: the window wanders a little round its pick and closes in on it. */
-function foldedView(g: KaleidoGlass, drift: number, S: number): View {
-  const U = GLASS;
-  const wu = g.win[0] + 0.03 * Math.sin(drift * 1.3);
-  const wv = g.win[1] + 0.03 * Math.cos(drift * 0.9);
-  return { s: (S / U) * (Math.SQRT1_2 / WIN), theta: g.win[2] + 0.8 * HALF * Math.sin(drift * 0.7), sx: U + wu * U, sy: U + wv * U };
+function foldedView(g: KaleidoGlass, drift: number, spin: number, S: number): View {
+  const U = g.up.width;
+  const wu = g.win[0] + 0.04 * Math.sin(drift * 1.3);
+  const wv = g.win[1] + 0.04 * Math.cos(drift * 0.9);
+  return { s: (S / U) * (Math.SQRT1_2 / WIN), theta: g.win[2] + 0.5 * HALF * Math.sin(drift * 0.7) + spin, sx: U + wu * U, sy: U + wv * U };
 }
 
 /** The ring gap from the tile centre to the first lead. */
@@ -100,22 +102,22 @@ export function drawRings(c: LineCtx, st: MockStage, m: KaleidoMotion, g: Kaleid
   const { cx, cy } = hm;
   const bright = levelLight(level);
   const corner = st.geo.place === "corner";
-  const folded = foldedView(g, m.drift, S);
+  const folded = foldedView(g, m.drift, m.spin, S);
   const gap = ringGap(st, S, cx, cy);
   let r = gap;
   const leads: [number, number, number][] = [];
   RINGS.forEach((th, i) => {
-    // In the corner the words sit close beside the tile: two rings at most.
-    const a = corner && i > 1 ? 0 : clamp(m.open - i, 0, 1);
+    // In the corner the words sit close beside the tile: three rings at most.
+    const a = corner && i > 2 ? 0 : clamp(m.open - i, 0, 1);
     const thick = S * th * (0.85 + 0.4 * m.lv[i]);
     if (a > 0.01) {
       // The window's centre on the ring's inner lead, and its farthest corner no further out than the window's rim,
       // so a ring only ever shows the art the tile is folded from.
       const reach = Math.hypot(thick, (r + thick) * Math.tan(HALF / 2));
-      const lean: View = { ...folded, off: r, s: (reach / (WIN * GLASS)) * (1 + 0.1 * (m.lv[i] - 0.3)) };
+      const lean: View = { ...folded, off: r, s: (reach / (WIN * g.up.width)) * (1 + 0.1 * (m.lv[i] - 0.3)) };
       // Light through coloured glass comes out richer than the print it was cut from.
       c.filter = "saturate(1.4)";
-      wedges(c, g, cx, cy, m.rot[i] + (i % 2 ? -1 : 1) * m.drift, lean, r, r + thick, () => 1);
+      wedges(c, g, cx, cy, m.rot[i] + (i % 2 ? -1 : 1) * m.spin * 0.5, lean, r, r + thick, () => 1);
       c.filter = "none";
       // Mirror loss and the level: the ring is washed back toward the ground.
       const keep = Math.pow(LOSS, i) * bright * a;
@@ -149,7 +151,7 @@ export function drawRings(c: LineCtx, st: MockStage, m: KaleidoMotion, g: Kaleid
     c.fillStyle = rgba(mix(lead, [190, 190, 200], dark ? 0.35 : 0.1), 0.4 + 0.6 * k);
     c.beginPath();
     for (let q = 0; q < FOLDS; q++) {
-      const ang = m.rot[i] + (i % 2 ? -1 : 1) * m.drift + q * 2 * HALF;
+      const ang = m.rot[i] + (i % 2 ? -1 : 1) * m.spin * 0.5 + q * 2 * HALF;
       const br = 2.6 + 1.6 * m.lv[i];
       const x = cx + Math.cos(ang) * rr;
       const y = cy + Math.sin(ang) * rr;
@@ -187,7 +189,7 @@ function fanAway(c: LineCtx, st: MockStage, cx: number, cy: number, gap: number,
       away = an;
     }
   }
-  const OPEN = 1.25;
+  const OPEN = 1.5;
   const SOFT = 0.5;
   const cg = c.createConicGradient(away + Math.PI, cx, cy);
   cg.addColorStop(0, rgba(ground, 1));
@@ -237,16 +239,16 @@ function fadeOffWords(c: LineCtx, st: MockStage, cx: number, cy: number, gap: nu
 }
 
 /** The tile folded by `fold`, its mirrors turned by `turn`, drawn into the square at (x, y) of side S. */
-function foldTile(c: LineCtx, g: KaleidoGlass, x: number, y: number, S: number, fold: number, drift: number, turn: number) {
-  const U = GLASS;
-  const folded = foldedView(g, drift, S);
+function foldTile(c: LineCtx, g: KaleidoGlass, x: number, y: number, S: number, fold: number, drift: number, spin: number, turn: number) {
+  const U = g.up.width;
+  const folded = foldedView(g, drift, 0, S);
   const zoom = Math.SQRT1_2 / WIN;
   const base = S / U;
   // The tile's mirrors turn by half the first ring's clicks; the view turns back by as much, so the wedge the
   // rosette is cut from is always the picked one.
   const view: View = {
     s: base * (1 + (zoom - 1) * fold),
-    theta: (folded.theta - turn) * fold,
+    theta: (folded.theta - turn) * fold + spin,
     sx: 1.5 * U + (folded.sx - 1.5 * U) * fold,
     sy: 1.5 * U + (folded.sy - 1.5 * U) * fold,
   };
@@ -259,26 +261,27 @@ function foldTile(c: LineCtx, g: KaleidoGlass, x: number, y: number, S: number, 
 }
 
 // The side the glass luma is read at, the folds it is read at, and the window drifts it is averaged over.
-const LUMA_PX = 64;
-const LUMA_FOLDS = 9;
-const LUMA_DRIFTS = [0, 1.5, 3, 4.5];
+const LUMA_PX = 32;
+export const LUMA_FOLDS = 9;
+const LUMA_DRIFTS = [0, 3];
 
-/** The tile's mean luma, 0..1, at evenly spaced folds from the cover to the full rosette, read once per cover. */
-export function glassLuma(scratch: (w: number, h: number) => OffscreenCanvas, g: KaleidoGlass): number[] {
+/**
+ * The tile's mean luma, 0..1, at fold number i of LUMA_FOLDS evenly spaced from the cover to the full rosette. One
+ * entry costs a few milliseconds, so a cover reads them one a frame.
+ */
+export function lumaEntry(scratch: (w: number, h: number) => OffscreenCanvas, g: KaleidoGlass, i: number): number {
   const n = LUMA_PX;
   const c = scratch(n, n).getContext("2d", { willReadFrequently: true });
-  if (!c) return [0, 0];
-  const mean = (fold: number) => {
-    let sum = 0;
-    for (const drift of LUMA_DRIFTS) {
-      c.clearRect(0, 0, n, n);
-      foldTile(c, g, 0, 0, n, fold, drift, 0);
-      const px = c.getImageData(0, 0, n, n).data;
-      for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
-    }
-    return sum / (255 * n * n * LUMA_DRIFTS.length);
-  };
-  return Array.from({ length: LUMA_FOLDS }, (_, i) => mean(i / (LUMA_FOLDS - 1)));
+  if (!c) return 0;
+  const fold = i / (LUMA_FOLDS - 1);
+  let sum = 0;
+  for (const drift of LUMA_DRIFTS) {
+    c.clearRect(0, 0, n, n);
+    foldTile(c, g, 0, 0, n, fold, drift, 0, 0);
+    const px = c.getImageData(0, 0, n, n).data;
+    for (let k = 0; k < px.length; k += 4) sum += 0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2];
+  }
+  return sum / (255 * n * n * LUMA_DRIFTS.length);
 }
 
 /**
@@ -292,7 +295,7 @@ export function drawTile(c: LineCtx, st: MockStage, m: KaleidoMotion, g: Kaleido
   c.beginPath();
   c.roundRect(hm.x, hm.y, hm.w, hm.h, hm.rad);
   c.clip();
-  foldTile(c, g, hm.x, hm.y, hm.w, m.fold, m.drift, m.rot[0] * 0.5);
+  foldTile(c, g, hm.x, hm.y, hm.w, m.fold, m.drift, m.spin, m.rot[0] * 0.5);
   if (shade > 0) {
     c.globalAlpha = shade;
     c.fillStyle = "rgb(0,0,0)";

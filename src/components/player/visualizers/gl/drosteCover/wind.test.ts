@@ -79,10 +79,24 @@ describe("stepDroste", () => {
     expect(st.wind).toBeGreaterThan(0.9);
     stepDroste(st, quietInput({ cut: 1 }));
     expect(st.wound).toBe(false);
-    run(st, 8, () => ({ loudness: 0.5 }));
+    run(st, 8, () => ({ on: false, loudness: 0.5 }));
     expect(st.wind).toBe(0);
     expect(Math.abs(st.flow - Math.round(st.flow))).toBeLessThan(0.01);
-    expect(st.flat).toBeLessThan(1e-3);
+  });
+
+  it("goes deeper without a stop while flat, and a beat only ever pushes it further in", () => {
+    const st = createDrosteState();
+    run(st, 6, () => ({ loudness: 0.5 }));
+    expect(st.wound).toBe(false);
+    const before = st.flow;
+    expect(before).toBeGreaterThan(0.8);
+    let last = st.flow;
+    for (let i = 0; i < 240; i++) {
+      stepDroste(st, quietInput({ loudness: 0.5, beat: i % 30 === 0 ? 1 : 0, beatWeight: 0.8 }));
+      expect(st.flow).toBeGreaterThanOrEqual(last);
+      last = st.flow;
+    }
+    expect(st.flow - before).toBeGreaterThan(1);
   });
 
   it("stays flat without a gain, whatever the music", () => {

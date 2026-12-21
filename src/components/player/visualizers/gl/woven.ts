@@ -12,7 +12,7 @@
 
 // -- Local Imports --
 import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
-import { coverSource, grid, home, letters, shadow } from "./shared/coverPlay";
+import { coverSource, createEcho, echoGrab, echoPaint, echoStep, grid, home, letters, shadow } from "./shared/coverPlay";
 import { mockStage } from "./shared/mockStage";
 import { createPicture, createReserve, css, grain, keep, paintKey, readCover, rng, seedOf, surface } from "./shared/paint";
 import { readCartoon } from "./woven/cartoon";
@@ -41,6 +41,7 @@ export function createWoven(kit: Kit): Candidate {
   const pic = createPicture(layer);
   const weave = grain(layer.scratch, "weave", 9);
   const reserve = createReserve(layer.scratch);
+  const echo = createEcho(layer.scratch);
 
   // The cover key while the track has no art, so its stand-in colours are read once.
   const none = {};
@@ -122,6 +123,9 @@ export function createWoven(kit: Kit): Candidate {
       ctx.fillStyle = css(s.ground);
       ctx.fillRect(0, 0, W, H);
       weave(ctx, W, H, dark ? 0.05 : 0.08);
+      // The cloth at the size of the stage: the weave the music has laid so far, a great hanging behind the loom.
+      echoStep(echo, sig, f.playing, f.dt);
+      echoPaint(ctx, s, echo, 0.3 + 0.35 * sig.level);
 
       const wood = woodOf(dark);
       shadow(ctx, hm, !dark, 0.6);
@@ -143,6 +147,7 @@ export function createWoven(kit: Kit): Candidate {
         ctx.restore();
         drawShuttle(ctx, lm, N, r, upto, fell, wood);
       }
+      echoGrab(echo, layer.canvas, dpr, hm);
       reserve(ctx, rects.filter((q) => q.kind === "text" || q.kind === "control"), s.ground, W, H, dpr, 0.75, 0.5);
       pic.over(f.dt);
       layer.present();

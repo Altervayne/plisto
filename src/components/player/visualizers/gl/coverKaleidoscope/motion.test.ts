@@ -34,12 +34,12 @@ describe("stepKaleido", () => {
 
   it("pushes the fold on a loud beat and eases it back", () => {
     const m = createKaleidoMotion();
-    run(m, sig(0.7), 3);
+    run(m, sig(0.62), 3);
     const rest = m.fold;
-    stepKaleido(m, sig(0.7, 1), 1 / 60);
-    run(m, sig(0.7), 0.15);
+    stepKaleido(m, sig(0.62, 1), 1 / 60);
+    run(m, sig(0.62), 0.15);
     expect(m.fold).toBeGreaterThan(rest + 0.05);
-    run(m, sig(0.7), 6);
+    run(m, sig(0.62), 6);
     expect(m.fold).toBeCloseTo(rest, 2);
   });
 
@@ -53,11 +53,11 @@ describe("stepKaleido", () => {
 
   it("dims the tile only for the beat's share of the fold, and boundedly", () => {
     const m = createKaleidoMotion();
-    run(m, sig(0.7), 3);
+    run(m, sig(0.62), 3);
     expect(m.fold).toBe(m.base);
     expect(beatShade(m, [0.3, 0.6])).toBe(0);
-    stepKaleido(m, sig(0.7, 1), 1 / 60);
-    run(m, sig(0.7), 0.1);
+    stepKaleido(m, sig(0.62, 1), 1 / 60);
+    run(m, sig(0.62), 0.1);
     const s = beatShade(m, [0.3, 0.6]);
     expect(s).toBeGreaterThan(0);
     expect(s).toBeLessThanOrEqual(0.5);

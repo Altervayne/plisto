@@ -14,7 +14,7 @@ import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
 import { cutPanel, landBeat, settle } from "./shatter/blow";
 import { buildGrit, buildWall, drawMesh, drawPieces } from "./shatter/draw";
 import { createFollower, dust, grow, mend, recess, rgb, rng, stepFollower, tones, wash } from "./shared/concrete";
-import { controlRects, home } from "./shared/coverPlay";
+import { controlRects, createEcho, echoGrab, echoPaint, echoStep, home } from "./shared/coverPlay";
 import { mockStage } from "./shared/mockStage";
 
 // -- Type Imports --
@@ -50,6 +50,7 @@ export function createShatter(kit: Kit): Candidate {
   const layer = createCanvasLayer(kit);
   const ctx = layer.ctx;
   const S = createFollower();
+  const echo = createEcho(layer.scratch);
   const D = dust(layer.scratch, 600);
   const hit: Pt = [0.5, 0.5];
 
@@ -160,6 +161,12 @@ export function createShatter(kit: Kit): Candidate {
       ctx.save();
       ctx.translate(sx, sy);
       ctx.drawImage(wall, 0, 0, W, H);
+      // The broken panel taken to the size of the wall and cast into it, so the concrete carries the cover's tones and
+      // the cracks. It only tints the wall; nothing here adds light.
+      echoStep(echo, f.sig, f.playing, dt);
+      ctx.globalCompositeOperation = "overlay";
+      echoPaint(ctx, st, echo, light ? 0.6 : 0.75);
+      ctx.globalCompositeOperation = "source-over";
       // The wall's light follows the eased loudness: a wide soft pool above the panel.
       const pool = ctx.createRadialGradient(hm.cx - hm.w * 0.3, hm.cy - hm.w * 0.6, 10, hm.cx, hm.cy, Math.max(W, H) * 0.7);
       pool.addColorStop(0, `rgba(255, 246, 228, ${(light ? 0.18 : 0.1) * (0.3 + S.loud)})`);
@@ -174,6 +181,7 @@ export function createShatter(kit: Kit): Candidate {
       drawMesh(ctx, hm, light);
       drawPieces(ctx, pieces, hm, face, wall, dpr, grit, light);
       D.draw(ctx, t.dust, light ? 0.65 : 0.55);
+      echoGrab(echo, layer.canvas, dpr, hm);
       ctx.restore();
       mend(ctx, W, sx, sy);
 

@@ -15,7 +15,7 @@
 import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
 import { rasterize } from "./pixelSort/raster";
 import { SORT_SIZE, createSortState, keySort, stepSort } from "./pixelSort/sort";
-import { controlRects, coverSource, grid, home, letters, shadow } from "./shared/coverPlay";
+import { controlRects, coverSource, createEcho, echoGrab, echoPaint, echoStep, grid, home, letters, shadow } from "./shared/coverPlay";
 import { begin, clamp, rgba } from "./shared/lines";
 import { mockStage } from "./shared/mockStage";
 import { readCover } from "./shared/paint";
@@ -44,6 +44,7 @@ export function createPixelSort(kit: Kit): Candidate {
   const spill = plane();
 
   const sort = createSortState();
+  const echo = createEcho(layer.scratch);
   // The cover key while the track has no art, so its stand-in colours are read once.
   const none = {};
   let coverKey: object | null = null;
@@ -78,6 +79,9 @@ export function createPixelSort(kit: Kit): Candidate {
 
       const h = home(st.geo);
       begin(ctx, st);
+      // The sorted picture again at the size of the stage: the streaks the tile pours, laid wide behind it.
+      echoStep(echo, f.sig, f.playing, f.dt);
+      echoPaint(ctx, st, echo, (0.22 + 0.4 * sort.lv) * sort.wake);
 
       // The words and the controls rest on the stage ground, under the tile so a rest never fogs its edge; the
       // queue keeps its own card.
@@ -117,6 +121,7 @@ export function createPixelSort(kit: Kit): Candidate {
       ctx.drawImage(pic.cv, h.x, h.y, h.w, h.h);
       ctx.imageSmoothingEnabled = true;
       ctx.restore();
+      echoGrab(echo, layer.canvas, st.dpr, h);
 
       // The write head: a pale line with a short wake, inside the tile only.
       if (headX >= 0 && headX <= 1) {

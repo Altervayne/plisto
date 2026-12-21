@@ -13,10 +13,10 @@
 
 // -- Local Imports --
 import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
-import { GLASS, drawRings, drawTile, glassLuma } from "./coverKaleidoscope/draw";
+import { GLASS, LUMA_FOLDS, LUMA_GLASS, drawRings, drawTile, lumaEntry } from "./coverKaleidoscope/draw";
 import { beatShade, createKaleidoMotion, stepKaleido } from "./coverKaleidoscope/motion";
 import { pickWindow } from "./coverKaleidoscope/window";
-import { coverSource, grid, letters } from "./shared/coverPlay";
+import { coverSource, createEcho, echoGrab, echoPaint, echoStep, grid, home, letters } from "./shared/coverPlay";
 import { createDissolve } from "./shared/dissolve";
 import { begin, lineKey } from "./shared/lines";
 import { mockStage } from "./shared/mockStage";
@@ -35,17 +35,12 @@ export const COVER_KALEIDOSCOPE_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAY
 // Frames a new stage geometry must hold before the rest is built on it.
 const SETTLE = 3;
 
-/** Lays a cover into glass: the art upright, the 3 x 3 mirrored sheet, and its window. */
-function makeGlass(scratch: Scratch, src: CoverSource): KaleidoGlass {
-  const U = GLASS;
-  const up = scratch(U, U);
-  const uc = up.getContext("2d");
+/** The art laid 3 x 3 on a sheet, every copy mirrored at its edges, so a view past the art keeps going seamlessly. */
+function mirrorSheet(scratch: Scratch, up: OffscreenCanvas): OffscreenCanvas {
+  const U = up.width;
   const cv = scratch(U * 3, U * 3);
   const x = cv.getContext("2d");
-  if (!uc || !x) throw new Error("2d context unavailable");
-  const img = uc.createImageData(U, U);
-  img.data.set(src.read(U));
-  uc.putImageData(img, 0, 0);
+  if (!x) throw new Error("2d context unavailable");
   x.imageSmoothingQuality = "high";
   for (let j = 0; j < 3; j++) {
     for (let i = 0; i < 3; i++) {
@@ -56,9 +51,30 @@ function makeGlass(scratch: Scratch, src: CoverSource): KaleidoGlass {
       x.restore();
     }
   }
-  const glass: KaleidoGlass = { up, cv, win: pickWindow(grid(src, 96, 96), grid(src, 192, 192), letters(src)), lum: [0, 0] };
-  glass.lum = glassLuma(scratch, glass);
+  return cv;
+}
+
+/** Lays a cover into glass: the art upright, the 3 x 3 mirrored sheet, and its window. */
+function makeGlass(scratch: Scratch, src: CoverSource): KaleidoGlass {
+  const U = GLASS;
+  const up = scratch(U, U);
+  const uc = up.getContext("2d");
+  if (!uc) throw new Error("2d context unavailable");
+  const img = uc.createImageData(U, U);
+  img.data.set(src.read(U));
+  uc.putImageData(img, 0, 0);
+  const win = pickWindow(grid(src, 96, 96), grid(src, 192, 192), letters(src));
+  const glass: KaleidoGlass = { up, cv: mirrorSheet(scratch, up), win, lum: [0, 0] };
   return glass;
+}
+
+/** A small copy of the glass the tile luma is read from; a full-size sheet makes every sample a large readback. */
+function lumaGlass(scratch: Scratch, g: KaleidoGlass): KaleidoGlass {
+  const small = scratch(LUMA_GLASS, LUMA_GLASS);
+  const sc = small.getContext("2d");
+  if (!sc) throw new Error("2d context unavailable");
+  sc.drawImage(g.up, 0, 0, LUMA_GLASS, LUMA_GLASS);
+  return { up: small, cv: mirrorSheet(scratch, small), win: g.win, lum: [] };
 }
 
 export function createCoverKaleidoscope(kit: Kit): Candidate {
@@ -66,10 +82,14 @@ export function createCoverKaleidoscope(kit: Kit): Candidate {
   const ctx = layer.ctx;
   const fade = createDissolve(layer);
   const motion = createKaleidoMotion();
+  const echo = createEcho(layer.scratch);
   // The cover key while the track has no art, so its stand-in colours are read once.
   const none = {};
 
   let glass: KaleidoGlass | null = null;
+  // The small glass the luma entries are read from, and the entries read so far.
+  let lumaSrc: KaleidoGlass | null = null;
+  let lumaRead: number[] = [];
   let coverKey: object | null = null;
   let coverTag = "";
   let shade: OffscreenCanvas | null = null;
@@ -95,6 +115,13 @@ export function createCoverKaleidoscope(kit: Kit): Candidate {
         coverKey = src.key;
         coverTag = src.tag;
         glass = makeGlass(layer.scratch, src);
+        lumaSrc = lumaGlass(layer.scratch, glass);
+        lumaRead = [];
+      }
+      // The beat's dimming needs the luma at every fold; until it is read the tile is not dimmed.
+      if (lumaSrc && lumaRead.length < LUMA_FOLDS) {
+        lumaRead.push(lumaEntry(layer.scratch, lumaSrc, lumaRead.length));
+        if (lumaRead.length === LUMA_FOLDS) glass.lum = lumaRead;
       }
 
       // The rest is built again when the stage, the theme or a working part moved and has held still for a few
@@ -117,9 +144,13 @@ export function createCoverKaleidoscope(kit: Kit): Candidate {
       stepKaleido(motion, f.sig, f.dt);
 
       begin(ctx, st);
+      // The rosette at the size of the stage, turning behind the rings.
+      echoStep(echo, f.sig, f.playing, f.dt);
+      echoPaint(ctx, st, echo, 0.25 + 0.3 * f.sig.level);
       drawRings(ctx, st, motion, glass, f.sig.level);
       ctx.drawImage(shade, 0, 0, st.w, st.h);
       drawTile(ctx, st, motion, glass, beatShade(motion, glass.lum));
+      echoGrab(echo, layer.canvas, st.dpr, home(st.geo));
 
       fade.draw(f.dt);
       layer.present();

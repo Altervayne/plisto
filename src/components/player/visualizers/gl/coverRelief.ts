@@ -13,7 +13,7 @@
 import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
 import { castCover } from "./coverRelief/cast";
 import { drawRelief, stepStand } from "./coverRelief/relief";
-import { home, shadow } from "./shared/coverPlay";
+import { createEcho, echoGrab, echoPaint, echoStep, home, shadow } from "./shared/coverPlay";
 import { band, begin, clamp, ease, lineKey, ramp, rgba } from "./shared/lines";
 import { mockStage } from "./shared/mockStage";
 import { readCover } from "./shared/paint";
@@ -43,6 +43,7 @@ export function createCoverRelief(kit: Kit): Candidate {
 
   const s = { bass: 0.2, mid: 0.3, loud: 0.3, stand: 0, bands: new Float32Array(24) };
   let swells: Swell[] = [];
+  const echo = createEcho(layer.scratch);
 
   // The cover key while the track has no art, so its stand-in colours are cast once.
   const none = {};
@@ -87,6 +88,9 @@ export function createCoverRelief(kit: Kit): Candidate {
       swells = swells.filter((w) => w.age < SWELL_LIFE);
 
       begin(ctx, st);
+      // The raised tile at the size of the stage, under the ridgelines.
+      echoStep(echo, sig, f.playing, dt);
+      echoPaint(ctx, st, echo, 0.4 + 0.4 * sig.level);
       const box = stageBox(st);
       const hm = home(st.geo);
       const bright = 0.3 + 0.7 * sig.level;
@@ -111,7 +115,7 @@ export function createCoverRelief(kit: Kit): Candidate {
         ctx.lineTo(box.x1, box.floor + 20);
         ctx.lineTo(box.x0, box.floor + 20);
         ctx.closePath();
-        ctx.fillStyle = rgba(ground, 1);
+        ctx.fillStyle = rgba(ground, 0.14);
         ctx.fill();
         ctx.strokeStyle = rgba(ramp(ink, t), (0.12 + 0.22 * t) * bright);
         ctx.stroke();
@@ -185,6 +189,7 @@ export function createCoverRelief(kit: Kit): Candidate {
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(buf, hm.x, y0, n / dpr, BH / dpr);
       ctx.restore();
+      echoGrab(echo, layer.canvas, dpr, hm);
       // Whatever rose above the tile stays clear of the words over it.
       for (const r of quietRects(st.geo)) if (r[1] + r[3] <= hm.y + 4) restRect(ctx, r, ground, 0.9);
 
