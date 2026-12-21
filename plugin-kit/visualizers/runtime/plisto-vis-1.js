@@ -72,7 +72,9 @@ var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "sy
     if (!isObject(data)) return null;
     switch (data.type) {
       case "tick":
-        return isCount(data.seq) && isNum(data.t) && isNum(data.dt) && data.dt >= 0 && isObject(data.sig) && isCount(data.nBeats) ? data : null;
+        if (!(isCount(data.seq) && isNum(data.t) && isNum(data.dt) && data.dt >= 0 && isObject(data.sig) && isCount(data.nBeats))) return null;
+        if (data.position === void 0) return { ...data, type: "tick", position: null };
+        return data.position === null || isNum(data.position) ? data : null;
       case "update":
         return isObject(data.context) ? data : null;
       case "still":
@@ -1065,6 +1067,7 @@ ${settings}
           playing: tick.playing,
           fine,
           progress: tick.progress,
+          position: tick.position,
           rawBands: tick.rawBands,
           nBeats: tick.nBeats,
           beatAt: tick.beatAt,
@@ -1083,6 +1086,7 @@ ${settings}
           playing: latest?.playing ?? false,
           fine: null,
           progress: latest?.progress ?? null,
+          position: latest?.position ?? null,
           rawBands: [],
           nBeats: 0,
           beatAt: latest?.beatAt ?? null,

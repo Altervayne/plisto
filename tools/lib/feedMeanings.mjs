@@ -45,6 +45,7 @@ export const MEANINGS = {
   "Frame.backing": "The ground under a cover-sized dot matrix: paper on light, near black on dark.",
   "Frame.ground": "The stage's own ground color: the panel surface in the Player, the base ground in ambient.",
   "Frame.progress": "The track position over its duration in 0..1, or null when it is unknown.",
+  "Frame.position": "The playback position in seconds from the start of what is playing, or null when nothing is loaded. It follows a seek.",
   "Frame.trackSeq": "A counter that goes up each time the track changes. It carries no track identity; reset your state when it moves.",
   "Frame.words": "The title, artist and album of what is playing when the kind declares `needs.words` and the plugin holds the `visualizer.words` capability, otherwise null. See the table below.",
 

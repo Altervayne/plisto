@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { LAB_LAYOUTS, LAB_LAYOUT_IDS, isAmbientLayout, tileOf } from "./labScene";
+import { LAB_LAYOUTS, LAB_LAYOUT_IDS, isAmbientLayout, tileOf, withTileMode } from "./labScene";
 
 describe("LAB_LAYOUTS", () => {
   it("has a layout for every id", () => {
@@ -34,5 +34,13 @@ describe("LAB_LAYOUTS", () => {
     expect(cx + cw).toBeLessThan(hx);
     expect(hx + hw).toBeLessThanOrEqual(width);
     expect(Math.max(cy + ch, hy + hh)).toBeLessThan(floor ?? height);
+  });
+
+  it("reports the art as shown only for a kind that leaves it be", () => {
+    const side = LAB_LAYOUTS["ambient-side"];
+    expect(withTileMode(side, "show").coverShown).toBe(true);
+    expect(withTileMode(side, "drawn").coverShown).toBe(false);
+    expect(withTileMode(side, "none").coverShown).toBe(false);
+    expect(withTileMode(LAB_LAYOUTS["player-corner"], "show").coverShown).toBe(false);
   });
 });

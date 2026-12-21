@@ -42,6 +42,7 @@ export function createTickBuilder(withFine: boolean): TickBuilder {
         playing: true,
         trackSeq: 0,
         progress: null,
+        position: song.position,
         pointer: null,
         wave: null,
       };

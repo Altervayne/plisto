@@ -8,6 +8,7 @@ import { LAB_LAYOUT_IDS, type LabLayoutId } from "./labScene";
 
 // -- State Imports --
 import { REACTIVITY_LEVELS, type Reactivity } from "../../state/player/visualizerKind";
+import type { CoverTileMode } from "../../state/player/visualizerRegistry";
 
 /** The layouts `raw` names, or `fallback` when it names none. An unknown name is an error. */
 export function pickLayoutIds(raw: string | null, fallback: readonly LabLayoutId[]): LabLayoutId[] {
@@ -56,6 +57,13 @@ export function parseReadWindow(
     throw new Error(`the window ${from} s to ${from + length} s runs past the end of the song at ${songEnd} s`);
   }
   return { from, length };
+}
+
+/** The cover tile mode a scene= module takes from tile=, `show` when absent. An unknown name is an error. */
+export function pickTileMode(raw: string | null): CoverTileMode {
+  if (!raw) return "show";
+  if (raw !== "show" && raw !== "drawn") throw new Error(`unknown tile mode: ${raw} (show or drawn)`);
+  return raw;
 }
 
 /** The reactivity `raw` names, or `fallback` when it is absent. An unknown name is an error. */

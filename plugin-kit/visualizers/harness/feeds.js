@@ -59,6 +59,7 @@ function readTick(raw, index) {
     playing: raw.playing !== false,
     trackSeq: Number.isSafeInteger(raw.trackSeq) ? raw.trackSeq : 0,
     progress: isNum(raw.progress) ? raw.progress : null,
+    position: isNum(raw.position) ? raw.position : null,
     pointer: null,
     wave: wave ? Float32Array.from(wave) : null,
   };

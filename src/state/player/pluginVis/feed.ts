@@ -66,6 +66,10 @@ function progressOf(status: Pick<PlayerStatus, "position_secs" | "duration_secs"
   return Math.min(1, Math.max(0, status.position_secs / status.duration_secs));
 }
 
+function positionOf(status: Pick<PlayerStatus, "track_id" | "position_secs">): number | null {
+  return status.track_id === null ? null : Math.max(0, status.position_secs);
+}
+
 export function createFeed(options: FeedOptions): Feed {
   const { needs, reactivity } = options;
   const src = options.sources ?? liveSources;
@@ -121,6 +125,7 @@ export function createFeed(options: FeedOptions): Feed {
         playing: status.playing,
         trackSeq,
         progress: progressOf(status),
+        position: positionOf(status),
         pointer: needs.pointer ? src.pointer() : null,
         wave: needs.waveform && releaseWave ? src.waves.latest() : null,
       };

@@ -17,7 +17,7 @@
 //     (--hold-bands: the bands sit at one steady loud arch in every run, so the reading is the beat's share alone)
 //   node tools/visualizer-lab.mjs calm   --kind K [--theme T] [--layout L]
 //   node tools/visualizer-lab.mjs view [--kind K] [--theme T] [--layout L]    Prints the URL to open.
-// Measures take --scene ID (a scene module the registry does not hold; --dark marks it dark-only, --fine says it
+// Measures take --scene ID (a scene module the registry does not hold; --tile drawn says it paints its own cover tile; --dark marks it dark-only, --fine says it
 // draws from the 128-band spectrum) in place of --kind. Layouts are player, player-corner, ambient, ambient-side,
 // ambient-corner and ambient-anchor; the measures default to player and ambient-side.
 // --from and --for set the song seconds a steps or flash run reads (default: the drop from 34 s, for 10 s).
@@ -50,7 +50,7 @@ const EDGE = flags.edge ?? "C:/Program Files (x86)/Microsoft/Edge/Application/ms
 const useGpu = flags.gpu || ((mode === "bench" || mode === "port-nets") && !flags.soft);
 const TIMEOUT_MS = Number(flags.timeout ?? 1800) * 1000;
 const FORWARDED = [
-  "kind", "example", "scene", "theme", "layout", "ref", "red", "level", "from", "for", "react", "track",
+  "kind", "example", "scene", "tile", "theme", "layout", "ref", "red", "level", "from", "for", "react", "track",
 ];
 
 function labUrl() {

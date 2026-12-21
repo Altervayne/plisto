@@ -193,6 +193,10 @@ export function GlVisualizer({
       const { position_secs, duration_secs } = usePlayerStore.getState().status;
       return duration_secs > 0 ? clamp01(position_secs / duration_secs) : null;
     };
+    const positionOf = (): number | null => {
+      const { track_id, position_secs } = usePlayerStore.getState().status;
+      return track_id === null ? null : Math.max(0, position_secs);
+    };
     const trackSeqOf = createTrackSeq();
     const frameOf = (
       t: number,
@@ -214,6 +218,7 @@ export function GlVisualizer({
       backing,
       ground,
       progress: progressOf(),
+      position: positionOf(),
       trackSeq: trackSeqOf(usePlayerStore.getState().status),
       words: live.current.words,
     });

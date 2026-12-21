@@ -50,7 +50,7 @@ function throughput(
   drop: DropFrame[] | null,
   needsFine: (kind: string) => boolean,
 ): { ms: number; cold: number } {
-  const { canvas, renderer } = openLab(scene, layout);
+  const { canvas, renderer } = openLab(scene, kind, layout);
   const gl = canvas.getContext("webgl2") as WebGL2RenderingContext;
   const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   const drawn = sceneTheme(darkOnlyOf(scene, kind), theme);

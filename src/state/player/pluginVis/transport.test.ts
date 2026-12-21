@@ -16,6 +16,7 @@ function tick(seq: number, over: Partial<Tick> = {}): Tick {
     playing: true,
     trackSeq: 0,
     progress: null,
+    position: null,
     pointer: null,
     wave: null,
     ...over,

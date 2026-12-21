@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
 import { DEFAULT_WINDOW } from "./labMeasure";
-import { parseReadWindow, pickLayoutIds, pickReactivity } from "./labParams";
+import { parseReadWindow, pickLayoutIds, pickReactivity, pickTileMode } from "./labParams";
 import { DROP_START, SONG_SECONDS } from "./labSong";
 
 const DEFAULTS = DEFAULT_WINDOW;
@@ -83,5 +83,19 @@ describe("pickReactivity", () => {
 
   it("rejects an unknown level", () => {
     expect(() => pickReactivity("wild", "lively")).toThrow(/unknown reactivity/);
+  });
+});
+
+describe("pickTileMode", () => {
+  it("shows the art when absent", () => {
+    expect(pickTileMode(null)).toBe("show");
+  });
+
+  it("names a drawn tile", () => {
+    expect(pickTileMode("drawn")).toBe("drawn");
+  });
+
+  it("rejects an unknown mode", () => {
+    expect(() => pickTileMode("hidden")).toThrow(/unknown tile mode/);
   });
 });

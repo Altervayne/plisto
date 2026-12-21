@@ -54,9 +54,9 @@ motion calls no handler, as documented in the [feed reference](feed.md).
   level, one surge at 4 s and one cut at 8 s. Reactivity applies to it.
 - **Recorded ticks.** A JSON file: an array of ticks, or an object with a `ticks` array. Each tick has `t`,
   `dt` and `sig` (the [signal](feed.md#visualsignal), with `sig.bands` as a list of numbers), and may have
-  `nBeats`, `beatAt`, `rawBands`, `fine`, `playing`, `trackSeq`, `progress` and `wave`. Missing fields read
-  as 0, null or false. The file loops. A display frame that spans several recorded ticks gets them folded
-  into one, so no beat is lost, and a frame inside a tick already sent repeats no event. A recording is
+  `nBeats`, `beatAt`, `rawBands`, `fine`, `playing`, `trackSeq`, `progress`, `position` and `wave`. Missing
+  fields read as 0, null or false. The file loops. A display frame that spans several recorded ticks gets them
+  folded into one, so no beat is lost, and a frame inside a tick already sent repeats no event. A recording is
   played as it is: the Reactivity control still changes the context, but the recorded signal was shaped when
   it was captured.
 - **Audio file (approximate).** A local audio file played through Web Audio and analysed in the page: 24

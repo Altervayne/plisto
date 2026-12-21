@@ -83,7 +83,7 @@ export function createLabReplay(dump: TrackDump, reactivity: Reactivity): LabSon
       }
       const sig = follower.step(dt, { bands, level, playing: true, reactivity });
       fine = smoothBands(fine, fineRaw, FINE_ATTACK, FINE_DECAY);
-      return { sig, fine, bands, level };
+      return { sig, fine, bands, level, position: clock };
     },
   };
 }

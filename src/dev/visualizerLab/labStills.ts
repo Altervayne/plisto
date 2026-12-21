@@ -6,9 +6,10 @@
 
 // -- Local Imports --
 import { COMPOSITE_OP, rgbCss } from "./labCompose";
-import { blendOf, darkOnlyOf, openLab, type LabScene } from "./labSceneModule";
+import { blendOf, darkOnlyOf, openLab, tileModeOf, type LabScene } from "./labSceneModule";
 import {
   LAB_LAYOUTS,
+  LAB_WORDS,
   applyTheme,
   coverPixels,
   labFrame,
@@ -62,9 +63,9 @@ function paintLines(x: CanvasRenderingContext2D, rect: LabLayout["hush"][number]
 function paintWords(x: CanvasRenderingContext2D, layoutId: LabLayoutId): void {
   const hush = LAB_LAYOUTS[layoutId].hush;
   const label: WordLine = ["PLAYING FROM ALBUM", 10.5, 600, "--ink-2"];
-  const title: WordLine = ["Paper Lanterns", layoutId === "ambient-side" ? 46 : 26, 680, "--ink"];
-  const artist: WordLine = ["Harbor Lights", 16, 400, "--ink-2"];
-  const album: WordLine = ["Low Tide - 2021", 13, 400, "--ink-3"];
+  const title: WordLine = [LAB_WORDS.title ?? "", layoutId === "ambient-side" ? 46 : 26, 680, "--ink"];
+  const artist: WordLine = [LAB_WORDS.artist ?? "", 16, 400, "--ink-2"];
+  const album: WordLine = [LAB_WORDS.album ?? "", 13, 400, "--ink-3"];
   if (hush.length < 2) paintLines(x, hush[0], [label, title, artist, album]);
   else if (hush[0][3] < 20) {
     paintLines(x, hush[0], [label]);
@@ -79,7 +80,7 @@ function paintWords(x: CanvasRenderingContext2D, layoutId: LabLayoutId): void {
 function still(scene: LabScene | null, kind: string, theme: LabTheme, layoutId: LabLayoutId, cover: ImageBitmap): string {
   const layout = LAB_LAYOUTS[layoutId];
   const frame = labFrame(theme, layoutId, cover);
-  const { canvas, renderer } = openLab(scene, layoutId);
+  const { canvas, renderer } = openLab(scene, kind, layoutId);
   reseed();
   renderer.still(kind, frame);
 
@@ -95,14 +96,17 @@ function still(scene: LabScene | null, kind: string, theme: LabTheme, layoutId: 
   renderer.dispose();
 
   x.globalCompositeOperation = "source-over";
-  const { rect, radius } = tileOf(layoutId);
-  const [cx, cy, cw, ch] = rect;
-  x.save();
-  x.beginPath();
-  x.roundRect(cx, cy, cw, ch, radius);
-  x.clip();
-  x.drawImage(paintCover(512), cx, cy, cw, ch);
-  x.restore();
+  // A drawn or hidden tile is the kind's own: the real art is never laid over it.
+  if (tileModeOf(scene, kind, layoutId) === "show") {
+    const { rect, radius } = tileOf(layoutId);
+    const [cx, cy, cw, ch] = rect;
+    x.save();
+    x.beginPath();
+    x.roundRect(cx, cy, cw, ch, radius);
+    x.clip();
+    x.drawImage(paintCover(512), cx, cy, cw, ch);
+    x.restore();
+  }
   paintWords(x, layoutId);
   return out.toDataURL("image/webp", STILL_QUALITY);
 }

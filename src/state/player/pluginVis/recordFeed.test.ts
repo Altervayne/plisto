@@ -20,7 +20,14 @@ import type { StageHandle } from "./frameCache";
 const KIND = "com.example.rings/aurora";
 // The kit harness's own reader, imported as the harness runs it.
 const FEEDS = "../../../../plugin-kit/visualizers/harness/feeds.js";
-type Parsed = { t: number; dt: number; nBeats: number; sig: Record<string, unknown>; wave: unknown }[];
+type Parsed = {
+  t: number;
+  dt: number;
+  nBeats: number;
+  sig: Record<string, unknown>;
+  wave: unknown;
+  position: number | null;
+}[];
 const parse = async (json: unknown) => {
   const mod = (await import(/* @vite-ignore */ FEEDS)) as { parseRecording: (j: unknown) => Parsed };
   return mod.parseRecording(json);
@@ -42,6 +49,7 @@ function tick(seq: number, over: Partial<Tick> = {}): Tick {
     playing: true,
     trackSeq: 2,
     progress: 0.25,
+    position: 30.123456789,
     pointer: null,
     wave: Float32Array.from([0.1, -0.2, 0.3]),
     ...over,
@@ -130,6 +138,7 @@ describe("what is written", () => {
     expect(bands[0]).toBeCloseTo(0.01, 4);
     expect(bands[1]).toBeCloseTo(0.02, 4);
     expect(Array.from(parsed[0].wave as Float32Array)).toHaveLength(3);
+    expect(parsed[0].position).toBe(30.123457);
   });
 
   it("carries a folded tick as the frame received it", async () => {

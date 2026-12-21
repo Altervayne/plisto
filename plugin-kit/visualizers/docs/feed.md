@@ -40,6 +40,7 @@ The part of the frame that every kind shares, including the candidate form's `dr
 | `backing` | `[number, number, number]` | The ground under a cover-sized dot matrix: paper on light, near black on dark. |
 | `ground` | `[number, number, number]` | The stage's own ground color: the panel surface in the Player, the base ground in ambient. |
 | `progress?` | `number \| null` | The track position over its duration in 0..1, or null when it is unknown. |
+| `position?` | `number \| null` | The playback position in seconds from the start of what is playing, or null when nothing is loaded. It follows a seek. |
 | `trackSeq` | `number` | A counter that goes up each time the track changes. It carries no track identity; reset your state when it moves. |
 | `words` | `VisWords \| null` | The title, artist and album of what is playing when the kind declares `needs.words` and the plugin holds the `visualizer.words` capability, otherwise null. See the table below. |
 

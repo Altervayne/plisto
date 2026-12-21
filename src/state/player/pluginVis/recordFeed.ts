@@ -73,7 +73,7 @@ const productionDeps: RecordDeps = {
   save: pluginVisRecordSave,
 };
 
-// Signal values are written to 4 decimals; time, `dt` and `beatAt` to 6. `seq` and `pointer` are not kept.
+// Signal values are written to 4 decimals; time, `dt`, `beatAt` and `position` to 6. `seq` and `pointer` are not kept.
 const round = (value: number, places = 4) => {
   if (!Number.isFinite(value)) return 0;
   const scale = 10 ** places;
@@ -98,6 +98,7 @@ function recorded(tick: Tick, origin: number) {
     playing: tick.playing,
     trackSeq: tick.trackSeq,
     progress: tick.progress === null ? null : round(tick.progress),
+    position: tick.position === null ? null : round(tick.position, 6),
     wave: list(tick.wave),
   };
 }

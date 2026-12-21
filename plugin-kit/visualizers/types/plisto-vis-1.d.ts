@@ -67,6 +67,8 @@ declare namespace plistoVis {
     ground: [number, number, number];
     // The track position over its duration in 0..1, or null when unknown.
     progress?: number | null;
+    // The playback position in seconds, or null when nothing is loaded.
+    position?: number | null;
     // Bumps on a track change.
     trackSeq: number;
     // The title, artist and album of what is playing, for a kind that declares `needs.words`; otherwise null.

@@ -28,6 +28,7 @@ function tick(seq: number, over: Partial<Tick> = {}, sig: Partial<VisualSignal> 
     playing: true,
     trackSeq: 1,
     progress: null,
+    position: null,
     pointer: null,
     wave: null,
     ...over,
@@ -121,6 +122,11 @@ describe("message reading", () => {
     expect(readHostMessage({ type: "tick", ...tick(3) })).not.toBeNull();
     expect(readHostMessage({ type: "tick", ...tick(3), dt: -1 })).toBeNull();
     expect(readHostMessage({ type: "tick", ...tick(3), seq: 1.5 })).toBeNull();
+    expect(readHostMessage({ type: "tick", ...tick(3), position: 12.5 })).not.toBeNull();
+    expect(readHostMessage({ type: "tick", ...tick(3), position: "12" })).toBeNull();
+    const { position: _missing, ...older } = tick(3, { position: 4 });
+    expect(readHostMessage({ type: "tick", ...older })).toMatchObject({ type: "tick", seq: 3, position: null });
+    expect(readHostMessage({ type: "tick", ...tick(3), position: Number.NaN })).toBeNull();
     expect(readHostMessage({ type: "still", id: 4 })).toEqual({ type: "still", id: 4 });
     expect(readHostMessage({ type: "update" })).toBeNull();
     expect(readHostMessage({ type: "meter", on: true })).toEqual({ type: "meter", on: true });

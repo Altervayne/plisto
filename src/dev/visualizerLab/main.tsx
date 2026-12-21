@@ -8,7 +8,9 @@
  * Player with a corner tile and the scenes framed on an anchor in the middle. ambient-side is the app's ambient
  * stage with the cover left and the words right; ambient-corner and ambient-anchor put a small tile and the
  * words top-left, with the scenes framed on the tile or on an invisible anchor at the side layout's cover
- * size. Still mode returns one composed rest still per kind and layout (absent: ambient-side, ambient-corner
+ * size. tile=drawn marks a scene= module as painting its own cover tile: the real art is never laid over it and
+ * the stage reports the art as not shown, as the app does for a drawn tile. A registered kind follows its own
+ * declaration. Still mode returns one composed rest still per kind and layout (absent: ambient-side, ambient-corner
  * and ambient-anchor) as a data URL. Every non-view mode writes its result as JSON into <pre id="out"> and sets
  * body[data-done]. Thumb mode also takes
  * kind=ridge: the Canvas 2D ridge, drawn by its real component. Port mode returns hash's rows for the plugin
@@ -51,11 +53,11 @@ import {
 import { runBench } from "./labBench";
 import { runLevel, runCalm } from "./labHold";
 import { DEFAULT_WINDOW, runDropFlash, runFireflyFlash, runSteps, type Probe } from "./labMeasure";
-import { parseReadWindow, pickLayoutIds, pickReactivity, type ReadWindow } from "./labParams";
+import { parseReadWindow, pickLayoutIds, pickReactivity, pickTileMode, type ReadWindow } from "./labParams";
 import { rgbCss } from "./labCompose";
 import { SONG_SECONDS, createLabSong } from "./labSong";
 import { createLabReplay, loadTrack, type LoadedTrack } from "./labReplay";
-import { blendOf, darkOnlyOf, loadScene, openLab, type LabScene } from "./labSceneModule";
+import { blendOf, darkOnlyOf, loadScene, openLab, tileModeOf, type LabScene } from "./labSceneModule";
 import { runThumb } from "./labThumbs";
 import { STILL_LAYOUTS, runStills } from "./labStills";
 import { readPixels, sha256 } from "./labPixels";
@@ -111,8 +113,8 @@ function pickThemes(): LabTheme[] {
   return raw === "light" || raw === "dark" ? [raw] : THEMES;
 }
 
-function open(layoutId: LabLayoutId) {
-  return openLab(scene, layoutId);
+function open(kind: string, layoutId: LabLayoutId) {
+  return openLab(scene, kind, layoutId);
 }
 
 async function runHash() {
@@ -124,7 +126,7 @@ async function runHash() {
       const drawn = sceneTheme(darkOnlyOf(scene, kind), theme);
       applyTheme(drawn);
       for (const layout of pickLayoutIds(params.get("layout"), HASH_LAYOUTS)) {
-        const { canvas, renderer } = open(layout);
+        const { canvas, renderer } = open(kind, layout);
         reseed();
         renderer.still(kind, labFrame(drawn, layout, cover));
         rows.push({ kind, theme, layout, sha256: await sha256(readPixels(canvas)) });
@@ -149,13 +151,17 @@ async function runView() {
 
   const stage = document.createElement("div");
   stage.style.cssText = `position:relative;width:${layout.width}px;height:${layout.height}px;background:${rgbCss(frame.ground)};overflow:hidden`;
-  const { canvas, renderer } = open(layoutId);
+  const { canvas, renderer } = open(kind, layoutId);
   canvas.style.cssText = `position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:${blendOf(scene, kind, frame.light)}`;
-  const tile = paintCover(512);
-  const { rect, radius } = tileOf(layoutId);
-  const [cx, cy, cw, ch] = rect;
-  tile.style.cssText = `position:absolute;left:${cx}px;top:${cy}px;width:${cw}px;height:${ch}px;border-radius:${radius}px`;
-  stage.append(canvas, tile);
+  stage.append(canvas);
+  // A drawn or hidden tile is the kind's own: the real art is never laid over it.
+  if (tileModeOf(scene, kind, layoutId) === "show") {
+    const tile = paintCover(512);
+    const { rect, radius } = tileOf(layoutId);
+    const [cx, cy, cw, ch] = rect;
+    tile.style.cssText = `position:absolute;left:${cx}px;top:${cy}px;width:${cw}px;height:${ch}px;border-radius:${radius}px`;
+    stage.append(tile);
+  }
   document.body.appendChild(stage);
 
   reseed();
@@ -175,7 +181,8 @@ async function runView() {
       last = now;
       const m = song ? song.step(dt) : null;
       const fine = m && needsFineOf(kind) ? m.fine : null;
-      renderer.render(kind, { ...frame, sig: m ? m.sig : frame.sig, fine, t: now / 1000, dt, still: false, trackSeq });
+      const progress = m ? (track ? Math.min(1, m.position / track.dump.durationSecs) : (m.position % SONG_SECONDS) / SONG_SECONDS) : frame.progress;
+      renderer.render(kind, { ...frame, sig: m ? m.sig : frame.sig, fine, t: now / 1000, dt, still: false, trackSeq, position: m ? m.position : frame.position, progress });
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -190,16 +197,26 @@ async function runView() {
 const RED_CHECKED = [
   "neon-highway",
   "hologram",
+  "pixel-sort",
   "three-gravities",
   "endless-stair",
   "doorway",
   "metamorphosis",
   "perpetual-aqueduct",
+  "droste-cover",
   "gear-train",
   "tourbillon",
   "music-box",
   "orrery",
   "rattrapante",
+  "spill",
+  "vu-meter",
+  "desk",
+  "nixie",
+  "spring-reverb",
+  "chart-recorder",
+  "lathe",
+  "piano-roll",
 ];
 
 /** Whether a kind draws from the fine spectrum: the registry says for a kind; fine=1 says for an unregistered scene. */
@@ -240,7 +257,7 @@ async function probeOf(kind: string, windowed = true): Promise<Probe> {
     cover: await coverPixels(),
     themes: pickThemes(),
     layouts: pickLayoutIds(params.get("layout"), MEASURE_LAYOUTS),
-    open,
+    open: (layout) => open(kind, layout),
   };
 }
 
@@ -272,7 +289,7 @@ async function main() {
   const mode = params.get("mode") ?? "view";
   document.body.style.margin = "0";
   const sceneId = params.get("scene");
-  if (sceneId) scene = await loadScene(sceneId, params.get("dark") === "1");
+  if (sceneId) scene = await loadScene(sceneId, params.get("dark") === "1", pickTileMode(params.get("tile")));
   const result = await withSeededRandom(async () => {
     switch (mode) {
       case "hash":

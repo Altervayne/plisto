@@ -5,12 +5,14 @@
  */
 
 // -- Local Imports --
+import { SONG_SECONDS } from "./labSong";
 import type { Layout } from "../../components/player/visualizers/gl/renderer";
 import type { Frame, Rect } from "../../components/player/visualizers/gl/kit";
 import type { VisWords } from "../../visRuntime/protocol";
 
 // -- State Imports --
 import { restSignal } from "../../state/player/visualSignal";
+import type { CoverTileMode } from "../../state/player/visualizerRegistry";
 
 // -- Utils Imports --
 import { paletteFloats } from "../../components/player/visualizers/visualizerPalette";
@@ -250,6 +252,11 @@ const AMBIENT_ANCHOR: LabLayout = {
   controls: AMBIENT_CONTROLS,
 };
 
+/** The layout as the stage reports it for a kind's tile mode: the real art counts as shown only when the kind leaves it be. */
+export function withTileMode(layout: LabLayout, mode: CoverTileMode): LabLayout {
+  return { ...layout, coverShown: layout.coverShown && mode === "show" };
+}
+
 /** Where a layout's visible cover tile sits: its cover rect, or the corner tile when the cover rect is an anchor. */
 export function tileOf(id: LabLayoutId): { rect: Rect; radius: number } {
   if (id === "ambient-anchor") return { rect: CORNER_TILE, radius: CORNER_RADIUS };
@@ -378,6 +385,8 @@ export function labFrame(theme: LabTheme, layout: LabLayoutId, cover: ImageBitma
     mirrored: false,
     backing: tokenRgb(theme === "light" ? "--surface-2" : "--sunken"),
     ground: groundOf(layout),
+    progress: LAB_T / SONG_SECONDS,
+    position: LAB_T,
     trackSeq: 0,
     words: LAB_WORDS,
   };

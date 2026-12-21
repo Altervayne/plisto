@@ -158,6 +158,8 @@ export interface Tick {
   // Bumps on a track change.
   trackSeq: number;
   progress: number | null;
+  // The playback position in seconds, or null when nothing is loaded.
+  position: number | null;
   pointer: VisPointer | null;
   wave: Float32Array | null;
 }
@@ -323,9 +325,11 @@ export function readHostMessage(data: unknown): HostMessage | null {
   if (!isObject(data)) return null;
   switch (data.type) {
     case "tick":
-      return isCount(data.seq) && isNum(data.t) && isNum(data.dt) && data.dt >= 0 && isObject(data.sig) && isCount(data.nBeats)
-        ? (data as unknown as HostMessage)
-        : null;
+      if (!(isCount(data.seq) && isNum(data.t) && isNum(data.dt) && data.dt >= 0 && isObject(data.sig) &&
+        isCount(data.nBeats))) return null;
+      // A tick from before `position` existed reads as null.
+      if (data.position === undefined) return { ...(data as unknown as Tick), type: "tick", position: null };
+      return data.position === null || isNum(data.position) ? (data as unknown as HostMessage) : null;
     case "update":
       return isObject(data.context) ? (data as unknown as HostMessage) : null;
     case "still":

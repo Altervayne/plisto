@@ -107,6 +107,7 @@ function simulate(opts: SimOptions) {
         playing: true,
         trackSeq: 1,
         progress: null,
+        position: null,
         pointer: null,
         wave: null,
       });
@@ -210,7 +211,7 @@ describe("frame transport idling", () => {
       postAck: () => {},
       step: () => {},
     });
-    transport.onTick({ seq: 1, t: 0, dt: 1 / 30, sig: restSignal(), nBeats: 0, beatAt: null, rawBands: [], fine: null, playing: true, trackSeq: 1, progress: null, pointer: null, wave: null });
+    transport.onTick({ seq: 1, t: 0, dt: 1 / 30, sig: restSignal(), nBeats: 0, beatAt: null, rawBands: [], fine: null, playing: true, trackSeq: 1, progress: null, position: null, pointer: null, wave: null });
     for (let i = 0; i < 30; i++) {
       now += 1000 / 60;
       const cb = pendingFrame as (() => void) | null;

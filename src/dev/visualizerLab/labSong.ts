@@ -173,6 +173,8 @@ export interface SongFrame {
   fine: number[];
   bands: number[];
   level: LevelFrame;
+  // The song clock in seconds, for the frame's playback position.
+  position: number;
 }
 
 export interface LabSong {
@@ -217,7 +219,7 @@ export function createLabSong(startAt: number, reactivity: Reactivity): LabSong 
       }
       const sig = follower.step(dt, { bands, level, playing: true, reactivity });
       fine = smoothBands(fine, fineRaw, FINE_ATTACK, FINE_DECAY);
-      return { sig, fine, bands, level };
+      return { sig, fine, bands, level, position: clock };
     },
   };
 }

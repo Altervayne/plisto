@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { BAND_COUNT, type LevelFrame } from "../../../types";
-import { SIGNAL_FOLD } from "../../../visRuntime/protocol";
+import { foldTick, SIGNAL_FOLD } from "../../../visRuntime/protocol";
+import { createFrameBuilder } from "../../../visRuntime/frame";
+import { testInit } from "../../../visRuntime/fixtures";
 import { createWaveHub } from "./waveform";
 import { createFeed, type FeedSources } from "./feed";
 
@@ -13,7 +15,7 @@ function setup(needs = needsNone) {
     level: { rms: 0.5, peak: 0.6, flux: 0 } as LevelFrame,
     fine: [0.2, 0.4] as number[] | null,
     pointer: null as { x: number; y: number; inside: boolean } | null,
-    status: { playing: true, track_id: 1, start_seq: 1, position_secs: 30, duration_secs: 120 },
+    status: { playing: true, track_id: 1 as number | null, start_seq: 1, position_secs: 30, duration_secs: 120 },
   };
   const releaseFine = vi.fn();
   const acquireFine = vi.fn(() => releaseFine);
@@ -62,6 +64,21 @@ describe("feed ticks", () => {
     expect(s.step()).toMatchObject({ playing: true, progress: 0.25 });
     s.state.status = { ...s.state.status, playing: false, duration_secs: 0 };
     expect(s.step()).toMatchObject({ playing: false, progress: null });
+  });
+
+  it("carries the playback position through a fold into the frame, and null with nothing loaded", () => {
+    const s = setup();
+    const held = s.step();
+    expect(held.position).toBe(30);
+    s.state.status = { ...s.state.status, position_secs: 31.5 };
+    const folded = foldTick(held, s.step());
+    expect(folded.position).toBe(31.5);
+    const frames = createFrameBuilder();
+    const ctx = testInit().context;
+    expect(frames.build(folded, folded.dt, ctx).position).toBe(31.5);
+    expect(frames.rest(ctx).position).toBe(31.5);
+    s.state.status = { ...s.state.status, track_id: null };
+    expect(s.step().position).toBeNull();
   });
 
   it("bumps trackSeq on a new item and not on a steady one", () => {

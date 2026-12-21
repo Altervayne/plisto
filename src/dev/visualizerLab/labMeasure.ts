@@ -118,7 +118,7 @@ function playDrop(
   let framesRead = 0;
   for (let t = 0; t < from + length; t += DT) {
     const m = song.step(DT);
-    renderer.render(p.kind, { ...base, sig: m.sig, fine: p.needsFine ? m.fine : null, t, dt: DT });
+    renderer.render(p.kind, { ...base, sig: m.sig, fine: p.needsFine ? m.fine : null, t, dt: DT, position: m.position });
     if (t >= from) {
       onFrame(read(), t - from);
       framesRead++;

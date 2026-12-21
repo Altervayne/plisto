@@ -131,9 +131,13 @@ export function readHostMessage(data) {
         return null;
     switch (data.type) {
         case "tick":
-            return isCount(data.seq) && isNum(data.t) && isNum(data.dt) && data.dt >= 0 && isObject(data.sig) && isCount(data.nBeats)
-                ? data
-                : null;
+            if (!(isCount(data.seq) && isNum(data.t) && isNum(data.dt) && data.dt >= 0 && isObject(data.sig) &&
+                isCount(data.nBeats)))
+                return null;
+            // A tick from before `position` existed reads as null.
+            if (data.position === undefined)
+                return { ...data, type: "tick", position: null };
+            return data.position === null || isNum(data.position) ? data : null;
         case "update":
             return isObject(data.context) ? data : null;
         case "still":

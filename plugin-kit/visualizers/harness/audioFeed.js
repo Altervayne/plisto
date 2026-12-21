@@ -178,6 +178,7 @@ export async function createAudioFeed(file, getNeeds) {
         playing: true,
         trackSeq: 0,
         progress: ((audio.currentTime % buffer.duration) || 0) / buffer.duration,
+        position: (audio.currentTime % buffer.duration) || 0,
         pointer: null,
         wave: getNeeds().waveform ? waveWindow(samples) : null,
       };

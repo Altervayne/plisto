@@ -78,6 +78,7 @@ export function createFeed(needs = {}) {
         playing: true,
         trackSeq: 0,
         progress: (t % 180) / 180,
+        position: t % 180,
         pointer: needs.pointer ? circle(t) : null,
         wave: needs.waveform ? Float32Array.from({ length: WAVE_COUNT }, (_, i) => wave(t, i)) : null,
       };

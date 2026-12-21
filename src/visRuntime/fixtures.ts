@@ -153,6 +153,7 @@ export function testTick(seq: number, nBeats = 0): Tick & { type: "tick" } {
     playing: true,
     trackSeq: 1,
     progress: null,
+    position: null,
     pointer: null,
     wave: null,
   };
