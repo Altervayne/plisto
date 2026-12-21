@@ -300,7 +300,7 @@ fn check_handler<R: Read + Seek>(reader: &mut R, meta: &Node) -> Result<(), Tags
 }
 
 // The header of `node` with the new length `len`, in the form the source used.
-fn header(node: &Node, len: u64) -> Result<Vec<u8>, TagsError> {
+pub(super) fn header(node: &Node, len: u64) -> Result<Vec<u8>, TagsError> {
     let mut out = match node.form {
         Form::Large => {
             let mut out = 1u32.to_be_bytes().to_vec();

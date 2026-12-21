@@ -14,6 +14,7 @@
 pub mod ilst;
 pub mod offsets;
 pub mod tags;
+pub mod trim;
 
 // -- Library Imports --
 use std::collections::BTreeMap;
