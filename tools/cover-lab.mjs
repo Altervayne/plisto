@@ -1,4 +1,5 @@
-// Drives the dev-only cover lab (cover-lab.html) through headless Edge and reads its result.
+// Drives the dev-only cover lab (cover-lab.html) through Playwright's headless Chromium (never the installed
+// Edge, see lib/browserBin.mjs; --edge names another executable) and reads its result.
 // The dev server must already be running; this script never starts one.
 //   node tools/cover-lab.mjs sheet [OUT_DIR] [--type T] [--theme dark|light] [--px N] [--seed S]
 //     (contact sheets, <type>-<theme>[-<px>][-seed].png; default folder: the system temp folder)
@@ -17,6 +18,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { browserBin, GPU_ARGS } from "./lib/browserBin.mjs";
 
 const [mode, ...rest] = process.argv.slice(2);
 const flags = {};
@@ -28,7 +30,7 @@ for (let i = 0; i < rest.length; i++) {
 }
 
 const BASE = flags.url ?? "http://localhost:1420";
-const EDGE = flags.edge ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+const EDGE = flags.edge ?? browserBin();
 const TIMEOUT_MS = Number(flags.timeout ?? 900) * 1000;
 const BASELINE = new URL("./cover-lab-baseline.json", import.meta.url);
 const SOFTWARE = ["--disable-gpu", "--disable-accelerated-2d-canvas"];
@@ -55,7 +57,7 @@ async function runLab(url, software) {
   let ws = null;
   let startError = null;
   try {
-    spawn(EDGE, ["--no-first-run", "--hide-scrollbars", "--force-device-scale-factor=1", "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, ...(software ? SOFTWARE : []), url], { stdio: "ignore" }).on("error", (e) => {
+    spawn(EDGE, ["--no-first-run", "--hide-scrollbars", "--force-device-scale-factor=1", "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, ...(software ? SOFTWARE : GPU_ARGS), url], { stdio: "ignore" }).on("error", (e) => {
       startError = new Error(`could not start Edge at ${EDGE}: ${e.message}`);
     });
     const portFile = join(profile, "DevToolsActivePort");

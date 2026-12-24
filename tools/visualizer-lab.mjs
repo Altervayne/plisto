@@ -1,4 +1,5 @@
-// Drives the dev-only visualizer render lab (visualizer-lab.html) through headless Edge and reads its result.
+// Drives the dev-only visualizer render lab (visualizer-lab.html) through Playwright's headless Chromium (never
+// the installed Edge, see lib/browserBin.mjs; --edge names another executable) and reads its result.
 // The dev server must already be running; this script never starts one. Launch it from PowerShell.
 //   node tools/visualizer-lab.mjs hash [OUT.json] [--kind K] [--theme T] [--layout L]
 //   node tools/visualizer-lab.mjs port [OUT.json] [--kind K] [--theme T] [--layout L]
@@ -32,6 +33,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserBin, GPU_ARGS } from "./lib/browserBin.mjs";
 import { runEdgeLive } from "./lib/edgeLive.mjs";
 
 const [mode, ...rest] = process.argv.slice(2);
@@ -46,7 +48,7 @@ for (let i = 0; i < rest.length; i++) {
 }
 
 const BASE = flags.url ?? "http://localhost:1420";
-const EDGE = flags.edge ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+const EDGE = flags.edge ?? browserBin();
 const useGpu = flags.gpu || ((mode === "bench" || mode === "port-nets") && !flags.soft);
 const TIMEOUT_MS = Number(flags.timeout ?? 1800) * 1000;
 const FORWARDED = [
@@ -66,7 +68,7 @@ const SOFTWARE_GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 
 /** Runs the lab URL in headless Edge and returns the parsed JSON the page wrote into <pre id="out">. */
 async function runLab(url) {
-  const text = await runEdgeLive({ edge: EDGE, args: useGpu ? [] : SOFTWARE_GL, url, timeoutMs: TIMEOUT_MS });
+  const text = await runEdgeLive({ edge: EDGE, args: useGpu ? GPU_ARGS : SOFTWARE_GL, url, timeoutMs: TIMEOUT_MS });
   const parsed = JSON.parse(text);
   if (parsed && parsed.error) throw new Error(`lab error: ${parsed.error}`);
   return parsed;
