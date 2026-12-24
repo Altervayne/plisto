@@ -7,7 +7,7 @@ import { programsOf } from "../visualizerViews";
 // -- State Imports --
 import { VISUALIZER_KINDS, isGlKind } from "../../../../state/player/visualizerKind";
 
-const sources = import.meta.glob<string>("./*.ts", { query: "?raw", import: "default", eager: true });
+const sources = import.meta.glob<string>("./**/*.ts", { query: "?raw", import: "default", eager: true });
 
 /** The names a shader source declares as uniforms, one entry per declaration. */
 function declared(src: string): string[] {

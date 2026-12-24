@@ -1,5 +1,5 @@
 /*
- * Cover Relief (Classic): Terrain's kin, drawn with Canvas 2D through the canvas layer. The cover in the tile's place
+ * Cover Relief (Classic): Terrain's kin, drawn on the GPU. The cover in the tile's place
  * is cast as a relief of its own subject and drawn as Terrain draws land, one ridge per pixel row, each front row
  * hiding what is behind it. The height is how far a part of the picture stands from the cover's own ground, not its
  * brightness, so a dark subject on a light ground rises like a light one.
@@ -14,9 +14,9 @@
  */
 
 // -- Local Imports --
-import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
 import { castCover } from "./coverRelief/cast";
-import { drawRelief, stepStand } from "./coverRelief/relief";
+import { stepStand } from "./coverRelief/relief";
+import { RELIEF_PROGRAMS, createReliefGl } from "./coverRelief/reliefGl";
 import { CANYON_PROGRAM, createCanyon } from "./coverRelief/stage";
 import { home } from "./shared/coverPlay";
 import { clamp, ease } from "./shared/lines";
@@ -28,7 +28,7 @@ import type { Cast } from "./coverRelief/cast";
 import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
 
 /** The programs Cover Relief compiles, for warming the shader cache ahead of the stage. */
-export const COVER_RELIEF_PROGRAMS: readonly ProgramSource[] = [CANYON_PROGRAM, CANVAS_LAYER_PROGRAM];
+export const COVER_RELIEF_PROGRAMS: readonly ProgramSource[] = [CANYON_PROGRAM, ...RELIEF_PROGRAMS];
 
 interface Swell {
   age: number;
@@ -39,10 +39,9 @@ interface Swell {
 const SWELL_LIFE = 1.2;
 
 export function createCoverRelief(kit: Kit): Candidate {
-  const { gl } = kit;
-  const layer = createCanvasLayer(kit);
-  const ctx = layer.ctx;
-  const canyon = createCanyon(kit, layer.scratch);
+  const relief = createReliefGl(kit);
+  const scratch = (w: number, h: number) => new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+  const canyon = createCanyon(kit, scratch);
 
   const s = { bass: 0.2, mid: 0.3, loud: 0.3, stand: 0 };
   let swells: Swell[] = [];
@@ -53,10 +52,7 @@ export function createCoverRelief(kit: Kit): Candidate {
   let castKey: object | null = null;
   let castTag = "";
 
-  let buf: OffscreenCanvas | null = null;
-  let img: ImageData | null = null;
   let amp = new Float32Array(1);
-  let ybuf = new Int32Array(1);
 
   return {
     mode: "image",
@@ -66,7 +62,6 @@ export function createCoverRelief(kit: Kit): Candidate {
     trail: null,
     vignette: 0,
     draw(f: Frame) {
-      layer.begin();
       const st = mockStage(kit, f);
       if (st.w < 2 || st.h < 2) return;
       const sig = f.sig;
@@ -87,7 +82,6 @@ export function createCoverRelief(kit: Kit): Candidate {
 
       const hm = home(st.geo);
       canyon.draw(f, st, hm);
-      ctx.clearRect(0, 0, st.w, st.h);
       const bright = 0.3 + 0.7 * sig.level;
 
       // The relief may rise past the tile's top edge, but stops short of any words above it.
@@ -103,17 +97,11 @@ export function createCoverRelief(kit: Kit): Candidate {
       const tag = f.cover ? "" : st.palette.map((c) => c.join(",")).join("|");
       const ck = f.cover ?? none;
       if (!cast || cast.n !== n || castKey !== ck || castTag !== tag) {
-        cast = castCover(layer.scratch, readCover(layer.scratch, f.cover, n, st.palette), n);
+        cast = castCover(scratch, readCover(scratch, f.cover, n, st.palette), n);
         castKey = ck;
         castTag = tag;
       }
-      const BH = n + up;
-      if (!buf || !img || buf.width !== n || buf.height !== BH) {
-        buf = layer.scratch(n, BH);
-        img = new ImageData(n, BH);
-        amp = new Float32Array(n);
-        ybuf = new Int32Array(n);
-      }
+      if (amp.length !== n) amp = new Float32Array(n);
 
       // Each row's lift with the swells in it; a swell rolls up from the bottom row to the top.
       const hMax = Math.min(hm.w * (0.005 + 0.19 * lift), room + hm.h * 0.08) * dpr * s.stand;
@@ -124,7 +112,7 @@ export function createCoverRelief(kit: Kit): Candidate {
         amp[j] = hMax * (1 + 0.9 * sw) + hm.w * dpr * 0.03 * sw;
       }
       const la = clamp(lift * 1.8, 0, 1) * bright;
-      drawRelief(
+      relief.draw(
         cast,
         amp,
         {
@@ -136,30 +124,14 @@ export function createCoverRelief(kit: Kit): Candidate {
           lineA: (dark ? 0.5 : 0.42) * la,
           rad: hm.rad * dpr,
         },
-        img.data,
-        ybuf,
+        hm.r,
+        room,
+        hm.rad,
       );
-      const bc = buf.getContext("2d");
-      if (!bc) throw new Error("2d context unavailable");
-      bc.putImageData(img, 0, 0);
-
-      ctx.save();
-      const y0 = hm.y - room;
-      ctx.beginPath();
-      ctx.roundRect(hm.x, y0, hm.w, hm.y + hm.h - y0, hm.rad);
-      ctx.clip();
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(buf, hm.x, y0, n / dpr, BH / dpr);
-      ctx.restore();
-
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      layer.present();
-      gl.disable(gl.BLEND);
     },
     dispose() {
       canyon.dispose();
-      layer.dispose();
+      relief.dispose();
     },
   };
 }
