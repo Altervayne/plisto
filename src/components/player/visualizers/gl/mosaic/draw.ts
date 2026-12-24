@@ -1,24 +1,26 @@
 /*
- * Draws Mosaic's tile: a grout bed with the tesserae over it. A tessera is lit as glass under one light from the upper
+ * Mosaic's tile, frame by frame: the grout's colour and the tesserae over it. A tessera is lit as glass under one light from the upper
  * left, so one tipped toward it reads a shade lighter, and its band can catch it. A turning tessera shows its own
  * edge, never the grout under it.
  */
 
 // -- Local Imports --
 import { SPEED, faceAt } from "./turn";
-import { clamp, mix, rgba } from "../shared/lines";
+import { clamp, mix } from "../shared/lines";
 
 // -- Type Imports --
 import type { Nicks, Tessera } from "./lay";
+import type { Stones } from "./tileGl";
 import type { Turn } from "./turn";
 import type { Home } from "../shared/coverPlay";
-import type { LineCtx } from "../shared/lines";
 
 const WHITE = [255, 255, 255];
 const BLACK = [0, 0, 0];
 /** How far past the tile's edge the highest band sits, in tesserae. */
 const REACH = 6;
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+const GROUT_DARK = [30, 29, 32];
+const GROUT_LIGHT = [206, 201, 192];
 
 interface Shape {
   ang: number;
@@ -37,20 +39,17 @@ export interface MosaicLook {
 }
 
 /** One tessera as a nicked quad; `turn` squeezes it across its own width as it flips. */
-function quad(c: LineCtx, x: number, y: number, t: Shape, turn: number) {
+function quad(out: Float32Array, x: number, y: number, t: Shape, turn: number) {
   const cs = Math.cos(t.ang);
   const sn = Math.sin(t.ang);
   const hw = t.hw * turn;
-  c.beginPath();
   for (let q = 0; q < 4; q++) {
     const lx = (CORNERS[q][0] + t.nick[q][0]) * hw;
     const ly = (CORNERS[q][1] + t.nick[q][1]) * t.hh;
-    const px = x + lx * cs - ly * sn;
-    const py = y + lx * sn + ly * cs;
-    if (q) c.lineTo(px, py);
-    else c.moveTo(px, py);
+    out[q * 2] = x + lx * cs - ly * sn;
+    out[q * 2 + 1] = y + lx * sn + ly * cs;
   }
-  c.closePath();
+  return out;
 }
 
 const lit = (col: readonly number[], tilt: number, k: number) => mix(mix(col, tilt > 0 ? WHITE : BLACK, Math.abs(tilt) * 0.5), WHITE, 0.45 * k);
@@ -61,17 +60,13 @@ function shine(L: MosaicLook, x: number, glint: number): number {
   return L.bands[bi] * glint;
 }
 
-/** Draws the tile: the grout bed clipped to the tile's rounded rect, then every tessera on its face. */
-export function drawTile(c: LineCtx, L: MosaicLook, list: readonly Tessera[]) {
+/** Fills `out` with every tessera on its face, and returns the grout bed's colour. */
+export function drawTile(out: Stones, L: MosaicLook, list: readonly Tessera[]): readonly number[] {
   const hm = L.hm;
   const speed = hm.w * SPEED;
-  c.save();
-  c.beginPath();
-  c.roundRect(hm.x, hm.y, hm.w, hm.h, hm.rad);
-  c.clip();
-  c.fillStyle = L.dark ? "rgb(30,29,32)" : "rgb(206,201,192)";
-  c.fillRect(hm.x, hm.y, hm.w, hm.h);
   const s: Shape = { ang: 0, hw: 0, hh: 0, nick: [] };
+  const corners = new Float32Array(8);
+  out.count = 0;
   for (const t of list) {
     const x = hm.x + t.u * hm.w;
     const y = hm.y + t.v * hm.h;
@@ -80,14 +75,8 @@ export function drawTile(c: LineCtx, L: MosaicLook, list: readonly Tessera[]) {
     s.hw = t.hw * hm.w;
     s.hh = t.hh * hm.h;
     s.nick = t.nick;
-    if (turn < 0.97) {
-      c.fillStyle = rgba(mix(mix(t.front, t.back, 0.5), BLACK, 0.16), 1);
-      quad(c, x, y, s, 0.4 + 0.6 * (1 - turn));
-      c.fill();
-    }
-    c.fillStyle = rgba(lit(face ? t.back : t.front, t.tilt, shine(L, x, t.glint)), 1);
-    quad(c, x, y, s, turn);
-    c.fill();
+    if (turn < 0.97) out.quad(quad(corners, x, y, s, 0.4 + 0.6 * (1 - turn)), mix(mix(t.front, t.back, 0.5), BLACK, 0.16));
+    out.quad(quad(corners, x, y, s, turn), lit(face ? t.back : t.front, t.tilt, shine(L, x, t.glint)));
   }
-  c.restore();
+  return L.dark ? GROUT_DARK : GROUT_LIGHT;
 }

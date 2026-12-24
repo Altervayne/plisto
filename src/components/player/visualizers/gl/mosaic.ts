@@ -11,11 +11,11 @@
  */
 
 // -- Local Imports --
-import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
 import { drawTile } from "./mosaic/draw";
 import { createFloor } from "./mosaic/floor";
 import { BED_PROGRAM, STONE_PROGRAM } from "./mosaic/floor/draw";
 import { acrossFor, layTile } from "./mosaic/lay";
+import { Stones, TILE_PROGRAMS, createTileGl } from "./mosaic/tileGl";
 import { createTurn, stepTurn } from "./mosaic/turn";
 import { coverSource, grid, home, letters } from "./shared/coverPlay";
 import { ease, lineKey } from "./shared/lines";
@@ -27,13 +27,13 @@ import type { Tessera } from "./mosaic/lay";
 import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
 
 /** The programs Mosaic compiles, for warming the shader cache ahead of the stage. */
-export const MOSAIC_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM, BED_PROGRAM, STONE_PROGRAM];
+export const MOSAIC_PROGRAMS: readonly ProgramSource[] = [BED_PROGRAM, STONE_PROGRAM, ...TILE_PROGRAMS];
 
 export function createMosaic(kit: Kit): Candidate {
-  const { gl } = kit;
-  const layer = createCanvasLayer(kit);
-  const ctx = layer.ctx;
-  const floor = createFloor(kit, layer.scratch);
+  const scratch = (w: number, h: number) => new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+  const floor = createFloor(kit, scratch);
+  const tile = createTileGl(kit);
+  const stones = new Stones();
 
   const turn = createTurn();
   const bands = new Float32Array(24);
@@ -52,7 +52,6 @@ export function createMosaic(kit: Kit): Candidate {
     trail: null,
     vignette: 0,
     draw(f: Frame) {
-      layer.begin();
       const st = mockStage(kit, f);
       if (st.w < 2 || st.h < 2) return;
       const sig = f.sig;
@@ -63,7 +62,7 @@ export function createMosaic(kit: Kit): Candidate {
 
       const hm = home(st.geo);
       const N = acrossFor(hm.w);
-      const src = coverSource(f.cover, none, st.palette, (n) => readCover(layer.scratch, f.cover, n, st.palette));
+      const src = coverSource(f.cover, none, st.palette, (n) => readCover(scratch, f.cover, n, st.palette));
       if (src.key !== coverKey || src.tag !== coverTag) {
         coverKey = src.key;
         coverTag = src.tag;
@@ -77,17 +76,12 @@ export function createMosaic(kit: Kit): Candidate {
 
       floor.draw(f, st, `${lineKey(st)}|${src.tag}`, src.key, () => grid(src, 64, 64));
 
-      ctx.clearRect(0, 0, st.w, st.h);
-      drawTile(ctx, { hm, N, turn, bands, dark: st.light === 0 }, list);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      layer.present();
-      gl.disable(gl.BLEND);
+      tile.draw(stones, hm, drawTile(stones, { hm, N, turn, bands, dark: st.light === 0 }, list));
     },
     dispose() {
       tiles = new Map();
       floor.dispose();
-      layer.dispose();
+      tile.dispose();
     },
   };
 }
