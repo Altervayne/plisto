@@ -1,6 +1,6 @@
 /*
  * Slit-scan (Fluid): the cover in the tile's place, cut into rows a backing pixel high, each showing the cover as it
- * was a moment ago, drawn with Canvas 2D through the canvas layer over the film. The art sways on a slow current and takes one push
+ * was a moment ago, drawn on the GPU over the film. The art sways on a slow current and takes one push
  * per beat, alternating sides; every row reads that motion through its own delay, set by its band (bass at the foot),
  * so a push travels down the picture as a wave. Each row drags fading, blurred copies of where it has been, like ink
  * drawn through water, and a faint refraction ripples the rows with the level.
@@ -15,12 +15,12 @@
  */
 
 // -- Local Imports --
-import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
 import { createFilm, lineWorth, stepFilm } from "./slitScan/film";
 import { FILM_PROGRAM } from "./slitScan/filmShader";
 import { createFilmStage, toneOf } from "./slitScan/filmStage";
-import { MAX_ROWS, createFlow, rowDelays, stepFlow, wakeRoom } from "./slitScan/flow";
-import { drawRows } from "./slitScan/rows";
+import { MAX_ROWS, WAKE, createFlow, rowDelays, stepFlow, wakeRoom } from "./slitScan/flow";
+import { createStrips, layRows } from "./slitScan/rows";
+import { ROW_PROGRAMS, createRowsGl } from "./slitScan/rowsGl";
 import { throwFilm } from "./slitScan/throw";
 import { home } from "./shared/coverPlay";
 import { clamp } from "./shared/lines";
@@ -32,23 +32,22 @@ import type { Film } from "./slitScan/film";
 import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
 
 /** The programs Slit-scan compiles, for warming the shader cache ahead of the stage. */
-export const SLIT_SCAN_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM, FILM_PROGRAM];
+export const SLIT_SCAN_PROGRAMS: readonly ProgramSource[] = [FILM_PROGRAM, ...ROW_PROGRAMS];
 
 // The cover is read at the most rows the tile can cut it into.
 const COVER_SIZE = MAX_ROWS;
 
-/** A backing-size canvas and its context. */
-function plane(cv: OffscreenCanvas) {
-  const c = cv.getContext("2d");
-  if (!c) throw new Error("2d context unavailable");
-  return c;
-}
+// Room round the rows for the wake's blur, and round the tile for its drop shadow, in css px.
+const BLUR_PAD = 16;
+const SHADE_PAD = 72;
 
 export function createSlitScan(kit: Kit): Candidate {
-  const layer = createCanvasLayer(kit);
-  const ctx = layer.ctx;
-  const { gl } = kit;
+  const scratch = (w: number, h: number) => new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
   const stage = createFilmStage(kit);
+  const tile = createRowsGl(kit);
+  // Each row lays one strip of art and up to five of wake.
+  const art = createStrips(MAX_ROWS);
+  const wake = createStrips(MAX_ROWS * WAKE.length);
   let film: Film | null = null;
   let filmAxis = -1;
   let bytes: Uint8ClampedArray | null = null;
@@ -62,9 +61,6 @@ export function createSlitScan(kit: Kit): Candidate {
   let coverKey: object | null = null;
   let coverTag = "";
 
-  let artCv: OffscreenCanvas | null = null;
-  let wakeCv: OffscreenCanvas | null = null;
-
   return {
     mode: "image",
     bloom: 0,
@@ -73,7 +69,6 @@ export function createSlitScan(kit: Kit): Candidate {
     trail: null,
     vignette: 0,
     draw(f: Frame) {
-      layer.begin();
       const st = mockStage(kit, f);
       if (st.w < 2 || st.h < 2) return;
       const sig = f.sig;
@@ -85,9 +80,12 @@ export function createSlitScan(kit: Kit): Candidate {
       const tag = f.cover ? "" : st.palette.map((c) => c.join(",")).join("|");
       const ck = f.cover ?? none;
       if (!cover || ck !== coverKey || tag !== coverTag) {
-        cover = layer.scratch(COVER_SIZE, COVER_SIZE);
-        const data = readCover(layer.scratch, f.cover, COVER_SIZE, st.palette);
-        plane(cover).putImageData(new ImageData(new Uint8ClampedArray(data), COVER_SIZE, COVER_SIZE), 0, 0);
+        cover = scratch(COVER_SIZE, COVER_SIZE);
+        const data = readCover(scratch, f.cover, COVER_SIZE, st.palette);
+        const c = cover.getContext("2d");
+        if (!c) throw new Error("2d context unavailable");
+        c.putImageData(new ImageData(new Uint8ClampedArray(data), COVER_SIZE, COVER_SIZE), 0, 0);
+        tile.load(data, COVER_SIZE);
         coverKey = ck;
         coverTag = tag;
         bytes = data;
@@ -106,91 +104,32 @@ export function createSlitScan(kit: Kit): Candidate {
       stepFilm(film, sig, f.playing, f.dt);
 
       stage.draw(film, st, hm, way);
-      ctx.clearRect(0, 0, W, H);
-
-      const bw = layer.canvas.width;
-      const bh = layer.canvas.height;
-      if (!artCv || !wakeCv || artCv.width !== bw || artCv.height !== bh) {
-        artCv = layer.scratch(bw, bh);
-        wakeCv = layer.scratch(bw, bh);
-      }
-      const pic = plane(artCv);
-      const wake = plane(wakeCv);
+      // The buffers hold only the rows and their blur; the shadow reaches further round the tile.
+      const rx = hm.x - roomL - BLUR_PAD;
+      const rw = hm.w + roomL + roomR + BLUR_PAD * 2;
+      const px = Math.floor(rx * dpr);
+      const py = Math.floor((hm.y - BLUR_PAD) * dpr);
       const rows = clamp(Math.round(hm.h * dpr), 120, MAX_ROWS);
       rowDelays(flow.bands, rows, delay, tmp);
-      for (const g of [pic, wake]) {
-        g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        g.clearRect(0, 0, W, H);
-        g.save();
-        g.beginPath();
-        g.roundRect(hm.x - roomL, hm.y, hm.w + roomL + roomR, hm.h, hm.rad);
-        g.clip();
-      }
-      drawRows(pic, wake, cover, flow, hm, { rows, delay, ripple: flow.ripple, phase: flow.phase });
-      // Both layers fade out over the tile's room on each side, so nothing reaches the words.
-      for (const g of [pic, wake]) {
-        g.restore();
-        g.save();
-        g.globalCompositeOperation = "destination-out";
-        if (roomR > 0) {
-          const x0 = hm.x + hm.w;
-          const gr = g.createLinearGradient(x0 + roomR * 0.25, 0, x0 + roomR, 0);
-          gr.addColorStop(0, "rgba(0,0,0,0)");
-          gr.addColorStop(1, "rgba(0,0,0,1)");
-          g.fillStyle = gr;
-          g.fillRect(x0, hm.y - 2, roomR + 4, hm.h + 4);
-        }
-        if (roomL > 0) {
-          const x0 = hm.x;
-          const gr = g.createLinearGradient(x0 - roomL * 0.25, 0, x0 - roomL, 0);
-          gr.addColorStop(0, "rgba(0,0,0,0)");
-          gr.addColorStop(1, "rgba(0,0,0,1)");
-          g.fillStyle = gr;
-          g.fillRect(x0 - roomL - 4, hm.y - 2, roomL + 4, hm.h + 4);
-        }
-        g.restore();
-      }
-
-      // A thin wet sheen lit from above, on the art only, wherever it has moved.
-      pic.save();
-      pic.globalCompositeOperation = "source-atop";
-      const sh = pic.createLinearGradient(0, hm.y, 0, hm.y + hm.h);
-      sh.addColorStop(0, `rgba(255, 255, 255, ${dark ? 0.1 : 0.16})`);
-      sh.addColorStop(0.35, "rgba(255, 255, 255, 0)");
-      pic.fillStyle = sh;
-      pic.fillRect(hm.x - roomL, hm.y, hm.w + roomL + roomR, hm.h);
-      pic.restore();
-
-      // The tile's drop shadow, cast by a shape drawn off the stage, so only the soft shadow lands and no hard
-      // empty tile shows where the rows have moved off.
-      ctx.save();
-      ctx.shadowColor = dark ? "rgba(0, 0, 0, 0.6)" : "rgba(20, 20, 45, 0.28)";
-      ctx.shadowBlur = 40 * dpr;
-      ctx.shadowOffsetX = (W + 200) * dpr;
-      ctx.shadowOffsetY = 18 * dpr;
-      ctx.fillStyle = "#000";
-      ctx.beginPath();
-      ctx.roundRect(hm.x + 4 - W - 200, hm.y + 4, hm.w - 8, hm.h - 8, hm.rad);
-      ctx.fill();
-      ctx.restore();
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.filter = `blur(${(3.5 * dpr).toFixed(1)}px)`;
-      ctx.drawImage(wakeCv, 0, 0);
-      ctx.filter = `blur(${(0.6 * dpr).toFixed(2)}px)`;
-      ctx.drawImage(artCv, 0, 0);
-      ctx.filter = "none";
-      ctx.restore();
-
-      // The tile lies over the film, premultiplied by the layer's blit.
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      layer.present();
-      gl.disable(gl.BLEND);
+      layRows(art, wake, flow, hm, { rows, delay, ripple: flow.ripple, phase: flow.phase });
+      tile.draw(art, wake, {
+        hm,
+        room: [roomL, roomR],
+        x: px,
+        y: py,
+        w: Math.ceil((rx + rw) * dpr) - px,
+        h: Math.ceil((hm.y + hm.h + BLUR_PAD) * dpr) - py,
+        rows,
+        dark,
+        left: Math.min(rx, hm.x - SHADE_PAD),
+        right: Math.max(rx + rw, hm.x + hm.w + SHADE_PAD),
+        top: hm.y - SHADE_PAD,
+        bottom: hm.y + hm.h + 90,
+      });
     },
     dispose() {
       stage.dispose();
-      layer.dispose();
+      tile.dispose();
     },
   };
 }
