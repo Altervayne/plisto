@@ -12,6 +12,7 @@ import { offscreen, rng } from "../shared/concrete";
 // -- Type Imports --
 import type { Shock } from "./slabs";
 import type { Wall, WallSpec } from "./wall";
+import type { WallView } from "./wallGl";
 import type { Frame } from "../kit";
 import type { Ctx2D, Dust, Follower, Scratch } from "../shared/concrete";
 import type { CoverGrid } from "../shared/coverPlay";
@@ -27,7 +28,7 @@ export interface BrokenStage {
   step: (f: Frame, fol: Follower, spec: WallSpec, key: string, cover: object, cells: () => CoverGrid, cast: OffscreenCanvas, dusts: Dust) => void;
   /** A blow of weight `amp` landed at (x, y). */
   blow: (x: number, y: number, amp: number) => void;
-  draw: (c: Ctx2D, cast: OffscreenCanvas, w: number, h: number) => void;
+  view: () => WallView;
   dispose: () => void;
 }
 
@@ -100,18 +101,7 @@ export function createBrokenStage(scratch: Scratch, ctx: Ctx2D): BrokenStage {
     blow(x, y, amp) {
       sendShock(shocks, x, y, amp);
     },
-    draw(c, cast, w, h) {
-      if (!wall || wall.st.w !== w || wall.st.h !== h) {
-        c.drawImage(cast, 0, 0, w, h);
-        return;
-      }
-      drawBroken(c, wall);
-      if (ghost && fade > 0) {
-        c.globalAlpha = fade * fade * (3 - 2 * fade);
-        c.drawImage(ghost, 0, 0, w, h);
-        c.globalAlpha = 1;
-      }
-    },
+    view: () => ({ wall, ghost, fade }),
     dispose() {
       wall = null;
       ghost = null;

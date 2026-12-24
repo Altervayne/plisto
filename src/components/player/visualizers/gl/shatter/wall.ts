@@ -3,7 +3,8 @@
  * little from below and to the right: its face is an affine picture of the wall's own surface, its broken sides hang
  * below the edges turned down and right, and it shades what lies under it from the family's light at the upper left.
  *
- * The slab faces and the mural are painted once per stage, theme, cover and track. A frame only moves them.
+ * The slab faces and the mural are painted once per stage, theme, cover and track. A frame only moves them, on the GPU
+ * (wallGl.ts); the canvas drawing here is the still picture of an old wall as a new one dissolves in.
  */
 
 // -- Local Imports --
@@ -44,19 +45,21 @@ export interface Wall {
   mural: OffscreenCanvas;
   faces: OffscreenCanvas;
   grit: CanvasPattern | string;
+  // The broken section as a tile, the source of `grit`.
+  section: OffscreenCanvas;
   // The thickness of the casting, px.
   thick: number;
 }
 
 // How far the face of a slab shifts for each px it stands off the wall: up and to the left.
-const KX = 0.36;
-const KY = 0.52;
+export const KX = 0.36;
+export const KY = 0.52;
 // How far a shadow falls for each px of height: down and to the right.
-const LX = 0.62;
-const LY = 0.84;
+export const LX = 0.62;
+export const LY = 0.84;
 
 /** The broken section of the casting: grey paste, split stones and the holes others left. */
-function buildSection(scratch: Scratch, c: Ctx2D, st: Stage): CanvasPattern | string {
+function buildSection(scratch: Scratch, c: Ctx2D, st: Stage): { section: OffscreenCanvas; grit: CanvasPattern | string } {
   const n = 220;
   const [cv, x] = offscreen(scratch, n, n, 1);
   const r = rng(29);
@@ -96,7 +99,7 @@ function buildSection(scratch: Scratch, c: Ctx2D, st: Stage): CanvasPattern | st
       }
     }
   }
-  return c.createPattern(cv, "repeat") ?? rgb(paste);
+  return { section: cv, grit: c.createPattern(cv, "repeat") ?? rgb(paste) };
 }
 
 function path(c: Ctx2D, pts: Pt[], ox = 0, oy = 0) {
@@ -296,7 +299,7 @@ export function* buildBroken(scratch: Scratch, ctx: Ctx2D, st: WallSpec, cast: O
   yield;
   const mural = yield* buildMural(scratch, st, paints, hubs, thick, st.seed);
   yield;
-  const grit = buildSection(scratch, ctx, st);
+  const { section, grit } = buildSection(scratch, ctx, st);
   yield;
   const [faces, c] = offscreen(scratch, st.w, st.h, st.dpr);
   c.drawImage(cast, 0, 0, st.w, st.h);
@@ -346,10 +349,10 @@ export function* buildBroken(scratch: Scratch, ctx: Ctx2D, st: WallSpec, cast: O
     }
     if (list.length) stubs.set(b, list);
   }
-  return { st, slabs, hubs, stubs, mural, faces, grit, thick };
+  return { st, slabs, hubs, stubs, mural, faces, grit, section, thick };
 }
 
-interface Placed {
+export interface Placed {
   b: Slab;
   p: Pose;
   // The face's outline and the outline of the slab's foot, on screen.
@@ -360,7 +363,7 @@ interface Placed {
   m: [number, number, number, number, number, number];
 }
 
-function place(b: Slab, wall: Wall): Placed {
+export function place(b: Slab, wall: Wall): Placed {
   const p = poseOf(b, wall.st.s);
   const T = wall.thick;
   const ca = Math.cos(p.a);

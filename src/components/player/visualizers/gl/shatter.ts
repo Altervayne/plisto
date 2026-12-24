@@ -14,14 +14,16 @@
  */
 
 // -- Local Imports --
-import { CANVAS_LAYER_PROGRAM, createCanvasLayer } from "./canvasLayer";
+import { CANVAS_LAYER_PROGRAM } from "./canvasLayer";
 import { cutPanel, landBeat, settle } from "./shatter/blow";
-import { buildGrit, buildWall, drawMesh, drawPieces } from "./shatter/draw";
+import { buildGrit, buildWall, drawMesh, drawPieces, panelReach } from "./shatter/draw";
 import { createBrokenStage } from "./shatter/stage";
-import { createFollower, dust, grow, mend, recess, rgb, rng, stageKey, stepFollower, tones } from "./shared/concrete";
+import { WALL_PROGRAMS, createWallGl } from "./shatter/wallGl";
+import { createFollower, dust, grow, recess, rgb, rng, stageKey, stepFollower, tones } from "./shared/concrete";
 import { controlRects, coverSource, grid, home } from "./shared/coverPlay";
 import { mockStage } from "./shared/mockStage";
 import { readCover } from "./shared/paint";
+import { createRegionLayer } from "./shared/regionLayer";
 
 // -- Type Imports --
 import type { Piece, Pt } from "./shatter/blow";
@@ -29,7 +31,7 @@ import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
 import type { MockRgb } from "./shared/mockStage";
 
 /** The programs Shatter compiles, for warming the shader cache ahead of the stage. */
-export const SHATTER_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM];
+export const SHATTER_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM, ...WALL_PROGRAMS];
 
 // Chips a panel can carry over one track.
 const CHIP_MAX = 70;
@@ -53,8 +55,9 @@ function uprightCover(scratch: (w: number, h: number) => OffscreenCanvas, cover:
 }
 
 export function createShatter(kit: Kit): Candidate {
-  const layer = createCanvasLayer(kit);
+  const layer = createRegionLayer(kit);
   const ctx = layer.ctx;
+  const behind = createWallGl(kit);
   const S = createFollower();
   const D = dust(layer.scratch, 600);
   const hit: Pt = [0.5, 0.5];
@@ -84,7 +87,6 @@ export function createShatter(kit: Kit): Candidate {
     trail: null,
     vignette: 0,
     draw(f: Frame) {
-      layer.begin();
       const st = mockStage(kit, f);
       const { w: W, h: H, dpr } = st;
       if (W < 2 || H < 2) return;
@@ -175,32 +177,27 @@ export function createShatter(kit: Kit): Candidate {
       const sx = S.sx;
       const sy = S.sy + thud;
 
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      behind.begin({ w: W, h: H, dpr, light }, broken.view(), wall);
+      // The wall's light follows the eased loudness: a wide soft pool above the panel.
+      behind.pool([hm.cx - hm.w * 0.3, hm.cy - hm.w * 0.6], [hm.cx, hm.cy], Math.max(W, H) * 0.7, (light ? 0.18 : 0.1) * (0.3 + S.loud));
+      behind.over();
+      layer.begin(panelReach(pieces, hm, dpr));
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1;
-      ctx.save();
-      ctx.translate(sx, sy);
-      broken.draw(ctx, wall, W, H);
-      // The wall's light follows the eased loudness: a wide soft pool above the panel.
-      const pool = ctx.createRadialGradient(hm.cx - hm.w * 0.3, hm.cy - hm.w * 0.6, 10, hm.cx, hm.cy, Math.max(W, H) * 0.7);
-      pool.addColorStop(0, `rgba(255, 246, 228, ${(light ? 0.18 : 0.1) * (0.3 + S.loud)})`);
-      pool.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = pool;
-      ctx.fillRect(-10, -10, W + 20, H + 20);
+      ctx.clearRect(0, 0, W, H);
       recess(ctx, hm.r, hm.rad, light, 9);
       drawMesh(ctx, hm, light);
       drawPieces(ctx, pieces, hm, face, wall, dpr, grit, light);
-      D.draw(ctx, t.dust, light ? 0.65 : 0.55);
-      ctx.restore();
-      mend(ctx, W, sx, sy);
-
       layer.present();
+      behind.dust(D.p, t.dust, light ? 0.65 : 0.55);
+      behind.end(sx, sy);
     },
     dispose() {
       pieces = [];
       wall = null;
       broken.dispose();
       face = null;
+      behind.dispose();
       layer.dispose();
     },
   };

@@ -12,6 +12,7 @@ import { TAU, clamp, concrete, mixRgb, offscreen, rgb, rng, tones } from "../sha
 import type { Ctx2D, Scratch } from "../shared/concrete";
 import type { Home } from "../shared/coverPlay";
 import type { Piece, Pt } from "./blow";
+import type { VisRect } from "../../../../../visRuntime/protocol";
 
 /** The wall behind the panel, at the stage size. */
 export function buildWall(scratch: Scratch, W: number, H: number, dpr: number, light: boolean): OffscreenCanvas {
@@ -73,6 +74,31 @@ export function drawMesh(c: Ctx2D, hm: Home, light: boolean) {
     c.fillRect(gx - bar, gy, bar * 2.2, len);
   }
   c.restore();
+}
+
+// The grid the panel's layer is sized to, so a moving piece does not resize it on every frame.
+const REACH_STEP = 64;
+
+/** The css rect the panel paints this frame: the recess, every piece where it stands and the shadow it throws. */
+export function panelReach(pieces: Piece[], hm: Home, dpr: number): VisRect {
+  let x0 = hm.x - 16;
+  let y0 = hm.y - 16;
+  let x1 = hm.x + hm.w + 16;
+  let y1 = hm.y + hm.h + 16;
+  for (const p of pieces) {
+    const lift = clamp(p.z, 0, LIFT_MAX);
+    // The shadow's offset and three sigmas of its blur, which is in backing pixels.
+    const soft = (3 * (2 + 9 * lift)) / dpr + 4;
+    for (const [x, y] of corners(p, hm, 1 + 0.07 * lift)) {
+      x0 = Math.min(x0, x - soft);
+      y0 = Math.min(y0, y - soft);
+      x1 = Math.max(x1, x + 4 + 26 * lift + soft);
+      y1 = Math.max(y1, y + 5 + 34 * lift + soft);
+    }
+  }
+  x0 = Math.floor(x0 / REACH_STEP) * REACH_STEP;
+  y0 = Math.floor(y0 / REACH_STEP) * REACH_STEP;
+  return [x0, y0, Math.ceil(x1 / REACH_STEP) * REACH_STEP - x0, Math.ceil(y1 / REACH_STEP) * REACH_STEP - y0];
 }
 
 /** Screen-space corners of a piece: offset, turned about its centroid, scaled by its height off the wall. */
