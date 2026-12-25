@@ -1,7 +1,7 @@
 /*
  * Where the Perpetual Aqueduct stands: the largest scale at which every part of its footprint clears the words,
  * the controls, the visible cover and the stage edges by a margin, found by a scan over scale, mirror and
- * position. Pure, in CSS pixels with a top-left origin.
+ * position. Pure, in CSS pixels with a top-left origin. The scan is long, so it can be run a column at a time.
  *
  * The walled garden is kept only where it costs the structure under 6% of its scale. In the corner place the
  * structure leans toward the anchor, the middle the stage leaves it, giving up to 12% of its scale for it; equal
@@ -33,6 +33,8 @@ export const TERRACE_KEEP = 0.94;
 // The padding around the title block and around every other keep-out.
 const TITLE_PAD = 16;
 const KEEP_PAD = 9;
+// Clearance past this scores no higher.
+const CLEAR_CAP = 40;
 
 /** The edge margin for a stage of W x H. */
 export const edgeMargin = (W: number, H: number) => Math.max(14, Math.min(W, H) * 0.028);
@@ -78,12 +80,45 @@ export function placed(b: Bounds, f: { U: number; fx: number; y0: number; mx: nu
   ];
 }
 
+const inside = (a: Bounds, b: Bounds) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+
+/** The boxes no other box of the list holds; of two equal ones, the first. */
+const outermost = (list: Bounds[]) => list.filter((a, i) => !list.some((b, j) => j !== i && inside(a, b) && (j < i || !inside(b, a))));
+
+/** A footprint box against a keep-out, in one column of the scan. */
+interface Pair {
+  dx: number;
+  top: number;
+  foot: number;
+  k1: number;
+  k3: number;
+}
+
+const blocks = (p: Pair, y0: number) => p.dx < 0 && p.k1 - (y0 + p.foot) < 0 && y0 + p.top - p.k3 < 0;
+
+function blocker(near: Pair[], y0: number): Pair | null {
+  for (const p of near) if (blocks(p, y0)) return p;
+  return null;
+}
+
 /**
  * The best fit of a footprint: scales down from the full stage height in 2.5% steps, scanning mirror and a
  * 4 px grid of origins. It scores clearance, a low stance and, in the corner place, being far from the tile
  * (`away`) and near the anchor (`pull`), where it keeps scanning to 88% of the first scale that fits.
  */
-export function fitWith(
+export function fitWith(...args: Parameters<typeof scan>) {
+  return finish(scan(...args));
+}
+
+/** Runs a scan to its end in one go. */
+function finish<T>(job: Generator<void, T>): T {
+  let step = job.next();
+  while (!step.done) step = job.next();
+  return step.value;
+}
+
+/** The search behind `fitWith`, pausing after every column. */
+function* scan(
   rects: Bounds[],
   hb: Bounds,
   ko: Bounds[],
@@ -92,9 +127,13 @@ export function fitWith(
   m: number,
   away: number | null,
   pull: number | null,
-): (Omit<Fit, "terrace"> & { score: number }) | null {
+): Generator<void, (Omit<Fit, "terrace"> & { score: number }) | null> {
   let best: (Omit<Fit, "terrace"> & { score: number }) | null = null;
   let uTop = 0;
+  const near: Pair[] = [];
+  // A box inside another never stands closer to anything, so only the outer ones are measured.
+  const feet = outermost(rects);
+  const keeps = outermost(ko);
   for (let U = (H - 2 * m) / (hb[3] - hb[1]); U > 14; U *= 0.975) {
     if (best && (pull === null || U < uTop * 0.88)) break;
     for (const mx of [1, -1]) {
@@ -106,34 +145,45 @@ export function fitWith(
       const y01 = H - m - hb[3] * U;
       if (fx1 < fx0 || y01 < y00) continue;
       for (let fx = fx0; fx <= fx1; fx += 4) {
-        for (let y0 = y00; y0 <= y01; y0 += 4) {
-          let clear = 1e9;
-          let ok = true;
-          for (const b of rects) {
-            const bx0 = fx + Math.min(mx * b[0], mx * b[2]) * U;
-            const bx1 = fx + Math.max(mx * b[0], mx * b[2]) * U;
-            const by0 = y0 + b[1] * U;
-            const by1 = y0 + b[3] * U;
-            for (const k of ko) {
-              const d = Math.max(k[0] - bx1, bx0 - k[2], k[1] - by1, by0 - k[3]);
-              if (d < 0) {
-                ok = false;
-                break;
-              }
-              if (d < clear) clear = d;
-            }
-            if (!ok) break;
+        // The box and keep-out pairs near enough across in this column to matter; y0 only moves them up and down.
+        near.length = 0;
+        for (const b of feet) {
+          const bx0 = fx + Math.min(mx * b[0], mx * b[2]) * U;
+          const bx1 = fx + Math.max(mx * b[0], mx * b[2]) * U;
+          for (const k of keeps) {
+            const dx = Math.max(k[0] - bx1, bx0 - k[2]);
+            if (dx < CLEAR_CAP) near.push({ dx, top: b[1] * U, foot: b[3] * U, k1: k[1], k3: k[3] });
           }
-          if (!ok) continue;
-          let score = Math.min(clear, 40) + ((y0 + hb[3] * U) / H) * 30;
-          const cx = fx + (mx * (hb[0] + hb[2]) * U) / 2;
+        }
+        const cx = fx + (mx * (hb[0] + hb[2]) * U) / 2;
+        const scoreOf = (y0: number, clear: number) => {
+          let score = Math.min(clear, CLEAR_CAP) + ((y0 + hb[3] * U) / H) * 30;
           if (away !== null) score += (Math.abs(cx - away) / W) * 6;
           if (pull !== null) {
             if (!uTop) uTop = U;
             score += (U / uTop) * 40 - (Math.abs(cx - pull) / W) * 120;
           }
-          if (!best || score > best.score) best = { U, fx, y0, mx, score };
+          return score;
+        };
+        let y0 = y00;
+        while (y0 <= y01) {
+          const hit = blocker(near, y0);
+          if (hit) {
+            // Most of a column is blocked, in long runs by one pair each.
+            do y0 += 4;
+            while (y0 <= y01 && blocks(hit, y0));
+            continue;
+          }
+          // Not even full clearance would beat the best, so the distances are not worth working out.
+          if (!best || scoreOf(y0, CLEAR_CAP) > best.score) {
+            let clear = CLEAR_CAP;
+            for (const p of near) clear = Math.min(clear, Math.max(p.dx, p.k1 - (y0 + p.foot), y0 + p.top - p.k3));
+            const score = scoreOf(y0, clear);
+            if (!best || score > best.score) best = { U, fx, y0, mx, score };
+          }
+          y0 += 4;
         }
+        yield;
       }
     }
   }
@@ -142,6 +192,11 @@ export function fitWith(
 
 /** Places the structure, with the garden (`garden`) only where it keeps at least TERRACE_KEEP of the scale. */
 export function placeStructure(rects: StageRects, plainFoot: Bounds[], garden: Bounds[]): Fit {
+  return finish(placing(rects, plainFoot, garden));
+}
+
+/** `placeStructure` as a job that can be run over several frames. */
+export function* placing(rects: StageRects, plainFoot: Bounds[], garden: Bounds[]): Generator<void, Fit> {
   const W = rects.width;
   const H = rects.height;
   const m = edgeMargin(W, H);
@@ -150,9 +205,9 @@ export function placeStructure(rects: StageRects, plainFoot: Bounds[], garden: B
   const away = corner && rects.tile ? rects.tile[0] + rects.tile[2] / 2 : null;
   const pull = corner ? rects.cover[0] + rects.cover[2] / 2 : null;
   const hb = unionOf(plainFoot);
-  const plain = fitWith(plainFoot, hb, ko, W, H, m, away, pull);
+  const plain = yield* scan(plainFoot, hb, ko, W, H, m, away, pull);
   const all = plainFoot.concat(garden);
-  const withT = fitWith(all, unionOf(garden, hb), ko, W, H, m, away, pull);
+  const withT = yield* scan(all, unionOf(garden, hb), ko, W, H, m, away, pull);
   if (withT && plain && withT.U >= plain.U * TERRACE_KEEP) return { U: withT.U, fx: withT.fx, y0: withT.y0, mx: withT.mx, terrace: true };
   if (plain) return { U: plain.U, fx: plain.fx, y0: plain.y0, mx: plain.mx, terrace: false };
   return { U: (H * 0.8) / (hb[3] - hb[1]), fx: W * 0.8, y0: H * 0.6, mx: 1, terrace: false };

@@ -9,6 +9,7 @@
  * The structure is fitted into the largest free part of the stage, clear of the words, the controls, the
  * visible cover and the corner tile, and glides to a new fit when the geometry changes. In the corner place the
  * anchor is free ground the structure leans toward, and the moon takes the open sky farthest from everything.
+ * Finding the fit is spread over frames: the last one holds until the next is found, and the first picture fades in.
  */
 
 // -- Local Imports --
@@ -18,7 +19,7 @@ import { lookOf } from "./perpetualAqueduct/colours";
 import { createHero } from "./perpetualAqueduct/hero";
 import { P, clamp, col, createRnd, mix } from "./perpetualAqueduct/iso";
 import { createParts } from "./perpetualAqueduct/parts";
-import { openSky, placeStructure, unionOf, wordBlocks } from "./perpetualAqueduct/placement";
+import { openSky, placing, unionOf, wordBlocks } from "./perpetualAqueduct/placement";
 import { createReactions } from "./perpetualAqueduct/reactions";
 import { buildStructure } from "./perpetualAqueduct/structure";
 import { buildEnv, clipOut, createSurroundings } from "./perpetualAqueduct/surroundings";
@@ -33,6 +34,10 @@ import type { VisRect } from "../../../../visRuntime/protocol";
 const GLIDE = 0.3;
 // How far past its footprint the structure draws (spray, glows, its mirror image), in iso units.
 const REACH = 4;
+// The time a frame may spend looking for a fit, in ms.
+const FIT_BUDGET = 16;
+// Seconds the first picture takes to fade in.
+const APPEAR = 0.25;
 
 /** The programs Perpetual Aqueduct compiles, for warming the shader cache ahead of the stage. */
 export const PERPETUAL_AQUEDUCT_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM];
@@ -52,6 +57,9 @@ export function createPerpetualAqueduct(kit: Kit): Candidate {
   let fitKey = "";
   let fit: Fit | null = null;
   let lay: (Fit & { ambient: boolean }) | null = null;
+  let search: Generator<void, Fit> | null = null;
+  // How far the first picture has faded in; it only fades when its fit took more than a frame.
+  let shown = 1;
 
   return {
     mode: "image",
@@ -77,9 +85,25 @@ export function createPerpetualAqueduct(kit: Kit): Candidate {
 
       // Placement, eased so a layout change glides.
       const key = JSON.stringify([W, Hh, rects.place, rects.cover, rects.tile, rects.hush, rects.keepOut]);
-      if (key !== fitKey || !fit) {
+      if (key !== fitKey) {
         fitKey = key;
-        fit = placeStructure(rects, st.RECTS, st.TRECTS);
+        search = placing(rects, st.RECTS, st.TRECTS);
+      }
+      if (search) {
+        const until = f.still ? Infinity : performance.now() + FIT_BUDGET;
+        let next = search.next();
+        while (!next.done && performance.now() < until) next = search.next();
+        if (next.done) {
+          fit = next.value;
+          search = null;
+        }
+      }
+      if (!fit) {
+        shown = 0;
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        x.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
+        layer.present();
+        return;
       }
       if (!lay || lay.ambient !== f.ambient) lay = { ...fit, ambient: f.ambient };
       const le = 1 - Math.exp(-dt / GLIDE);
@@ -165,6 +189,11 @@ export function createPerpetualAqueduct(kit: Kit): Candidate {
       g.addColorStop(1, col(mix([0, 0, 0], [70, 76, 90], L), 0.36 - 0.22 * L));
       x.fillStyle = g;
       x.fillRect(0, 0, W, Hh);
+      if (shown < 1) {
+        shown = Math.min(1, shown + dt / APPEAR);
+        x.fillStyle = col([f.ground[0] * 255, f.ground[1] * 255, f.ground[2] * 255], 1 - shown);
+        x.fillRect(0, 0, W, Hh);
+      }
 
       layer.present();
     },
