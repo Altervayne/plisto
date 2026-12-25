@@ -4,7 +4,7 @@
  * a surface with a normal, lit by one lamp fixed in the room, so a frame turning with the spiral turns under it.
  * Each feature is antialiased against the pixel, and the fine ones fade to their mean when a frame is small.
  *
- * Expects cmul, vnoise, uStain, uLeaf, uLight and uWarm.
+ * Expects cmul, vnoise, uStain, uLeaf, uLight, uWarm and uZero.
  */
 export const MOULDING = `
 const vec3 LAMP = normalize(vec3(-0.5, -0.74, 0.62));
@@ -83,8 +83,13 @@ vec3 moulding(vec2 h, float a, float w, vec2 turn, float unit) {
   float reach = (a + 0.655 * w) / w;
   float k = clamp((g.x - g.y) / unit + 0.5, 0.0, 1.0);
   vec3 col = vec3(0.0);
-  if (k > 0.0) col += k * mouldingSide(clamp((g.x - a) / w, 0.0, 1.0), h.y / w, reach, cmul(vec2(sign(h.x), 0.0), turn), e);
-  if (k < 1.0) col += (1.0 - k) * mouldingSide(clamp((g.y - a) / w, 0.0, 1.0), h.x / w, reach, cmul(vec2(0.0, sign(h.y)), turn), e);
+  for (int i = 0; i < 2 + uZero; i++) {
+    float share = i == 0 ? k : 1.0 - k;
+    if (share <= 0.0) continue;
+    float across = clamp(((i == 0 ? g.x : g.y) - a) / w, 0.0, 1.0);
+    vec2 out2 = cmul(i == 0 ? vec2(sign(h.x), 0.0) : vec2(0.0, sign(h.y)), turn);
+    col += share * mouldingSide(across, (i == 0 ? h.y : h.x) / w, reach, out2, e);
+  }
   // The mitre: a hairline joint, open a little in the wood.
   float mitre = 1.0 - smoothstep(0.0, 0.012 * w + 0.7 * unit, abs(g.x - g.y));
   return col * (1.0 - 0.6 * mitre * (1.0 - smoothstep(0.02, 0.1, e)));

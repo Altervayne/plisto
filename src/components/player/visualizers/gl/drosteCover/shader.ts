@@ -4,6 +4,9 @@
  *
  * The whole map is conformal, so one complex derivative gives both the size of a device pixel in the picture and the
  * turn of the picture on the screen; the lamp, the shadows and every antialiased edge come from it.
+ *
+ * Direct3D's compiler inlines every call and unrolls every loop it can count, which once took half a minute here. So
+ * each costly function has one call site, and the loops round those calls end at uZero, a bound it cannot see.
  */
 
 // -- Local Imports --
@@ -25,6 +28,8 @@ uniform vec3 uStain;
 uniform vec3 uLeaf;
 uniform vec2 uDusk;
 uniform vec4 uBeside;
+// Left unset, so 0.
+uniform int uZero;
 const float S = ${SCALE.toFixed(3)};
 const float FR = ${FRAME.toFixed(3)};
 // The spiral: one level a turn.
@@ -59,11 +64,23 @@ vec3 artAt(vec2 z, float px) {
   vec3 plain = coverTop(uv, clamp(-log2(over), 0.0, 9.0));
   if (over <= 1.0) return plain;
   vec2 x = uv * 512.0;
-  vec3 c = smoothArt(x);
-  vec2 slope = vec2(dot(smoothArt(x + vec2(1.0, 0.0)) - smoothArt(x - vec2(1.0, 0.0)), LUMA),
-                    dot(smoothArt(x + vec2(0.0, 1.0)) - smoothArt(x - vec2(0.0, 1.0)), LUMA));
-  vec2 up = slope / max(length(slope), 1e-5) * 1.5;
-  vec3 lo = smoothArt(x - up), hi = smoothArt(x + up);
+  // Seven taps: the texel, its four neighbours for the slope, then one each way up it.
+  vec3 c, across, down, lo, hi;
+  vec2 up = vec2(0.0);
+  for (int i = 0; i < 7; i++) {
+    vec2 at = i == 0 ? vec2(0.0) : i < 3 ? vec2(i == 1 ? 1.0 : -1.0, 0.0) : i < 5 ? vec2(0.0, i == 3 ? 1.0 : -1.0) : i == 5 ? -up : up;
+    vec3 tap = smoothArt(x + at);
+    if (i == 0) c = tap;
+    else if (i == 1) across = tap;
+    else if (i == 2) across -= tap;
+    else if (i == 3) down = tap;
+    else if (i == 4) {
+      down -= tap;
+      vec2 slope = vec2(dot(across, LUMA), dot(down, LUMA));
+      up = slope / max(length(slope), 1e-5) * 1.5;
+    } else if (i == 5) lo = tap;
+    else hi = tap;
+  }
   float l = dot(c, LUMA), ll = dot(lo, LUMA), lh = dot(hi, LUMA);
   // On a thin line both sides read the same way, and the line itself is the extreme.
   if (ll > l) { ll = l; lo = c; }
@@ -86,31 +103,36 @@ float lipShade(vec2 z, vec2 away) {
   return 1.0 - 0.45 * smoothstep(0.012, -0.012, min(lip.x, lip.y));
 }
 
-// The picture at one level, in tile units (y down, the tile is [-1, 1]): the cover, with the frame of the inner copy.
+// A frame to lay over the picture: round the point h from its centre, with half size a and width w, at share.
+struct Lay { vec2 h; float a; float w; vec2 turn; float unit; float share; };
+const Lay NONE = Lay(vec2(0.0), 0.0, 1.0, vec2(1.0, 0.0), 1.0, 0.0);
+
+// The picture at one level, in tile units (y down, the tile is [-1, 1]): the cover, and in inner and outer the
+// frames to lay over it, of the inner copy and of the level round it.
 // jac is the derivative of the picture by the screen, in picture units a device pixel.
-vec3 picture(vec2 z, vec2 jac) {
+vec3 picture(vec2 z, vec2 jac, out Lay inner, out Lay outer) {
   float unit = length(jac);
   vec2 dir = jac / max(unit, 1e-9);
   vec2 turn = vec2(dir.x, -dir.y);
   vec2 h = z - uHole;
   float a = 1.0 / S;
   float m = max(abs(h.x), abs(h.y));
-  if (m < a + FR) return moulding(h, a, FR, turn, unit);
+  inner = Lay(h, a, FR, turn, unit, 1.0);
+  outer = NONE;
+  if (m < a + FR) return vec3(0.0);
   vec3 col = artAt(z, 1.0 / max(unit, 1e-6));
   // The lamp throws the inner frame's shadow on this picture, and this picture's own frame's over its edge.
   vec2 away = -cmul(normalize(LAMP.xy), dir);
   col *= (1.0 - thrownShade(h, away, a + FR)) * lipShade(z, away);
   // Antialiased joints to the frame inside and the frame outside.
-  float inner = 1.0 - smoothstep(0.0, unit, m - a - FR);
-  if (inner > 0.0) col = mix(col, moulding(h, a, FR, turn, unit), inner * 0.5);
-  float outer = 1.0 - smoothstep(0.0, unit, 1.0 - max(abs(z.x), abs(z.y)));
-  if (outer > 0.0) col = mix(col, moulding(z / S, a, FR, turn, unit / S), outer * 0.5);
+  inner.share = (1.0 - smoothstep(0.0, unit, m - a - FR)) * 0.5;
+  outer = Lay(z / S, a, FR, turn, unit / S, (1.0 - smoothstep(0.0, unit, 1.0 - max(abs(z.x), abs(z.y)))) * 0.5);
   return col;
 }
 
 // The recursion at z from the vanishing point, lz its log, k = 0 flat or one turn per level. dz is the derivative of z
 // by a device pixel.
-vec3 droste(vec2 z, vec2 lz, vec2 dz, vec2 fix, float k) {
+vec3 droste(vec2 z, vec2 lz, vec2 dz, vec2 fix, float k, out Lay inner, out Lay outer) {
   // One full turn out here is one level and one turn in the picture, which the picture repeats: (1 - ik) maps it.
   vec2 bend = vec2(1.0, -k);
   vec2 w = cmul(lz, bend);
@@ -119,30 +141,47 @@ vec3 droste(vec2 z, vec2 lz, vec2 dz, vec2 fix, float k) {
   vec2 jac = cmul(cdiv(cmul(q, bend), z), dz);
   vec2 pic = fix + q;
   // Out of the picture: one level in. Inside the inner copy: one level out.
-  for (int i = 0; i < 24; i++) {
+  for (int i = 0; i < 24 + uZero; i++) {
     float step_ = 1.0;
     if (max(abs(pic.x), abs(pic.y)) > 1.0) step_ = 1.0 / S;
     else if (max(abs(pic.x - uHole.x), abs(pic.y - uHole.y)) < 1.0 / S) step_ = S;
     else break;
     q *= step_; jac *= step_; pic = fix + q;
   }
-  return picture(pic, jac);
+  return picture(pic, jac, inner, outer);
 }
 
-// Part way into a wind: flat outside, wound inside. A turn round the centre closes on the same level when flat and one
-// level on when wound, so no smooth twist joins the two. A frame of the picture's own shape carries the change: it
-// opens out of the vanishing point, the spiral hanging in it, and sinks back there when the music lets go.
-vec3 winding(vec2 z, vec2 lz, vec2 dz, vec2 fix) {
-  float size = exp(mix(-7.0, uFar.z > 0.0 ? 10.5 : 4.2, uWind));
-  vec2 h = z / size + fix, jac = dz / size;
-  float unit = length(jac), w = FR * S;
-  vec2 dir = jac / max(unit, 1e-9);
-  float m = max(abs(h.x), abs(h.y));
-  vec3 col = droste(z, lz, dz, fix, m < 1.0 ? TURN : 0.0);
-  vec2 away = -cmul(normalize(LAMP.xy), dir);
-  col *= m < 1.0 ? lipShade(h, away) : 1.0 - thrownShade(h / S, away, 1.0 / S + FR);
-  float on = smoothstep(-0.5, 0.5, (m - 1.0) / unit) * (1.0 - smoothstep(-0.5, 0.5, (m - 1.0 - w) / unit));
-  return on > 0.0 ? mix(col, moulding(h, 1.0, w, vec2(dir.x, -dir.y), unit), on) : col;
+// The picture at z with its frames. Part way into a wind it is flat outside, wound inside. A turn round the centre
+// closes on the same level when flat and one level on when wound, so no smooth twist joins the two. A frame of the
+// picture's own shape carries the change: it opens out of the vanishing point, the spiral hanging in it, and sinks
+// back there when the music lets go.
+vec3 scene(vec2 z, vec2 lz, vec2 dz, vec2 fix) {
+  float k = uWind <= 0.0 ? 0.0 : TURN;
+  float shade = 1.0;
+  Lay rim = NONE;
+  if (uWind > 0.0 && uWind < 1.0) {
+    float size = exp(mix(-7.0, uFar.z > 0.0 ? 10.5 : 4.2, uWind));
+    vec2 h = z / size + fix, jac = dz / size;
+    float unit = length(jac), w = FR * S;
+    vec2 dir = jac / max(unit, 1e-9);
+    float m = max(abs(h.x), abs(h.y));
+    k = m < 1.0 ? TURN : 0.0;
+    vec2 away = -cmul(normalize(LAMP.xy), dir);
+    shade = m < 1.0 ? lipShade(h, away) : 1.0 - thrownShade(h / S, away, 1.0 / S + FR);
+    float on = smoothstep(-0.5, 0.5, (m - 1.0) / unit) * (1.0 - smoothstep(-0.5, 0.5, (m - 1.0 - w) / unit));
+    rim = Lay(h, 1.0, w, vec2(dir.x, -dir.y), unit, on);
+  }
+  Lay inner, outer;
+  vec3 col = droste(z, lz, dz, fix, k, inner, outer);
+  for (int i = 0; i < 3 + uZero; i++) {
+    // The wound frame hangs over the picture's shading, the others under it.
+    if (i == 2) col *= shade;
+    Lay lay = inner;
+    if (i == 1) lay = outer;
+    if (i == 2) lay = rim;
+    if (lay.share > 0.0) col = mix(col, moulding(lay.h, lay.a, lay.w, lay.turn, lay.unit), lay.share);
+  }
+  return col;
 }
 
 // The room's light where the words sit, 0 full to 1 lowest: it falls toward the foot of the stage, and off to the
@@ -193,7 +232,7 @@ void main() {
   }
   vec2 lz = clog(z);
   float r = lz.x;
-  vec3 col = uWind <= 0.0 ? droste(z, lz, dz, fix, 0.0) : uWind >= 1.0 ? droste(z, lz, dz, fix, TURN) : winding(z, lz, dz, fix);
+  vec3 col = scene(z, lz, dz, fix);
   col *= mix(0.84 + 0.16 * uLevel, 1.0, uLight);
   // The light deepens outward from the vanishing point, level by level, and comes up again round the far one.
   float deep = smoothstep(-0.4, 2.0, r);
