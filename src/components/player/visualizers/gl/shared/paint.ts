@@ -223,8 +223,9 @@ export function createPictureRule(settle = SETTLE) {
 export interface Picture {
   // Call before `layer.begin()`, which clears the canvas on a resize: true on the frame the scene must rebuild.
   due: (key: string, still: boolean) => boolean;
-  // Draws the held or fading ghost over the finished frame. Call last.
-  over: (dt: number) => void;
+  // Draws the held or fading ghost over the finished frame. Call last. `wait` holds the ghost while the new
+  // picture is still being built.
+  over: (dt: number, wait?: boolean) => void;
   dispose: () => void;
 }
 
@@ -256,16 +257,16 @@ export function createPicture(layer: CanvasLayer, secs = PICTURE_FADE): Picture 
       if (s === "rebuild") fade = 1;
       return s === "first" || s === "rebuild";
     },
-    over(dt) {
+    over(dt, wait = false) {
       if (!ghost || (fade <= 0 && !hold)) return;
       const { ctx, canvas } = layer;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = hold ? 1 : fade * fade * (3 - 2 * fade);
+      ctx.globalAlpha = hold || wait ? 1 : fade * fade * (3 - 2 * fade);
       ctx.drawImage(ghost, 0, 0, canvas.width, canvas.height);
       ctx.restore();
-      if (!hold) fade = Math.max(0, fade - dt / secs);
+      if (!hold && !wait) fade = Math.max(0, fade - dt / secs);
     },
     dispose() {
       ghost = null;

@@ -18,6 +18,9 @@ import { drawSteel } from "./squeegee/steel";
 // -- Type Imports --
 import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
 
+// The time a frame may spend laying the resting canvas, in ms. The pull that crosses it is finished.
+const LAY_BUDGET = 16;
+
 /** The programs Squeegee compiles, for warming the shader cache ahead of the stage. */
 export const SQUEEGEE_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM];
 
@@ -44,11 +47,13 @@ export function createSqueegee(kit: Kit): Candidate {
       const due = pic.due(paintKey(st, f, rects), f.still);
       layer.begin();
       if (due || !blade.paint) {
-        blade.restart(st, f, rects);
+        blade.restart(st, f);
         hand.reset();
       }
+      // A new canvas is laid over several frames; a still is laid in one.
+      const laid = blade.lay(rects, f.still ? Infinity : LAY_BUDGET);
 
-      if (f.playing) {
+      if (laid && f.playing) {
         for (const o of hand.step(f.sig, f.dt, blade.pulls.length)) blade.start(o.w, o.loud, o.lean, o.kind);
         blade.drag(f.dt);
         blade.tape(rects);
@@ -63,7 +68,7 @@ export function createSqueegee(kit: Kit): Candidate {
       if (blade.paint) ctx.drawImage(blade.paint, 0, 0, W, H);
       weave(ctx, W, H, 0.06);
       drawSteel(ctx, blade.pulls, W, H);
-      pic.over(f.dt);
+      pic.over(f.dt, !laid);
       layer.present();
     },
     dispose() {

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
 import { PULL_AREA, createBlade } from "./blade";
-import { keep } from "../shared/paint";
 import { mockStage } from "../shared/mockStage";
 import { fitGeometry } from "../renderer";
 import { LAB_LAYOUTS, LAB_LAYOUT_IDS, isAmbientLayout, type LabLayoutId } from "../../../../../dev/visualizerLab/labScene";
@@ -45,7 +44,7 @@ describe("the Squeegee blade", () => {
       const { scratch } = countingScratch();
       const B = createBlade(scratch);
       const st = stageOf(id);
-      B.restart(st, { trackSeq: 0, still: false }, keep(st), 0);
+      B.restart(st, { trackSeq: 0, still: false }, 0);
       for (let i = 0; i < 400; i++) {
         const p = B.start((i % 11) / 10, 0.5, (i % 7) / 7, "beat");
         B.pulls.pop();
@@ -58,7 +57,7 @@ describe("the Squeegee blade", () => {
     const { scratch } = countingScratch();
     const B = createBlade(scratch);
     const st = stageOf("ambient");
-    B.restart(st, { trackSeq: 0, still: false }, keep(st), 0);
+    B.restart(st, { trackSeq: 0, still: false }, 0);
     for (let i = 0; i < 10; i++) {
       B.start((i % 5) / 4, 0.7, 0.5, "beat");
       let frames = 0;
@@ -75,7 +74,7 @@ describe("the Squeegee blade", () => {
       const { scratch, fills } = countingScratch();
       const B = createBlade(scratch);
       const st = stageOf("player");
-      B.restart(st, { trackSeq: 3, still: false }, keep(st), 0);
+      B.restart(st, { trackSeq: 3, still: false }, 0);
       const before = fills();
       const p = B.start(0.8, 1, 0.3, "beat");
       let frames = 0;
@@ -96,7 +95,7 @@ describe("the Squeegee blade", () => {
       const { scratch } = countingScratch();
       const B = createBlade(scratch);
       const st = stageOf("player-corner");
-      B.restart(st, { trackSeq, still: false }, keep(st), 0);
+      B.restart(st, { trackSeq, still: false }, 0);
       return Array.from({ length: 12 }, () => {
         const p = B.start(0.5, 0.5, 0.5, "beat");
         return [p.from, p.end, p.len, p.A, p.B];

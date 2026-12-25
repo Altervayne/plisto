@@ -1,17 +1,21 @@
 /*
  * The blade of Squeegee and the paint layer it drags on. A pull lays a band of two colours, full where the blade is
  * loaded and broken where it runs dry, so the pulls under it show through. The paint is laid in strips of a fixed
- * width as the blade travels, so what a pull lays follows its length and travel, never the time it takes.
+ * width as the blade travels, so what a pull lays follows its length and travel, never the time it takes. The
+ * resting canvas lays the same strips through `stripRaster`, a few pulls a frame.
  *
  * A pull covers at most `PULL_AREA` of the stage: a heavier beat takes a longer blade, and a long blade travels less
  * far.
  */
 
 // -- Local Imports --
-import { box, clamp, css, hash, mix, noise, rng, roundPath, seedOf, shade, surface } from "../shared/paint";
+import { createLattice } from "./lattice";
+import { createStripRaster } from "./stripRaster";
+import { box, clamp, css, mix, rng, roundPath, seedOf, shade, surface } from "../shared/paint";
 
 // -- Type Imports --
 import type { Frame } from "../kit";
+import type { StripRaster } from "./stripRaster";
 import type { MockStage } from "../shared/mockStage";
 import type { Ctx2D, PaintRect, Rgb, Scratch } from "../shared/paint";
 
@@ -53,8 +57,10 @@ export interface Pull {
 export interface Blade {
   paint: OffscreenCanvas | null;
   pulls: Pull[];
-  // Starts a new part-made picture: a fresh layer, reseeded, `resting` pulls laid and taped.
-  restart: (st: MockStage, f: Pick<Frame, "trackSeq" | "still">, rects: readonly PaintRect[], resting?: number) => void;
+  // Starts a new part-made picture: a fresh layer, reseeded, `resting` pulls waiting to be laid.
+  restart: (st: MockStage, f: Pick<Frame, "trackSeq" | "still">, resting?: number) => void;
+  // Lays the waiting pulls until `budget` ms have gone, at least a part of one. True once none is left.
+  lay: (rects: readonly PaintRect[], budget: number) => boolean;
   // A new pull. `w` is its weight 0..1, `loud` the paint on the blade, `lean` picks the colours, 0 bass .. 1 highs.
   start: (w: number, loud: number, lean: number, kind: PullKind) => Pull;
   // Drags every pull on by dt and drops the ones whose blade has lifted.
@@ -78,6 +84,10 @@ export function createBlade(scratch: Scratch): Blade {
   let tubes: Rgb[] = [];
   let dark = false;
   let count = 0;
+  let ratio = 1;
+  let waiting: Pull[] = [];
+  const { noise, hash } = createLattice();
+  const raster = createStripRaster(scratch);
   // A still rasters its paint on the CPU, as the GPU raster of tilted rects differs from run to run;
   // live frames keep the GPU, at about half the cost.
   let onCpu = false;
@@ -89,8 +99,8 @@ export function createBlade(scratch: Scratch): Blade {
 
   const strip = (c: Ctx2D, p: Pull, m0: number, c0: number, m1: number, c1: number) => (p.across ? c.fillRect(m0, c0, m1, c1) : c.fillRect(c0, m0, c1, m1));
 
-  /** Drags one pull on by dt. Returns false once the blade has lifted. */
-  function pull(c: Ctx2D, p: Pull, dt: number): boolean {
+  /** Drags one pull on by dt, its strips into `into` when given. Returns false once the blade has lifted. */
+  function pull(c: Ctx2D, p: Pull, dt: number, into?: StripRaster): boolean {
     const n = Math.max(2, Math.round(p.len / TRACK));
     const total = Math.abs(p.end - p.from);
     // The blade lands fast and slows as the paint under it runs out.
@@ -117,13 +127,18 @@ export function createBlade(scratch: Scratch): Blade {
         if (wet <= 0) continue;
         const k = clamp((noise(j * 0.028 + xm * 0.0012, p.seed * 5) - 0.3) * 2.4);
         const col = shade(mix(p.A, p.B, k * k * (3 - 2 * k)), (hash(j, p.seed | 0) - 0.5) * 0.16 - (edge ? 0.1 : 0));
-        c.fillStyle = css(col, Math.min(1, wet * wet));
-        strip(c, p, x0, p.cross0 + j * TRACK, step + 0.6, TRACK + 0.5);
+        if (into) into.cell(p.cross0 + j * TRACK, TRACK + 0.5, [Math.round(col[0]), Math.round(col[1]), Math.round(col[2])], Math.min(1, wet * wet));
+        else {
+          c.fillStyle = css(col, Math.min(1, wet * wet));
+          strip(c, p, x0, p.cross0 + j * TRACK, step + 0.6, TRACK + 0.5);
+        }
       }
+      into?.step(x0, step + 0.6);
       p.x += p.dir * step;
       left -= step;
       if (Math.abs(p.end - p.x) < 0.5) {
         // Where it lifts, what was left on the blade stays as a ridge.
+        into?.draw(c);
         c.fillStyle = css(shade(mix(p.A, p.B, 0.5), -0.25), 0.8);
         for (let j = 0; j < n; j++) if (noise(j * 0.09, p.seed + 3) < 0.5) strip(c, p, p.x - 1.5 - 4 * hash(j, 5), p.cross0 + j * TRACK, 3 + 6 * hash(j, 9), TRACK + 0.5);
         return false;
@@ -142,12 +157,30 @@ export function createBlade(scratch: Scratch): Blade {
     return on;
   }
 
+  /** Lays the next part of the first waiting pull. True when that was the last of it and it is on the paint. */
+  function rest(): boolean {
+    const c = px;
+    const p = waiting[0];
+    if (!c || !p) return false;
+    if (p.fresh) {
+      const n = Math.max(2, Math.round(p.len / TRACK));
+      raster.open(p.across, Math.min(p.from, p.end), Math.max(p.from, p.end) + 0.6, p.cross0, p.cross0 + n * TRACK + 0.5, ratio);
+    }
+    c.save();
+    tiltTo(c, p, W, H);
+    const on = pull(c, p, 0.05, raster);
+    c.restore();
+    if (!on) waiting.shift();
+    return !on;
+  }
+
   const B: Blade = {
     paint: null,
     pulls: [],
-    restart(st, f, rects, resting = REST_PULLS) {
+    restart(st, f, resting = REST_PULLS) {
       W = st.w;
       H = st.h;
+      ratio = st.dpr;
       const [cv, c] = surface(f.still ? cpuScratch : scratch, W, H, st.dpr, f.still === onCpu ? B.paint : null);
       onCpu = f.still;
       B.paint = cv;
@@ -158,14 +191,20 @@ export function createBlade(scratch: Scratch): Blade {
       B.pulls = [];
       count = 0;
       // A resting canvas: a first stack of pulls, broad ones underneath.
+      waiting = [];
       for (let i = 0; i < resting; i++) {
-        const p = B.start(i < 5 ? 0.9 : 0.25 + 0.6 * r(), 0.3 + 0.5 * r(), r(), "rest");
+        waiting.push(B.start(i < 5 ? 0.9 : 0.25 + 0.6 * r(), 0.3 + 0.5 * r(), r(), "rest"));
         B.pulls.pop();
-        while (dragOne(p, 0.05)) {
-          // To the end of the pull.
-        }
       }
-      B.tape(rects);
+    },
+    lay(rects, budget) {
+      if (!waiting.length) return true;
+      const until = performance.now() + budget;
+      let landed = false;
+      do landed = rest() || landed;
+      while (waiting.length && performance.now() < until);
+      if (landed) B.tape(rects);
+      return !waiting.length;
     },
     start(w, loud, lean, kind) {
       const narrow = kind === "scrape";
