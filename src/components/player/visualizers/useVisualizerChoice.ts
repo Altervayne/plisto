@@ -5,6 +5,7 @@ import type { RefObject } from "react";
 // -- Hook Imports --
 import { useCoverPixels } from "./useCoverPixels";
 import { useCoverSeed } from "./useCoverSeed";
+import { LOSS_WINDOW_MS, whenContextOpens, type GlFailure } from "./gl/contextLoss";
 import { warmKind } from "./gl/warm";
 import { warmIn, useWarmState } from "./gl/warmState";
 import { useVisualizerDip } from "./useVisualizerDip";
@@ -65,8 +66,8 @@ export interface VisualizerChoice {
   pixels: ImageBitmap | null;
   // True once the track is known to have no cover, so the stage paints with the seed's palette.
   coverless: boolean;
-  // Called by the WebGL surface when its context is missing or lost, or a shader fails.
-  onGlFail: () => void;
+  // Called by the WebGL surface when its context is missing or stays lost, or a shader fails.
+  onGlFail: (cause?: GlFailure) => void;
 }
 
 /**
@@ -77,7 +78,8 @@ export interface VisualizerChoice {
  * Cover pixels load while either end of the dip draws them, so the outgoing kind keeps its art on the way
  * down. Until the flash warning is acknowledged the stage aims at Off whatever the pick or a preview says,
  * loads no pixels and warms nothing, then dips to the pick once it is. A WebGL failure drops that kind to
- * Ridge until the target changes, so aiming at it again retries. A plugin kind still waiting on the plugins
+ * Ridge until the target changes, so aiming at it again retries; one that only lost its context also returns
+ * by itself once a context opens. A plugin kind still waiting on the plugins
  * list holds whatever the stage shows, with no fallback line, until the list arrives.
  */
 export function useVisualizerChoice(
@@ -111,7 +113,15 @@ export function useVisualizerChoice(
   const allowed = useVisualizersAllowed();
   const wanted: VisualizerKind = allowed ? picked : "off";
   const aimed = allowed ? (preview ?? picked) : "off";
-  const [failed, setFailed] = useState<VisualizerKind | null>(null);
+  const [failure, setFailure] = useState<{ kind: VisualizerKind; why: GlFailure } | null>(null);
+  const failed = failure?.kind ?? null;
+  // Aiming elsewhere forgets the failure, so aiming back tries again.
+  if (failed !== null && failed !== aimed) setFailure(null);
+  const why = failure?.why;
+  useEffect(() => {
+    if (why !== "lost" && why !== "worn") return;
+    return whenContextOpens(() => setFailure(null), why === "worn" ? LOSS_WINDOW_MS : 0);
+  }, [why]);
   const warmed = useWarmState((s) => s.warmed);
   const warm = (kind: VisualizerKind) => warmIn(warmed, kind);
   const [shown, setShown] = useState(() =>
@@ -134,7 +144,7 @@ export function useVisualizerChoice(
   if (composed.pixels) held.current = composed.pixels;
   const { state } = composed;
   const pixels = composed.pixels ?? (state === "pending" ? held.current : null);
-  const onGlFail = useCallback(() => setFailed(aimed), [aimed]);
+  const onGlFail = useCallback((cause: GlFailure = "error") => setFailure({ kind: aimed, why: cause }), [aimed]);
   const aim = dipTarget(aimed, failed === aimed, state, warm);
   const { target } = aim;
   // A not-ready target leaves the outgoing kind at full opacity, so a pending kind holds the stage as it is.

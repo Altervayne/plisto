@@ -36,13 +36,15 @@ interface WarmContext {
   parallel: boolean;
 }
 
-let context: WarmContext | null | undefined;
+let context: WarmContext | null = null;
 const entries = new Map<string, Entry>();
 const jobs = new Set<Job>();
 let frame = 0;
 
 function openContext(): WarmContext | null {
-  if (context !== undefined) return context;
+  // A lost context gives way to a new one, and a refused one is asked for again.
+  if (context?.gl.isContextLost()) abandon();
+  if (context) return context;
   try {
     const canvas = document.createElement("canvas");
     canvas.width = 1;

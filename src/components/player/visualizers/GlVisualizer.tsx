@@ -1,11 +1,12 @@
 // -- Framework Imports --
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 // -- Local Imports --
 import { createRenderer, type Renderer } from "./gl/renderer";
 import { blendModeFor, registryScene } from "./gl/registryScene";
 import { clamp01 } from "./gl/cozy";
+import { lossBudget, RESTORE_MS, type GlFailure } from "./gl/contextLoss";
 import { layoutSignature, measureLayout, tileElement, type ControlRefs } from "./plugin/stageContext";
 import { tileMoving, watchStage } from "./plugin/stageWatch";
 import type { Frame } from "./gl/kit";
@@ -57,8 +58,9 @@ function tokenRgb(el: HTMLElement, token: string): [number, number, number] {
  * One WebGL2 visualizer surface: a canvas filling its positioned parent, drawing the picked kind around
  * the cover and hushing behind the given text blocks. The canvas is made here rather than rendered, so
  * every mount gets a fresh context. The signal and the draw loop stay off React; props reach the loop
- * through a ref, so a kind change swaps candidates on the same context. A missing context, a lost one or
- * a shader error calls `onFail` once. Under a reduced-motion preference it draws one still frame and runs
+ * through a ref, so a kind change swaps candidates on the same context. A lost context is waited for, and
+ * the surface starts over on a fresh canvas once it returns. A missing context, one that stays lost or a
+ * shader error calls `onFail` once. Under a reduced-motion preference it draws one still frame and runs
  * no loop. A new `frameKey` opens a follow window that measures every frame until the tile holds still.
  */
 export function GlVisualizer({
@@ -106,13 +108,17 @@ export function GlVisualizer({
   mirrored: boolean;
   // The words of what plays, which every built-in kind gets.
   words: VisWords | null;
-  onFail: () => void;
+  onFail: (why: GlFailure) => void;
 }) {
   const slotRef = useRef<HTMLDivElement>(null);
   const live = useRef({ kind, place, frameKey, palette, reactivity, pixels, mirrored, words, onFail });
   live.current = { kind, place, frameKey, palette, reactivity, pixels, mirrored, words, onFail };
   // Reduced motion has no loop; this holds its repaint so a prop change can trigger one.
   const repaintRef = useRef<(() => void) | null>(null);
+  // Counts the contexts that came back, each remounting the surface.
+  const [restores, setRestores] = useState(0);
+  // The last kind that drew a frame here, so a later failure is not the kind's own.
+  const drewRef = useRef<GlKind | null>(null);
 
   // The fine spectrum costs the engine a second analysis, so it runs only while a kind that draws it is up.
   const fineWanted = needsFineSpectrum(kind);
@@ -129,29 +135,49 @@ export function GlVisualizer({
     slot.appendChild(canvas);
 
     let failed = false;
-    const fail = () => {
+    const fail = (why: GlFailure) => {
       if (failed) return;
       failed = true;
-      live.current.onFail();
+      live.current.onFail(why);
+    };
+
+    // A frame or a compile can fail around a loss before or after its event, so a kind that drew before or
+    // lost its context lately counts as interrupted.
+    const failThrown = () => {
+      const { kind: shown } = live.current;
+      const now = performance.now();
+      const interrupted = drewRef.current === shown || lossBudget.recent(shown, now);
+      if (!interrupted) fail("error");
+      else fail(lossBudget.note(shown, now) ? "lost" : "worn");
     };
 
     let renderer: Renderer | null = null;
+    // A refused context may be granted later.
     try {
       renderer = createRenderer(canvas, registryScene);
+      if (!renderer) fail("lost");
     } catch {
-      renderer = null;
+      failThrown();
     }
     if (!renderer) {
-      fail();
       return () => canvas.remove();
     }
     const r = renderer;
 
+    let lost = false;
+    let waiting = 0;
     const onLost = (event: Event) => {
+      // Without this the browser never restores the context.
       event.preventDefault();
-      fail();
+      lost = true;
+      if (!lossBudget.note(live.current.kind, performance.now())) fail("worn");
+      else waiting = window.setTimeout(() => fail("lost"), RESTORE_MS);
+    };
+    const onRestored = () => {
+      if (!failed) setRestores((n) => n + 1);
     };
     canvas.addEventListener("webglcontextlost", onLost);
+    canvas.addEventListener("webglcontextrestored", onRestored);
 
     const refs = { coverRef, tileRef, maskRef, floorRef, hushRefs, hushBoxRefs, controlRefs };
     // A built-in kind draws from its first frame, so its own tile mode always applies.
@@ -182,11 +208,13 @@ export function GlVisualizer({
       slot.style.mixBlendMode = blendModeFor(live.current.kind, light);
     };
     const draw = (paint: () => void) => {
-      if (failed) return;
+      if (failed || lost) return;
       try {
         paint();
+        drewRef.current = live.current.kind;
       } catch {
-        fail();
+        // A context known to be lost waits for its event, which decides.
+        if (!canvas.getContext("webgl2")?.isContextLost()) failThrown();
       }
     };
     const progressOf = (): number | null => {
@@ -224,13 +252,16 @@ export function GlVisualizer({
     });
 
     const teardown = () => {
+      window.clearTimeout(waiting);
       canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
       r.dispose();
       canvas.remove();
     };
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const still = () => {
+        if (lost) return;
         measuredKind = live.current.kind;
         rootLight = !isDarkTheme();
         light = sceneLight(measuredKind, rootLight);
@@ -268,6 +299,7 @@ export function GlVisualizer({
     measure();
     // A resize of the stage or of the tile can move the tile, so it is followed like a layout change.
     const watch = watchStage(canvas, () => tileElement(refs), () => {
+      if (lost) return;
       measure();
       follow.start(performance.now());
     });
@@ -277,6 +309,7 @@ export function GlVisualizer({
     let last = 0;
     let raf = 0;
     const frame = (now: number) => {
+      if (lost) return;
       raf = requestAnimationFrame(frame);
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
       last = now;
@@ -317,7 +350,7 @@ export function GlVisualizer({
       watch.disconnect();
       teardown();
     };
-  }, [ambient, coverRef, tileRef, maskRef, floorRef, hushRefs, hushBoxRefs, controlRefs]);
+  }, [ambient, coverRef, tileRef, maskRef, floorRef, hushRefs, hushBoxRefs, controlRefs, restores]);
 
   // Reduced motion repaints its still frame when the kind, palette, cover, words or layout changes; a no-op
   // while animating.
