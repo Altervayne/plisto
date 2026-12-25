@@ -144,13 +144,15 @@ export function beatNudge(
   return { nudge, reach: 1 };
 }
 
-const FS = `${COZY_PRELUDE}
+// One program per theme, each holding only its own view: together they take Direct3D's compiler far longer.
+const fragment = (view: string) => `${COZY_PRELUDE}
 uniform float uSpeed;     // the train speed, 1 at cruise; leans and lengthens the rain streaks
 uniform float uTravel;
 uniform float uRain;
 uniform vec2 uPoles;      // telegraph poles: phase (poles passed) and spacing, css px; beat-locked at Balanced and Lively
 uniform vec2 uLamps;      // street lamps along the road: phase and spacing, css px; beat-locked the same way
 uniform vec2 uFence;      // the light theme's farm fence along the line: phase and spacing, css px; beat-locked too
+uniform int uZero;        // left unset, so 0: a loop bound the compiler cannot see
 // -- Backdrop tunables (the scenery: sky, city, road, hills, trees, fields, poles, sill) --
 const float HORIZON = 0.36;          // horizon height, share of the stage
 const float PAR_FAR = 0.10;          // parallax of each depth layer, share of the travel
@@ -317,7 +319,22 @@ vec3 cropCol(float k) {
   vec3 c = k < 0.36 ? vec3(0.45, 0.53, 0.38) : k < 0.6 ? vec3(0.54, 0.57, 0.41) : k < 0.78 ? vec3(0.61, 0.58, 0.47) : vec3(0.49, 0.44, 0.38);
   return mix(c, mix(uPal[2], uPal[0], 0.3) * 0.7, 0.1);
 }
-vec3 sceneLight(vec2 p, vec2 sz) {
+// The field parcel under the ground point g: its strip, its column, the crops either side and the share of the
+// right one. Returns the furrow coordinate and the distance to the column's edge, whose widths on screen
+// sceneLight needs.
+vec2 parcel(vec2 g, out float sid, out float pb, out float ka, out float kb, out float side) {
+  sid = floor(g.y / 0.85);
+  float pu = (g.x + 290.0) / 560.0;
+  pb = floor(pu + 0.5);
+  ka = hash21(vec2(pb - 1.0, sid));
+  kb = hash21(vec2(pb, sid));
+  float edge = (pu - pb) * 560.0;
+  side = smoothstep(-30.0, 30.0, edge);
+  float k = side > 0.5 ? kb : ka;
+  return vec2(g.x * (k < 0.78 ? 0.034 : 0.06), edge);
+}
+// wide is fwidth of the parcel values at p, taken by the caller: a derivative may not sit inside its loop.
+vec3 sceneLight(vec2 p, vec2 sz, vec2 wide) {
   float hy = sz.y * HORIZON;
   vec3 cv = coverTint(p, 6.0);
   float t = p.y / sz.y;
@@ -343,7 +360,7 @@ vec3 sceneLight(vec2 p, vec2 sz) {
   float tree = 0.0, tshade = 0.0;
   float cid = floor(xm / (16.0 * ts));
   float lump = vnoise(vec2(xm, p.y) * 0.32) - 0.5;
-  for (int i = -1; i <= 1; i++) {
+  for (int i = -1; i <= 1 + uZero; i++) {
     float id = cid + float(i);
     vec3 r = vec3(hash21(vec2(id, 4.4)), hash21(vec2(id, 7.2)), hash21(vec2(id, 1.9)));
     float grove = smoothstep(0.3, 0.65, vnoise(vec2(id * 0.07, 9.1)));
@@ -390,19 +407,15 @@ vec3 sceneLight(vec2 p, vec2 sz) {
   // tractor tracks run away from the train and meet at the vanishing point; the nearest strip, behind the seek
   // row, is one calm meadow.
   vec2 g = groundAt(p, sz, hy);
-  float sid = floor(g.y / 0.85);
-  float pu = (g.x + 290.0) / 560.0;
-  float pb = floor(pu + 0.5);
-  float ka = hash21(vec2(pb - 1.0, sid)), kb = hash21(vec2(pb, sid));
-  float edge = (pu - pb) * 560.0;
-  float side = smoothstep(-30.0, 30.0, edge);
+  float sid, pb, ka, kb, side;
+  vec2 at = parcel(g, sid, pb, ka, kb, side);
+  float rc = at.x, edge = at.y;
   float k = side > 0.5 ? kb : ka;
   vec3 crop = mix(cropCol(ka), cropCol(kb), side);
-  float rc = g.x * (k < 0.78 ? 0.034 : 0.06);
-  float rowFade = smoothstep(0.3, 0.08, fwidth(rc));
+  float rowFade = smoothstep(0.3, 0.08, wide.x);
   crop *= 1.0 - (k < 0.78 ? 0.07 : 0.12) * smoothstep(0.55, 0.9, 0.5 + 0.5 * sin(rc * 6.2831)) * rowFade;
   crop *= 0.94 + 0.1 * vnoise(vec2(g.x * 0.004, g.y * 0.7));
-  float aw = max(fwidth(edge), 0.001);
+  float aw = max(wide.y, 0.001);
   float track = smoothstep(aw, -aw, abs(edge) - 5.0) * smoothstep(14.0, 4.0, aw) * step(0.4, hash21(vec2(pb, sid + 7.0)));
   crop = mix(crop, vec3(0.62, 0.59, 0.52), track * 0.7);
   float zn = max(sid, 1.0) * 0.85;
@@ -439,7 +452,7 @@ float poles(vec2 p, vec2 sz) {
   float top = sz.y * 0.86;
   float pole = smoothstep(10.0, 4.0, dx) * smoothstep(top + 3.0, top - 3.0, p.y);
   float arm = 0.0, w = 0.0;
-  for (int k = 0; k < 3; k++) {
+  for (int k = 0; k < 3 + uZero; k++) {
     float ya = top - 16.0 - float(k) * 19.0;
     float reach = k == 2 ? 16.0 : 30.0;
     arm = max(arm, smoothstep(reach, reach - 5.0, dx) * smoothstep(4.0, 1.5, abs(p.y - ya)));
@@ -448,8 +461,8 @@ float poles(vec2 p, vec2 sz) {
   }
   return clamp(max(pole * 0.8, arm * 0.75) + w * 0.38, 0.0, 1.0);
 }
-vec3 scene(vec2 p, vec2 sz) {
-  vec3 c = uLight > 0.5 ? sceneLight(p, sz) : sceneDark(p, sz);
+vec3 scene(vec2 p, vec2 sz, vec2 wide) {
+  vec3 c = ${view};
   float po = poles(p, sz);
   return uLight > 0.5 ? mix(c, vec3(0.16, 0.18, 0.2), po * 0.55) : mix(c, vec3(0.004, 0.006, 0.012), po * 0.7);
 }
@@ -461,7 +474,6 @@ vec3 frame(vec3 col, vec2 p, vec2 sz) {
   float ghost = disc(p - sz * vec2(0.22, 0.8), 160.0, 0.9);
   return col + (uLight > 0.5 ? vec3(0.0) : vec3(1.0, 0.8, 0.5) * 0.035) * ghost;
 }
-vec3 backdrop(vec2 p, vec2 sz) { return frame(scene(p, sz), p, sz); }
 
 // ===== EFFECTS: rain on the glass, layered over the backdrop. =====
 // Running drops on the diagonal rows: x,y lens offset, z drop mask, w clear trail.
@@ -519,6 +531,10 @@ vec3 beads(vec2 p) {
   float m = smoothstep(1.0, 0.7, length(d)) * step(0.4, rad);
   return vec3(d * m, m);
 }
+vec2 parcelAt(vec2 p, vec2 sz) {
+  float sid, pb, ka, kb, side;
+  return parcel(groundAt(p, sz, sz.y * HORIZON), sid, pb, ka, kb, side);
+}
 void main() {
   vec2 fc = gl_FragCoord.xy;
   vec2 p = fc / uDpr, sz = uRes / uDpr;
@@ -531,26 +547,36 @@ void main() {
   trail *= 1.0 - 0.9 * hu;
   vec2 lens = run.z > bd.z ? run.xy : bd.xy;
   vec2 tl = (ra.w >= rb.w ? ra.xy : rb.xy);
-  vec3 col = scene(p, sz);
   vec3 haze = uLight > 0.5 ? vec3(0.9, 0.92, 0.94) : vec3(0.05, 0.06, 0.09) + uPal[1] * 0.04;
-  col = mix(col, haze, (uLight > 0.5 ? HAZE_LIGHT : HAZE_DARK) * (1.0 - trail * 0.8));
-  if (trail > 0.02 && mask < 0.05) col = mix(col, scene(p - tl * 14.0, sz) * (uLight > 0.5 ? 1.0 : 1.25), trail * 0.6);
-  if (mask > 0.01) {
-    vec3 inner = scene(p - lens * (run.z > bd.z ? LENS_PX : 12.0), sz);
-    float rim = smoothstep(0.55, 1.0, length(lens)) * mask;
-    float under = smoothstep(0.0, 0.9, -lens.y) * rim;
-    float glint = smoothstep(0.5, 0.0, length(lens - vec2(-0.3, 0.45))) * mask;
-    if (uLight > 0.5) col = mix(col, inner * 1.1 + 0.03, mask * 0.9) * (1.0 - rim * 0.3 - under * 0.3) + glint * 0.6;
-    else col = mix(col, inner * 1.35 + 0.03 + uPal[1] * 0.03, mask * 0.9) * (1.0 - rim * 0.3) + glint * 0.16 + under * 0.05;
+  // Three looks at the view: the pane itself, then through the clear trail, then through the drop.
+  vec2 trailAt = p - tl * 14.0;
+  vec2 lensAt = p - lens * (run.z > bd.z ? LENS_PX : 12.0);
+  vec2 wide = fwidth(parcelAt(p, sz)), trailWide = fwidth(parcelAt(trailAt, sz)), lensWide = fwidth(parcelAt(lensAt, sz));
+  vec3 col = vec3(0.0);
+  // One call site for the scene, in a loop the compiler cannot unroll: Direct3D's inlines every call.
+  for (int i = 0; i < 3 + uZero; i++) {
+    if (i == 1 && !(trail > 0.02 && mask < 0.05)) continue;
+    if (i == 2 && !(mask > 0.01)) continue;
+    vec3 view = scene(i == 0 ? p : i == 1 ? trailAt : lensAt, sz, i == 0 ? wide : i == 1 ? trailWide : lensWide);
+    if (i == 0) col = mix(view, haze, (uLight > 0.5 ? HAZE_LIGHT : HAZE_DARK) * (1.0 - trail * 0.8));
+    else if (i == 1) col = mix(col, view * (uLight > 0.5 ? 1.0 : 1.25), trail * 0.6);
+    else {
+      float rim = smoothstep(0.55, 1.0, length(lens)) * mask;
+      float under = smoothstep(0.0, 0.9, -lens.y) * rim;
+      float glint = smoothstep(0.5, 0.0, length(lens - vec2(-0.3, 0.45))) * mask;
+      if (uLight > 0.5) col = mix(col, view * 1.1 + 0.03, mask * 0.9) * (1.0 - rim * 0.3 - under * 0.3) + glint * 0.6;
+      else col = mix(col, view * 1.35 + 0.03 + uPal[1] * 0.03, mask * 0.9) * (1.0 - rim * 0.3) + glint * 0.16 + under * 0.05;
+    }
   }
   col = frame(col, p, sz);
   col = mix(col, uGround, hu * (uLight > 0.5 ? 0.45 : 0.5));
   outColor = vec4(settle(col, fc), 1.0);
 }`;
 
-const TRAIN_PROGRAM: ProgramSource = { name: "train", vs: FS_VS, fs: FS };
+const NIGHT_PROGRAM: ProgramSource = { name: "train", vs: FS_VS, fs: fragment("sceneDark(p, sz)") };
+const DAY_PROGRAM: ProgramSource = { name: "train-day", vs: FS_VS, fs: fragment("sceneLight(p, sz, wide)") };
 /** The programs train compiles, for warming the shader cache ahead of the stage. */
-export const TRAIN_PROGRAMS: readonly ProgramSource[] = [TRAIN_PROGRAM];
+export const TRAIN_PROGRAMS: readonly ProgramSource[] = [NIGHT_PROGRAM, DAY_PROGRAM];
 
 export function createTrain(kit: Kit): Candidate {
   const art = createCoverTexture(kit.gl);
@@ -591,7 +617,7 @@ export function createTrain(kit: Kit): Candidate {
       rain += (clamp01(0.18 + 0.4 * (1 + x) + 0.2 * Math.min(1, s.swell * 1.6)) - rain) * ease(RAIN_TAU);
       flow += f.dt * v;
       travel += f.dt * v * TRAVEL_PX;
-      const p = kit.program(TRAIN_PROGRAM);
+      const p = f.light ? kit.program(DAY_PROGRAM) : kit.program(NIGHT_PROGRAM);
       setFluid(kit, p, f, flow, null, art.tex);
       kit.set1(p, "uSpeed", v);
       kit.set1(p, "uTravel", travel);
