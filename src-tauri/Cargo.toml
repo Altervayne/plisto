@@ -157,3 +157,34 @@ tokio = { version = "1", features = ["net", "rt-multi-thread", "io-util"] }
 # The decode helper tests read a registry key and start the socket stack from inside the AppContainer.
 [target.'cfg(windows)'.dev-dependencies]
 windows = { version = "0.58", features = ["Win32_System_Registry", "Win32_Networking_WinSock"] }
+
+# The decoders are optimised in dev builds too: unoptimised, a whole-file analysis takes seconds.
+# Named one by one, so every other crate keeps its quick rebuild.
+[profile.dev.package.symphonia]
+opt-level = 3
+[profile.dev.package.symphonia-core]
+opt-level = 3
+[profile.dev.package.symphonia-bundle-mp3]
+opt-level = 3
+[profile.dev.package.symphonia-bundle-flac]
+opt-level = 3
+[profile.dev.package.symphonia-codec-aac]
+opt-level = 3
+[profile.dev.package.symphonia-codec-alac]
+opt-level = 3
+[profile.dev.package.symphonia-codec-pcm]
+opt-level = 3
+[profile.dev.package.symphonia-codec-vorbis]
+opt-level = 3
+[profile.dev.package.symphonia-format-isomp4]
+opt-level = 3
+[profile.dev.package.symphonia-format-ogg]
+opt-level = 3
+[profile.dev.package.symphonia-format-riff]
+opt-level = 3
+[profile.dev.package.symphonia-metadata]
+opt-level = 3
+[profile.dev.package.symphonia-utils-xiph]
+opt-level = 3
+[profile.dev.package.opus-rs]
+opt-level = 3
