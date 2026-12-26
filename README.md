@@ -11,7 +11,7 @@
 
   [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
   ![Platform: Windows](https://img.shields.io/badge/platform-Windows_x64-informational)
-  ![Version](https://img.shields.io/badge/version-2.9.0-success)
+  ![Version](https://img.shields.io/badge/version-2.10.0-success)
 </div>
 
 <p align="center">
@@ -58,7 +58,10 @@ SQLite database placed under `%APPDATA%`. This means every edit is non-destructi
   one-click assignment from loose images, auto-matching by filename, and
   pick-from-folder.
 - A **per-track edit layer**, so your changes overlay the file's tags without
-  touching the originals until you export.
+  touching the originals until you export or write them.
+- **Write your tags into your files** when you want to (FLAC, MP3, M4A and WAV).
+  You see the changes first, and the originals are kept so you can put them back.
+- A **Genres page** to search, rename, merge and remove genres.
 
 <p align="center">
   <picture>
@@ -100,7 +103,7 @@ SQLite database placed under `%APPDATA%`. This means every edit is non-destructi
   queue), a **system-tray** block, and a frameless, always-on-top **pop-out
   widget**.
 - **Audio-reactive visualizers**, from calm meadows and fireflies to neon
-  highways and black holes, fed straight from the audio engine. The cover can
+  highways, black holes and tape machines, fed straight from the audio engine. The cover can
   sit in the middle or tuck into a corner.
 - **Queue management**: add to queue, drag to reorder, remove, shuffle, and
   repeat (off, the whole queue, or a single track).
@@ -111,7 +114,8 @@ SQLite database placed under `%APPDATA%`. This means every edit is non-destructi
 - **Synced lyrics** beside the queue, and **karaoke** on the full-screen stage,
   read from `.lrc` files next to your music or from the tags.
 - A **Lyrics workspace** to write and time your own: tap along to stamp each line,
-  then fine-tune its start and end on a zoomable waveform.
+  then fine-tune its start and end on a zoomable waveform. Save them beside the
+  music, inside the file, or both.
 
 <p align="center">
   <picture>
