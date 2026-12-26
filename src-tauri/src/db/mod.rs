@@ -1055,46 +1055,6 @@ pub fn rename_genre(conn: &Connection, id: i64, name: &str) -> Result<(), WriteE
     Ok(())
 }
 
-/// Deletes a vocabulary genre. Its `track_genres` rows CASCADE away, so it vanishes from every track
-/// that carried it - a vocabulary-wide removal, distinct from unbinding it from one album's members.
-pub fn delete_genre(conn: &Connection, id: i64) -> rusqlite::Result<()> {
-    conn.execute("DELETE FROM genres WHERE id = ?1", params![id])?;
-    Ok(())
-}
-
-/// How many distinct tracks carry `id`, for the counted confirm before a vocabulary-wide delete.
-/// Mirrors root_removal_impact's read-only shape. Read-only.
-pub fn genre_removal_impact(conn: &Connection, id: i64) -> rusqlite::Result<i64> {
-    conn.query_row(
-        "SELECT COUNT(DISTINCT track_id) FROM track_genres WHERE genre_id = ?1",
-        params![id],
-        |r| r.get(0),
-    )
-}
-
-/// Folds `source_id` into `target_id`: repoints every track carrying the source onto the target,
-/// then drops the source genre. A track already carrying the target keeps its existing row (OR
-/// IGNORE), so no track ends up with the target twice; the leftover positions may be non-contiguous,
-/// which the order-by-position reads tolerate. One transaction so a half-merge never persists; a
-/// merge into itself is a no-op guard.
-pub fn merge_genres(conn: &mut Connection, source_id: i64, target_id: i64) -> rusqlite::Result<()> {
-    if source_id == target_id {
-        return Ok(());
-    }
-    let tx = conn.transaction()?;
-    tx.execute(
-        "INSERT OR IGNORE INTO track_genres (track_id, genre_id, position)
-         SELECT track_id, ?1, position FROM track_genres WHERE genre_id = ?2",
-        params![target_id, source_id],
-    )?;
-    tx.execute(
-        "DELETE FROM track_genres WHERE genre_id = ?1",
-        params![source_id],
-    )?;
-    tx.execute("DELETE FROM genres WHERE id = ?1", params![source_id])?;
-    tx.commit()
-}
-
 /// Replaces one track's whole genre list with `genre_ids`, inserting each at position 1..N in the
 /// given order. Keyed on the track alone, so it edits a loose track's genres too and the list
 /// follows the track across an album move. One transaction so no partial list is ever visible. This
@@ -4302,48 +4262,6 @@ mod tests {
             )
             .unwrap();
         assert_eq!(name, "ROCK");
-    }
-
-    #[test]
-    fn delete_genre_cascades_off_every_track() {
-        let conn = open_in_memory().unwrap();
-        let t = genre_track(&conn, "/music/1.mp3");
-        let g = create_genre(&conn, "Rock", 1).unwrap();
-        set_track_genres(&conn, t, &[g.id]).unwrap();
-        assert_eq!(genre_ids_of(&conn, t), vec![g.id]);
-
-        delete_genre(&conn, g.id).unwrap();
-        assert!(
-            genre_ids_of(&conn, t).is_empty(),
-            "the membership cascades away with the genre",
-        );
-    }
-
-    #[test]
-    fn merge_genres_repoints_tracks_and_dedups() {
-        let mut conn = open_in_memory().unwrap();
-        let t1 = genre_track(&conn, "/music/1.mp3");
-        let t2 = genre_track(&conn, "/music/2.mp3");
-        let src = create_genre(&conn, "Hip Hop", 1).unwrap();
-        let dst = create_genre(&conn, "Rap", 1).unwrap();
-
-        // t1 carries only the source; t2 already carries the target beside the source.
-        set_track_genres(&conn, t1, &[src.id]).unwrap();
-        set_track_genres(&conn, t2, &[dst.id, src.id]).unwrap();
-
-        merge_genres(&mut conn, src.id, dst.id).unwrap();
-
-        // t1 now carries the target; t2 keeps its single target row, no duplicate.
-        assert_eq!(genre_ids_of(&conn, t1), vec![dst.id]);
-        assert_eq!(genre_ids_of(&conn, t2), vec![dst.id]);
-        let source_left: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM genres WHERE id = ?1",
-                params![src.id],
-                |r| r.get(0),
-            )
-            .unwrap();
-        assert_eq!(source_left, 0, "the source genre is deleted");
     }
 
     #[test]

@@ -269,13 +269,6 @@ pub struct GenreRow {
     pub track_count: i64,
 }
 
-/// The blast radius of removing one genre, for the counted confirm: how many distinct tracks carry
-/// it and would lose it when it is deleted. Mirrors GenreRemovalImpact.
-#[derive(Debug, Clone, Serialize)]
-pub struct GenreRemovalImpact {
-    pub tracks: i64,
-}
-
 /// One group of a genre merge: the genre kept and the genres folded into it. Mirrors GenreMergeGroup.
 #[derive(Debug, Clone, Deserialize)]
 pub struct GenreMergeGroup {

@@ -21,7 +21,7 @@ use super::restore_points::point_before;
 use crate::bootlog::BootLog;
 use crate::db;
 use crate::dto::{
-    AlbumFields, AlbumRow, AppliedResult, CoverRef, CoverSource, GenreRemovalImpact, GenreRow,
+    AlbumFields, AlbumRow, AppliedResult, CoverRef, CoverSource, GenreRow,
     OrganizationSnapshot, TagAlbumPlan, TagAlbumReceipt, TagAlbumTarget, TrackDisplay, TrackEdit,
     TrackEditFields, TrackOverride, TrackPlacement,
 };
@@ -374,50 +374,6 @@ pub async fn rename_genre(id: i64, name: String, app: AppHandle) -> Result<(), S
             .lock()
             .map_err(|_| "index is unavailable".to_string())?;
         db::rename_genre(&conn, id, &name).map_err(|e| e.to_string())
-    })
-    .await
-}
-
-/// Deletes a genre; it cascades off every track that carried it.
-#[tauri::command]
-pub async fn delete_genre(id: i64, app: AppHandle) -> Result<(), String> {
-    super::in_write_lane(&app, move |state| {
-        let conn = state
-            .db
-            .lock()
-            .map_err(|_| "index is unavailable".to_string())?;
-        db::delete_genre(&conn, id).map_err(|e| e.to_string())
-    })
-    .await
-}
-
-/// How many distinct tracks carry a genre, for the counted confirm before deleting it.
-#[tauri::command]
-pub fn genre_removal_impact(
-    id: i64,
-    state: State<'_, AppState>,
-) -> Result<GenreRemovalImpact, String> {
-    let conn = state
-        .db
-        .lock()
-        .map_err(|_| "index is unavailable".to_string())?;
-    let tracks = db::genre_removal_impact(&conn, id).map_err(|e| e.to_string())?;
-    Ok(GenreRemovalImpact { tracks })
-}
-
-/// Folds one genre into another: source-carrying tracks keep the target, then the source is deleted.
-#[tauri::command]
-pub async fn merge_genres(
-    source_id: i64,
-    target_id: i64,
-    app: AppHandle,
-) -> Result<(), String> {
-    super::in_write_lane(&app, move |state| {
-        let mut conn = state
-            .db
-            .lock()
-            .map_err(|_| "index is unavailable".to_string())?;
-        db::merge_genres(&mut conn, source_id, target_id).map_err(|e| e.to_string())
     })
     .await
 }
