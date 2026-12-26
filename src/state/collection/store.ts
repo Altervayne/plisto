@@ -17,6 +17,7 @@ import { create } from "zustand";
 import { PREF_KEYS, usePreference, usePreferencesStore, useSetPreference } from "../preferences/store";
 
 // -- Unit Imports --
+import { dropTicks, leaveTicks } from "../organize/tickLeave";
 import { BROWSE_BYS } from "../../components/collection/browse/browseOrder";
 
 // -- Type Imports --
@@ -117,20 +118,28 @@ interface CollectionStore extends CollectionPanes {
   resetAlbumRefs: () => void;
 }
 
-export const useCollectionStore = create<CollectionStore>((set) => ({
+export const useCollectionStore = create<CollectionStore>((set, get) => ({
   drawerAlbumId: null,
   fullAlbumId: null,
   handoff: null,
   browseKinds: ALL_KINDS,
   browseFocusId: null,
 
+  // A move off the album in view asks about its unsaved genre ticks first.
   route: (target) => {
-    usePreferencesStore.getState().setPreference(PREF_KEYS.collectionSegment, target.segment);
-    set((s) => routePanes(s, target));
+    const go = () => {
+      usePreferencesStore.getState().setPreference(PREF_KEYS.collectionSegment, target.segment);
+      set((s) => routePanes(s, target));
+    };
+    const stored = usePreferencesStore.getState().values[PREF_KEYS.collectionSegment];
+    if (stored === target.segment && routePanes(get(), target) === get()) go();
+    else leaveTicks(go);
   },
-  setDrawerAlbumId: (drawerAlbumId) => set({ drawerAlbumId }),
-  openFull: (fullAlbumId) => set({ fullAlbumId, drawerAlbumId: null }),
-  closeFull: () => set({ fullAlbumId: null }),
+  setDrawerAlbumId: (drawerAlbumId) => {
+    if (drawerAlbumId !== get().drawerAlbumId) leaveTicks(() => set({ drawerAlbumId }));
+  },
+  openFull: (fullAlbumId) => leaveTicks(() => set({ fullAlbumId, drawerAlbumId: null })),
+  closeFull: () => leaveTicks(() => set({ fullAlbumId: null })),
   clearHandoff: () => set({ handoff: null }),
   toggleBrowseKind: (kind) => set((s) => ({ browseKinds: toggleKind(s.browseKinds, kind) })),
   focusBrowse: (albumId) => {
@@ -145,6 +154,7 @@ export const useCollectionStore = create<CollectionStore>((set) => ({
   },
   // Drops every open pane and focus naming an album, for when album ids are reassigned under them.
   resetAlbumRefs: () => {
+    dropTicks();
     if (focusPersistTimer !== null) clearTimeout(focusPersistTimer);
     focusPersistTimer = null;
     set({ drawerAlbumId: null, fullAlbumId: null, handoff: null, browseFocusId: null });

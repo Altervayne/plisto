@@ -1,9 +1,7 @@
 /*
- * The album genre aggregate: a wrapped row of pills over the continuous surface, no frame. A full pill
- * (every member carries it) is the accent-weak solid; a partial pill (only some do) drops to a dimmed
- * neutral with a hairline ring, so full versus partial reads at a glance. Every pill's controls dissolve
- * at rest and surface on hover: an x that removes from all, and on a partial pill a check that promotes
- * it to all. The adder trails, taking the remaining width and wrapping when the pills fill the row.
+ * The album genre pills: a wrapped row over the continuous surface, no frame. A genre every track has is
+ * the accent-weak solid; one only some have is a ringed neutral carrying its count. Each pill opens the
+ * tick view. The adder trails, taking the remaining width and wrapping when the pills fill the row.
  */
 .row {
   display: flex;
@@ -13,96 +11,34 @@
 }
 
 .pill {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 4px 7px 4px 11px;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 0;
   border-radius: var(--pill);
   background: var(--accent-weak);
   color: var(--accent-text);
+  font: inherit;
   font-size: 12px;
   font-weight: 550;
+  cursor: pointer;
 }
 
-/* A full pill carries only a remove x, so it overlays that control on the trailing edge and pads
- * evenly - no reserved slot sitting empty at rest. A partial pill keeps its slot: it also holds the
- * apply-to-all control, so the two share the trailing run rather than stacking. */
-.pill:not(.partial) {
-  padding: 4px 10px;
+.pill:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-/* A genre on only some members: quieter neutral fill and ring, waiting to be completed or dropped. */
 .partial {
   background: var(--veil);
   color: var(--ink-2);
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
-.name {
-  display: inline-flex;
-  align-items: center;
-}
-
-/* The partial pill's body doubles as apply-to-all; the check reveals to name that on hover. */
-.apply {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.applyIcon {
-  color: var(--accent);
-  opacity: 0;
-  transition: opacity var(--dur-fast) ease;
-}
-
-.pill:hover .applyIcon,
-.apply:focus-visible .applyIcon {
-  opacity: 1;
-}
-
-/* The remove control holds its slot but dissolves at rest, surfacing on hover or focus. */
-.remove {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* Even box against the 12px glyph: a 4px difference halves to a whole 2px, so the icon centers on the
-   * pixel grid instead of on a 1.5px seam that rounds unevenly and skews the X. */
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--pill);
-  background: var(--danger-weak);
-  color: var(--danger-text);
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity var(--dur-fast) ease,
-    color var(--dur-fast) ease,
-    background var(--dur-fast) ease;
-}
-
-/* On a full pill the remove overlays the trailing edge instead of holding a slot. */
-.pill:not(.partial) .remove {
-  position: absolute;
-  top: 50%;
-  right: 6px;
-  transform: translateY(-50%);
-}
-
-.pill:hover .remove,
-.remove:focus-visible {
-  opacity: 1;
-  background: var(--danger);
-  color: var(--on-solid);
+.count {
+  color: var(--ink-3);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The adder sits inline after the pills, filling the rest of the row and dropping below when tight. */

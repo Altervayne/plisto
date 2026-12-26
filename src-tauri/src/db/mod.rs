@@ -6,6 +6,7 @@
  */
 
 // -- Module Declarations --
+mod album_genres;
 pub(crate) mod album_merge;
 mod album_notes;
 mod album_refs;
@@ -39,6 +40,7 @@ pub(crate) mod year_review;
 #[cfg(test)]
 mod year_review_tests;
 
+pub use album_genres::{replay_album_genres, save_album_genres};
 pub use album_merge::{
     check_album_merges, merge_albums, preview_album_merge, undo_merge_albums,
 };
@@ -1057,63 +1059,30 @@ pub fn rename_genre(conn: &Connection, id: i64, name: &str) -> Result<(), WriteE
 
 /// Replaces one track's whole genre list with `genre_ids`, inserting each at position 1..N in the
 /// given order. Keyed on the track alone, so it edits a loose track's genres too and the list
-/// follows the track across an album move. One transaction so no partial list is ever visible. This
-/// is the per-track editor's write; the album view's bulk add/remove are the other two primitives.
+/// follows the track across an album move. One transaction so no partial list is ever visible.
 pub fn set_track_genres(
     conn: &Connection,
     track_id: i64,
     genre_ids: &[i64],
 ) -> rusqlite::Result<()> {
     let tx = conn.unchecked_transaction()?;
-    tx.execute(
+    write_track_genres(&tx, track_id, genre_ids)?;
+    tx.commit()
+}
+
+/// The rows of set_track_genres, for a caller that already holds a transaction.
+fn write_track_genres(conn: &Connection, track_id: i64, genre_ids: &[i64]) -> rusqlite::Result<()> {
+    conn.execute(
         "DELETE FROM track_genres WHERE track_id = ?1",
         params![track_id],
     )?;
     for (i, &genre_id) in genre_ids.iter().enumerate() {
-        tx.execute(
+        conn.execute(
             "INSERT INTO track_genres (track_id, genre_id, position) VALUES (?1, ?2, ?3)",
             params![track_id, genre_id, (i as i64) + 1],
         )?;
     }
-    tx.commit()
-}
-
-/// Bulk-adds `genre_id` to every member of an album, appending it after each member's existing
-/// genres (position = that member's current max + 1) and skipping any member that already carries it
-/// (OR IGNORE). The album view offers this as an explicit add-to-all; per-track divergence is edited
-/// on the track. One transaction so the whole album lands together.
-pub fn add_album_genre(
-    conn: &mut Connection,
-    album_id: i64,
-    genre_id: i64,
-) -> rusqlite::Result<()> {
-    let tx = conn.transaction()?;
-    tx.execute(
-        "INSERT OR IGNORE INTO track_genres (track_id, genre_id, position)
-         SELECT at.track_id, ?1,
-                (SELECT COALESCE(MAX(position), 0) + 1
-                 FROM track_genres WHERE track_id = at.track_id)
-         FROM album_tracks at WHERE at.album_id = ?2",
-        params![genre_id, album_id],
-    )?;
-    tx.commit()
-}
-
-/// Bulk-removes `genre_id` from every member of an album. The remove-from-all counterpart to
-/// add_album_genre; a member that never carried it is left untouched. One transaction.
-pub fn remove_album_genre(
-    conn: &mut Connection,
-    album_id: i64,
-    genre_id: i64,
-) -> rusqlite::Result<()> {
-    let tx = conn.transaction()?;
-    tx.execute(
-        "DELETE FROM track_genres
-         WHERE genre_id = ?1
-           AND track_id IN (SELECT track_id FROM album_tracks WHERE album_id = ?2)",
-        params![genre_id, album_id],
-    )?;
-    tx.commit()
+    Ok(())
 }
 
 /// Every managed genre membership across the whole library as `(track_id, genre_id)`, ordered by
@@ -1459,8 +1428,7 @@ pub fn get_album_first_track(conn: &Connection, album_id: i64) -> rusqlite::Resu
 }
 
 /// Every member track of an album as ids in track-number order, or empty when it has none. The
-/// same member scan add_album_genre runs inline, exposed as a read the held-lock commands can share
-/// when they walk an album's members to reach each one's edit row.
+/// held-lock commands share it when they walk an album's members to reach each one's edit row.
 pub fn album_member_track_ids(conn: &Connection, album_id: i64) -> rusqlite::Result<Vec<i64>> {
     let mut stmt =
         conn.prepare("SELECT track_id FROM album_tracks WHERE album_id = ?1 ORDER BY track_no")?;
@@ -4278,38 +4246,6 @@ mod tests {
         // A second set replaces rather than appends, and keeps the given order.
         set_track_genres(&conn, t, &[c.id, a.id]).unwrap();
         assert_eq!(genre_ids_of(&conn, t), vec![c.id, a.id]);
-    }
-
-    #[test]
-    fn add_and_remove_album_genre_hit_all_members() {
-        let mut conn = open_in_memory().unwrap();
-        let t1 = genre_track(&conn, "/music/1.mp3");
-        let t2 = genre_track(&conn, "/music/2.mp3");
-        let album = create_album(
-            &mut conn,
-            Some("T".into()),
-            None,
-            None,
-            None,
-            None,
-            &[t1, t2],
-            ALBUM_KIND,
-            1,
-        )
-        .unwrap();
-        let g = create_genre(&conn, "Rock", 1).unwrap();
-
-        add_album_genre(&mut conn, album.id, g.id).unwrap();
-        assert_eq!(genre_ids_of(&conn, t1), vec![g.id]);
-        assert_eq!(genre_ids_of(&conn, t2), vec![g.id]);
-
-        // Adding again is a no-op on members that already carry it.
-        add_album_genre(&mut conn, album.id, g.id).unwrap();
-        assert_eq!(genre_ids_of(&conn, t1), vec![g.id]);
-
-        remove_album_genre(&mut conn, album.id, g.id).unwrap();
-        assert!(genre_ids_of(&conn, t1).is_empty());
-        assert!(genre_ids_of(&conn, t2).is_empty());
     }
 
     #[test]

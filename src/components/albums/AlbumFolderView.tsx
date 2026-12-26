@@ -8,6 +8,7 @@ import { ScrollArea } from "../common/ScrollArea/ScrollArea";
 import { Resizer } from "../common/Resizer/Resizer";
 import { AlbumFolderHeader } from "./AlbumFolderHeader";
 import { AlbumTrackList } from "./AlbumTrackList";
+import { GenreTickView } from "./ticks/GenreTickView";
 import { TrackDetail } from "../tracks/TrackDetail";
 
 // -- Hook Imports --
@@ -15,6 +16,7 @@ import { useDrawerResize } from "../common/Resizer/useDrawerResize";
 
 // -- State Imports --
 import { useTrack } from "../../state/store";
+import { useTicking } from "../../state/organize/genreTickStore";
 import { useAlbumTracks, useSetTrackKeepOwnCover } from "../../state/organize/store";
 
 // -- Type Imports --
@@ -48,6 +50,12 @@ export function AlbumFolderView({ album, onBack }: { album: AlbumRow; onBack: ()
 
   const trackRow = useTrack(openTrackId ?? -1);
 
+  // The tick view takes the whole pane: the peek closes with it.
+  const ticking = useTicking(album.id);
+  useEffect(() => {
+    if (ticking) setOpenTrackId(null);
+  }, [ticking]);
+
   // The peek's keep-own-cover toggle reads the membership's flag, not the library track: the flag is
   // album-scoped. The open track's membership carries it; a write applies to just this one track here.
   const albumTracks = useAlbumTracks(album.id);
@@ -79,17 +87,23 @@ export function AlbumFolderView({ album, onBack }: { album: AlbumRow; onBack: ()
         style={{ "--drawer-width": `${width}px` } as CSSProperties}
       >
         <ScrollArea className={styles.main} contentClassName={styles.mainInner}>
-          <AlbumFolderHeader album={album} />
-          <div className={styles.tracks}>
-            <AlbumTrackList
-              albumId={album.id}
-              onOpenTrack={setOpenTrackId}
-              openTrackId={openTrackId}
-            />
-          </div>
+          {ticking ? (
+            <GenreTickView album={album} />
+          ) : (
+            <>
+              <AlbumFolderHeader album={album} />
+              <div className={styles.tracks}>
+                <AlbumTrackList
+                  albumId={album.id}
+                  onOpenTrack={setOpenTrackId}
+                  openTrackId={openTrackId}
+                />
+              </div>
+            </>
+          )}
         </ScrollArea>
 
-        {trackRow ? (
+        {trackRow && !ticking ? (
           <div className={styles.panel}>
             <Resizer resizer={resizer} />
             <TrackDetail

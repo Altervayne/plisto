@@ -9,9 +9,6 @@ import { QuietButton } from "../common/QuietButton";
 // -- Hook Imports --
 import { useMountTransition } from "../../hooks/useMountTransition";
 
-// -- State Imports --
-import { useAlbumGenreAggregate } from "../../state/organize/store";
-
 // -- Utils Imports --
 import { formatYear } from "./yearField";
 
@@ -32,19 +29,18 @@ import styles from "./ApplyAlbumFieldsPanel.module.css";
 const EXIT_MS = 200;
 
 /** A chosen field, doubling as its command-flag key. Album name is deliberately absent. */
-type FieldKey = "albumArtist" | "year" | "genre";
+type FieldKey = "albumArtist" | "year";
 
-/** The three forceable fields, each with its label. Album name is hard-replaced on export, not here. */
+/** The forceable fields, each with its label. Album name is hard-replaced on export, not here. */
 const FIELDS: { key: FieldKey; label: (d: Dict) => string }[] = [
   { key: "albumArtist", label: (d) => d.albums.albumArtist },
   { key: "year", label: (d) => d.albums.year },
-  { key: "genre", label: (d) => d.albums.genres },
 ];
 
 /**
- * The force-apply modal over one album: three checkboxes - album artist, year, genre - each showing the
+ * The force-apply modal over one album: two checkboxes - album artist and year - each showing the
  * album's current value as a quiet subtitle, all checked by default. Apply writes the checked fields onto
- * every member track, overwriting each track's own value (genre unifies to the members' union), holds the
+ * every member track, overwriting each track's own value, holds the
  * count until dismissed, and refreshes the caller. Portals to the body and closes on Escape, a backdrop
  * press, or the close button.
  */
@@ -58,7 +54,6 @@ export function ApplyAlbumFieldsPanel({
   onApplied: () => void;
 }) {
   const t = useT();
-  const { entries } = useAlbumGenreAggregate(album.id);
 
   // Own the card's lifetime so a close plays its exit before the parent drops it.
   const [open, setOpen] = useState(true);
@@ -70,7 +65,7 @@ export function ApplyAlbumFieldsPanel({
 
   // Every field starts checked: the common case forces the whole set onto the members.
   const [enabled, setEnabled] = useState<Set<FieldKey>>(
-    () => new Set<FieldKey>(["albumArtist", "year", "genre"]),
+    () => new Set<FieldKey>(["albumArtist", "year"]),
   );
 
   const [pending, setPending] = useState(false);
@@ -95,12 +90,10 @@ export function ApplyAlbumFieldsPanel({
   };
 
   // The album's current value for each field, shown as a quiet subtitle; an unset field reads "not set".
-  const genreNames = entries.map((e) => e.genre.name).join(", ");
   const subtitleFor = (key: FieldKey): string => {
     const none = t((d) => d.applyAlbum.none);
     if (key === "albumArtist") return album.album_artist ?? none;
-    if (key === "year") return formatYear(album.year) || none;
-    return genreNames || none;
+    return formatYear(album.year) || none;
   };
 
   const canApply = !pending && enabled.size > 0;
@@ -112,7 +105,6 @@ export function ApplyAlbumFieldsPanel({
       const res = await applyAlbumFieldsToMembers(album.id, {
         albumArtist: enabled.has("albumArtist"),
         year: enabled.has("year"),
-        genre: enabled.has("genre"),
       });
       setResult(res);
       onApplied();

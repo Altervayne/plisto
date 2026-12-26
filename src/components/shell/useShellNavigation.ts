@@ -18,6 +18,7 @@ import { useRestoreGeneration } from "../../state/restorePoints/store";
 import { useLyricsWorkspace } from "../../state/lyrics/workspace";
 import { guardModeChange } from "../../state/lyrics/draft";
 import { releaseLyricsHold } from "../../state/lyrics/hold";
+import { leaveTicks } from "../../state/organize/tickLeave";
 import {
   useLyricsTarget,
   useOpenTool,
@@ -76,12 +77,14 @@ export function useShellNavigation({
   const appMode = useAppMode();
   // Standalone opens on the Player over the handed file; the full app opens on the Home landing.
   const [mode, setModeNow] = useState<Mode>(standalone ? "player" : "home");
-  // Every change of destination goes through here, so leaving Lyrics with unsaved lyrics asks first.
+  // Every change of destination goes through here, so leaving unsaved lyrics or genre ticks asks first.
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const setMode = useCallback<Dispatch<SetStateAction<Mode>>>((next) => {
     const to = typeof next === "function" ? next(modeRef.current) : next;
-    guardModeChange(modeRef.current, to, () => setModeNow(to));
+    const go = () => guardModeChange(modeRef.current, to, () => setModeNow(to));
+    if (to === modeRef.current) go();
+    else leaveTicks(go);
   }, []);
   // A plugin page is open only while its plugin is still drawn in the rail.
   const pluginZone = usePluginZone();
@@ -126,10 +129,12 @@ export function useShellNavigation({
         return;
       }
       if ("playlist" in target) {
-        guardModeChange(modeRef.current, "playlists", () => {
-          setOpenPlaylistId(target.playlist);
-          setModeNow("playlists");
-        });
+        leaveTicks(() =>
+          guardModeChange(modeRef.current, "playlists", () => {
+            setOpenPlaylistId(target.playlist);
+            setModeNow("playlists");
+          }),
+        );
         return;
       }
       guardModeChange(modeRef.current, "collection", () => {

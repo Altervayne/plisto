@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { AlbumGrid } from "../albums/AlbumGrid";
 import { AlbumDrawer } from "../albums/AlbumDrawer";
 import { AlbumFolderView } from "../albums/AlbumFolderView";
+import { TickSavedToast } from "../albums/ticks/TickSavedToast";
 import { AllTracksView } from "../tracks/AllTracksView";
 import { BrowseView } from "./browse/BrowseView";
 import { Resizer } from "../common/Resizer/Resizer";
@@ -138,6 +139,7 @@ export function CollectionView({
           emptyAction={pointer(singles.length === 0)}
         />
         {review.sheet}
+        <TickSavedToast />
         {singleDrawer.mounted && lastSingle.current ? (
           <div className={styles.panel}>
             <Resizer resizer={resizer} />
@@ -182,6 +184,7 @@ export function CollectionView({
           </div>
         ) : null}
       </div>
+      <TickSavedToast />
       {/* Mount the pane the same render the grid starts dimming, not a frame later: keying render on
           the live id (plus the exit hold) closes the gap where the grid showed undimmed with no
           overlay. data-state rides the live id too, so enter plays at once. */}

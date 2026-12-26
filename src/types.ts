@@ -545,6 +545,25 @@ export interface AlbumFields {
   genre: string | null;
 }
 
+/** The genres one track should hold after an album save; a negative id names a NewGenre. */
+export interface TrackGenreList {
+  track_id: number;
+  genre_ids: number[];
+}
+
+/** A genre typed during an album save, not yet in the vocabulary. */
+export interface NewGenre {
+  key: number;
+  name: string;
+}
+
+/** One track of an album save's undo receipt. */
+export interface TrackGenreChange {
+  track_id: number;
+  before: number[];
+  after: number[];
+}
+
 /** Where an albums-from-tags plan files its tracks: a new album or an existing one. Mirrors TagAlbumTarget. */
 export type TagAlbumTarget =
   | { kind: 'new'; fields: AlbumFields }

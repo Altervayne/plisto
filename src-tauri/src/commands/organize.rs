@@ -9,7 +9,6 @@
  */
 
 // -- Library Imports --
-use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -395,52 +394,17 @@ pub async fn set_track_genres(
     .await
 }
 
-/// Bulk-adds a genre to every member of an album, skipping members that already carry it.
-#[tauri::command]
-pub async fn add_album_genre(
-    album_id: i64,
-    genre_id: i64,
-    app: AppHandle,
-) -> Result<(), String> {
-    super::in_write_lane(&app, move |state| {
-        let mut conn = state
-            .db
-            .lock()
-            .map_err(|_| "index is unavailable".to_string())?;
-        db::add_album_genre(&mut conn, album_id, genre_id).map_err(|e| e.to_string())
-    })
-    .await
-}
-
-/// Bulk-removes a genre from every member of an album.
-#[tauri::command]
-pub async fn remove_album_genre(
-    album_id: i64,
-    genre_id: i64,
-    app: AppHandle,
-) -> Result<(), String> {
-    super::in_write_lane(&app, move |state| {
-        let mut conn = state
-            .db
-            .lock()
-            .map_err(|_| "index is unavailable".to_string())?;
-        db::remove_album_genre(&mut conn, album_id, genre_id).map_err(|e| e.to_string())
-    })
-    .await
-}
-
 /// Force-applies an album's chosen fallback fields onto every member track, overwriting each
 /// member's own edit for those fields. `album_artist` and `year` overlay the album's value onto the
-/// member's edit row - a None album value clears that member field - leaving title/artist/album/disc
-/// and the unchosen field in place; `genre` unifies the members to the union of their genres, so no
-/// member loses one. Album NAME is deliberately excluded - export already hard-replaces it. Holds the
-/// DB lock once for the whole batch. Returns how many members were touched; all-false touches none.
+/// member's edit row - a None album value clears that member field - leaving title/artist/album/disc,
+/// genres and the unchosen field in place. Album NAME is deliberately excluded - export already
+/// hard-replaces it. Holds the DB lock once for the whole batch. Returns how many members were
+/// touched; all-false touches none.
 #[tauri::command]
 pub async fn apply_album_fields_to_members(
     album_id: i64,
     album_artist: bool,
     year: bool,
-    genre: bool,
     app: AppHandle,
 ) -> Result<AppliedResult, String> {
     super::in_write_lane(&app, move |state| {
@@ -448,26 +412,23 @@ pub async fn apply_album_fields_to_members(
             .db
             .lock()
             .map_err(|_| "index is unavailable".to_string())?;
-        let tracks = apply_album_fields(&conn, album_id, album_artist, year, genre)
+        let tracks = apply_album_fields(&conn, album_id, album_artist, year)
             .map_err(|e| e.to_string())?;
         Ok(AppliedResult { tracks })
     })
     .await
 }
 
-/// The lock-free core of the force-apply: reads the album row once for its album_artist/year, gathers
-/// its members in track order, and writes each one's chosen columns. Genre unification takes the union
-/// of all members' genre ids in a stable first-seen order, computed before the loop so every member
-/// lands the same list; the union already holds each member's own genres, so the additive rewrite
-/// loses none. Returns the member count touched; no chosen field writes nothing and returns zero.
+/// The lock-free core of the force-apply: reads the album row once for its album_artist/year, then
+/// writes the chosen columns onto each member in track order. Returns the member count touched; no
+/// chosen field writes nothing and returns zero.
 fn apply_album_fields(
     conn: &Connection,
     album_id: i64,
     album_artist: bool,
     year: bool,
-    genre: bool,
 ) -> rusqlite::Result<i64> {
-    if !album_artist && !year && !genre {
+    if !album_artist && !year {
         return Ok(0);
     }
     let Some(album) = db::get_album(conn, album_id)? else {
@@ -475,44 +436,24 @@ fn apply_album_fields(
     };
     let members = db::album_member_track_ids(conn, album_id)?;
 
-    // The genre union across the members, deduped in first-seen order over the deterministic
-    // load_track_genre_ids_for read, so the unified list holds steady and drops no member's genre.
-    let union: Vec<i64> = if genre {
-        let mut seen: HashSet<i64> = HashSet::new();
-        let mut ids: Vec<i64> = Vec::new();
-        for (_, genre_id) in db::load_track_genre_ids_for(conn, &members)? {
-            if seen.insert(genre_id) {
-                ids.push(genre_id);
-            }
-        }
-        ids
-    } else {
-        Vec::new()
-    };
-
     for &track_id in &members {
         // Overlay only the chosen release fields onto the member's edit, carrying the rest of its row -
         // title, artist, album, disc, and the unchosen field - through untouched.
-        if album_artist || year {
-            let current = db::get_track_edit(conn, track_id)?;
-            db::set_track_edit(
-                conn,
-                track_id,
-                current.title,
-                current.artist,
-                current.album,
-                if album_artist {
-                    album.album_artist.clone()
-                } else {
-                    current.album_artist
-                },
-                if year { album.year } else { current.year },
-                current.disc_no,
-            )?;
-        }
-        if genre {
-            db::set_track_genres(conn, track_id, &union)?;
-        }
+        let current = db::get_track_edit(conn, track_id)?;
+        db::set_track_edit(
+            conn,
+            track_id,
+            current.title,
+            current.artist,
+            current.album,
+            if album_artist {
+                album.album_artist.clone()
+            } else {
+                current.album_artist
+            },
+            if year { album.year } else { current.year },
+            current.disc_no,
+        )?;
     }
 
     Ok(members.len() as i64)
@@ -1021,22 +962,18 @@ mod tests {
         db::set_track_genres(&conn, a, &[jazz]).unwrap();
         db::set_track_genres(&conn, b, &[funk]).unwrap();
 
-        // Force album artist and genre, but not year.
-        let touched = apply_album_fields(&conn, album.id, true, false, true).unwrap();
+        // Force album artist, but not year.
+        let touched = apply_album_fields(&conn, album.id, true, false).unwrap();
         assert_eq!(touched, 2);
 
-        for id in [a, b] {
+        for (id, genre) in [(a, jazz), (b, funk)] {
             let edit = db::get_track_edit(&conn, id).unwrap();
             assert_eq!(
                 edit.album_artist.as_deref(),
                 Some("Various"),
                 "the album artist is forced onto every member",
             );
-            let mut genres = edit.genre_ids.clone();
-            genres.sort_unstable();
-            let mut union = vec![jazz, funk];
-            union.sort_unstable();
-            assert_eq!(genres, union, "every member carries the unified genre set");
+            assert_eq!(edit.genre_ids, vec![genre], "each member keeps its own genres");
         }
 
         // Year was not chosen: a's own edit stands, b never gained one.

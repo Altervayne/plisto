@@ -16,6 +16,7 @@ import {
   reapplyAlbumsFromTags,
   restoreTrackRatings,
   removeTracksFromAlbum,
+  replayAlbumGenres,
   setCoverBinding,
   revertAlbumsFromTags,
   setAlbumFields as ipcSetAlbumFields,
@@ -47,6 +48,7 @@ import type {
   MergeReceipt,
   RatingPrior,
   TagAlbumReceipt,
+  TrackGenreChange,
   TrackOverride,
   TrackPlacement,
 } from "../../types";
@@ -151,6 +153,17 @@ export interface AlbumMerge {
 }
 
 /**
+ * An album's genre save, already written when it lands on the stack. Undo puts each track's prior list
+ * back and redo the saved one, both refused when a list moved since. The store reloads nothing into the
+ * projection here; it patches the changed lists once the write lands.
+ */
+export interface AlbumGenres {
+  kind: "albumGenres";
+  changes: TrackGenreChange[];
+  applied: boolean;
+}
+
+/**
  * A star or heart write over more than one track, already written when it lands on the stack. `priors`
  * hold each track's field before and after: undo restores them verbatim, redo runs the forward write
  * again. Like the tag batch it is not applied to the projection; the app store rows are patched instead.
@@ -174,7 +187,7 @@ export interface SetCover {
 
 /**
  * The undoable edits: five in-place edits plus the albums-from-tags batch, the duplicate merge, the album
- * merge, the multi-track rating write and the cover change.
+ * merge, the album genre save, the multi-track rating write and the cover change.
  * Create and delete are structural, not on this stack.
  */
 export type Command =
@@ -186,6 +199,7 @@ export type Command =
   | TagBatch
   | DuplicateMerge
   | AlbumMerge
+  | AlbumGenres
   | RateTracks
   | SetCover;
 
@@ -240,6 +254,7 @@ export function applyCommand(state: OrgState, cmd: Command): OrgState {
     case "tagBatch":
     case "duplicateMerge":
     case "albumMerge":
+    case "albumGenres":
     case "rateTracks":
     case "setCover":
       return state;
@@ -285,6 +300,7 @@ export function invertCommand(cmd: Command): Command {
     case "tagBatch":
     case "duplicateMerge":
     case "albumMerge":
+    case "albumGenres":
     case "rateTracks":
       return { ...cmd, applied: !cmd.applied };
 
@@ -323,6 +339,10 @@ export async function commandToIpc(cmd: Command): Promise<void> {
 
     case "albumMerge":
       await replayAlbumMerge(cmd);
+      return;
+
+    case "albumGenres":
+      await replayAlbumGenres(cmd.changes, cmd.applied);
       return;
 
     case "rateTracks":

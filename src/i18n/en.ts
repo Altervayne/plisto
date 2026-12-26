@@ -10,6 +10,7 @@
 import { comfortEn } from "./comfortEn";
 import { coverLibraryEn } from "./coverLibraryEn";
 import { genresEn } from "./genresEn";
+import { genreTickEn } from "./genreTickEn";
 import { yearEn } from "./yearEn";
 
 export const en = {
@@ -1388,9 +1389,6 @@ export const en = {
 
   genre: {
     create: 'Create "{name}"',
-    onSome: "on {k} of {n}",
-    applyToAll: "Apply to all",
-    removeFromAll: "Remove from all",
     pillRemove: "Remove genre",
   },
 
@@ -3533,6 +3531,7 @@ export const en = {
   coverLibrary: coverLibraryEn,
   comfort: comfortEn,
   genres: genresEn,
+  genreTicks: genreTickEn,
 };
 
 /** The full dictionary shape, derived from the English source. The French scaffold is typed to it. */

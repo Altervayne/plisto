@@ -1569,6 +1569,29 @@ pub struct AppliedResult {
     pub tracks: i64,
 }
 
+/// The genres one track should hold after an album save; a negative id names a NewGenre. Mirrors
+/// TrackGenreList in types.ts.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TrackGenreList {
+    pub track_id: i64,
+    pub genre_ids: Vec<i64>,
+}
+
+/// A genre typed during an album save, not yet in the vocabulary. Mirrors NewGenre in types.ts.
+#[derive(Debug, Clone, Deserialize)]
+pub struct NewGenre {
+    pub key: i64,
+    pub name: String,
+}
+
+/// One track of an album save's undo receipt. Mirrors TrackGenreChange in types.ts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TrackGenreChange {
+    pub track_id: i64,
+    pub before: Vec<i64>,
+    pub after: Vec<i64>,
+}
+
 /// One title write in a clean-titles apply: a track and the sanitized title to overlay onto it. The
 /// command carries every other edit field through unchanged, so only the title moves. Field names
 /// serialize snake_case verbatim like every other DTO here. Mirrors TrackTitle in types.ts.

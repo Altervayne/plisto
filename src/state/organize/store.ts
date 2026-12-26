@@ -49,7 +49,6 @@ import { invalidateAlbumCover } from "../../components/albums/albumCoverBatch";
 
 // -- IPC Imports --
 import {
-  addAlbumGenre as ipcAddAlbumGenre,
   createAlbum as ipcCreateAlbum,
   createAlbumsFromTags as ipcCreateAlbumsFromTags,
   createGenre as ipcCreateGenre,
@@ -63,8 +62,8 @@ import {
   mergeDuplicates as ipcMergeDuplicates,
   notReadyError,
   removeAlbumCover as ipcRemoveAlbumCover,
-  removeAlbumGenre as ipcRemoveAlbumGenre,
   renameGenre as ipcRenameGenre,
+  saveAlbumGenres as ipcSaveAlbumGenres,
   setAlbumCover as ipcSetAlbumCover,
   setTrackGenres as ipcSetTrackGenres,
   setTrackKeepOwnCover as ipcSetTrackKeepOwnCover,
@@ -81,14 +80,17 @@ import type {
   AlbumTrackRow,
   GenreRow,
   MergeReceipt,
+  NewGenre,
   RatingPrior,
   TagAlbumPlan,
   TagAlbumReceipt,
+  TrackGenreList,
   TrackOverride,
   TrackPlacement,
   TrackRow,
 } from "../../types";
 import type {
+  AlbumGenres,
   AlbumMerge,
   Command,
   DuplicateMerge,
@@ -145,8 +147,12 @@ interface OrganizeStore {
   createGenre: (name: string) => Promise<number>;
   renameGenre: (id: number, name: string) => Promise<void>;
 
-  addAlbumGenre: (albumId: number, genreId: number) => void;
-  removeAlbumGenre: (albumId: number, genreId: number) => void;
+  // Resolves with the history entry, or null when nothing differed. A rejection wrote nothing.
+  saveAlbumGenres: (
+    albumId: number,
+    tracks: TrackGenreList[],
+    newGenres: NewGenre[],
+  ) => Promise<AlbumGenres | null>;
   setTrackGenres: (trackId: number, genreIds: number[]) => void;
 
   // Re-derives a member row's projected tags from the live app-store track. The Files-view peek edits
@@ -312,6 +318,41 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
     });
     const changed = app.patchTrackRatings(rows);
     if (changed.length > 0) reportLibraryChange({ track_ids: changed, albums: false, playlists: false });
+  };
+
+  // Puts one side of a genre save on the membership and library rows, which the backend already holds.
+  const landGenres = async (cmd: AlbumGenres): Promise<void> => {
+    await get().loadGenres();
+    const lists = new Map(cmd.changes.map((c) => [c.track_id, cmd.applied ? c.after : c.before]));
+    const patch = <T extends { genre_ids: number[] }>(row: T, id: number): T => {
+      const genre_ids = lists.get(id);
+      return genre_ids ? { ...row, genre_ids } : row;
+    };
+    set((s) => ({
+      org: { ...s.org, membership: s.org.membership.map((r) => patch(r, r.track_id)) },
+    }));
+    useAppStore.setState((s) => ({ tracks: s.tracks.map((r) => patch(r, r.id)) }));
+    reportLibraryChange({ track_ids: [...lists.keys()], albums: false, playlists: false });
+  };
+
+  // Replays one side of a genre save. A stale receipt means a list moved on, so the history resets and
+  // the newer list stays; any other failure puts the entry back.
+  const replayGenres = async (side: AlbumGenres, restore: () => void): Promise<boolean> => {
+    replaying = true;
+    try {
+      await commandToIpc(side);
+      await landGenres(side);
+      return true;
+    } catch (e) {
+      if (isStaleProposal(e)) {
+        await Promise.all([get().loadOrganization(), get().loadGenres(), useAppStore.getState().loadTracks()]);
+        set({ past: [], future: [] });
+      } else restore();
+      set({ error: SAVE_ERROR });
+      return false;
+    } finally {
+      replaying = false;
+    }
   };
 
   // Fires a command's write, and on a failed persist resyncs from the DB and surfaces a quiet error.
@@ -540,6 +581,7 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       if (inverse.kind === "albumMerge" && cmd.kind === "albumMerge") {
         return replayAlbumMergeStep(inverse, cmd, putBack);
       }
+      if (inverse.kind === "albumGenres") return replayGenres(inverse, putBack);
       if (inverse.kind === "setCover") {
         replayCover(inverse, putBack);
         return Promise.resolve(true);
@@ -573,6 +615,10 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       }
       if (cmd.kind === "albumMerge") {
         void replayAlbumMergeStep(cmd, cmd, putBack);
+        return;
+      }
+      if (cmd.kind === "albumGenres") {
+        void replayGenres(cmd, putBack);
         return;
       }
       if (cmd.kind === "setCover") {
@@ -733,24 +779,14 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
       await get().loadGenres();
     },
 
-    // Bulk add to all: append the genre to every member missing it, preserving each row's order.
-    addAlbumGenre: (albumId, genreId) => {
-      const membership = get().org.membership.map((r) =>
-        r.album_id === albumId && !r.genre_ids.includes(genreId)
-          ? { ...r, genre_ids: [...r.genre_ids, genreId] }
-          : r,
-      );
-      mutateGenres(membership, () => ipcAddAlbumGenre(albumId, genreId));
-    },
-
-    // Bulk remove from all: drop the genre off every member that carries it.
-    removeAlbumGenre: (albumId, genreId) => {
-      const membership = get().org.membership.map((r) =>
-        r.album_id === albumId && r.genre_ids.includes(genreId)
-          ? { ...r, genre_ids: r.genre_ids.filter((id) => id !== genreId) }
-          : r,
-      );
-      mutateGenres(membership, () => ipcRemoveAlbumGenre(albumId, genreId));
+    saveAlbumGenres: async (albumId, tracks, newGenres) => {
+      if (!writable()) throw notReadyError();
+      const changes = await ipcSaveAlbumGenres(albumId, tracks, newGenres);
+      if (changes.length === 0) return null;
+      const entry: AlbumGenres = { kind: "albumGenres", changes, applied: true };
+      await landGenres(entry);
+      set((s) => ({ past: [...s.past, entry], future: [], error: null }));
+      return entry;
     },
 
     // Replaces one track's whole genre list, for the per-track editor.
@@ -926,50 +962,6 @@ export const useOrgReady = (): boolean => useOrganizeStore((s) => s.orgReady);
 
 export const useGenres = (): GenreRow[] => useOrganizeStore(useShallow((s) => s.genres));
 
-/** One pill of the album genre aggregate: a vocabulary genre, its member count, and whether all carry it. */
-export interface GenreAggregateEntry {
-  genre: GenreRow;
-  count: number;
-  onAll: boolean;
-}
-
-/**
- * The album's genre pills: the union of its members' genres, each with how many members carry it and
- * whether that is every member. Ordered by first appearance walking members in track order, so the row
- * holds steady as pills are added. `memberCount` feeds the "on k of n" partial text.
- */
-export const useAlbumGenreAggregate = (
-  albumId: number,
-): { entries: GenreAggregateEntry[]; memberCount: number } => {
-  // Select the raw inputs at shallow-stable identity, then derive the pills with useMemo: the fresh
-  // nested `entries` array each run would churn under useShallow alone, so deriving off stable inputs
-  // breaks the re-render loop.
-  const members = useOrganizeStore(
-    useShallow((s) => s.org.membership.filter((r) => r.album_id === albumId)),
-  );
-  const genres = useOrganizeStore(useShallow((s) => s.genres));
-  return useMemo(() => {
-    const ordered = [...members].sort((a, b) => (a.track_no ?? 0) - (b.track_no ?? 0));
-    const byId = new Map(genres.map((g) => [g.id, g] as const));
-    const counts = new Map<number, number>();
-    const order: number[] = [];
-    for (const row of ordered) {
-      for (const id of row.genre_ids) {
-        if (!counts.has(id)) order.push(id);
-        counts.set(id, (counts.get(id) ?? 0) + 1);
-      }
-    }
-    const entries: GenreAggregateEntry[] = [];
-    for (const id of order) {
-      const genre = byId.get(id);
-      if (!genre) continue;
-      const count = counts.get(id) ?? 0;
-      entries.push({ genre, count, onAll: count === ordered.length });
-    }
-    return { entries, memberCount: ordered.length };
-  }, [members, genres]);
-};
-
 /** One track's genres resolved to vocabulary rows, in stored position order. */
 export const useTrackGenres = (trackId: number): GenreRow[] =>
   useOrganizeStore(
@@ -1042,8 +1034,6 @@ export const useRemoveAlbumCover = () => useOrganizeStore((s) => s.removeAlbumCo
 export const useSetTrackKeepOwnCover = () => useOrganizeStore((s) => s.setTrackKeepOwnCover);
 export const useCreateGenre = () => useOrganizeStore((s) => s.createGenre);
 export const useRenameGenre = () => useOrganizeStore((s) => s.renameGenre);
-export const useAddAlbumGenre = () => useOrganizeStore((s) => s.addAlbumGenre);
-export const useRemoveAlbumGenre = () => useOrganizeStore((s) => s.removeAlbumGenre);
 export const useSetTrackGenres = () => useOrganizeStore((s) => s.setTrackGenres);
 export const useToggleSelect = () => useOrganizeStore((s) => s.toggleSelect);
 export const useSelectOnly = () => useOrganizeStore((s) => s.selectOnly);

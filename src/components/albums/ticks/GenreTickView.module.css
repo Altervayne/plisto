@@ -1,0 +1,303 @@
+/*
+ * The tick view: a bar that stays at the top of its scroller over rows that are one checkbox each. In
+ * the drawer the bar sits on the drawer's veiled ground, so it takes the same veil over the page colour.
+ */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 8px 0 6px;
+  background: var(--bg);
+}
+
+.inDrawer .bar {
+  background: linear-gradient(var(--edge), var(--edge)), var(--bg);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+
+.cover {
+  flex: none;
+  width: 40px;
+}
+
+.id,
+.ask {
+  flex: 1;
+  min-width: 0;
+  padding-left: 6px;
+}
+
+.id {
+  line-height: 1.3;
+}
+
+.id > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.id b {
+  font-size: 15px;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+}
+
+.id span {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+/* In a narrow drawer the question keeps its line and the answers drop under it. */
+.ask {
+  flex-basis: 200px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.answers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.failed {
+  margin: 8px 6px 0;
+  font-size: 12.5px;
+  color: var(--danger-text);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+/* The tabs wrap in one run with the adder. */
+.tablist {
+  display: contents;
+}
+
+.tab {
+  position: relative;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--veil);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.tab:hover {
+  background: var(--veil-2);
+}
+
+.tab[aria-selected="true"] {
+  background: var(--accent-weak);
+  color: var(--accent-text);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.tabCount {
+  margin-left: 7px;
+  color: var(--ink-3);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.tab[aria-selected="true"] .tabCount {
+  color: inherit;
+}
+
+.moved {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.adder {
+  flex: 0 1 150px;
+  min-width: 120px;
+  padding-left: 6px;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  margin-top: 8px;
+  padding-left: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.toolCount {
+  margin-right: 6px;
+}
+
+.grow {
+  flex: 1;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  padding-top: 2px;
+}
+
+.row,
+.disc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  /* Keeps a row reached by keyboard out from under the bar. */
+  scroll-margin: 180px 0 16px;
+}
+
+.row:hover {
+  background: var(--veil);
+}
+
+.row:focus-visible,
+.disc:focus-visible {
+  outline-offset: -2px;
+}
+
+.disc {
+  padding-top: 12px;
+  padding-bottom: 6px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.box {
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 5px;
+}
+
+.row:hover .box,
+.disc:hover .box {
+  border-color: var(--ink-2);
+}
+
+[aria-checked="true"] > .box,
+[aria-checked="mixed"] > .box {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+[aria-checked="true"] > .box::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  margin-top: -2px;
+  border: solid var(--accent-ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+[aria-checked="mixed"] > .box::after {
+  content: "";
+  width: 8px;
+  height: 2px;
+  background: var(--accent-ink);
+}
+
+.no {
+  flex: none;
+  min-width: 20px;
+  margin-right: 4px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Long titles wrap rather than cut, down to the narrowest drawer. */
+.main {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.main b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 550;
+  line-height: 1.3;
+}
+
+.held {
+  display: block;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+
+.held s {
+  color: var(--ink-3);
+}
+
+.held ins {
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.held em {
+  color: var(--warn-text);
+  font-style: normal;
+}
+
+.time {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.toast {
+  gap: 10px;
+}

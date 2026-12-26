@@ -77,8 +77,7 @@ const WRITES: Record<string, (s: Store) => unknown> = {
   setTrackKeepOwnCover: (s) => s.setTrackKeepOwnCover(4, [1], true),
   createGenre: (s) => s.createGenre("g"),
   renameGenre: (s) => s.renameGenre(1, "g"),
-  addAlbumGenre: (s) => s.addAlbumGenre(4, 9),
-  removeAlbumGenre: (s) => s.removeAlbumGenre(4, 9),
+  saveAlbumGenres: (s) => s.saveAlbumGenres(4, [{ track_id: 1, genre_ids: [9] }], []),
   setTrackGenres: (s) => s.setTrackGenres(1, [9]),
 };
 
@@ -104,6 +103,7 @@ beforeEach(() => {
     if (cmd === "load_organization") return snapshot;
     if (cmd === "load_playlists") return { playlists: [], tracks: [], album_entries: [] };
     if (cmd === "merge_albums") return { receipts: [], refused: [] };
+    if (cmd === "save_album_genres") return [];
     return { id: 1, created: [], extended: [] };
   });
   orgLoader.reset();

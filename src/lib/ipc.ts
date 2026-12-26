@@ -139,6 +139,8 @@ import type {
   TagAlbumPlan,
   TagAlbumReceipt,
   TrackDisplay,
+  TrackGenreChange,
+  TrackGenreList,
   TrackEdit,
   TrackEditFields,
   TrackOverride,
@@ -148,6 +150,7 @@ import type {
   WriteFormats,
   WriteRecovery,
   TrackPlacement,
+  NewGenre,
   TrackRating,
   TrackRow,
   VisualizerDefaults,
@@ -886,30 +889,32 @@ export function setTrackGenres(trackId: number, genreIds: number[]): Promise<voi
   return invoke("set_track_genres", { trackId, genreIds });
 }
 
-/** Bulk-adds a genre to every member of an album, skipping members that already carry it. */
-export function addAlbumGenre(albumId: number, genreId: number): Promise<void> {
-  return invoke("add_album_genre", { albumId, genreId });
+/** Saves the genre lists of an album's changed tracks in one write and resolves with the undo receipt. */
+export function saveAlbumGenres(
+  albumId: number,
+  tracks: TrackGenreList[],
+  newGenres: NewGenre[],
+): Promise<TrackGenreChange[]> {
+  return invoke<TrackGenreChange[]>("save_album_genres", { albumId, tracks, newGenres });
 }
 
-/** Bulk-removes a genre from every member of an album. */
-export function removeAlbumGenre(albumId: number, genreId: number): Promise<void> {
-  return invoke("remove_album_genre", { albumId, genreId });
+/** Undoes or redoes a save; rejects as stale, writing nothing, when a list moved since. */
+export function replayAlbumGenres(changes: TrackGenreChange[], redo: boolean): Promise<void> {
+  return invoke("replay_album_genres", { changes, redo });
 }
 
 /**
  * Force-applies an album's chosen fallback fields onto every member track, overwriting each member's
- * own edit for those fields. `albumArtist` and `year` overlay the album's value; `genre` unifies the
- * members to the union of their genres. Album name is deliberately excluded. Resolves with the count.
+ * own edit for those fields. `albumArtist` and `year` overlay the album's value. Album name is deliberately excluded. Resolves with the count.
  */
 export function applyAlbumFieldsToMembers(
   albumId: number,
-  fields: { albumArtist: boolean; year: boolean; genre: boolean },
+  fields: { albumArtist: boolean; year: boolean },
 ): Promise<AppliedResult> {
   return invoke<AppliedResult>("apply_album_fields_to_members", {
     albumId,
     albumArtist: fields.albumArtist,
     year: fields.year,
-    genre: fields.genre,
   });
 }
 

@@ -8,6 +8,7 @@
 import { comfortFr } from "./comfortFr";
 import { coverLibraryFr } from "./coverLibraryFr";
 import { genresFr } from "./genresFr";
+import { genreTickFr } from "./genreTickFr";
 import { yearFr } from "./yearFr";
 
 // -- Type Imports --
@@ -1404,9 +1405,6 @@ export const fr: Dict = {
 
   genre: {
     create: 'Créer "{name}"',
-    onSome: "sur {k} de {n}",
-    applyToAll: "Appliquer à toutes",
-    removeFromAll: "Retirer de toutes",
     pillRemove: "Retirer le genre",
   },
 
@@ -3577,4 +3575,5 @@ export const fr: Dict = {
   coverLibrary: coverLibraryFr,
   comfort: comfortFr,
   genres: genresFr,
+  genreTicks: genreTickFr,
 };
