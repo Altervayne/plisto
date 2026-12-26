@@ -39,10 +39,11 @@ describe("buildGenreRecords", () => {
     expect(records.get(7)?.albums.map((a) => a.album.id)).toEqual([3, 9]);
   });
 
-  it("holds tracks on no album, and singles, as loose", () => {
+  it("keeps singles apart from albums and from tracks on neither", () => {
     const records = buildGenreRecords([track(5, 7), track(6, 7)], on(4, 6), [album(4, "single")]);
     expect(records.get(7)?.albums).toEqual([]);
-    expect(records.get(7)?.loose.map((t) => t.id)).toEqual([5, 6]);
+    expect(records.get(7)?.singles.map((a) => a.album.id)).toEqual([4]);
+    expect(records.get(7)?.loose.map((t) => t.id)).toEqual([5]);
   });
 
   it("has no entry for a genre on no track", () => {

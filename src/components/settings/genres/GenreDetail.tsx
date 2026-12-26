@@ -105,6 +105,7 @@ export function GenreDetail({
       <p className={styles.meta}>
         {genre.track_count > 0 ? t((d) => d.genres.tracks, { n: genre.track_count }) : t((d) => d.genres.unused)}
         {own && own.albums.length > 0 ? `, ${t((d) => d.genres.albums, { n: own.albums.length })}` : null}
+        {own && own.singles.length > 0 ? `, ${t((d) => d.genres.singles, { n: own.singles.length })}` : null}
       </p>
       <Actions genre={genre} genres={genres} flow={flow} />
       {own ? <GenreRecords records={own} /> : null}

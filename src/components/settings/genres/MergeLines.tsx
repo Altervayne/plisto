@@ -57,7 +57,7 @@ export function MergeLines({
           >
             <span className={styles.dot} />
             <span className={styles.name}>{genre.name}</span>
-            <CoverStrip albums={records.get(genre.id)?.albums ?? []} />
+            <CoverStrip records={records.get(genre.id)} />
             <span className={styles.count}>{t((d) => d.genres.tracks, { n: genre.track_count })}</span>
           </button>
         ))}

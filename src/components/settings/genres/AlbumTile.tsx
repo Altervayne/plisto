@@ -8,7 +8,7 @@ import { useT } from "../../../i18n";
 
 // -- Type Imports --
 import type { AlbumRow } from "../../../types";
-import type { GenreAlbum } from "../../../state/genres/genreRecords";
+import type { GenreRecords } from "../../../state/genres/genreRecords";
 
 // -- Style Imports --
 import styles from "./GenreRecords.module.css";
@@ -30,8 +30,9 @@ export function AlbumTile({ album }: { album: AlbumRow }) {
 
 const STRIP_MAX = 3;
 
-/** The first covers of a genre in one small line, to tell two close names apart. */
-export function CoverStrip({ albums }: { albums: GenreAlbum[] }) {
+/** The first covers of a genre in one small line, albums before singles, to tell two close names apart. */
+export function CoverStrip({ records }: { records: GenreRecords | undefined }) {
+  const albums = records ? [...records.albums, ...records.singles] : [];
   return (
     <div className={styles.strip}>
       {albums.slice(0, STRIP_MAX).map(({ album }) => (

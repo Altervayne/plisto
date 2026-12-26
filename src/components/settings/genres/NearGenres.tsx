@@ -57,7 +57,7 @@ export function NearGenres({
             <button type="button" className={styles.nearName} onClick={() => onOpen(other.id)}>
               {other.name}
             </button>
-            <CoverStrip albums={records.get(other.id)?.albums ?? []} />
+            <CoverStrip records={records.get(other.id)} />
             <span className={styles.count}>{formatCount(other.track_count)}</span>
             <Tooltip label={gate.tip}>
               <QuietButton

@@ -1,6 +1,6 @@
 /*
- * The records behind every genre, built in one pass over the tracks: the albums it is on and the tracks
- * that sit on no album. A single is not an album here, so its track is a loose one.
+ * The records behind every genre, built in one pass over the tracks: its albums, its singles and the
+ * tracks that sit on neither.
  */
 
 // -- Type Imports --
@@ -15,18 +15,19 @@ export interface GenreAlbum {
 export interface GenreRecords {
   /** Most tracks of the genre first. */
   albums: GenreAlbum[];
-  /** In the order of the given tracks. */
+  singles: GenreAlbum[];
+  /** On no album or single, in the order of the given tracks. */
   loose: TrackRow[];
 }
 
-/** Genre id to its records. A genre on no track has no entry. */
+/** Genre id to its records; `albums` holds the singles too. A genre on no track has no entry. */
 export function buildGenreRecords(
   tracks: TrackRow[],
   membership: Pick<AlbumTrackRow, "album_id" | "track_id">[],
   albums: AlbumRow[],
 ): Map<number, GenreRecords> {
-  const albumById = new Map(albums.filter((a) => a.kind === "album").map((a) => [a.id, a]));
-  // A track sits on one album at most.
+  const albumById = new Map(albums.map((a) => [a.id, a]));
+  // A track sits on one album or single at most.
   const albumOfTrack = new Map(membership.map((m) => [m.track_id, albumById.get(m.album_id)]));
   const building = new Map<number, { albums: Map<number, GenreAlbum>; loose: TrackRow[] }>();
   for (const track of tracks) {
@@ -43,7 +44,11 @@ export function buildGenreRecords(
   const out = new Map<number, GenreRecords>();
   for (const [id, r] of building) {
     const sorted = [...r.albums.values()].sort((a, b) => b.tracks - a.tracks || a.album.id - b.album.id);
-    out.set(id, { albums: sorted, loose: r.loose });
+    out.set(id, {
+      albums: sorted.filter((a) => a.album.kind === "album"),
+      singles: sorted.filter((a) => a.album.kind === "single"),
+      loose: r.loose,
+    });
   }
   return out;
 }

@@ -25,6 +25,7 @@ vi.mock("../../../state/projectionStatus", () => ({
 vi.mock("../../../state/organize/store", () => ({
   useGenres: () => h.genres,
   useAlbums: () => [],
+  useSingles: () => [],
   useMembership: () => [],
   useCreateGenre: () => vi.fn(),
   useRenameGenre: () => vi.fn(),

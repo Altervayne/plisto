@@ -9,45 +9,24 @@ import { formatCount } from "../../../lib/format";
 import { useT } from "../../../i18n";
 
 // -- Type Imports --
-import type { GenreRecords as Records } from "../../../state/genres/genreRecords";
+import type { GenreAlbum, GenreRecords as Records } from "../../../state/genres/genreRecords";
 
 // -- Style Imports --
 import styles from "./GenreRecords.module.css";
 
-/** Up to this many albums are listed by name; more become a wall of covers. */
+/** Up to this many records are listed by name; more become a wall of covers. */
 const NAMED_MAX = 3;
 const WALL_MAX = 15;
 const LOOSE_MAX = 4;
 
-/** What a genre is on: its albums, the most tracks first, then the tracks that sit on none. */
+/** What a genre is on: its albums and its singles, the most tracks first, then the tracks on neither. */
 export function GenreRecords({ records }: { records: Records }) {
   const t = useT();
-  const { albums, loose } = records;
+  const { albums, singles, loose } = records;
   return (
     <>
-      {albums.length > 0 ? <h4 className={styles.label}>{t((d) => d.genres.onAlbums)}</h4> : null}
-      {albums.length > NAMED_MAX ? (
-        <>
-          <div className={styles.wall}>
-            {albums.slice(0, WALL_MAX).map(({ album }) => (
-              <AlbumTile key={album.id} album={album} />
-            ))}
-          </div>
-          <More n={albums.length - WALL_MAX} />
-        </>
-      ) : (
-        <div className={styles.named}>
-          {albums.map(({ album }) => (
-            <div key={album.id} className={styles.record}>
-              <AlbumTile album={album} />
-              <div className={styles.lines}>
-                <b>{album.title ?? t((d) => d.albums.untitled)}</b>
-                {album.album_artist ? <span>{album.album_artist}</span> : null}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <Shelf label={t((d) => d.genres.onAlbums)} items={albums} />
+      <Shelf label={t((d) => d.genres.onSingles)} items={singles} />
       {loose.length > 0 ? (
         <>
           <h4 className={styles.label}>{t((d) => d.genres.noAlbum)}</h4>
@@ -62,6 +41,39 @@ export function GenreRecords({ records }: { records: Records }) {
           <More n={loose.length - LOOSE_MAX} />
         </>
       ) : null}
+    </>
+  );
+}
+
+/** One kind of record under its heading; nothing when there is none. */
+function Shelf({ label, items }: { label: string; items: GenreAlbum[] }) {
+  const t = useT();
+  if (items.length === 0) return null;
+  return (
+    <>
+      <h4 className={styles.label}>{label}</h4>
+      {items.length > NAMED_MAX ? (
+        <>
+          <div className={styles.wall}>
+            {items.slice(0, WALL_MAX).map(({ album }) => (
+              <AlbumTile key={album.id} album={album} />
+            ))}
+          </div>
+          <More n={items.length - WALL_MAX} />
+        </>
+      ) : (
+        <div className={styles.named}>
+          {items.map(({ album }) => (
+            <div key={album.id} className={styles.record}>
+              <AlbumTile album={album} />
+              <div className={styles.lines}>
+                <b>{album.title ?? t((d) => d.albums.untitled)}</b>
+                {album.album_artist ? <span>{album.album_artist}</span> : null}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </>
   );
 }

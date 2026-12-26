@@ -19,7 +19,7 @@ import { usePaneFollow } from "./usePaneFollow";
 import { indexSteps, searchGenres, sortGenres } from "../../../state/genres/genreIndex";
 import { buildGenreRecords } from "../../../state/genres/genreRecords";
 import { useOpenGenre, useOpenGenreId } from "../../../state/genres/store";
-import { useAlbums, useMembership } from "../../../state/organize/store";
+import { useAlbums, useMembership, useSingles } from "../../../state/organize/store";
 import { useTracks } from "../../../state/store";
 
 // -- Utils Imports --
@@ -87,10 +87,11 @@ export function GenreBrowser({
   const tracks = useTracks();
   const membership = useMembership();
   const albums = useAlbums();
+  const singles = useSingles();
   // Until the albums have loaded every track would read as on none.
   const records = useMemo(
-    () => (gate.blocked ? new Map<number, GenreRecords>() : buildGenreRecords(tracks, membership, albums)),
-    [gate.blocked, tracks, membership, albums],
+    () => (gate.blocked ? new Map<number, GenreRecords>() : buildGenreRecords(tracks, membership, [...albums, ...singles])),
+    [gate.blocked, tracks, membership, albums, singles],
   );
 
   const { browseRef, toolsRef, paneRef, reveal, revealRow, bringUp, toListTop } = usePaneFollow(viewportRef, openId);
