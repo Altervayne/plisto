@@ -1361,6 +1361,7 @@ export const en = {
     trimReplace: ["trim", "crop", "replace file", "overwrite", "backup", "original", "opus"],
     lyricsFiles: ["lyrics", "lrc", "sidecar", "write lyrics", "karaoke", "words"],
     lyricsLineEnd: ["lyrics", "timing", "end", "hold", "enter"],
+    fileBackups: ["backup", "file backup", "kept backups", "keep", "original", "copy", "discard", "retention"],
     restorePoints: ["backup", "undo", "recover", "rollback", "snapshot", "restore"],
     outputDevice: ["speakers", "headphones", "audio"],
     coverPosition: ["layout", "album art", "corner", "center", "title", "visualizer"],
@@ -2905,6 +2906,7 @@ export const en = {
   },
 
   restorePoints: {
+    category: "Data backups",
     section: "Restore points",
     helper:
       "Plisto saves these on its own: when it updates, once a day, and before big changes. They hold your albums, singles, playlists, track edits, genres and ratings. Never your music files.",
@@ -3085,7 +3087,7 @@ export const en = {
     // Settings > Music files (scenes A and B:library).
     settings: {
       section: "Music files",
-      lede: "Plisto reads your music files and never changes them, unless you turn one of these on. Each asks before it acts.",
+      lede: "Plisto reads your music files and never changes them, unless you turn one of these on or let it save lyrics in the file. Each asks before it acts.",
       stampLabel: "Write tags to files",
       stampHelper:
         "Adds a Write tags to files action to albums and track selections. It writes the title, artist, album, album artist, year, track, disc and genres Plisto shows into your files. It never writes the cover and never clears a field.",
@@ -3105,16 +3107,19 @@ export const en = {
         "Adds Replace the original to the Track Editor, for {formats} files. Other formats save a new file.",
       trimNote:
         "The original stays beside the file as a hidden copy, kept 30 days by default, until you discard it or the time runs out. A folder synced by OneDrive or Dropbox will sync that copy too.",
-      keepLabel: "Keep the original for",
+      backupsTitle: "File backups",
+      keepLabel: "Keep backups for",
       keep7: "7 days",
       keep30: "30 days",
       keepNever: "Until I discard",
       keepHelper:
-        "When the time is up Plisto deletes the copy. Discard one sooner from Kept backups. A change applies to existing backups too, from the next check.",
+        "The originals Plisto keeps when it writes tags or replaces a file on trim. When the time is up they are deleted. A change applies to existing backups too, from the next check.",
       keptLabel: "Kept backups:",
       keptLine: { one: "{{n}} backup - {size}", other: "{{n}} backups - {size}" },
       keptNone: "None",
+      keptEmpty: "No backups yet.",
       manage: "Manage...",
+      lyricsSection: "Lyrics",
       lyricsLabel: "Lyrics files",
       lyricsHelper: "Lets Plisto save the lyrics you write or time in the editor.",
       lyricsTarget: "Save lyrics",
@@ -3237,7 +3242,7 @@ export const en = {
       undoneBlockTitle: "Only what Plisto wrote was reverted.",
       undoneBlockLine: "The tags of other apps and anything you changed since stay as they are.",
       undoneInfo:
-        "Undo puts the files back. It does not bring back the Plisto edits that were cleared when they became the file's tags. A restore point can (Settings, Restore points).",
+        "Undo puts the files back. It does not bring back the Plisto edits that were cleared when they became the file's tags. A restore point can (Settings, Data backups).",
       undoneFoot: "The library shows the files as they are now.",
       undoTitle: "Undo this write?",
       undoBody: {

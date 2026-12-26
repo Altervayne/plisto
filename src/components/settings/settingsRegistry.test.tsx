@@ -112,7 +112,8 @@ describe("settings registry", () => {
       "folders",
       "genres",
       "musicFiles",
-      "restorePoints",
+      "lyrics",
+      "dataBackups",
       "playback",
       "sound",
       "visualizers",
@@ -144,6 +145,20 @@ describe("settings registry", () => {
     const words = (dict: typeof en) => settingEntry("autoCovers")!.synonyms(dict).map((w) => w.toLowerCase());
     expect(words(en)).toContain("placeholder");
     expect(words(fr)).toContain("pochette");
+  });
+
+  it("files the lyrics rows under Lyrics and both backups under Data backups", () => {
+    for (const id of ["lyricsFiles", "lyricsLineEnd"]) expect(settingEntry(id)?.section).toBe("lyrics");
+    for (const id of ["fileBackups", "restorePoints"]) expect(settingEntry(id)?.section).toBe("dataBackups");
+  });
+
+  it.each(dicts)("finds both backup rows and both lyrics rows by one word in %s", (name, dict) => {
+    const hits = (word: string) =>
+      SETTINGS_REGISTRY.filter((e) => e.synonyms(dict).includes(word)).map((e) => e.id);
+    const backup = name === "en" ? "backup" : "sauvegarde";
+    expect(hits(backup)).toEqual(expect.arrayContaining(["fileBackups", "restorePoints"]));
+    const lyrics = name === "en" ? "lyrics" : "paroles";
+    expect(hits(lyrics)).toEqual(expect.arrayContaining(["lyricsFiles", "lyricsLineEnd"]));
   });
 
   it("builds anchors and hub ids from one place", () => {

@@ -19,7 +19,6 @@ import { useScanStatus } from "../../../state/store";
 // -- Utils Imports --
 import { formatBytes, formatDateTime } from "../../../lib/format";
 import { isBusyRefusal, shouldClearResult } from "./restorePointModel";
-import { sectionAttr } from "../settingsSections";
 
 // -- i18n Imports --
 import { useLocale, useT } from "../../../i18n";
@@ -31,7 +30,7 @@ import styles from "./RestorePoints.module.css";
 type DoneResult = Extract<RestoreResult, { kind: "done" }>;
 
 /**
- * The Restore points section: the saved points newest first, the folder's disk use, and the restore
+ * The Restore points block of Data backups: the saved points newest first, the folder's disk use, and the restore
  * flow. A dry run opens the sheet that says what comes back and what is lost; confirming closes it and
  * a quiet status line holds the place while albums and playlists reload. The outcome opens a result
  * sheet with Undo restore, or a failure sheet that says nothing changed. Restore waits while a restore
@@ -106,8 +105,8 @@ export function RestorePointsSection() {
   const row = flow.restoring !== null ? points.find((p) => p.file === flow.restoring) : undefined;
 
   return (
-    <section className={sectionStyles.section} {...sectionAttr("restorePoints")}>
-      <h2 className={sectionStyles.label}>{t((d) => d.restorePoints.section)}</h2>
+    <>
+      <h3 className={sectionStyles.label}>{t((d) => d.restorePoints.section)}</h3>
       <SettingRow id="restorePoints" className={sectionStyles.section}>
         <p className={sectionStyles.helper}>{t((d) => d.restorePoints.helper)}</p>
         {running ? (
@@ -190,6 +189,6 @@ export function RestorePointsSection() {
       {result?.kind === "refused" && !busy ? (
         <RestoreFailureSheet failure={result.failure} onClose={() => dismiss(result)} />
       ) : null}
-    </section>
+    </>
   );
 }

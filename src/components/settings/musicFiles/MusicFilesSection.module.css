@@ -1,7 +1,6 @@
 /*
- * The Music files section's own pieces: the lede, the always-visible warning, the status lines and the
- * indented block that holds a switch's follow-up rows. Rows, switches and helpers reuse the page styles.
- * Colors are tokens only.
+ * The file-write settings' own pieces: the lede, the always-visible warning, the status lines and the
+ * lyrics save choice. Rows, switches and helpers reuse the page styles. Colors are tokens only.
  */
 
 .lede {
@@ -58,36 +57,18 @@
   margin-inline-end: -4px;
 }
 
-/* A switch's follow-up rows, grouped under it by a hairline on the left. */
-.keep {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
-  padding-left: 14px;
-  border-left: 2px solid var(--hairline);
-}
-
-.keepRow {
+/* The lyrics save choice under its switch, set apart from the helper above it. */
+.targetRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   row-gap: 8px;
   column-gap: 24px;
-}
-
-.keepLabel {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
-/* The lyrics save choice: same shape as a keep row, set apart from the helper above it. */
-.targetRow {
-  composes: keepRow;
   margin-top: 4px;
 }
 
 .targetLabel {
-  composes: keepLabel;
+  font-size: 12px;
+  color: var(--ink-3);
 }

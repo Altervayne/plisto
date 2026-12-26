@@ -78,7 +78,6 @@ describe("RestorePointsSection", () => {
     const html = render();
     expect(html).toContain(en.restorePoints.section);
     expect(html).toContain('data-setting-id="restorePoints"');
-    expect(html).toContain('data-settings-section="restorePoints"');
   });
 
   it("shows the empty state, with no disk line, when no point exists", () => {

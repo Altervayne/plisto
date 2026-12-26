@@ -96,7 +96,7 @@ export function KeptBackupsSheet({ onClose }: { onClose: () => void }) {
   const loadLine = kept.loadFailed ? t((d) => d.fileWrites.kept.loadFailed) : null;
   const change = () => {
     requestClose();
-    openSettings({ target: "trimReplace" });
+    openSettings({ target: "fileBackups" });
   };
 
   return createPortal(

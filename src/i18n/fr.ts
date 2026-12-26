@@ -1377,6 +1377,7 @@ export const fr: Dict = {
     trimReplace: ["rogner", "rognage", "remplacer le fichier", "écraser", "sauvegarde", "original", "opus"],
     lyricsFiles: ["paroles", "lrc", "fichier annexe", "écrire les paroles", "karaoké", "texte"],
     lyricsLineEnd: ["paroles", "synchronisation", "fin", "maintenir", "entrée"],
+    fileBackups: ["sauvegarde", "sauvegardes conservées", "conserver", "original", "copie", "supprimer", "délai"],
     restorePoints: ["sauvegarde", "annuler", "récupérer", "retour arrière", "restaurer"],
     outputDevice: ["haut-parleurs", "casque", "audio"],
     coverPosition: ["disposition", "pochette", "coin", "centre", "titre", "visualiseur"],
@@ -2957,6 +2958,7 @@ export const fr: Dict = {
   },
 
   restorePoints: {
+    category: "Sauvegardes",
     section: "Points de restauration",
     helper:
       "Plisto les enregistre tout seul : à chaque mise à jour, une fois par jour et avant les gros changements. Ils contiennent vos albums, singles, playlists, modifications de pistes, genres et notes. Jamais vos fichiers musicaux.",
@@ -3136,7 +3138,7 @@ export const fr: Dict = {
 
     settings: {
       section: "Fichiers musicaux",
-      lede: "Plisto lit vos fichiers musicaux et ne les modifie jamais, sauf si vous activez l'une de ces options. Chacune demande confirmation avant d'agir.",
+      lede: "Plisto lit vos fichiers musicaux et ne les modifie jamais, sauf si vous activez l'une de ces options ou le laissez enregistrer les paroles dans le fichier. Chacune demande confirmation avant d'agir.",
       stampLabel: "Écrire les tags dans les fichiers",
       stampHelper:
         "Ajoute l'action Écrire les tags dans les fichiers aux albums et aux sélections de pistes. Elle écrit dans vos fichiers le titre, l'artiste, l'album, l'artiste de l'album, l'année, la piste, le disque et les genres que Plisto affiche. Jamais la pochette, et elle n'efface aucun champ.",
@@ -3156,16 +3158,19 @@ export const fr: Dict = {
         "Ajoute Remplacer l'original à l'Éditeur de piste, pour les fichiers {formats}. Les autres formats sont enregistrés en nouveau fichier.",
       trimNote:
         "L'original reste à côté du fichier, en copie masquée conservée 30 jours par défaut, jusqu'à ce que vous la supprimiez ou que le délai expire. Un répertoire synchronisé par OneDrive ou Dropbox synchronisera aussi cette copie.",
-      keepLabel: "Conserver l'original pendant",
+      backupsTitle: "Sauvegardes de fichiers",
+      keepLabel: "Conserver les sauvegardes pendant",
       keep7: "7 jours",
       keep30: "30 jours",
       keepNever: "Jusqu'à suppression",
       keepHelper:
-        "Le délai écoulé, Plisto supprime la copie. Supprimez-en une plus tôt depuis les Sauvegardes conservées. Un changement vaut aussi pour les sauvegardes existantes, dès la prochaine vérification.",
+        "Les originaux que Plisto garde quand il écrit des tags ou remplace un fichier au rognage. Le délai écoulé, ils sont supprimés. Un changement vaut aussi pour les sauvegardes existantes, dès la prochaine vérification.",
       keptLabel: "Sauvegardes conservées :",
       keptLine: { one: "{{n}} sauvegarde - {size}", other: "{{n}} sauvegardes - {size}" },
       keptNone: "Aucune",
+      keptEmpty: "Aucune sauvegarde pour l'instant.",
       manage: "Gérer...",
+      lyricsSection: "Paroles",
       lyricsLabel: "Fichiers de paroles",
       lyricsHelper: "Permet à Plisto d'enregistrer les paroles que vous écrivez ou synchronisez dans l'éditeur.",
       lyricsTarget: "Enregistrer les paroles",
@@ -3285,7 +3290,7 @@ export const fr: Dict = {
       undoneBlockTitle: "Seul ce que Plisto a écrit a été rétabli.",
       undoneBlockLine: "Les tags d'autres applications et tout ce que vous avez modifié depuis restent tels quels.",
       undoneInfo:
-        "L'annulation remet les fichiers en l'état. Elle ne ramène pas les modifications Plisto effacées quand elles sont devenues les tags du fichier. Un point de restauration le peut (Paramètres, Points de restauration).",
+        "L'annulation remet les fichiers en l'état. Elle ne ramène pas les modifications Plisto effacées quand elles sont devenues les tags du fichier. Un point de restauration le peut (Paramètres, Sauvegardes).",
       undoneFoot: "L'audiothèque affiche les fichiers tels qu'ils sont maintenant.",
       undoTitle: "Annuler cette écriture ?",
       undoBody: {

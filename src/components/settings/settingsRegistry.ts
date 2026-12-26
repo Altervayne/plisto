@@ -22,6 +22,7 @@ export type SettingId =
   | "trimReplace"
   | "lyricsFiles"
   | "lyricsLineEnd"
+  | "fileBackups"
   | "restorePoints"
   | "outputDevice"
   | "coverPosition"
@@ -126,21 +127,28 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   },
   {
     id: "lyricsFiles",
-    section: "musicFiles",
+    section: "lyrics",
     label: (d) => d.fileWrites.settings.lyricsLabel,
     sublabel: (d) => d.fileWrites.settings.lyricsNote,
     synonyms: (d) => d.settingsIndex.lyricsFiles,
   },
   {
     id: "lyricsLineEnd",
-    section: "musicFiles",
+    section: "lyrics",
     label: (d) => d.fileWrites.settings.lineEndLabel,
     sublabel: (d) => d.fileWrites.settings.lineEndHelper,
     synonyms: (d) => d.settingsIndex.lyricsLineEnd,
   },
   {
+    id: "fileBackups",
+    section: "dataBackups",
+    label: (d) => d.fileWrites.settings.backupsTitle,
+    sublabel: (d) => d.fileWrites.settings.keepHelper,
+    synonyms: (d) => d.settingsIndex.fileBackups,
+  },
+  {
     id: "restorePoints",
-    section: "restorePoints",
+    section: "dataBackups",
     label: (d) => d.restorePoints.section,
     sublabel: (d) => d.restorePoints.helper,
     synonyms: (d) => d.settingsIndex.restorePoints,

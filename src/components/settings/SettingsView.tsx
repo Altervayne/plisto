@@ -25,7 +25,8 @@ import { SettingRow } from "./SettingRow";
 import { SectionsMenu, SettingsRail } from "./SettingsRail";
 import { MusicFilesSection } from "./musicFiles/MusicFilesSection";
 import { PluginsSection } from "./plugins/PluginsSection";
-import { RestorePointsSection } from "./restorePoints/RestorePointsSection";
+import { DataBackupsSection } from "./dataBackups/DataBackupsSection";
+import { LyricsSection } from "./lyrics/LyricsSection";
 import { SoundSection } from "./SoundSection";
 import { VisualizersSection } from "./visualizers/VisualizersSection";
 import { UpdatesSection } from "./UpdatesSection";
@@ -286,8 +287,12 @@ export function SettingsView({
             <MusicFilesSection onUndo={openStampUndo} />
           </Page>
 
-          <Page id="restorePoints" shown={section}>
-            <RestorePointsSection />
+          <Page id="lyrics" shown={section}>
+            <LyricsSection />
+          </Page>
+
+          <Page id="dataBackups" shown={section}>
+            <DataBackupsSection />
           </Page>
 
           <Page id="playback" shown={section}>
