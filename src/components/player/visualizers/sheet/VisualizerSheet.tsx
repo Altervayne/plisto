@@ -46,30 +46,34 @@ const ARROWS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowD
  * Player panel's bottom edge, or floating above the ambient chrome. The sheet mounts while the sheet
  * store is open, so it rises on open only; a pick updates it in place. It shows and picks for track
  * `trackId`, and closes when its place goes away. `fallback` says why the stage draws something else than
- * the pick, for the footer's line.
+ * the pick, for the footer's line, and `loading` is the kind the stage waits for, marked on its tile.
  */
 export function VisualizerSheet({
   place,
   trackId,
   fallback = null,
+  loading = null,
 }: {
   place: "player" | "ambient";
   trackId: number;
   fallback?: VisualizerFallback | null;
+  loading?: VisualizerKind | null;
 }) {
   const open = useVisualizerSheetOpen();
   useEffect(() => () => useVisualizerSheet.getState().close(), []);
-  return open ? <SheetBody place={place} trackId={trackId} fallback={fallback} /> : null;
+  return open ? <SheetBody place={place} trackId={trackId} fallback={fallback} loading={loading} /> : null;
 }
 
 function SheetBody({
   place,
   trackId,
   fallback,
+  loading,
 }: {
   place: "player" | "ambient";
   trackId: number;
   fallback: VisualizerFallback | null;
+  loading: VisualizerKind | null;
 }) {
   const t = useT();
   const openSettings = useOpenSettings();
@@ -177,7 +181,7 @@ function SheetBody({
         onPick={onPick}
         onGroupChange={setGroup}
         tagFor={tagFor}
-        surface={place}
+        loading={loading}
       />
       <SheetFooter
         picked={picked}

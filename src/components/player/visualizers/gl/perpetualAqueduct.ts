@@ -25,7 +25,7 @@ import { buildStructure } from "./perpetualAqueduct/structure";
 import { buildEnv, clipOut, createSurroundings } from "./perpetualAqueduct/surroundings";
 
 // -- Type Imports --
-import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
+import type { BuildingCandidate, Frame, Kit, ProgramSource } from "./kit";
 import type { Rgb } from "./perpetualAqueduct/iso";
 import type { Fit } from "./perpetualAqueduct/placement";
 import type { VisRect } from "../../../../visRuntime/protocol";
@@ -42,7 +42,7 @@ const APPEAR = 0.25;
 /** The programs Perpetual Aqueduct compiles, for warming the shader cache ahead of the stage. */
 export const PERPETUAL_AQUEDUCT_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM];
 
-export function createPerpetualAqueduct(kit: Kit): Candidate {
+export function createPerpetualAqueduct(kit: Kit): BuildingCandidate {
   const layer = createCanvasLayer(kit);
   const x = layer.ctx;
   // One seeded stream, drawn in a fixed order: the structure, the surroundings, then the spray at run time.
@@ -69,6 +69,7 @@ export function createPerpetualAqueduct(kit: Kit): Candidate {
     trail: null,
     // The scene paints its own vignette.
     vignette: 0,
+    building: () => !fit,
     draw(f: Frame) {
       layer.begin();
       const { dpr } = kit.size;

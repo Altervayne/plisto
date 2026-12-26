@@ -250,11 +250,12 @@ function PlayerStage({
             ambientRef={entryRef}
             noticeHere={!compact}
             corner={corner}
+            waitingFor={ambient ? null : choice.loading}
           />
           {lyricsShown ? <LyricsColumn trackId={trackId} /> : <QueueList />}
         </div>
         {ambient || compact ? null : <VisualizerWarning floorRef={seekRef} />}
-        {ambient ? null : <VisualizerSheet place="player" trackId={trackId} fallback={choice.fallback} />}
+        {ambient ? null : <VisualizerSheet place="player" trackId={trackId} fallback={choice.fallback} loading={choice.loading} />}
       </div>
     </PanelSchemeContext.Provider>
   );

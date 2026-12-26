@@ -1,27 +1,24 @@
 // -- Framework Imports --
 import { useEffect, useState } from "react";
 
-// -- Local Imports --
-import { useIsWarm } from "./gl/warmState";
-import { CUE_DELAY_MS } from "./visualizerTarget";
-
 // -- State Imports --
 import type { VisualizerKind } from "../../../state/player/visualizerKind";
-import { pluginLoading, usePluginPhase, type StageSurface } from "../../../state/player/pluginVis/frameCache";
+
+/** The picker's tile dims after this long; the stage keeps playing the old kind, so its notice waits longer. */
+export const TILE_CUE_MS = 150;
+export const STAGE_CUE_MS = 500;
 
 /**
- * Whether to show the loading cue for `kind`: its programs have been missing from the shader cache, or
- * its plugin frame on `surface` has not drawn, for longer than the cue delay. A short wait never shows
- * it, so a warm switch stays free of any cue.
+ * Whether `loading`, the kind a stage waits for, has been waited for longer than `delayMs`. A short wait
+ * never shows it, and moving on to another kind starts the delay again.
  */
-export function useLoadingCue(kind: VisualizerKind | null, surface: StageSurface): boolean {
-  const phase = usePluginPhase(surface, kind);
-  const waiting = !useIsWarm(kind ?? "off") || pluginLoading(kind, phase);
+export function useLoadingCue(loading: VisualizerKind | null, delayMs: number): boolean {
   const [due, setDue] = useState<VisualizerKind | null>(null);
   useEffect(() => {
-    if (!waiting || kind == null) return;
-    const timer = window.setTimeout(() => setDue(kind), CUE_DELAY_MS);
+    setDue(null);
+    if (loading == null) return;
+    const timer = window.setTimeout(() => setDue(loading), delayMs);
     return () => window.clearTimeout(timer);
-  }, [waiting, kind]);
-  return waiting && due === kind;
+  }, [loading, delayMs]);
+  return loading != null && due === loading;
 }

@@ -11,6 +11,7 @@ import { Tooltip } from "../common/Tooltip";
 import { SoundMenu } from "../sound/SoundMenu";
 import { SeekBar } from "./SeekBar";
 import { SequenceToggle } from "./SequenceToggle";
+import { StageLoading } from "./visualizers/StageLoading";
 import { Transport } from "./Transport";
 import { VisualizerButton } from "./VisualizerButton";
 import { Volume } from "./Volume";
@@ -47,7 +48,7 @@ import { waitWord } from "./streamWords";
 // -- Type Imports --
 import type { CSSProperties, Ref, RefObject } from "react";
 import type { PlaybackSource, StreamNow } from "../../types";
-import type { CoverTileEdge, CoverTileMode } from "../../state/player/visualizerKind";
+import type { CoverTileEdge, CoverTileMode, VisualizerKind } from "../../state/player/visualizerKind";
 
 // -- i18n Imports --
 import { useT } from "../../i18n";
@@ -104,6 +105,7 @@ export function PlayerHero({
   ambientRef,
   noticeHere = true,
   corner = false,
+  waitingFor = null,
 }: {
   trackId: number;
   onNavigate: (source: PlaybackSource) => void;
@@ -130,6 +132,8 @@ export function PlayerHero({
   noticeHere?: boolean;
   // The cover and title sit in the column's top left instead of its middle.
   corner?: boolean;
+  // The visualizer kind the stage waits for, named over the column.
+  waitingFor?: VisualizerKind | null;
 }) {
   const stream = useSeatedStream();
   const { cover, coverFor, loading } = useTrackCover(trackId, false, stream?.art_rev ?? 0);
@@ -187,6 +191,7 @@ export function PlayerHero({
 
   return (
     <div ref={heroRef} className={styles.hero}>
+      <StageLoading loading={waitingFor} />
       <div
         className={styles.column}
         data-legible={legible ? "" : undefined}

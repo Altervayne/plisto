@@ -10,6 +10,7 @@
 // -- Local Imports --
 import {
   createKit,
+  type BuildingCandidate,
   type Candidate,
   type Frame,
   type Geometry,
@@ -68,6 +69,8 @@ export interface Renderer<K extends string = GlKind> {
   render: (kind: K, frame: Frame) => void;
   // One static frame for reduced motion: pre-rolls a trail candidate on the given signal, then stops.
   still: (kind: K, frame: Frame) => void;
+  // Whether the drawn candidate is still building its first picture.
+  building: () => boolean;
   dispose: () => void;
 }
 
@@ -282,5 +285,10 @@ export function createRenderer<K extends string = GlKind>(
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   };
 
-  return { fit, render, still, dispose };
+  const building = () => {
+    const candidate: (Candidate & Partial<BuildingCandidate>) | undefined = current?.candidate;
+    return candidate?.building?.() ?? false;
+  };
+
+  return { fit, render, still, building, dispose };
 }

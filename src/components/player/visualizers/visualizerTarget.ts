@@ -20,9 +20,6 @@ export interface DipTarget {
   ready: boolean;
 }
 
-/** The loading cue shows only once a hold for programs has lasted this long. */
-export const CUE_DELAY_MS = 150;
-
 /** The kind a stage dips toward for a pick, given whether WebGL failed for it and the cover pixels' state. */
 export function dipTarget(
   picked: VisualizerKind,
@@ -33,6 +30,18 @@ export function dipTarget(
   const target = stageKind(picked, { glFailed, coverPixels: pixels !== "absent" });
   const waitingOnPixels = needsCoverPixels(target) && pixels === "pending";
   return { target, ready: !waitingOnPixels && (!isGlKind(target) || warm(target)) };
+}
+
+/**
+ * The kind a stage is waiting for, or null: `aimed` until it can take the stage, and from then on while it
+ * is still `building` its first picture. One that failed is not waited for.
+ */
+export function loadingKind(
+  aimed: VisualizerKind,
+  waits: { ready: boolean; frameLoading: boolean; building: VisualizerKind | null; failed: boolean },
+): VisualizerKind | null {
+  if (aimed === "off" || waits.failed) return null;
+  return !waits.ready || waits.frameLoading || waits.building === aimed ? aimed : null;
 }
 
 /** Why a stage draws something other than the pick: no cover art, WebGL failed, or it still loads. */

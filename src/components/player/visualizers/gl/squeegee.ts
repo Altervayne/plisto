@@ -16,7 +16,7 @@ import { createHand } from "./squeegee/hand";
 import { drawSteel } from "./squeegee/steel";
 
 // -- Type Imports --
-import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
+import type { BuildingCandidate, Frame, Kit, ProgramSource } from "./kit";
 
 // The time a frame may spend laying the resting canvas, in ms. The pull that crosses it is finished.
 const LAY_BUDGET = 16;
@@ -24,7 +24,9 @@ const LAY_BUDGET = 16;
 /** The programs Squeegee compiles, for warming the shader cache ahead of the stage. */
 export const SQUEEGEE_PROGRAMS: readonly ProgramSource[] = [CANVAS_LAYER_PROGRAM];
 
-export function createSqueegee(kit: Kit): Candidate {
+export function createSqueegee(kit: Kit): BuildingCandidate {
+  // Whether the first canvas has been laid; a later one is laid under the old picture.
+  let stands = false;
   const layer = createCanvasLayer(kit);
   const ctx = layer.ctx;
   const pic = createPicture(layer);
@@ -39,6 +41,7 @@ export function createSqueegee(kit: Kit): Candidate {
     inkGain: 1,
     trail: null,
     vignette: 0,
+    building: () => !stands,
     draw(f: Frame) {
       const st = mockStage(kit, f);
       const { w: W, h: H, dpr } = st;
@@ -52,6 +55,7 @@ export function createSqueegee(kit: Kit): Candidate {
       }
       // A new canvas is laid over several frames; a still is laid in one.
       const laid = blade.lay(rects, f.still ? Infinity : LAY_BUDGET);
+      stands ||= laid;
 
       if (laid && f.playing) {
         for (const o of hand.step(f.sig, f.dt, blade.pulls.length)) blade.start(o.w, o.loud, o.lean, o.kind);

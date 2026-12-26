@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { CUE_DELAY_MS, boundaryKey, composePixels, dipReason, dipTarget, fallbackOf, mountedKind, shouldRetryDefaults, type DipLatch } from "./visualizerTarget";
+import { loadingKind, boundaryKey, composePixels, dipReason, dipTarget, fallbackOf, mountedKind, shouldRetryDefaults, type DipLatch } from "./visualizerTarget";
 import type { CoverPixels, CoverPixelState } from "./useCoverPixels";
 import type { VisualizerKind } from "../../../state/player/visualizerKind";
 import { applyPluginRows, type PluginKindId } from "../../../state/player/pluginVisualizers";
@@ -75,10 +75,6 @@ describe("dipTarget with programs", () => {
   it("starts a cold WebGL kind from Off on mount", () => {
     expect(mountedKind("warp", cold)).toBe("off");
     expect(mountedKind("warp", warm)).toBe("warp");
-  });
-
-  it("shows the loading cue only after 150 ms", () => {
-    expect(CUE_DELAY_MS).toBe(150);
   });
 });
 
@@ -186,5 +182,22 @@ describe("dipReason", () => {
   it("keeps the latched reason while the target holds", () => {
     expect(dipReason({ ...latch, reason: "boundary" }, 1, "ridge")).toBe("boundary");
     expect(dipReason(latch, 2, "ridge")).toBe("manual");
+  });
+});
+
+describe("loadingKind", () => {
+  const still = { ready: true, frameLoading: false, building: null, failed: false } as const;
+
+  it("names the aimed kind for every kind of wait", () => {
+    expect(loadingKind("train", { ...still, ready: false })).toBe("train");
+    expect(loadingKind("train", { ...still, frameLoading: true })).toBe("train");
+    expect(loadingKind("squeegee", { ...still, building: "squeegee" })).toBe("squeegee");
+  });
+
+  it("names nothing for a drawn, failed or off kind, or while another kind builds", () => {
+    expect(loadingKind("train", still)).toBeNull();
+    expect(loadingKind("train", { ...still, ready: false, failed: true })).toBeNull();
+    expect(loadingKind("off", { ...still, ready: false })).toBeNull();
+    expect(loadingKind("train", { ...still, building: "squeegee" })).toBeNull();
   });
 });

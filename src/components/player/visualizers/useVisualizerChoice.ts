@@ -21,7 +21,8 @@ import { isPendingPluginKind } from "../../../state/player/pluginVisualizers";
 import { usePluginsListed, usePluginsStore } from "../../../state/plugins/store";
 import { reloadPlugins } from "../../../state/plugins/usePluginsSync";
 import type { DipReason } from "../../../state/player/visualizerDip";
-import { usePluginPhase, type StageSurface } from "../../../state/player/pluginVis/frameCache";
+import { pluginLoading, usePluginPhase, type StageSurface } from "../../../state/player/pluginVis/frameCache";
+import { useKindStopped } from "../../../state/player/pluginVis/netPolicy";
 import type { DefaultTier, VisualizerSource } from "../../../state/player/visualizerResolve";
 import { isDarkTheme, subscribeTheme } from "../../../theme";
 import {
@@ -42,6 +43,7 @@ import {
   dipReason,
   dipTarget,
   fallbackOf,
+  loadingKind,
   mountedKind,
   shouldRetryDefaults,
   type DipLatch,
@@ -61,6 +63,8 @@ export interface VisualizerChoice {
   defaultTier: DefaultTier | null;
   fallback: VisualizerFallback | null;
   shown: VisualizerKind;
+  // The kind the stage is waiting for, whatever holds it up; null once it draws.
+  loading: VisualizerKind | null;
   reactivity: Reactivity;
   spectrumLayout: SpectrumLayout;
   pixels: ImageBitmap | null;
@@ -68,6 +72,8 @@ export interface VisualizerChoice {
   coverless: boolean;
   // Called by the WebGL surface when its context is missing or stays lost, or a shader fails.
   onGlFail: (cause?: GlFailure) => void;
+  // Called by the WebGL surface with the kind whose first picture is still being built, or null.
+  onBuilding: (kind: VisualizerKind | null) => void;
 }
 
 /**
@@ -147,6 +153,16 @@ export function useVisualizerChoice(
   const onGlFail = useCallback((cause: GlFailure = "error") => setFailure({ kind: aimed, why: cause }), [aimed]);
   const aim = dipTarget(aimed, failed === aimed, state, warm);
   const { target } = aim;
+  const [building, setBuilding] = useState<VisualizerKind | null>(null);
+  const phase = usePluginPhase(surface, aimed);
+  const stopped = useKindStopped(aimed);
+  const loading = loadingKind(aimed, {
+    // A plugin kind the list has not named yet has no name to show, and may never arrive.
+    ready: aim.ready || isPendingPluginKind(aimed, listed),
+    frameLoading: !stopped && !isPendingPluginKind(aimed, listed) && pluginLoading(aimed, phase),
+    building,
+    failed: failed === aimed,
+  });
   // A not-ready target leaves the outgoing kind at full opacity, so a pending kind holds the stage as it is.
   const ready = aim.ready && !isPendingPluginKind(aimed, listed);
   // The drift to the calm scene takes the slower track-change dip.
@@ -159,8 +175,8 @@ export function useVisualizerChoice(
       ? target
       : dipTarget(picked, failed === picked, state).target;
   // A plugin pick past the slow mark shows the fallback while it compiles on.
-  const loading = usePluginPhase(surface, picked) === "slow" && allowed && preview == null;
-  const fallback = loading ? "loading" : fallbackOf(picked, pickedTarget, failed === picked);
+  const slow = usePluginPhase(surface, picked) === "slow" && allowed && preview == null;
+  const fallback = slow ? "loading" : fallbackOf(picked, pickedTarget, failed === picked);
   return {
     picked,
     source,
@@ -168,11 +184,13 @@ export function useVisualizerChoice(
     defaultTier,
     fallback,
     shown,
+    loading,
     reactivity,
     spectrumLayout,
     pixels,
     coverless: status === "coverless",
     onGlFail,
+    onBuilding: setBuilding,
   };
 }
 

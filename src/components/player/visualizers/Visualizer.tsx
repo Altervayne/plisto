@@ -95,6 +95,7 @@ export function Visualizer({
         mirrored={choice.spectrumLayout === "mirrored"}
         words={words}
         onFail={choice.onGlFail}
+        onBuilding={choice.onBuilding}
       />
     );
   }

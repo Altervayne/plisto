@@ -92,6 +92,11 @@ export interface Candidate {
   dispose: () => void;
 }
 
+/** A candidate whose first picture takes several frames; `building` is true until it stands. */
+export interface BuildingCandidate extends Candidate {
+  building: () => boolean;
+}
+
 /** One program's name and sources: the single definition the stage compiles and the warm-up submits. */
 export interface ProgramSource {
   name: string;

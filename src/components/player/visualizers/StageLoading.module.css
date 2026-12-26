@@ -1,0 +1,51 @@
+/* The loading notice: a pill at the top centre of its positioned parent, matching the ambient hint. The ring turns on
+ * a transform alone, so it keeps turning while the page is busy. */
+.notice {
+  position: absolute;
+  top: var(--notice-top, 24px);
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: calc(100% - 48px);
+  padding: 7px 14px;
+  border-radius: var(--pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: appear 0.25s var(--ease-standard);
+}
+
+.ring {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--edge);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice,
+  .ring {
+    animation: none;
+  }
+}

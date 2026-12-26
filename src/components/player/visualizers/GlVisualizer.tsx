@@ -81,6 +81,7 @@ export function GlVisualizer({
   mirrored,
   words,
   onFail,
+  onBuilding,
 }: {
   kind: GlKind;
   ambient: boolean;
@@ -109,10 +110,12 @@ export function GlVisualizer({
   // The words of what plays, which every built-in kind gets.
   words: VisWords | null;
   onFail: (why: GlFailure) => void;
+  // Told the kind whose first picture takes more than a frame, then null once it stands.
+  onBuilding: (kind: GlKind | null) => void;
 }) {
   const slotRef = useRef<HTMLDivElement>(null);
-  const live = useRef({ kind, place, frameKey, palette, reactivity, pixels, mirrored, words, onFail });
-  live.current = { kind, place, frameKey, palette, reactivity, pixels, mirrored, words, onFail };
+  const live = useRef({ kind, place, frameKey, palette, reactivity, pixels, mirrored, words, onFail, onBuilding });
+  live.current = { kind, place, frameKey, palette, reactivity, pixels, mirrored, words, onFail, onBuilding };
   // Reduced motion has no loop; this holds its repaint so a prop change can trigger one.
   const repaintRef = useRef<(() => void) | null>(null);
   // Counts the contexts that came back, each remounting the surface.
@@ -207,11 +210,18 @@ export function GlVisualizer({
     const applyBlend = () => {
       slot.style.mixBlendMode = blendModeFor(live.current.kind, light);
     };
+    let building: GlKind | null = null;
+    const reportBuilding = (next: GlKind | null) => {
+      if (next === building) return;
+      building = next;
+      live.current.onBuilding(next);
+    };
     const draw = (paint: () => void) => {
       if (failed || lost) return;
       try {
         paint();
         drewRef.current = live.current.kind;
+        reportBuilding(r.building() ? live.current.kind : null);
       } catch {
         // A context known to be lost waits for its event, which decides.
         if (!canvas.getContext("webgl2")?.isContextLost()) failThrown();
@@ -252,6 +262,7 @@ export function GlVisualizer({
     });
 
     const teardown = () => {
+      reportBuilding(null);
       window.clearTimeout(waiting);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);

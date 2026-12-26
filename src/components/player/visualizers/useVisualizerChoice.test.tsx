@@ -61,6 +61,7 @@ vi.mock("../../../state/player/pluginVis/frameCache", async (orig) => ({
   ...(await orig<typeof import("../../../state/player/pluginVis/frameCache")>()),
   usePluginPhase: () => h.phase,
 }));
+vi.mock("../../../state/player/pluginVis/netPolicy", () => ({ useKindStopped: () => false }));
 vi.mock("./gl/warm", () => ({ warmKind: (kind: string) => h.warmed.push(kind) }));
 vi.mock("../../../theme", () => ({ isDarkTheme: () => false, subscribeTheme: () => () => {} }));
 
@@ -127,6 +128,40 @@ describe("useVisualizerChoice gate", () => {
     h.preview = "oscilloscope" as VisualizerKind;
     choose();
     expect(h.dipTarget).toBe("oscilloscope");
+  });
+});
+
+describe("useVisualizerChoice loading", () => {
+  const AURORA = "com.example.vis/aurora-rings";
+
+  it("names a pick whose programs are missing, and a preview over it", () => {
+    h.allowed = true;
+    h.picked = "hologram";
+    expect(choose().loading).toBe("hologram");
+    h.preview = "oscilloscope";
+    expect(choose().loading).toBe("oscilloscope");
+  });
+
+  it("names nothing for a kind that draws at once, or while the warning holds the stage", () => {
+    h.picked = "hologram";
+    expect(choose().loading).toBeNull();
+    h.allowed = true;
+    h.picked = "ridge";
+    expect(choose().loading).toBeNull();
+  });
+
+  it("names a plugin kind until its frame draws, but not one the list does not hold", () => {
+    h.allowed = true;
+    h.picked = AURORA;
+    expect(choose().loading).toBeNull();
+    usePluginsStore.getState().applyRows([visRow("com.example.vis", "Example", [decl()])]);
+    expect(choose().loading).toBe(AURORA);
+    h.phase = "slow";
+    expect(choose().loading).toBe(AURORA);
+    h.phase = "ready";
+    expect(choose().loading).toBeNull();
+    h.phase = "failed";
+    expect(choose().loading).toBeNull();
   });
 });
 

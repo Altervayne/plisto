@@ -33,7 +33,8 @@ import { useHeldWhileLoading } from "./useHeldWhileLoading";
 import { coverStatus } from "../../tracks/coverStatus";
 import { useTrackCover } from "../../tracks/useTrackCover";
 import { useVisualizerChoice } from "../visualizers/useVisualizerChoice";
-import { useLoadingCue } from "../visualizers/useLoadingCue";
+import { StageLoading } from "../visualizers/StageLoading";
+import { STAGE_CUE_MS, useLoadingCue } from "../visualizers/useLoadingCue";
 import { useVisualizerPick } from "../visualizers/useVisualizerPick";
 
 // -- State Imports --
@@ -56,7 +57,6 @@ import { useVisualizersAllowed } from "../../../state/player/visualizerWarning";
 import { panelScheme, useSchemeSwap } from "../panelScheme";
 import { PanelSchemeContext, schemeStamp } from "../../../theme/scheme";
 import { kindName } from "../visualizers/kindName";
-import { useIsWarm } from "../visualizers/gl/warmState";
 import { waitWord } from "../streamWords";
 
 // -- i18n Imports --
@@ -142,14 +142,13 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
   const [hint, setHint] = useState(true);
   const [toast, setToast] = useState<{
     label: string;
-    name: string;
     kind: VisualizerKind;
     id: number;
     gone: boolean;
   } | null>(null);
-  // The toast holds while its kind builds, then reads normally and fades.
-  const toastWarm = useIsWarm(toast?.kind ?? "off");
-  const toastLoading = useLoadingCue(toast && !toastWarm ? toast.kind : null, "ambient");
+  // The toast gives its place to the loading notice, then reads and fades once its kind draws.
+  const toastWaits = toast != null && toast.kind === choice.loading;
+  const noticeUp = useLoadingCue(choice.loading, STAGE_CUE_MS);
 
   useFullscreen();
 
@@ -170,10 +169,10 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
 
   // The name shows, then fades where it sits; a new cycle remounts it by id.
   useEffect(() => {
-    if (!toast || toast.gone || !toastWarm) return;
+    if (!toast || toast.gone || toastWaits) return;
     const timer = window.setTimeout(() => setToast((was) => was && { ...was, gone: true }), TOAST_MS);
     return () => window.clearTimeout(timer);
-  }, [toast, toastWarm]);
+  }, [toast, toastWaits]);
 
   const cycle = () => {
     const next = ambientCycleTarget(allowed, catalog, picked);
@@ -182,7 +181,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
     const setAside = pick(next).override != null;
     const name = kindName(next, t);
     const label = name + (setAside ? t((d) => d.player.visualizerToastSuffix) : "");
-    setToast((was) => ({ label, name, kind: next, id: (was?.id ?? 0) + 1, gone: false }));
+    setToast((was) => ({ label, kind: next, id: (was?.id ?? 0) + 1, gone: false }));
     // The name takes the hint's place at the top centre.
     setHint(false);
     wake();
@@ -266,11 +265,12 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
         />
         <AmbientLyricBox trackId={trackId} boxRef={lyricBoxRef} />
 
-        <div className={styles.pill} data-gone={hint ? undefined : ""} aria-hidden={!hint}>
+        <div className={styles.pill} data-gone={hint && !noticeUp ? undefined : ""} aria-hidden={!hint || noticeUp}>
           <kbd className={styles.kbd}>{t((d) => d.shortcuts.keys.esc)}</kbd>
           {t((d) => d.player.ambientExitHint)}
         </div>
-        {toast ? (
+        <StageLoading loading={choice.loading} />
+        {toast && !noticeUp ? (
           <div
             key={toast.id}
             className={styles.pill}
@@ -279,9 +279,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
           >
             <Waves size={15} strokeWidth={1.8} aria-hidden="true" />
             <span>
-              {toastLoading
-                ? t((d) => d.player.visualizerToastLoading, { name: toast.name })
-                : t((d) => d.player.visualizerToast, { name: toast.label })}
+              {t((d) => d.player.visualizerToast, { name: toast.label })}
             </span>
           </div>
         ) : null}
@@ -293,7 +291,7 @@ export function AmbientStage({ trackId, onExit }: { trackId: number; onExit: () 
           </IconButton>
         </div>
 
-        <VisualizerSheet place="ambient" trackId={trackId} fallback={choice.fallback} />
+        <VisualizerSheet place="ambient" trackId={trackId} fallback={choice.fallback} loading={choice.loading} />
 
         <div className={styles.chrome} data-faded={fade}>
           <div ref={seekRef} className={styles.seek}>

@@ -11,13 +11,12 @@ import { KindTile } from "../tiles/KindTile";
 
 // -- Hook Imports --
 import { useStripWheel } from "./useStripWheel";
-import { useLoadingCue } from "../useLoadingCue";
+import { TILE_CUE_MS, useLoadingCue } from "../useLoadingCue";
 
 // -- State Imports --
 import { warmKind } from "../gl/warm";
-import { useVisualizerPreview, useVisualizerSheet } from "../../../../state/player/visualizerSheet";
+import { useVisualizerSheet } from "../../../../state/player/visualizerSheet";
 import type { VisualizerKind } from "../../../../state/player/visualizerKind";
-import type { StageSurface } from "../../../../state/player/pluginVis/frameCache";
 
 // -- Local Imports --
 import { sheetGroupLabel, type SheetGroup, type SheetGroupId } from "./sheetGroups";
@@ -40,7 +39,8 @@ interface KindStripProps {
   // A `KindTag` over a kind's thumb, if any.
   tagFor?: (kind: VisualizerKind) => ReactNode;
   // The stage the sheet sits on, whose frames the loading cue follows.
-  surface: StageSurface;
+  // The kind the stage waits for, marked on its tile.
+  loading: VisualizerKind | null;
 }
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -74,14 +74,13 @@ export function KindStrip({
   onPick,
   onGroupChange,
   tagFor,
-  surface,
+  loading,
 }: KindStripProps) {
   const t = useT();
   const [fades, setFades] = useState({ left: 0, right: FADE_RIGHT });
   const hovered = useRef<VisualizerKind | null>(null);
   useStripWheel(stripRef);
-  const aimed = useVisualizerPreview() ?? checked;
-  const cueing = useLoadingCue(aimed, surface);
+  const cueing = useLoadingCue(loading, TILE_CUE_MS);
 
   const sync = useCallback(() => {
     const strip = stripRef.current;
@@ -189,7 +188,7 @@ export function KindStrip({
                   width={TILE_WIDTH}
                   tabIndex={kind === checked ? 0 : -1}
                   tag={tagFor?.(kind)}
-                  loading={cueing && kind === aimed}
+                  loading={cueing && kind === loading}
                   onClick={() => onPick(kind)}
                 />
               ))}
