@@ -99,7 +99,8 @@ describe("a write", () => {
   });
 
   it("falls back to the confirm with an error when the call is rejected", () => {
-    const next = reduce([{ type: "callFailed", runId: 1, error: "failed" }], started);
+    const next = reduce([{ type: "callFailed", runId: 1, error: "failed", detail: "space" }], started);
+    expect(next.errorDetail).toBe("space");
     expect(next.phase).toBe("confirm");
     expect(next.error).toBe("failed");
     expect(canWrite(next)).toBe(false);

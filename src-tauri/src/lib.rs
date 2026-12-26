@@ -392,7 +392,7 @@ pub fn run() {
                 file_write_running: AtomicBool::new(false),
                 file_write_cancel: Arc::new(AtomicBool::new(false)),
                 file_write_yield: AtomicBool::new(false),
-                stamp_preview: Mutex::new(None),
+                stamp_previews: Mutex::new(Vec::new()),
                 unsaved_lyrics: AtomicBool::new(false),
                 unsaved_edit: AtomicU8::new(0),
                 lyrics_peaks_gen: std::sync::atomic::AtomicU64::new(0),

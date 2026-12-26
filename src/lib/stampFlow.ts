@@ -66,6 +66,8 @@ export interface FlowState {
   /** Only the sample of a library write has been written, so the rest is still to come. */
   sampleOnly: boolean;
   error: FlowError | null;
+  /** What the backend said when a call failed, shown under the error line. */
+  errorDetail: string | null;
 }
 
 export type FlowAction =
@@ -82,7 +84,7 @@ export type FlowAction =
   | { type: "stopRequested" }
   | { type: "event"; runId: number; event: StampEvent }
   | { type: "settled"; runId: number; events: StampEvent[]; batchId: number | null; lookup?: TrackLookup }
-  | { type: "callFailed"; runId: number; error: FlowError };
+  | { type: "callFailed"; runId: number; error: FlowError; detail?: string };
 
 export const initialFlow: FlowState = {
   phase: "confirm",
@@ -100,6 +102,7 @@ export const initialFlow: FlowState = {
   provisional: null,
   sampleOnly: false,
   error: null,
+  errorDetail: null,
 };
 
 /** A fresh counter set. A first write starts with the files the preview already left alone. */
@@ -302,11 +305,12 @@ export function flowReducer(state: FlowState, action: FlowAction): FlowState {
       if (!isBusy(state) || action.runId !== state.runId) return state;
       // A first write that never ran has nothing to show but the error; the rest falls back to the pause, a retry or undo to the results.
       const mode = state.run?.mode;
-      if (mode === "stamp" || mode === "sample") return { ...state, phase: "confirm", run: null, error: action.error };
+      const errorDetail = action.detail ?? null;
+      if (mode === "stamp" || mode === "sample") return { ...state, phase: "confirm", run: null, error: action.error, errorDetail };
       if (mode === "rest") {
-        return { ...state, phase: "sampled", run: null, error: action.error === "busy" ? "busy" : "restFailed" };
+        return { ...state, phase: "sampled", run: null, error: action.error === "busy" ? "busy" : "restFailed", errorDetail };
       }
-      return { ...state, phase: "results", run: null, error: action.error };
+      return { ...state, phase: "results", run: null, error: action.error, errorDetail };
     }
   }
 }

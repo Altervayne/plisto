@@ -477,3 +477,20 @@ fn every_tagged_format_takes_the_stamp_and_reads_it_back() {
         );
     }
 }
+
+#[test]
+fn a_preview_still_runs_after_another_finished_later() {
+    let rig = Rig::new("preview_order", &["a.flac"]);
+    rig.retitle("a.flac", "New");
+    let id = rig.id("a.flac");
+    let shown = rig.preview(tracks(&[id]));
+    rig.preview(tracks(&[id]));
+    rig.state.player_status.lock().unwrap().track_id = Some(id);
+
+    let (done, events) = rig.run(&shown, StampMode::All);
+    done.unwrap();
+    assert_eq!(
+        group(&summary(&events), StampOutcome::Skipped(SkipReason::InUse)),
+        [id]
+    );
+}

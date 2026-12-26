@@ -42,6 +42,10 @@ use crate::scan::root_reachable;
 use crate::scan_lock::WRITE_BUSY;
 use crate::state::AppState;
 
+/// How many previews are kept. Two asked for close together can finish in either order, so the one the
+/// sheet shows is not always the last to finish.
+const KEPT_PREVIEWS: usize = 3;
+
 /// How many files in `scope` differ from their last scan, without opening any.
 #[tauri::command]
 pub async fn stamp_differ_count(scope: StampScope, app: AppHandle) -> Result<StampCount, String> {
@@ -54,7 +58,7 @@ pub async fn stamp_differ_count(scope: StampScope, app: AppHandle) -> Result<Sta
 }
 
 /// The dry run of a stamp over `scope`: every file read and diffed, nothing written. Its snapshot
-/// replaces the one kept before.
+/// is kept with the few before it.
 #[tauri::command]
 pub async fn stamp_preview(scope: StampScope, app: AppHandle) -> Result<StampPreview, String> {
     blocking(app, move |state| preview_scope(state, &scope)).await
@@ -76,7 +80,10 @@ fn preview_scope(state: &AppState, scope: &StampScope) -> Result<StampPreview, S
     let export_running = state.export_running.load(Ordering::SeqCst)
         || state.playlist_export_running.load(Ordering::SeqCst);
     let preview = snapshot.to_dto(export_running, free_space);
-    *lock_preview(state) = Some(snapshot);
+    let mut kept = lock_previews(state);
+    kept.push(snapshot);
+    let extra = kept.len().saturating_sub(KEPT_PREVIEWS);
+    kept.drain(..extra);
     Ok(preview)
 }
 
@@ -168,9 +175,9 @@ fn announce(app: &AppHandle, ids: Vec<i64>) {
     }
 }
 
-fn lock_preview(state: &AppState) -> std::sync::MutexGuard<'_, Option<Snapshot>> {
+fn lock_previews(state: &AppState) -> std::sync::MutexGuard<'_, Vec<Snapshot>> {
     state
-        .stamp_preview
+        .stamp_previews
         .lock()
         .unwrap_or_else(|e| e.into_inner())
 }
@@ -192,9 +199,10 @@ fn run_preview(
     emit: &mut dyn FnMut(StampEvent),
 ) -> Result<Vec<i64>, String> {
     let gone = || TrimFailure::Unavailable("the preview is gone").to_string();
-    let snapshot = lock_preview(state)
-        .clone()
-        .filter(|s| s.id == preview_id)
+    let snapshot = lock_previews(state)
+        .iter()
+        .find(|s| s.id == preview_id)
+        .cloned()
         .ok_or_else(gone)?;
     let planned = |keep: &dyn Fn(&PlannedFile) -> bool| -> Vec<RunFile> {
         let kept = snapshot.files.iter().filter(|f| keep(f));

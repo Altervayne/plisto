@@ -87,7 +87,12 @@ export function useStampRun(
           }, SETTLE_MS);
         },
         (error: unknown) =>
-          dispatch({ type: "callFailed", runId, error: busyKind(error) === "fileWrite" ? "busy" : "failed" }),
+          dispatch({
+            type: "callFailed",
+            runId,
+            error: busyKind(error) === "fileWrite" ? "busy" : "failed",
+            detail: String(error),
+          }),
       );
     },
     [dispatch, busyRef, setRunDone],

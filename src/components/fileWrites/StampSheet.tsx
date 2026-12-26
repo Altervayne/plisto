@@ -261,6 +261,9 @@ export function StampSheet({
         {errorLine ? (
           <p className={styles.error} role="alert">
             {errorLine}
+            {(state.error === "failed" || state.error === "restFailed") && state.errorDetail
+              ? ` ${t((d) => d.fileWrites.reason.detail, { detail: state.errorDetail })}`
+              : null}
           </p>
         ) : null}
 
