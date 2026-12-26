@@ -303,18 +303,17 @@ fn genre_ops(store: &Store, values: &StampValues, adds: bool, out: &mut Vec<Op>)
     match store.kind {
         // ID3v1 has no list to mirror into beyond a fixed index, which it keeps.
         TagKind::V1 => {}
-        // INFO holds one genre, so several leave it as it is.
-        TagKind::Info => {
-            if let [genre] = &managed[..] {
-                match store.entries_of("IGNR").first() {
-                    Some(&i)
-                        if store.entries[i].values.first().map(|v| v.trim()) == Some(genre) => {}
-                    Some(&i) => out.push(Op::Set(i, vec![genre.clone()])),
-                    None if adds => out.push(Op::Add("IGNR", vec![genre.clone()])),
-                    None => {}
-                }
+        // INFO holds one text, so several genres are joined the way Explorer lists them.
+        TagKind::Info if !managed.is_empty() => {
+            let genre = managed.join("; ");
+            match store.entries_of("IGNR").first() {
+                Some(&i) if store.entries[i].values.first().map(|v| v.trim()) == Some(&genre) => {}
+                Some(&i) => out.push(Op::Set(i, vec![genre])),
+                None if adds => out.push(Op::Add("IGNR", vec![genre])),
+                None => {}
             }
         }
+        TagKind::Info => {}
         TagKind::Vorbis => {
             let at = store.entries_of("GENRE");
             for (n, genre) in managed.iter().enumerate() {

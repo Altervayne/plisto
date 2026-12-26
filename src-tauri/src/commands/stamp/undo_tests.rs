@@ -678,9 +678,14 @@ fn a_non_ascii_artist_is_left_out_of_info_and_undo_restores_the_bytes() {
 }
 
 #[test]
-fn several_genres_add_no_info_genre_and_undo_restores_the_bytes() {
-    let after = [0, 1, 2, 3, 4].map(|i| ALL_SIX[i]);
+fn several_genres_are_joined_in_info_and_undo_restores_the_bytes() {
+    let mut after = ALL_SIX;
+    after[5].1 = "Pop; Rock";
     round_trip("info_genres", wav(&[]), "Singer", &["Pop", "Rock"], &after);
+
+    let old = wav(&[info(&[(b"IGNR", "Old")])]);
+    let after = [5, 0, 1, 2, 3, 4].map(|i| after[i]);
+    round_trip("info_genres_old", old, "Singer", &["Pop", "Rock"], &after);
 }
 
 #[test]
