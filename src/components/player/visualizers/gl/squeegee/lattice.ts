@@ -4,7 +4,7 @@
  */
 
 // -- Local Imports --
-import { hash as slowHash, lerp } from "../shared/paint";
+import { hash, lerp } from "../shared/paint";
 
 // The lattice points kept; one outside is computed each time.
 const XS = 256;
@@ -13,11 +13,11 @@ const YS = 2048;
 export function createLattice() {
   const kept = new Float64Array(XS * YS).fill(-1);
   // `x` and `y` are whole numbers.
-  const hash = (x: number, y: number) => {
-    if (x < 0 || y < 0 || x >= XS || y >= YS) return slowHash(x, y);
+  const cached = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= XS || y >= YS) return hash(x, y);
     const i = y * XS + x;
     const v = kept[i];
-    return v >= 0 ? v : (kept[i] = slowHash(x, y));
+    return v >= 0 ? v : (kept[i] = hash(x, y));
   };
   const noise = (x: number, y = 0) => {
     const xi = Math.floor(x);
@@ -26,7 +26,7 @@ export function createLattice() {
     const fy = y - yi;
     const u = fx * fx * (3 - 2 * fx);
     const v = fy * fy * (3 - 2 * fy);
-    return lerp(lerp(hash(xi, yi), hash(xi + 1, yi), u), lerp(hash(xi, yi + 1), hash(xi + 1, yi + 1), u), v);
+    return lerp(lerp(cached(xi, yi), cached(xi + 1, yi), u), lerp(cached(xi, yi + 1), cached(xi + 1, yi + 1), u), v);
   };
-  return { hash, noise };
+  return { hash: cached, noise };
 }
