@@ -8,7 +8,7 @@ import { Info, TriangleAlert } from "lucide-react";
 import { StampBanner, StampBigLine, StampCounters, StampFileList, StampLabel, StampReasonGroup } from "./StampRows";
 
 // -- Utils Imports --
-import { skipLines, wasStopped } from "../../lib/stampShape";
+import { blockedByPlayer, skipLines, wasStopped } from "../../lib/stampShape";
 import type { FlowSummary, ResultsView } from "../../lib/stampShape";
 
 // -- i18n Imports --
@@ -42,6 +42,7 @@ export function StampResults({
   // One stable callback, so a group that did not change is not redrawn when another one does.
   const lines = useMemo(() => skipLines(view.skipped), [view.skipped]);
   const stopped = wasStopped(summary);
+  const blocked = blockedByPlayer(view);
   const retry = useMemo(() => (onRetry ? (tracks: TrackRef[]) => onRetry(tracks) : undefined), [onRetry]);
 
   if (summary.pointSaved === false && view.written.length === 0) {
@@ -53,7 +54,9 @@ export function StampResults({
       <StampBigLine>
         {stopped
           ? t((d) => d.fileWrites.run.stoppedTitle, stoppedAt)
-          : t((d) => d.fileWrites.run.wrote, { n: view.written.length })}
+          : blocked > 0
+            ? t((d) => d.fileWrites.run.noneInUse, { n: blocked })
+            : t((d) => d.fileWrites.run.wrote, { n: view.written.length })}
       </StampBigLine>
       <StampCounters written={view.written.length} skipped={view.skippedCount} failed={view.failed.length} />
 

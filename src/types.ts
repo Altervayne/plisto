@@ -2605,7 +2605,9 @@ export interface KeptPutBackOutcome {
   restored: number;
   changed: number;
   missing: number;
-  /** Files that could not be put back now (in use, denied, no room); absent from older builds. */
+  /** Files the player holds now or next; absent from older builds. */
+  inUse?: number;
+  /** Files that could not be put back now (locked, denied, no room); absent from older builds. */
   failed?: number;
 }
 

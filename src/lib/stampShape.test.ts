@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  blockedByPlayer,
   buildResults,
   buildUndone,
   describeScope,
@@ -322,5 +323,23 @@ describe("genres kept", () => {
     };
     expect(buildResults(done, p).genresKept).toBe(1);
     expect(buildResults(done, null).genresKept).toBe(0);
+  });
+});
+
+describe("blockedByPlayer", () => {
+  const blocked = (groups: StampSummary["groups"], over: Partial<StampSummary> = {}) =>
+    blockedByPlayer(buildResults(summary(groups, over), null));
+
+  it("counts the files the player holds, past files that already matched", () => {
+    expect(blocked([{ outcome: "inUse", tracks: [ref(1)] }])).toBe(1);
+    expect(blocked([{ outcome: "unchanged", tracks: [ref(2), ref(3)] }, { outcome: "inUse", tracks: [ref(1)] }])).toBe(1);
+  });
+
+  it("is 0 once a file was written, failed or was left for another reason", () => {
+    const held = { outcome: "inUse" as const, tracks: [ref(1)] };
+    expect(blocked([held, { outcome: "written", tracks: [ref(2)] }])).toBe(0);
+    expect(blocked([held, { outcome: "failed", tracks: [ref(2)] }])).toBe(0);
+    expect(blocked([held, { outcome: "readOnly", tracks: [ref(2)] }])).toBe(0);
+    expect(blocked([{ outcome: "unchanged", tracks: [ref(2)] }])).toBe(0);
   });
 });

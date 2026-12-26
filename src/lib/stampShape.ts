@@ -166,6 +166,16 @@ export function wasStopped(summary: FlowSummary): boolean {
   return summary.cancelled || summary.stoppedForFailures;
 }
 
+/**
+ * How many files the player kept from being written when nothing else explains an empty write; files that
+ * already matched do not count against it. 0 when any file was written or left for another reason.
+ */
+export function blockedByPlayer(view: ResultsView): number {
+  if (view.written.length > 0 || view.failed.length > 0 || view.notStarted.length > 0) return 0;
+  if (view.skipped.some((g) => g.outcome !== "inUse" && g.outcome !== "unchanged")) return 0;
+  return view.skipped.find((g) => g.outcome === "inUse")?.tracks.length ?? 0;
+}
+
 /** How many of `written` the preview planned with their genres kept. */
 function genresKeptAmong(written: TrackRef[], preview: StampPreview | null): number {
   const kept = new Set((preview?.files ?? []).filter((f) => f.genresKept).map((f) => f.trackId));

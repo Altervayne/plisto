@@ -88,6 +88,8 @@ export function StampFooter({
         <span className={styles.safety}>
           {summary && wasStopped(summary) ? (
             t((d) => d.fileWrites.run.undoUntil)
+          ) : undoCount === 0 ? (
+            t((d) => d.fileWrites.stamp.nothingFoot)
           ) : (
             <>
               <Info className={styles.safetyIcon} size={13} strokeWidth={1.8} aria-hidden="true" />

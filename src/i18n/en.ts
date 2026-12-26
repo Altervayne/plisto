@@ -3053,7 +3053,7 @@ export const en = {
       unchanged: { label: "Unchanged", text: "Already holds these tags." },
       inUse: {
         label: "In use",
-        text: "Playing now or next in the queue. Plisto leaves it alone; retry once it is free.",
+        text: "In the player now, or next in the queue. Stop playback, then retry.",
       },
       readOnly: { label: "Read-only", text: "Marked read-only. Plisto does not change file attributes." },
       comment: {
@@ -3203,6 +3203,7 @@ export const en = {
       titleRunning: "Writing tags",
       titleStopped: "Writing stopped",
       titleDone: "Tags written",
+      titleNone: "No tags written",
       titleUndoing: "Undoing the write",
       titleUndone: "Write undone",
       progress: "Writing {{i}} of {{n}}",
@@ -3230,6 +3231,10 @@ export const en = {
       undoUntil: "You can undo it until your next write.",
       undoStopped: { one: "Undo this file...", other: "Undo these {{n}} files..." },
       wrote: { one: "Wrote {{n}} file.", other: "Wrote {{n}} files." },
+      noneInUse: {
+        one: "Nothing was written: this file is in the player, or next in the queue.",
+        other: "Nothing was written: these files are in the player, or next in the queue.",
+      },
       failedHint: "Check that no other app has the file open, then retry.",
       retryN: "Retry {{n}}",
       doneFoot:
@@ -3477,6 +3482,10 @@ export const en = {
         other: "{{n}} files changed since the write and were left as they are.",
       },
       putBackMissing: { one: "{{n}} backup was missing.", other: "{{n}} backups were missing." },
+      putBackInUse: {
+        one: "{{n}} file is in the player, or next in the queue. Stop playback, then put it back.",
+        other: "{{n}} files are in the player, or next in the queue. Stop playback, then put them back.",
+      },
       putBackBlocked: {
         one: "{{n}} file could not be put back now. Try again later.",
         other: "{{n}} files could not be put back now. Try again later.",

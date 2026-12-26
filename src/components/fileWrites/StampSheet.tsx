@@ -213,7 +213,13 @@ export function StampSheet({
         : state.phase === "undone"
           ? t((d) => d.fileWrites.run.titleUndone)
           : state.phase === "results"
-            ? t((d) => (summary && wasStopped(summary) ? d.fileWrites.run.titleStopped : d.fileWrites.run.titleDone))
+            ? t((d) =>
+                summary && wasStopped(summary)
+                  ? d.fileWrites.run.titleStopped
+                  : results && results.written.length === 0 && !bare
+                    ? d.fileWrites.run.titleNone
+                    : d.fileWrites.run.titleDone,
+              )
             : t((d) => d.fileWrites.stamp.title);
   const sub = confirming || state.phase === "sampled" ? t((d) => d.fileWrites.stamp.sub) : line;
 

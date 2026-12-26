@@ -173,6 +173,7 @@ pub(super) fn put_back_batch(
                 return Err(halt.to_string());
             }
             Err(Halt::Failed(TrimFailure::Changed)) => out.changed += 1,
+            Err(Halt::Failed(TrimFailure::InUse)) => out.in_use += 1,
             Err(_) => out.failed += 1,
         }
     }

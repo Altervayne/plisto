@@ -576,14 +576,15 @@ pub struct KeptDiscardOutcome {
 }
 
 /// What putting a stamp batch's originals back did: files put back, files changed since the write
-/// and left as they are, backups that could not be found, and files that could not be written now
-/// (in use, locked, read-only, no room, refused). Mirrors KeptPutBackOutcome in types.ts.
+/// and left as they are, backups that could not be found, files the player holds, and files that
+/// could not be written now (locked, read-only, no room, refused). Mirrors KeptPutBackOutcome in types.ts.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeptPutBackOutcome {
     pub restored: u32,
     pub changed: u32,
     pub missing: u32,
+    pub in_use: u32,
     pub failed: u32,
 }
 

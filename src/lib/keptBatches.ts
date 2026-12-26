@@ -95,6 +95,9 @@ export function putBackNotice(t: Translate, outcome: KeptPutBackOutcome): string
       : t((d) => d.fileWrites.kept.putBackNone),
     outcome.changed > 0 ? t((d) => d.fileWrites.kept.putBackChanged, { n: outcome.changed }) : null,
     outcome.missing > 0 ? t((d) => d.fileWrites.kept.putBackMissing, { n: outcome.missing }) : null,
+    (outcome.inUse ?? 0) > 0
+      ? t((d) => d.fileWrites.kept.putBackInUse, { n: outcome.inUse ?? 0 })
+      : null,
     (outcome.failed ?? 0) > 0
       ? t((d) => d.fileWrites.kept.putBackBlocked, { n: outcome.failed ?? 0 })
       : null,

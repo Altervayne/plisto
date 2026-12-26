@@ -367,6 +367,7 @@ fn putting_back_restores_files_as_written_and_counts_the_changed_and_the_missing
             restored: 1,
             changed: 1,
             missing: 1,
+            in_use: 0,
             failed: 0,
         }
     );
@@ -538,7 +539,7 @@ fn a_file_the_player_holds_is_counted_as_failed_by_a_put_back() {
     let batch = rig.stamp(&["a.flac"]);
     rig.state.player_status.lock().unwrap().track_id = Some(rig.id("a.flac"));
     let out = rig.put_back(batch, Fault::NONE).unwrap();
-    assert_eq!((out.restored, out.changed, out.failed), (0, 0, 1));
+    assert_eq!((out.restored, out.in_use, out.failed), (0, 1, 0));
     assert_eq!(rig.title("a.flac").as_deref(), Some("New"));
 }
 

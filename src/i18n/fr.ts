@@ -3105,7 +3105,7 @@ export const fr: Dict = {
       unchanged: { label: "Inchangé", text: "Contient déjà ces tags." },
       inUse: {
         label: "En cours d'utilisation",
-        text: "En lecture ou suivante dans la file. Plisto n'y touche pas ; réessayez quand elle est libre.",
+        text: "Dans le lecteur, ou suivante dans la file. Arrêtez la lecture, puis réessayez.",
       },
       readOnly: { label: "Lecture seule", text: "Marqué en lecture seule. Plisto ne modifie pas les attributs du fichier." },
       comment: {
@@ -3251,6 +3251,7 @@ export const fr: Dict = {
       titleRunning: "Écriture des tags",
       titleStopped: "Écriture arrêtée",
       titleDone: "Tags écrits",
+      titleNone: "Aucun tag écrit",
       titleUndoing: "Annulation de l'écriture",
       titleUndone: "Écriture annulée",
       progress: "Écriture de {{i}} sur {{n}}",
@@ -3278,6 +3279,10 @@ export const fr: Dict = {
       undoUntil: "Vous pouvez l'annuler jusqu'à votre prochaine écriture.",
       undoStopped: { one: "Annuler ce fichier...", other: "Annuler ces {{n}} fichiers..." },
       wrote: { one: "{{n}} fichier écrit.", other: "{{n}} fichiers écrits." },
+      noneInUse: {
+        one: "Rien n'a été écrit : ce fichier est dans le lecteur, ou le suivant dans la file.",
+        other: "Rien n'a été écrit : ces fichiers sont dans le lecteur, ou les suivants dans la file.",
+      },
       failedHint: "Vérifiez qu'aucune autre application n'a le fichier ouvert, puis réessayez.",
       retryN: "Réessayer {{n}}",
       doneFoot:
@@ -3524,6 +3529,10 @@ export const fr: Dict = {
         other: "{{n}} fichiers ont changé depuis l'écriture et ont été laissés tels quels.",
       },
       putBackMissing: { one: "{{n}} sauvegarde était absente.", other: "{{n}} sauvegardes étaient absentes." },
+      putBackInUse: {
+        one: "{{n}} fichier est dans le lecteur, ou le suivant dans la file. Arrêtez la lecture, puis remettez-le.",
+        other: "{{n}} fichiers sont dans le lecteur, ou les suivants dans la file. Arrêtez la lecture, puis remettez-les.",
+      },
       putBackBlocked: {
         one: "{{n}} fichier n'a pas pu être remis pour l'instant. Réessayez plus tard.",
         other: "{{n}} fichiers n'ont pas pu être remis pour l'instant. Réessayez plus tard.",

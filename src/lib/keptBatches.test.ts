@@ -113,6 +113,12 @@ describe("putBackNotice", () => {
     );
   });
 
+  it("says a file was left because the player holds it", () => {
+    expect(putBackNotice(t, { restored: 0, changed: 0, missing: 0, inUse: 1, failed: 0 })).toBe(
+      "No file put back. 1 file is in the player, or next in the queue. Stop playback, then put it back.",
+    );
+  });
+
   it("names the files put back alone when nothing else happened", () => {
     expect(putBackNotice(t, { restored: 312, changed: 0, missing: 0 })).toBe("312 files put back.");
     expect(putBackNotice(t, { restored: 1, changed: 0, missing: 0 })).toBe("1 file put back.");
