@@ -86,22 +86,20 @@ export function AlbumFolderView({ album, onBack }: { album: AlbumRow; onBack: ()
         ref={containerRef}
         style={{ "--drawer-width": `${width}px` } as CSSProperties}
       >
-        <ScrollArea className={styles.main} contentClassName={styles.mainInner}>
-          {ticking ? (
-            <GenreTickView album={album} />
-          ) : (
-            <>
-              <AlbumFolderHeader album={album} />
-              <div className={styles.tracks}>
-                <AlbumTrackList
-                  albumId={album.id}
-                  onOpenTrack={setOpenTrackId}
-                  openTrackId={openTrackId}
-                />
-              </div>
-            </>
-          )}
-        </ScrollArea>
+        {ticking ? (
+          <GenreTickView album={album} />
+        ) : (
+          <ScrollArea className={styles.main} contentClassName={styles.mainInner}>
+            <AlbumFolderHeader album={album} />
+            <div className={styles.tracks}>
+              <AlbumTrackList
+                albumId={album.id}
+                onOpenTrack={setOpenTrackId}
+                openTrackId={openTrackId}
+              />
+            </div>
+          </ScrollArea>
+        )}
 
         {trackRow && !ticking ? (
           <div className={styles.panel}>

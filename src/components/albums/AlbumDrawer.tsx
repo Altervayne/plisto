@@ -92,55 +92,53 @@ export function AlbumDrawer({
       data-state={state}
       aria-label={single ? t((d) => d.singles.details) : t((d) => d.albums.details)}
     >
-      <ScrollArea className={styles.scroll} contentClassName={styles.inner}>
-        {ticking ? (
-          <GenreTickView album={album} inDrawer />
-        ) : (
-          <>
-            <div className={styles.head}>
-              <div className={styles.titleWrap}>
-                <EditableField
-                  value={album.title ?? ""}
-                  ariaLabel={t((d) => d.albums.albumTitle)}
-                  placeholder={t((d) => d.albums.untitled)}
-                  big
-                  onCommit={(next) => commit(album.id, { ...fields, title: next === "" ? null : next })}
-                />
-              </div>
-              <div className={styles.actions}>
-                {onOpenFull && !single ? (
-                  <QuietButton onClick={() => onOpenFull(album.id)} aria-label={t((d) => d.albums.open)}>
-                    <Maximize2 size={15} strokeWidth={1.8} />
-                    <span>{t((d) => d.albums.open)}</span>
-                  </QuietButton>
-                ) : null}
-                <QuietButton onClick={onClose} aria-label={t((d) => d.common.closeDetails)}>
-                  {t((d) => d.common.close)}
+      {ticking ? (
+        <GenreTickView album={album} inDrawer />
+      ) : (
+        <ScrollArea className={styles.scroll} contentClassName={styles.inner}>
+          <div className={styles.head}>
+            <div className={styles.titleWrap}>
+              <EditableField
+                value={album.title ?? ""}
+                ariaLabel={t((d) => d.albums.albumTitle)}
+                placeholder={t((d) => d.albums.untitled)}
+                big
+                onCommit={(next) => commit(album.id, { ...fields, title: next === "" ? null : next })}
+              />
+            </div>
+            <div className={styles.actions}>
+              {onOpenFull && !single ? (
+                <QuietButton onClick={() => onOpenFull(album.id)} aria-label={t((d) => d.albums.open)}>
+                  <Maximize2 size={15} strokeWidth={1.8} />
+                  <span>{t((d) => d.albums.open)}</span>
                 </QuietButton>
-              </div>
+              ) : null}
+              <QuietButton onClick={onClose} aria-label={t((d) => d.common.closeDetails)}>
+                {t((d) => d.common.close)}
+              </QuietButton>
             </div>
+          </div>
 
-            <AlbumCoverField albumId={album.id} hasCover={album.cover_id != null} />
-            <AlbumMetaFields album={album} />
+          <AlbumCoverField albumId={album.id} hasCover={album.cover_id != null} />
+          <AlbumMetaFields album={album} />
 
-            <div className={styles.tracks}>
-              {single ? (
-                <>
-                  <p className={styles.section}>{t((d) => d.singles.source)}</p>
-                  <SingleSourceRow albumId={album.id} />
-                </>
-              ) : (
-                <>
-                  <p className={styles.section}>{t((d) => d.albums.tracks)}</p>
-                  <AlbumTrackList albumId={album.id} />
-                </>
-              )}
-            </div>
+          <div className={styles.tracks}>
+            {single ? (
+              <>
+                <p className={styles.section}>{t((d) => d.singles.source)}</p>
+                <SingleSourceRow albumId={album.id} />
+              </>
+            ) : (
+              <>
+                <p className={styles.section}>{t((d) => d.albums.tracks)}</p>
+                <AlbumTrackList albumId={album.id} />
+              </>
+            )}
+          </div>
 
-            <AlbumDeleteControl albumId={album.id} onDeleted={onClose} single={single} />
-          </>
-        )}
-      </ScrollArea>
+          <AlbumDeleteControl albumId={album.id} onDeleted={onClose} single={single} />
+        </ScrollArea>
+      )}
     </aside>
   );
 }

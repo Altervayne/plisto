@@ -1,17 +1,37 @@
 /*
- * The tick view: a bar that stays at the top of its scroller over rows that are one checkbox each. In
- * the drawer the bar sits on the drawer's veiled ground, so it takes the same veil over the page colour.
+ * The tick view: a bar over rows that are one checkbox each. Only the rows scroll, so the bar needs no
+ * ground of its own and the surface behind it stays whole.
  */
+.view {
+  --inset-left: 10px;
+  --inset-right: 16px;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.inDrawer {
+  --inset-left: 20px;
+  --inset-right: 20px;
+  height: 100%;
+}
+
+/* Ranks its genre menu over the rows. */
 .bar {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 3;
-  padding: 8px 0 6px;
-  background: var(--bg);
+  flex: none;
+  padding: 8px var(--inset-right) 6px var(--inset-left);
 }
 
 .inDrawer .bar {
-  background: linear-gradient(var(--edge), var(--edge)), var(--bg);
+  padding-top: 12px;
+}
+
+.rows {
+  flex: 1;
 }
 
 .head {
@@ -133,7 +153,6 @@
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .adder {
@@ -166,7 +185,7 @@
 .list {
   display: flex;
   flex-direction: column;
-  padding-top: 2px;
+  padding: 2px var(--inset-right) 24px var(--inset-left);
 }
 
 .row,
@@ -183,8 +202,8 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  /* Keeps a row reached by keyboard out from under the bar. */
-  scroll-margin: 180px 0 16px;
+  /* Keeps a row reached by keyboard clear of the edge fades. */
+  scroll-margin: 28px 0;
 }
 
 .row:hover {

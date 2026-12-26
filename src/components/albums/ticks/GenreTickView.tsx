@@ -2,6 +2,7 @@
 import { useRef } from "react";
 
 // -- Component Imports --
+import { ScrollArea } from "../../common/ScrollArea/ScrollArea";
 import { TickBar } from "./TickBar";
 import { TickRows } from "./TickRows";
 
@@ -20,8 +21,8 @@ import styles from "./GenreTickView.module.css";
 
 /**
  * An album's track list taking one tick per row for the open genre, under a bar that stays in view. It
- * stands in for the album's header and list on the full pane and in the drawer, while this album holds
- * the draft.
+ * stands in for the scrolling content of the full pane and of the drawer, while this album holds the
+ * draft.
  */
 export function GenreTickView({ album, inDrawer = false }: { album: AlbumRow; inDrawer?: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -37,9 +38,11 @@ export function GenreTickView({ album, inDrawer = false }: { album: AlbumRow; in
   const nameOf = (key: number): string => names.get(key) ?? "";
 
   return (
-    <div ref={rootRef} className={inDrawer ? styles.inDrawer : undefined}>
+    <div ref={rootRef} className={`${styles.view} ${inDrawer ? styles.inDrawer : ""}`}>
       <TickBar album={album} draft={draft} tracks={tracks} genres={genres} nameOf={nameOf} />
-      <TickRows draft={draft} tracks={tracks} nameOf={nameOf} />
+      <ScrollArea className={styles.rows} edgeFade>
+        <TickRows draft={draft} tracks={tracks} nameOf={nameOf} />
+      </ScrollArea>
     </div>
   );
 }
