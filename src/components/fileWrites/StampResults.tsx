@@ -86,12 +86,6 @@ export function StampResults({
         </StampBanner>
       ) : null}
 
-      {view.genresKept > 0 ? (
-        <StampBanner icon={<Info size={16} strokeWidth={1.8} aria-hidden="true" />}>
-          {t((d) => d.fileWrites.stamp.genresKeptN, { n: view.genresKept })}
-        </StampBanner>
-      ) : null}
-
       {view.failed.length > 0 ? (
         <>
           <StampLabel>{t((d) => d.fileWrites.run.failedGroup, { n: view.failed.length })}</StampLabel>

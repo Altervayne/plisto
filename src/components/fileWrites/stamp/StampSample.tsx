@@ -1,5 +1,5 @@
 // -- Icon Imports --
-import { Check, Info } from "lucide-react";
+import { Check } from "lucide-react";
 
 // -- Component Imports --
 import { StampBanner } from "../StampRows";
@@ -18,7 +18,7 @@ import styles from "./StampSample.module.css";
 
 /**
  * The sample step of a library-wide write: the one file written first, with its changes as before and
- * after, or as what it holds once written. A file whose tag version holds one genre says its genres stay.
+ * after, or as what it holds once written.
  */
 export function StampSample({ plan, written }: { plan: StampFilePlan; written: boolean }) {
   const t = useT();
@@ -41,11 +41,6 @@ export function StampSample({ plan, written }: { plan: StampFilePlan; written: b
           <SampleRow key={change.field} change={change} written={written} />
         ))}
       </div>
-      {plan.genresKept ? (
-        <StampBanner icon={<Info size={16} strokeWidth={1.8} aria-hidden="true" />}>
-          <b>{t((d) => d.fileWrites.stamp.genresKept)}</b> - {t((d) => d.fileWrites.stamp.genresKeptHint)}
-        </StampBanner>
-      ) : null}
     </div>
   );
 }

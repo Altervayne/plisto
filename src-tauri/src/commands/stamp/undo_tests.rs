@@ -1,10 +1,13 @@
 use super::tests::{group, summary, tracks, Rig};
 use super::*;
+use crate::audio::stream::test_media::mp3_silence;
 use crate::commands::kept_backups::put_back_batch;
 use crate::db::file_writes::{batch_row, journal_rows, kept_backups, undo_rows};
+use crate::db::stamp_diff::differ_count;
 use crate::dto::{KeptPutBackOutcome, SkipReason, StampOutcome, WriteRecovery};
 use crate::file_writes::backups::discard_batch;
 use crate::file_writes::container::flac::Flac;
+use crate::file_writes::container::id3v2::frame::{text_body, UTF16};
 use crate::file_writes::container::mp3::Mp3;
 use crate::file_writes::container::pace::Pace;
 use crate::file_writes::container::riff::walk_riff;
@@ -719,4 +722,152 @@ fn putting_back_a_stamp_that_added_info_restores_the_bytes() {
     let batch = rig.stamp(&["a.wav"]);
     assert_eq!(rig.put_back(batch, Fault::NONE).unwrap().restored, 1);
     assert_eq!(fs::read(rig.source("a.wav")).unwrap(), original);
+}
+
+// The body of the first TCON frame of a file, header left out.
+fn tcon_of(path: &std::path::Path) -> Vec<u8> {
+    let bytes = fs::read(path).unwrap();
+    let at = bytes
+        .windows(4)
+        .position(|w| w == b"TCON")
+        .expect("a TCON frame");
+    let size = u32::from_be_bytes(bytes[at + 4..at + 8].try_into().unwrap()) as usize;
+    bytes[at + 10..at + 10 + size].to_vec()
+}
+
+// The frames of a tag holding what `file_it` files, but for one genre.
+fn filed_frames() -> Vec<Vec<u8>> {
+    [
+        (b"TIT2", "Title"),
+        (b"TPE1", "Singer"),
+        (b"TALB", "Album"),
+        (b"TPE2", "Band"),
+        (b"TYER", "2020"),
+        (b"TRCK", "1"),
+        (b"TCON", "Rock"),
+    ]
+    .iter()
+    .map(|(id, value)| text(3, id, &[value]))
+    .collect()
+}
+
+// Stamps `genres` into `file` and checks the TCON body, the scan's read and the differ count,
+// then undoes and compares the bytes.
+fn genre_trip(tag: &str, name: &str, file: Vec<u8>, genres: &[&str], body: &[u8]) {
+    let rig = Rig::with_files(tag, &[(name, file.clone())]);
+    file_it(&rig, name, "Singer", genres);
+    let batch = rig.stamp(&[name]);
+    assert_eq!(tcon_of(&rig.source(name)), body, "{tag}");
+    let read = read_tags_detailed(&rig.source(name)).0;
+    let want: Vec<String> = genres.iter().map(|g| g.to_string()).collect();
+    assert_eq!(read.genres, Some(want), "{tag}");
+    let scope = tracks(&[rig.id(name)]);
+    let count = differ_count(&rig.state.db.lock().unwrap(), &scope).unwrap();
+    assert_eq!(count, 0, "{tag}");
+    let again = rig.preview(scope);
+    assert!(again.files.is_empty(), "{tag} {:?}", again.files);
+    let (done, events) = rig.undo(batch, Fault::NONE);
+    done.unwrap();
+    assert_eq!(
+        fs::read(rig.source(name)).unwrap(),
+        file,
+        "{tag} {events:?}"
+    );
+}
+
+#[test]
+fn several_genres_are_written_into_v23_and_undo_restores_the_bytes() {
+    let one = || id3(3, &filed_frames());
+    let list: &[u8] = b"\0Rock\0Pop";
+    let both = ["Rock", "Pop"];
+    genre_trip("g_mp3_tag", "a.mp3", mp3(3, &filed_frames()), &both, list);
+    genre_trip("g_mp3_new", "a.mp3", mp3_silence(20), &both, list);
+    genre_trip(
+        "g_wav_tag",
+        "a.wav",
+        wav(&[chunk(b"id3 ", &one())]),
+        &both,
+        list,
+    );
+    genre_trip("g_wav_new", "a.wav", wav(&[]), &both, list);
+    let old = wav(&[info(&[(b"IGNR", "Old")])]);
+    genre_trip("g_wav_info", "a.wav", old, &both, list);
+}
+
+#[test]
+fn several_genres_beyond_latin1_are_written_as_utf16_values() {
+    let body = b"\x01\xFF\xFER\0o\0c\0k\0\0\0\xFF\xFE\xA9\x03";
+    let file = mp3(3, &filed_frames());
+    genre_trip("g_utf16", "a.mp3", file, &["Rock", "\u{3a9}"], body);
+
+    let file = mp3(3, &filed_frames());
+    let written = ["(17)", "\u{3a9}", "((RX)"].map(str::to_string);
+    let body = text_body(UTF16, &written);
+    genre_trip(
+        "g_utf16_codes",
+        "a.mp3",
+        file,
+        &["(17)", "\u{3a9}", "(RX)"],
+        &body,
+    );
+}
+
+#[test]
+fn genres_shaped_like_codes_read_back_as_their_text() {
+    for (n, value) in ["(17)", "(RX)", "(Live)", "((x)", "((x", "(", "200"]
+        .into_iter()
+        .enumerate()
+    {
+        let escaped = match value.ends_with(')') {
+            true => format!("({value}"),
+            false => value.to_string(),
+        };
+        let alone = format!("\0{escaped}");
+        let last = format!("\0Pop\0{escaped}");
+        let first = format!("\0{value}\0Pop");
+        for (at, genres, body) in [
+            ("alone", vec![value], alone),
+            ("last", vec!["Pop", value], last),
+            ("first", vec![value, "Pop"], first),
+        ] {
+            let tag = format!("g_code_{n}_{at}");
+            genre_trip(&tag, "a.mp3", mp3_silence(20), &genres, body.as_bytes());
+        }
+    }
+    // Text after the parentheses stays whole everywhere but in the last value.
+    let body = b"\0(Live) at X\0Pop";
+    genre_trip(
+        "g_tail",
+        "a.mp3",
+        mp3_silence(20),
+        &["(Live) at X", "Pop"],
+        body,
+    );
+}
+
+// A bare number up to three digits, "RX", "CR", and a last value with text after its
+// parentheses have no spelling the scan reads back, so the file is left as it was.
+#[test]
+fn a_genre_the_scan_cannot_read_back_leaves_the_file_alone() {
+    let cases: [&[&str]; 5] = [
+        &["17"],
+        &["RX", "Pop"],
+        &["Pop", "CR"],
+        &["(Live) at X"],
+        &["Pop", "(Live) at X"],
+    ];
+    for (n, genres) in cases.into_iter().enumerate() {
+        let file = mp3_silence(20);
+        let rig = Rig::with_files(&format!("g_no_{n}"), &[("a.mp3", file.clone())]);
+        file_it(&rig, "a.mp3", "Singer", genres);
+        let preview = rig.preview(tracks(&[rig.id("a.mp3")]));
+        let (done, events) = rig.run(&preview, StampMode::All);
+        done.unwrap();
+        let summary = summary(&events);
+        assert!(
+            group(&summary, StampOutcome::Written).is_empty(),
+            "{genres:?}"
+        );
+        assert_eq!(fs::read(rig.source("a.mp3")).unwrap(), file, "{genres:?}");
+    }
 }

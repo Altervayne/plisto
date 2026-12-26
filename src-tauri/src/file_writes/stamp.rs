@@ -163,8 +163,6 @@ pub enum StampEdits {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileDiff {
     pub changes: Vec<StampChange>,
-    /// The file changes other fields, but its genres stay: an ID3v2.3 tag holds one.
-    pub genres_kept: bool,
     pub edits: StampEdits,
 }
 
@@ -174,8 +172,6 @@ pub enum FileSkip {
     /// A format the tag writer does not write.
     Unsupported,
     Unchanged,
-    /// Only the genres differ, and the file's ID3v2.3 tag cannot hold several.
-    V23Genres,
     /// A shape the walker or the tag writer does not write.
     Layout(String),
     Failed(String),
@@ -186,7 +182,6 @@ impl FileSkip {
         match self {
             FileSkip::Unsupported => SkipReason::Unsupported,
             FileSkip::Unchanged => SkipReason::Unchanged,
-            FileSkip::V23Genres => SkipReason::V23Genres,
             FileSkip::Layout(_) => SkipReason::Layout,
             FileSkip::Failed(_) => SkipReason::Failed,
         }
@@ -351,26 +346,13 @@ pub fn read_back(before: RawTags, changes: &[StampChange], values: &StampValues)
     }
 }
 
-// The fields a tag read as `file` changes. A `v23` tag keeps its genres when the library has
-// several, since ID3v2.3 holds one. Refuses a file with nothing to change.
-fn fields_of(
-    file: &FileValues,
-    v23: bool,
-    values: &StampValues,
-) -> Result<(Vec<StampField>, bool), FileSkip> {
-    let mut fields = differing(values, file);
+// The fields a tag read as `file` changes. Refuses a file with nothing to change.
+fn fields_of(file: &FileValues, values: &StampValues) -> Result<Vec<StampField>, FileSkip> {
+    let fields = differing(values, file);
     if fields.is_empty() {
         return Err(FileSkip::Unchanged);
     }
-    let several = managed_genres(&values.genres).len() > 1;
-    let kept = v23 && several && fields.contains(&StampField::Genres);
-    if kept {
-        fields.retain(|&f| f != StampField::Genres);
-        if fields.is_empty() {
-            return Err(FileSkip::V23Genres);
-        }
-    }
-    Ok((fields, kept))
+    Ok(fields)
 }
 
 // The frame changes for an ID3v2 tag: the edits of `tag` when the file has one, else a new v2.3
@@ -380,25 +362,24 @@ fn id3_changes<R: Read + Seek>(
     tag: Option<&Tag>,
     mirror: &Store,
     values: &StampValues,
-) -> Result<(Vec<StampChange>, bool, Vec<FrameChange>), FileSkip> {
+) -> Result<(Vec<StampChange>, Vec<FrameChange>), FileSkip> {
     match tag {
         Some(tag) => {
             let (store, frames) = fields::id3_store(reader, tag)?;
-            let v23 = store.kind == TagKind::Id3v23;
-            let (fields, kept) = fields_of(&store.scan_values(), v23, values)?;
+            let fields = fields_of(&store.scan_values(), values)?;
             let ops = fields::ops(&store, &fields, values, true);
             let changes = fields::shown(&store, &fields, values);
             let edits = fields::id3_edits(tag, &frames, &ops).map_err(FileSkip::Layout)?;
-            Ok((changes, kept, edits))
+            Ok((changes, edits))
         }
         None => {
-            let (fields, kept) = fields_of(&mirror.scan_values(), true, values)?;
+            let fields = fields_of(&mirror.scan_values(), values)?;
             let changes = fields::shown(mirror, &fields, values);
             let fresh = Store::empty(TagKind::Id3v23);
             let mut ops = fields::seed(mirror, &fields);
             ops.extend(fields::ops(&fresh, &fields, values, true));
             let edits = fields::id3_edits(&Tag::fresh(0), &[], &ops).map_err(FileSkip::Layout)?;
-            Ok((changes, kept, edits))
+            Ok((changes, edits))
         }
     }
 }
@@ -415,10 +396,9 @@ fn diff_wav<R: Read + Seek>(
         None => (Store::empty(TagKind::Info), Vec::new()),
     };
     let tag = riff.id3().map(|found| &found.tag);
-    let (changes, genres_kept, id3) = id3_changes(reader, tag, &info, values)?;
+    let (changes, id3) = id3_changes(reader, tag, &info, values)?;
     Ok(FileDiff {
         changes,
-        genres_kept,
         edits: StampEdits::Wav(WavChanges {
             info: fields::info_fill(&info, &subs, values),
             id3,
@@ -444,7 +424,7 @@ fn diff_mp3<R: Read + Seek>(
         }
         None => (Store::empty(TagKind::V1), false),
     };
-    let (changes, genres_kept, id3) = id3_changes(reader, mp3.tag.as_ref(), &v1, values)?;
+    let (changes, id3) = id3_changes(reader, mp3.tag.as_ref(), &v1, values)?;
     let fields: Vec<StampField> = changes.iter().map(|c| c.field).collect();
     let v1_changes = match v1_bytes {
         true => fields::v1_edits(&v1, &fields::ops(&v1, &fields, values, false)),
@@ -452,7 +432,6 @@ fn diff_mp3<R: Read + Seek>(
     };
     Ok(FileDiff {
         changes,
-        genres_kept,
         edits: StampEdits::Mp3(Mp3Changes {
             id3,
             v1: v1_changes,
@@ -472,11 +451,10 @@ fn diff_flac<R: Read + Seek>(
         Some(comment) => fields::vorbis_store(reader, comment)?,
         None => (Store::empty(TagKind::Vorbis), Vec::new()),
     };
-    let (fields, genres_kept) = fields_of(&store.scan_values(), false, values)?;
+    let fields = fields_of(&store.scan_values(), values)?;
     let ops = fields::ops(&store, &fields, values, true);
     Ok(FileDiff {
         changes: fields::shown(&store, &fields, values),
-        genres_kept,
         edits: StampEdits::Flac(fields::vorbis_edits(&store, &entries, &ops)),
     })
 }
@@ -492,11 +470,10 @@ fn diff_m4a<R: Read + Seek>(
         Some(ilst) => fields::ilst_store(reader, ilst)?,
         None => (Store::empty(TagKind::Ilst), Vec::new()),
     };
-    let (fields, genres_kept) = fields_of(&store.scan_values(), false, values)?;
+    let fields = fields_of(&store.scan_values(), values)?;
     let ops = fields::ops(&store, &fields, values, true);
     Ok(FileDiff {
         changes: fields::shown(&store, &fields, values),
-        genres_kept,
         edits: StampEdits::M4a(fields::ilst_edits(&items, &ops).map_err(FileSkip::Layout)?),
     })
 }

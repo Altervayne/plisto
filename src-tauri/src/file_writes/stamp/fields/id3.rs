@@ -1,7 +1,8 @@
 /*
  * The ID3v2 side of the stamp: managed frames read from their stored bytes, and the frame changes
  * for a list of edits. TCON genre codes, "(17)", "17" or "(RX)", read as the names they stand
- * for, so a file already holding the library's genre as a code is left alone.
+ * for, so a file already holding the library's genre as a code is left alone. A TCON list is
+ * null-separated in 2.3 as in 2.4.
  */
 
 // -- Library Imports --
@@ -66,12 +67,38 @@ pub(in crate::file_writes::stamp) fn id3_store<R: Read + Seek>(
             false => key_of(kind, &id_str).expect("checked above"),
         };
         if key == "TCON" {
-            values = values.iter().flat_map(|v| genre_names(v)).collect();
+            values = tcon_genres(&values);
         }
         store.entries.push(Entry { key, values });
         recs.push(rec);
     }
     Ok((store, recs))
+}
+
+// The genres of a TCON list as the scan reads them: a parenthesis opens a code only in the last
+// value, and is text in the others.
+fn tcon_genres(values: &[String]) -> Vec<String> {
+    let last = values.len().saturating_sub(1);
+    values
+        .iter()
+        .enumerate()
+        .flat_map(|(i, v)| match i < last && v.starts_with('(') {
+            true => vec![v.clone()],
+            false => genre_names(v),
+        })
+        .collect()
+}
+
+// The values a frame is written with. A last TCON value in parentheses gets one more, so that the
+// scan reads it as text and not as a genre code.
+fn frame_values(id: &[u8; 4], values: &[String]) -> Vec<String> {
+    let mut values = values.to_vec();
+    if let (b"TCON", Some(last)) = (id, values.last_mut()) {
+        if last.starts_with('(') && last.find(')') == Some(last.len() - 1) {
+            last.insert(0, '(');
+        }
+    }
+    values
 }
 
 /// The genres a TCON value stands for. A value of codes, "(17)", "17" or "(17)(18)", reads as the
@@ -106,7 +133,7 @@ pub(in crate::file_writes::stamp) fn genre_names(value: &str) -> Vec<String> {
         .filter(|r| r.starts_with('('))
         .unwrap_or(rest);
     match (names.is_empty(), text.is_empty()) {
-        (true, _) => match trimmed.strip_prefix("((") {
+        (true, _) => match trimmed.strip_prefix("((").filter(|l| l.contains(')')) {
             Some(literal) => vec![format!("({literal}")],
             None => vec![value.to_string()],
         },
@@ -191,7 +218,7 @@ pub(in crate::file_writes::stamp) fn id3_edits(
                                 .ok_or("a frame is too large")?,
                         )
                     }
-                    None => FrameEdit::Text(values.clone()),
+                    None => FrameEdit::Text(frame_values(&id, values)),
                 };
                 FrameChange {
                     id,
@@ -204,7 +231,7 @@ pub(in crate::file_writes::stamp) fn id3_edits(
                 FrameChange {
                     id,
                     occurrence: next.take(&id),
-                    edit: FrameEdit::Text(values.clone()),
+                    edit: FrameEdit::Text(frame_values(&id, values)),
                 }
             }
             Op::Remove(i) => FrameChange {

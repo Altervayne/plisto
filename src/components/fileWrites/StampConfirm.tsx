@@ -55,7 +55,6 @@ export function StampConfirm({
   const [view, setView] = useState<DiffView>("change");
   const present = useMemo(() => fieldsPresent(preview.files), [preview.files]);
   const skips = useMemo(() => skipLines(orderedSkips(preview)), [preview]);
-  const genresKept = useMemo(() => preview.files.filter((file) => file.genresKept).length, [preview.files]);
   const sample = sampleOf(preview);
   const loose = scope.kind === "loose";
   const note = scopeNote(scope);
@@ -109,11 +108,6 @@ export function StampConfirm({
         </StampBanner>
       ) : null}
       <StampNotes preview={preview} />
-      {genresKept > 0 && !sample ? (
-        <StampBanner icon={<Info size={16} strokeWidth={1.8} aria-hidden="true" />}>
-          {t((d) => d.fileWrites.stamp.genresKeptN, { n: genresKept })}
-        </StampBanner>
-      ) : null}
 
       <div className={styles.bar}>
         <p className={styles.summary}>

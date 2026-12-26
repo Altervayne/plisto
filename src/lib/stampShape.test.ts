@@ -25,7 +25,6 @@ const plan = (id: number, changes: StampFilePlan["changes"]): StampFilePlan => (
   title: `T${id}`,
   relPath: `a/${id}.flac`,
   changes,
-  genresKept: false,
 });
 
 function preview(over: Partial<StampPreview> = {}): StampPreview {
@@ -275,18 +274,17 @@ describe("format lines", () => {
     ]);
   });
 
-  it("orders layout and several-genres skips among the other reasons", () => {
+  it("orders layout skips among the other reasons", () => {
     const ordered = orderedSkips(
       preview({
         skips: [
           { reason: "unchanged", tracks: [ref(1)] },
-          { reason: "v23Genres", tracks: [ref(2)] },
           { reason: "layout", tracks: [ref(3)] },
           { reason: "unsupported", tracks: [ref(4)] },
         ],
       }),
     );
-    expect(ordered.map((g) => g.outcome)).toEqual(["unsupported", "layout", "v23Genres", "unchanged"]);
+    expect(ordered.map((g) => g.outcome)).toEqual(["unsupported", "layout", "unchanged"]);
   });
 });
 
@@ -306,23 +304,6 @@ describe("a failure stop", () => {
 
   it("is not a stop when neither flag is set", () => {
     expect(wasStopped({ ...stopped, stoppedForFailures: false })).toBe(false);
-  });
-});
-
-describe("genres kept", () => {
-  it("counts only the written files whose plan kept their genres", () => {
-    const p = preview({
-      files: [{ ...plan(1, [{ field: "album", from: null, to: "X" }]), genresKept: true }, plan(2, [])],
-    });
-    const done: FlowSummary = {
-      batchId: 1,
-      cancelled: false,
-      stoppedForFailures: false,
-      pointSaved: true,
-      groups: [{ outcome: "written", tracks: [ref(1), ref(2)] }],
-    };
-    expect(buildResults(done, p).genresKept).toBe(1);
-    expect(buildResults(done, null).genresKept).toBe(0);
   });
 });
 

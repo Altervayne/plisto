@@ -3104,7 +3104,6 @@ export const fr: Dict = {
       },
       unsupported: { label: "Format non pris en charge", text: "Ces fichiers ne peuvent pas être écrits." },
       layout: { label: "Disposition non prise en charge", text: "Plisto ne peut pas écrire la structure de ce fichier. Il reste tel quel." },
-      v23Genres: { label: "Plusieurs genres, conservés", text: "Seuls ses genres changeraient, et ce fichier ne peut en contenir qu'un." },
       offline: { label: "Répertoire hors ligne", text: "Son répertoire est hors ligne. Rebranchez d'abord le disque." },
       missing: { label: "Fichier absent", text: "Le fichier a disparu du disque." },
       failed: {
@@ -3226,9 +3225,6 @@ export const fr: Dict = {
       sampleAction: "Écrire d'abord 1 fichier",
       restAction: "Écrire le reste ({{n}})",
       sampleReread: "Plisto a relu le fichier : voici ce qu'il contient maintenant.",
-      genresKept: "Genres conservés",
-      genresKeptHint: "ce fichier ne peut en contenir qu'un",
-      genresKeptN: { one: "{{n}} fichier : genres conservés", other: "{{n}} fichiers : genres conservés" },
       backups: "Garde une copie de chaque fichier : {size}",
       spaceShort: "Pas assez de place sur {drive}",
       spaceNeeds: "Il faut {needed}, {free} disponibles.",

@@ -668,7 +668,6 @@ pub enum SkipReason {
     Changed,
     Edited,
     Layout,
-    V23Genres,
 }
 
 /// One field a file would change; `from` is None when the file holds no value. Mirrors StampChange
@@ -680,8 +679,7 @@ pub struct StampChange {
     pub to: String,
 }
 
-/// The changes planned for one file. `genres_kept` is a file written for its other fields whose
-/// genres stay, since its tag version holds one. Mirrors StampFilePlan in types.ts.
+/// The changes planned for one file. Mirrors StampFilePlan in types.ts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StampFilePlan {
@@ -689,7 +687,6 @@ pub struct StampFilePlan {
     pub title: String,
     pub rel_path: String,
     pub changes: Vec<StampChange>,
-    pub genres_kept: bool,
 }
 
 /// How many files a stamp of a scope would change. Mirrors the answer of `stampDifferCount` in ipc.ts.

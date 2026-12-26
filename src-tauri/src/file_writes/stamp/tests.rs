@@ -389,40 +389,24 @@ fn a_genre_stored_as_a_code_is_not_rewritten() {
 }
 
 #[test]
-fn a_v23_tag_keeps_its_genre_when_the_library_has_several() {
+fn several_genres_go_into_one_tcon_frame_in_every_id3_version() {
     let values = StampValues {
-        title: Some("New".to_string()),
         genres: strings(&["Rock", "Pop"]),
         ..StampValues::default()
     };
-    let file = mp3(
-        3,
-        &[text(3, b"TIT2", &["Old"]), text(3, b"TCON", &["Rock"])],
-    );
-    let d = diff(file, Format::Mp3, &values).unwrap();
-    assert!(d.genres_kept);
-    assert_eq!(fields(&d), vec![StampField::Title]);
-    let StampEdits::Mp3(changes) = &d.edits else {
-        panic!("an mp3 edit");
-    };
-    assert!(changes.id3.iter().all(|c| &c.id != b"TCON"));
-
-    let genres_only = mp3(
-        3,
-        &[text(3, b"TIT2", &["New"]), text(3, b"TCON", &["Rock"])],
-    );
-    assert_eq!(
-        diff(genres_only, Format::Mp3, &values),
-        Err(FileSkip::V23Genres)
-    );
-
-    let v24 = mp3(
-        4,
-        &[text(4, b"TIT2", &["New"]), text(4, b"TCON", &["Rock"])],
-    );
-    let d = diff(v24, Format::Mp3, &values).unwrap();
-    assert!(!d.genres_kept);
-    assert_eq!(fields(&d), vec![StampField::Genres]);
+    for major in [3, 4] {
+        let file = mp3(major, &[text(major, b"TCON", &["Rock"])]);
+        let d = diff(file, Format::Mp3, &values).unwrap();
+        assert_eq!(fields(&d), vec![StampField::Genres]);
+        let StampEdits::Mp3(changes) = &d.edits else {
+            panic!("an mp3 edit");
+        };
+        assert_eq!(changes.id3.len(), 1);
+        assert_eq!(
+            changes.id3[0].edit,
+            FrameEdit::Text(strings(&["Rock", "Pop"]))
+        );
+    }
 }
 
 #[test]
@@ -895,8 +879,8 @@ fn index_skips_name_missing_offline_and_unsupported_files() {
 
 #[test]
 fn skip_reasons_serialize_as_the_front_end_names_them() {
-    let json = serde_json::to_value([SkipReason::Layout, SkipReason::V23Genres]).unwrap();
-    assert_eq!(json, serde_json::json!(["layout", "v23Genres"]));
+    let json = serde_json::to_value([SkipReason::Layout, SkipReason::InUse]).unwrap();
+    assert_eq!(json, serde_json::json!(["layout", "inUse"]));
     let scope: StampScope =
         serde_json::from_value(serde_json::json!({ "kind": "albums", "albumIds": [3] })).unwrap();
     assert_eq!(scope, StampScope::Albums { album_ids: vec![3] });
@@ -905,9 +889,7 @@ fn skip_reasons_serialize_as_the_front_end_names_them() {
         title: "t".to_string(),
         rel_path: "t.mp3".to_string(),
         changes: Vec::new(),
-        genres_kept: true,
     };
     let json = serde_json::to_value(plan).unwrap();
-    assert_eq!(json["genresKept"], true);
     assert_eq!(json["relPath"], "t.mp3");
 }

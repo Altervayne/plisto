@@ -11,7 +11,6 @@ const plan = (id: number, changes: StampFilePlan["changes"]): StampFilePlan => (
   title: `T${id}`,
   relPath: `a/${id}.flac`,
   changes,
-  genresKept: false,
 });
 
 function preview(over: Partial<StampPreview> = {}): StampPreview {

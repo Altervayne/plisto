@@ -11,7 +11,6 @@ const plan = (id: number): StampFilePlan => ({
   title: `T${id}`,
   relPath: `a/${id}.mp3`,
   changes: [{ field: "album", from: null, to: "X" }],
-  genresKept: false,
 });
 
 function preview(over: Partial<StampPreview> = {}): StampPreview {

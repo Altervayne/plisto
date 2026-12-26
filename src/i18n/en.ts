@@ -3052,7 +3052,6 @@ export const en = {
       },
       unsupported: { label: "Format not supported", text: "These files cannot be written." },
       layout: { label: "Layout not supported", text: "Plisto cannot write this file's structure. It is left as it is." },
-      v23Genres: { label: "Several genres, kept as is", text: "Only its genres would change, and this file can hold one." },
       offline: { label: "Folder offline", text: "Its folder is offline. Reconnect the drive first." },
       missing: { label: "File missing", text: "The file is gone from disk." },
       failed: {
@@ -3177,9 +3176,6 @@ export const en = {
       sampleAction: "Write 1 file first",
       restAction: "Write the rest ({{n}})",
       sampleReread: "Plisto re-read the file: this is what it holds now.",
-      genresKept: "Genres kept",
-      genresKeptHint: "this file can hold one",
-      genresKeptN: { one: "{{n}} file kept its genres", other: "{{n}} files kept their genres" },
       backups: "Keeps a copy of each file: {size}",
       spaceShort: "Not enough room on {drive}",
       spaceNeeds: "Needs {needed}, {free} free.",

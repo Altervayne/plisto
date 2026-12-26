@@ -23,7 +23,7 @@ pub const GROW_PADDING: u64 = 1024;
 /// What a change does to its frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FrameEdit {
-    /// Sets the values of a text frame other than TXXX. A 2.3 frame holds one value.
+    /// Sets the values of a text frame other than TXXX. In 2.3 only TCON takes several.
     Text(Vec<String>),
     /// Writes a whole frame, header included, from stored bytes, as an undo puts one back.
     Raw(Vec<u8>),
@@ -312,7 +312,7 @@ fn check_edit(tag: &Tag, change: &Change, name: &str) -> Result<(), RebuildError
             if values.iter().any(|v| v.contains('\0')) {
                 return Err(refuse(format!("a value of {name} holds a null")));
             }
-            if tag.major == 3 && values.len() > 1 {
+            if tag.major == 3 && values.len() > 1 && &change.id != b"TCON" {
                 return Err(refuse(format!("{name} holds one value in 2.3")));
             }
             Ok(())

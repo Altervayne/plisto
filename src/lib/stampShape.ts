@@ -94,7 +94,6 @@ const SKIP_ORDER: SkipReason[] = [
   "missing",
   "edited",
   "changed",
-  "v23Genres",
   "unchanged",
 ];
 
@@ -130,8 +129,6 @@ export interface ResultsView {
   skippedCount: number;
   /** Files a stop left unstarted: planned, but named in no group. */
   notStarted: TrackRef[];
-  /** Written files that kept their genres because their tag version holds one. */
-  genresKept: number;
 }
 
 export function buildResults(summary: FlowSummary, preview: StampPreview | null): ResultsView {
@@ -157,7 +154,6 @@ export function buildResults(summary: FlowSummary, preview: StampPreview | null)
     skipped,
     skippedCount: skipped.reduce((sum, g) => sum + g.tracks.length, 0),
     notStarted,
-    genresKept: genresKeptAmong(written, preview),
   };
 }
 
@@ -174,12 +170,6 @@ export function blockedByPlayer(view: ResultsView): number {
   if (view.written.length > 0 || view.failed.length > 0 || view.notStarted.length > 0) return 0;
   if (view.skipped.some((g) => g.outcome !== "inUse" && g.outcome !== "unchanged")) return 0;
   return view.skipped.find((g) => g.outcome === "inUse")?.tracks.length ?? 0;
-}
-
-/** How many of `written` the preview planned with their genres kept. */
-function genresKeptAmong(written: TrackRef[], preview: StampPreview | null): number {
-  const kept = new Set((preview?.files ?? []).filter((f) => f.genresKept).map((f) => f.trackId));
-  return written.filter((track) => kept.has(track.trackId)).length;
 }
 
 // -- Format lines --

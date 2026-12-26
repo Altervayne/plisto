@@ -2405,8 +2405,7 @@ export type StampField = "title" | "artist" | "album" | "albumArtist" | "year" |
 /**
  * Why a file was left alone. `changed` is used only by undo (the file was edited since the write);
  * `edited` is a file whose values changed in Plisto between the preview and its turn. `layout` is a file
- * whose structure the writer cannot walk; `v23Genres` is a file that could only change its genres and
- * cannot hold several. Mirrors SkipReason.
+ * whose structure the writer cannot walk. Mirrors SkipReason.
  */
 export type SkipReason =
   | "unchanged"
@@ -2419,8 +2418,7 @@ export type SkipReason =
   | "failed"
   | "changed"
   | "edited"
-  | "layout"
-  | "v23Genres";
+  | "layout";
 
 /** What happened to one file of a batch. */
 export type StampOutcome = "written" | "reverted" | SkipReason;
@@ -2447,8 +2445,6 @@ export interface StampFilePlan {
   title: string;
   relPath: string;
   changes: StampChange[];
-  /** The file is written for its other fields, but its genres stay: its tag version holds one. */
-  genresKept: boolean;
 }
 
 /** Files the preview leaves alone, grouped by reason. */

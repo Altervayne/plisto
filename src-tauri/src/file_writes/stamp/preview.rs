@@ -34,7 +34,6 @@ pub struct PlannedFile {
     pub target: StampTarget,
     pub rel_path: String,
     pub changes: Vec<StampChange>,
-    pub genres_kept: bool,
     /// The file's length when it was read, which its kept copy takes.
     pub size: u64,
 }
@@ -91,7 +90,6 @@ impl Snapshot {
                     title: f.target.title.clone(),
                     rel_path: f.rel_path.clone(),
                     changes: f.changes.clone(),
-                    genres_kept: f.genres_kept,
                 })
                 .collect(),
             skips: self.skip_groups(),
@@ -150,7 +148,6 @@ pub fn build(
         match diff_file(&target.path, &target.values, &mut pace) {
             Ok(diff) => files.push(PlannedFile {
                 changes: diff.changes,
-                genres_kept: diff.genres_kept,
                 size,
                 rel_path,
                 target,

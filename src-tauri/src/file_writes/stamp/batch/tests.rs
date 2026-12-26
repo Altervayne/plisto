@@ -27,7 +27,6 @@ fn planned(track_id: i64, root: &str, size: u64) -> PlannedFile {
         },
         rel_path: "a.flac".to_string(),
         changes: Vec::new(),
-        genres_kept: false,
         size,
     }
 }
