@@ -49,6 +49,7 @@ const KEPT_PREVIEWS: usize = 3;
 /// How many files in `scope` differ from their last scan, without opening any.
 #[tauri::command]
 pub async fn stamp_differ_count(scope: StampScope, app: AppHandle) -> Result<StampCount, String> {
+    super::after_lane_writes(&app).await;
     blocking(app, move |state| {
         let conn = db::open_db(&state.db_path).map_err(|e| e.to_string())?;
         let files = differ_count(&conn, &scope).map_err(|e| e.to_string())?;
@@ -61,6 +62,7 @@ pub async fn stamp_differ_count(scope: StampScope, app: AppHandle) -> Result<Sta
 /// is kept with the few before it.
 #[tauri::command]
 pub async fn stamp_preview(scope: StampScope, app: AppHandle) -> Result<StampPreview, String> {
+    super::after_lane_writes(&app).await;
     blocking(app, move |state| preview_scope(state, &scope)).await
 }
 

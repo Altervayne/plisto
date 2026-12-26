@@ -124,6 +124,12 @@ pub async fn scan_workspace(
     roots::run_scan_blocking(&state, vec![root], scanned_at, on_progress).await
 }
 
+/// Waits until every lane write that started before it has finished, for a read on a connection of its
+/// own that must see the edit the screen already shows.
+pub(crate) async fn after_lane_writes(app: &AppHandle) {
+    drop(app.state::<AppState>().write_lane.lock().await);
+}
+
 /// Sends a scan's progress ticks over a user command's channel. The changed ids are for the
 /// background sync; a user scan reloads the whole index when it ends.
 pub(crate) fn forward_progress(channel: &Channel<ScanProgress>, emit: ScanEmit) {
