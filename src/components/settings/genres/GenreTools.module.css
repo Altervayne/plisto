@@ -1,0 +1,40 @@
+/* Reaches 8px past the column on both sides, so rows pass under it whole, focus ring included. */
+.tools {
+  --ground: color-mix(in srgb, var(--accent) 3%, var(--bg));
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -8px;
+  padding: 8px 8px 10px;
+}
+
+.tools[data-stuck] {
+  background: color-mix(in srgb, var(--ground) 86%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.find {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.find > svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.find > label {
+  width: 100%;
+}
+
+.find input {
+  padding-left: 37px;
+}

@@ -55,15 +55,12 @@ import {
   createGenre as ipcCreateGenre,
   createSingle as ipcCreateSingle,
   deleteAlbum as ipcDeleteAlbum,
-  deleteGenre as ipcDeleteGenre,
-  genreRemovalImpact as ipcGenreRemovalImpact,
   isStaleMerge,
   isStaleProposal,
   listGenres as ipcListGenres,
   loadOrganization as ipcLoadOrganization,
   mergeAlbums as ipcMergeAlbums,
   mergeDuplicates as ipcMergeDuplicates,
-  mergeGenres as ipcMergeGenres,
   notReadyError,
   removeAlbumCover as ipcRemoveAlbumCover,
   removeAlbumGenre as ipcRemoveAlbumGenre,
@@ -147,9 +144,6 @@ interface OrganizeStore {
 
   createGenre: (name: string) => Promise<number>;
   renameGenre: (id: number, name: string) => Promise<void>;
-  deleteGenre: (id: number) => Promise<void>;
-  mergeGenres: (sourceId: number, targetId: number) => Promise<void>;
-  genreRemovalImpact: (id: number) => Promise<number>;
 
   addAlbumGenre: (albumId: number, genreId: number) => void;
   removeAlbumGenre: (albumId: number, genreId: number) => void;
@@ -713,8 +707,7 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
     },
 
     // Vocabulary edits are structural, like create/delete album: hit the backend, then resync. Create
-    // and rename touch only the vocabulary, so a genre refresh is enough. Delete and merge also rewrite
-    // membership genre_ids, so they reload the whole projection to keep the drawer rows true.
+    // and rename touch only the vocabulary, so a genre refresh is enough.
     createGenre: async (name) => {
       if (!writable()) throw notReadyError();
       try {
@@ -738,31 +731,6 @@ export const useOrganizeStore = create<OrganizeStore>((set, get) => {
         set({ error: "That genre name is already in use." });
       }
       await get().loadGenres();
-    },
-
-    deleteGenre: async (id) => {
-      if (!writable()) throw notReadyError();
-      try {
-        await ipcDeleteGenre(id);
-        await get().loadOrganization();
-      } catch {
-        set({ error: "A genre could not be removed." });
-      }
-    },
-
-    mergeGenres: async (sourceId, targetId) => {
-      if (!writable()) throw notReadyError();
-      try {
-        await ipcMergeGenres(sourceId, targetId);
-        await get().loadOrganization();
-      } catch {
-        set({ error: "Those genres could not be merged." });
-      }
-    },
-
-    genreRemovalImpact: async (id) => {
-      const impact = await ipcGenreRemovalImpact(id);
-      return impact.tracks;
     },
 
     // Bulk add to all: append the genre to every member missing it, preserving each row's order.
@@ -1074,9 +1042,6 @@ export const useRemoveAlbumCover = () => useOrganizeStore((s) => s.removeAlbumCo
 export const useSetTrackKeepOwnCover = () => useOrganizeStore((s) => s.setTrackKeepOwnCover);
 export const useCreateGenre = () => useOrganizeStore((s) => s.createGenre);
 export const useRenameGenre = () => useOrganizeStore((s) => s.renameGenre);
-export const useDeleteGenre = () => useOrganizeStore((s) => s.deleteGenre);
-export const useMergeGenres = () => useOrganizeStore((s) => s.mergeGenres);
-export const useGenreRemovalImpact = () => useOrganizeStore((s) => s.genreRemovalImpact);
 export const useAddAlbumGenre = () => useOrganizeStore((s) => s.addAlbumGenre);
 export const useRemoveAlbumGenre = () => useOrganizeStore((s) => s.removeAlbumGenre);
 export const useSetTrackGenres = () => useOrganizeStore((s) => s.setTrackGenres);

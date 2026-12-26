@@ -1,0 +1,74 @@
+/* The open genre. Its buttons keep the tight size of the index beside it. */
+.detail {
+  min-width: 0;
+}
+
+/* The index shows a long name whole. */
+.detail input {
+  text-overflow: ellipsis;
+}
+
+.meta {
+  margin: 2px 0 8px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.acts {
+  display: flex;
+  margin: 0 0 4px -12px;
+}
+
+.acts button {
+  padding: 7px 12px;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.label {
+  margin: 0;
+  padding: 18px 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.near {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+}
+
+.near > :last-child {
+  padding: 5px 9px;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.nearName {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.count {
+  flex: none;
+  min-width: 30px;
+  font-size: 12.5px;
+  text-align: right;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}

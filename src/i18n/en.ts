@@ -9,6 +9,7 @@
 // -- Local Imports --
 import { comfortEn } from "./comfortEn";
 import { coverLibraryEn } from "./coverLibraryEn";
+import { genresEn } from "./genresEn";
 import { yearEn } from "./yearEn";
 
 export const en = {
@@ -1335,20 +1336,7 @@ export const en = {
     sectionGenres: "Genres",
     genresEmpty: "No genres yet. Add one, or they appear as you tag tracks.",
     addGenre: "Add genre",
-    genreUsed: { one: "{{n}} track", other: "{{n}} tracks" },
-    renameGenre: "Rename genre",
-    removeGenre: "Remove genre",
-    removeGenreConfirm: {
-      one: "Remove '{name}'? Used by {{n}} track.",
-      other: "Remove '{name}'? Used by {{n}} tracks.",
-    },
-    mergeGenre: "Merge genre",
-    mergeInto: "Merge into",
     mergeAction: "Merge",
-    mergeConfirm: {
-      one: "Move {{n}} track to {name} and remove {old}?",
-      other: "Move {{n}} tracks to {name} and remove {old}?",
-    },
   },
 
   // Alternate words that find a Settings row, one list per registered row.
@@ -1356,7 +1344,7 @@ export const en = {
     addFolder: ["music folder", "scan", "library"],
     rescanAll: ["refresh", "scan", "update"],
     keepUpToDate: ["watch", "automatic", "rescan"],
-    addGenre: ["tag", "category"],
+    addGenre: ["tag", "category", "merge genres", "rename genre", "remove genre"],
     stampFiles: ["tags", "write tags", "metadata", "id3", "embed", "files", "title", "artist", "album", "genre"],
     trimReplace: ["trim", "crop", "replace file", "overwrite", "backup", "original", "opus"],
     lyricsFiles: ["lyrics", "lrc", "sidecar", "write lyrics", "karaoke", "words"],
@@ -2921,6 +2909,8 @@ export const en = {
     actionStamp: "Write tags to files",
     actionStampUndo: "Undo a tag write",
     actionTrimReplace: "Replace the original",
+    actionMergeGenres: "Merge genres",
+    actionRemoveGenres: "Remove genres",
     appVersion: "Plisto {version}",
     albums: { one: "{{n}} album", other: "{{n}} albums" },
     singles: { one: "{{n}} single", other: "{{n}} singles" },
@@ -3546,6 +3536,7 @@ export const en = {
   year: yearEn,
   coverLibrary: coverLibraryEn,
   comfort: comfortEn,
+  genres: genresEn,
 };
 
 /** The full dictionary shape, derived from the English source. The French scaffold is typed to it. */

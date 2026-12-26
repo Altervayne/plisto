@@ -169,12 +169,6 @@
   color: var(--warn-text);
 }
 
-/* The genre add field holds a modest width rather than stretching the whole foot. */
-.genreAdd {
-  width: min(280px, 100%);
-  padding: 0 8px;
-}
-
 /* One preference: its row over its helper, held tighter than the section so the hint stays with it. */
 .pref {
   display: flex;

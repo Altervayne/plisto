@@ -47,7 +47,6 @@ const NOT_WRITES = [
   "reprojectTrackFromApp",
   "recordRatings",
   "recordCover",
-  "genreRemovalImpact",
   "toggleSelect",
   "selectOnly",
   "selectRange",
@@ -78,8 +77,6 @@ const WRITES: Record<string, (s: Store) => unknown> = {
   setTrackKeepOwnCover: (s) => s.setTrackKeepOwnCover(4, [1], true),
   createGenre: (s) => s.createGenre("g"),
   renameGenre: (s) => s.renameGenre(1, "g"),
-  deleteGenre: (s) => s.deleteGenre(1),
-  mergeGenres: (s) => s.mergeGenres(1, 2),
   addAlbumGenre: (s) => s.addAlbumGenre(4, 9),
   removeAlbumGenre: (s) => s.removeAlbumGenre(4, 9),
   setTrackGenres: (s) => s.setTrackGenres(1, [9]),
@@ -106,7 +103,6 @@ beforeEach(() => {
   invoke.mockImplementation(async (cmd: string) => {
     if (cmd === "load_organization") return snapshot;
     if (cmd === "load_playlists") return { playlists: [], tracks: [], album_entries: [] };
-    if (cmd === "genre_removal_impact") return { tracks: 0 };
     if (cmd === "merge_albums") return { receipts: [], refused: [] };
     return { id: 1, created: [], extended: [] };
   });

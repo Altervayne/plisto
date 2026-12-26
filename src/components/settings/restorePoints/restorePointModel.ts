@@ -18,7 +18,9 @@ export type ActionKey =
   | "relocate"
   | "stamp"
   | "stamp_undo"
-  | "trim_replace";
+  | "trim_replace"
+  | "merge_genres"
+  | "remove_genres";
 
 /** What a row is called: its reason, plus the action key when the point was taken before an action. */
 export type PointKind =
@@ -38,6 +40,8 @@ const ACTION_KEYS: readonly string[] = [
   "stamp",
   "stamp_undo",
   "trim_replace",
+  "merge_genres",
+  "remove_genres",
 ];
 
 /** The kind of a point. A version point is named for the version that made it. */

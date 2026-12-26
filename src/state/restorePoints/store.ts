@@ -15,6 +15,7 @@ import { orgLoader, useOrganizeStore } from "../organize/store";
 import { pinsLoader, usePinsStore } from "../pins/store";
 import { playlistsLoader } from "../playlists/store";
 import { useCollectionStore } from "../collection/store";
+import { useGenresStore } from "../genres/store";
 import { useVisualizerDefaults } from "../player/visualizerDefaults";
 import { reportLibraryChange } from "../plugins/libraryWatch";
 
@@ -111,6 +112,7 @@ function dropHeldIds(): void {
   organize.clearSelection();
   organize.clearError();
   useCollectionStore.getState().resetAlbumRefs();
+  useGenresStore.getState().openGenre(null);
   // The persisted Browse focus names an album id; an empty value reads as no focus.
   usePreferencesStore.getState().setPreference(PREF_KEYS.collectionBrowseFocus, "");
   // The queue keeps its tracks (track ids are stable); only a source naming an album or playlist goes,

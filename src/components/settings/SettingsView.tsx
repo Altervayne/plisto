@@ -11,8 +11,6 @@ import { Switch } from "../common/Switch/Switch";
 import { CoverPositionRow } from "./CoverPositionRow";
 import { AmbientCoverPositionRow } from "./AmbientCoverPositionRow";
 import { FolderRow } from "./FolderRow";
-import { GenreAddRow } from "./GenreAddRow";
-import { GenreSettingRow } from "./GenreSettingRow";
 import { PlaybackDeviceRow } from "./PlaybackDeviceRow";
 import { PlayHistoryRow } from "./PlayHistoryRow";
 import { BrowseListenRows } from "./BrowseListenRows";
@@ -26,6 +24,7 @@ import { SectionsMenu, SettingsRail } from "./SettingsRail";
 import { MusicFilesSection } from "./musicFiles/MusicFilesSection";
 import { PluginsSection } from "./plugins/PluginsSection";
 import { DataBackupsSection } from "./dataBackups/DataBackupsSection";
+import { GenresSection } from "./genres/GenresSection";
 import { LyricsSection } from "./lyrics/LyricsSection";
 import { SoundSection } from "./SoundSection";
 import { VisualizersSection } from "./visualizers/VisualizersSection";
@@ -51,7 +50,7 @@ import {
   useScanSummary,
 } from "../../state/store";
 import { openStampUndo } from "../../state/fileWrites/store";
-import { useGenres, useLoadGenres } from "../../state/organize/store";
+import { useLoadGenres } from "../../state/organize/store";
 import { useOpenScanIssues, useScanIssuesStore } from "../../state/scanIssues";
 import {
   useCloseToTray,
@@ -124,7 +123,6 @@ export function SettingsView({
   const checkFailed = useQuietCheckFailed();
   const scanSummary = useScanSummary();
   const openGone = useOpenGone();
-  const genres = useGenres();
   const loadGenres = useLoadGenres();
   const theme = useTheme();
   const setTheme = useSetTheme();
@@ -266,21 +264,7 @@ export function SettingsView({
           </Page>
 
           <Page id="genres" shown={section}>
-            <section className={styles.section} {...sectionAttr("genres")}>
-              <h2 className={styles.label}>{t((d) => d.settings.sectionGenres)}</h2>
-              <div className={styles.list}>
-                {genres.length > 0 ? (
-                  genres.map((genre) => (
-                    <GenreSettingRow key={genre.id} genre={genre} genres={genres} />
-                  ))
-                ) : (
-                  <p className={styles.empty}>{t((d) => d.settings.genresEmpty)}</p>
-                )}
-              </div>
-              <div className={styles.foot}>
-                <GenreAddRow className={styles.genreAdd} />
-              </div>
-            </section>
+            <GenresSection shown={section === "genres"} viewportRef={viewportRef} />
           </Page>
 
           <Page id="musicFiles" shown={section}>

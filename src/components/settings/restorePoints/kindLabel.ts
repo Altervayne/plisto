@@ -33,6 +33,10 @@ export function kindLabel(t: Translate, kind: PointKind): string {
           return t((d) => d.restorePoints.kindAction, { action: t((d) => d.restorePoints.actionStampUndo) });
         case "trim_replace":
           return t((d) => d.restorePoints.kindAction, { action: t((d) => d.restorePoints.actionTrimReplace) });
+        case "merge_genres":
+          return t((d) => d.restorePoints.kindAction, { action: t((d) => d.restorePoints.actionMergeGenres) });
+        case "remove_genres":
+          return t((d) => d.restorePoints.kindAction, { action: t((d) => d.restorePoints.actionRemoveGenres) });
         default:
           return t((d) => d.restorePoints.kindActionOther);
       }

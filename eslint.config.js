@@ -76,6 +76,8 @@ export default tseslint.config(
       "src/components/player/windDown/**/*.{ts,tsx}",
       "src/components/gallery/**/*.{ts,tsx}",
       "src/state/gallery/**/*.ts",
+      "src/state/genres/**/*.ts",
+      "src/components/settings/genres/**/*.{ts,tsx}",
     ],
     rules: {
       "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],

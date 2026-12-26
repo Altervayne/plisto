@@ -47,7 +47,9 @@ import type {
   ExportTarget,
   ExtractResult,
   ExtractRow,
-  GenreRemovalImpact,
+  GenreChange,
+  GenreChangeImpact,
+  GenreChangeOutcome,
   GenreRow,
   HistoryRow,
   ImageFolderGroup,
@@ -869,19 +871,14 @@ export function renameGenre(id: number, name: string): Promise<void> {
   return invoke("rename_genre", { id, name });
 }
 
-/** Deletes a genre; it cascades off every track that carried it. */
-export function deleteGenre(id: number): Promise<void> {
-  return invoke("delete_genre", { id });
+/** Counts what a genre change would touch, for its confirm. Rejects as `applyGenreChange` does. */
+export function previewGenreChange(change: GenreChange): Promise<GenreChangeImpact> {
+  return invoke<GenreChangeImpact>("preview_genre_change", { change });
 }
 
-/** How many distinct tracks carry a genre, for the counted confirm before deleting it. */
-export function genreRemovalImpact(id: number): Promise<GenreRemovalImpact> {
-  return invoke<GenreRemovalImpact>("genre_removal_impact", { id });
-}
-
-/** Folds one genre into another: source-carrying tracks keep the target, then the source is deleted. */
-export function mergeGenres(sourceId: number, targetId: number): Promise<void> {
-  return invoke("merge_genres", { sourceId, targetId });
+/** Merges or removes genres in one write. A refusal rejects with a GenreChangeRefusal, nothing changed. */
+export function applyGenreChange(change: GenreChange): Promise<GenreChangeOutcome> {
+  return invoke<GenreChangeOutcome>("apply_genre_change", { change });
 }
 
 /** Replaces one track's whole genre list with `genreIds`, in order. Works for a loose track too. */

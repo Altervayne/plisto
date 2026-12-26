@@ -86,6 +86,8 @@ describe("pointKind", () => {
     "stamp",
     "stamp_undo",
     "trim_replace",
+    "merge_genres",
+    "remove_genres",
   ])(
     "keeps the %s action",
     (key) => {

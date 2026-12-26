@@ -7,6 +7,7 @@
 // -- Local Imports --
 import { comfortFr } from "./comfortFr";
 import { coverLibraryFr } from "./coverLibraryFr";
+import { genresFr } from "./genresFr";
 import { yearFr } from "./yearFr";
 
 // -- Type Imports --
@@ -1351,20 +1352,7 @@ export const fr: Dict = {
     sectionGenres: "Genres",
     genresEmpty: "Aucun genre pour l'instant. Ajoutez-en un, ou ils apparaîtront à mesure que vous taguez des pistes.",
     addGenre: "Ajouter un genre",
-    genreUsed: { one: "{{n}} piste", other: "{{n}} pistes" },
-    renameGenre: "Renommer le genre",
-    removeGenre: "Supprimer le genre",
-    removeGenreConfirm: {
-      one: "Supprimer '{name}' ? Utilisé par {{n}} piste.",
-      other: "Supprimer '{name}' ? Utilisé par {{n}} pistes.",
-    },
-    mergeGenre: "Fusionner le genre",
-    mergeInto: "Fusionner dans",
     mergeAction: "Fusionner",
-    mergeConfirm: {
-      one: "Déplacer {{n}} piste vers {name} et supprimer {old} ?",
-      other: "Déplacer {{n}} pistes vers {name} et supprimer {old} ?",
-    },
   },
 
   // Mots alternatifs qui retrouvent une ligne des Paramètres, une liste par ligne enregistrée.
@@ -1372,7 +1360,7 @@ export const fr: Dict = {
     addFolder: ["dossier", "scanner", "audiothèque"],
     rescanAll: ["actualiser", "scanner", "mettre à jour"],
     keepUpToDate: ["surveiller", "automatique", "re-scanner"],
-    addGenre: ["catégorie", "étiquette"],
+    addGenre: ["catégorie", "étiquette", "fusionner des genres", "renommer un genre", "supprimer un genre"],
     stampFiles: ["tags", "écrire les tags", "métadonnées", "id3", "intégrer", "fichiers", "titre", "artiste", "album", "genre"],
     trimReplace: ["rogner", "rognage", "remplacer le fichier", "écraser", "sauvegarde", "original", "opus"],
     lyricsFiles: ["paroles", "lrc", "fichier annexe", "écrire les paroles", "karaoké", "texte"],
@@ -2973,6 +2961,8 @@ export const fr: Dict = {
     actionStamp: "Écrire les tags dans les fichiers",
     actionStampUndo: "Annuler une écriture de tags",
     actionTrimReplace: "Remplacer l'original",
+    actionMergeGenres: "Fusionner des genres",
+    actionRemoveGenres: "Supprimer des genres",
     appVersion: "Plisto {version}",
     albums: { one: "{{n}} album", other: "{{n}} albums" },
     singles: { one: "{{n}} single", other: "{{n}} singles" },
@@ -3590,4 +3580,5 @@ export const fr: Dict = {
   year: yearFr,
   coverLibrary: coverLibraryFr,
   comfort: comfortFr,
+  genres: genresFr,
 };
