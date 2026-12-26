@@ -87,7 +87,7 @@ export function createBrokenStage(scratch: Scratch, ctx: Ctx2D): BrokenStage {
       fade = Math.max(0, fade - f.dt / FADE);
       if (!fade) ghost = null;
       const s = wall.st.s;
-      stepSlabs(wall.slabs, fol, openness(fol.loud, f.progress), f.dt, snap);
+      stepSlabs(wall.slabs, openness(fol.loud, f.progress), f.dt, snap);
       for (const { slab, k } of runShocks(wall.slabs, shocks, f.dt, s)) {
         if (k < 0.12 || slab.held) continue;
         // Dust leaves the seams as the shock passes.

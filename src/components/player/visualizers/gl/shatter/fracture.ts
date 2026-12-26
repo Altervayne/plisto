@@ -31,6 +31,8 @@ export interface FracturePlan {
   // The size factor of the stage, 1 at 1000 x 680.
   s: number;
   tile: VisRect;
+  // The panel's recess, which no slab covers.
+  hole: VisRect;
   keep: VisRect[];
   hubs: Hub[];
 }
@@ -214,19 +216,58 @@ export function planHubs(w: number, h: number, tile: VisRect, keep: VisRect[], c
   return hubs;
 }
 
-/** Breaks the wall into slabs, which cover the stage once. Yields between cracks. */
+/** The panel's recess: its rim, stopping short of any words that stand against it. */
+export function recessOf(tile: VisRect, keep: VisRect[]): VisRect {
+  let [x0, y0, x1, y1] = [tile[0] - 9, tile[1] - 9, tile[0] + tile[2] + 9, tile[1] + tile[3] + 9];
+  for (const [x, y, w, h] of keep) {
+    const across = y < tile[1] + tile[3] && y + h > tile[1];
+    const down = x < tile[0] + tile[2] && x + w > tile[0];
+    if (across && x >= tile[0] + tile[2]) x1 = Math.min(x1, x - 3);
+    if (across && x + w <= tile[0]) x0 = Math.max(x0, x + w + 3);
+    if (down && y >= tile[1] + tile[3]) y1 = Math.min(y1, y - 3);
+    if (down && y + h <= tile[1]) y0 = Math.max(y0, y + h + 3);
+  }
+  return [x0, y0, x1 - x0, y1 - y0];
+}
+
+/** The wall round the recess, parted by a crack that runs from each of its corners to the edge of the casting. */
+function ring(plan: FracturePlan, m: number, r: () => number): Pt[][] {
+  const { w, h, s, hole } = plan;
+  const [hx, hy, hw, hh] = hole;
+  const corners: Pt[] = [[hx, hy], [hx + hw, hy], [hx + hw, hy + hh], [hx, hy + hh]];
+  const outer: Pt[] = [[-m, -m], [w + m, -m], [w + m, h + m], [-m, h + m]];
+  const rim = (p: Pt, d: Pt): { e: number; p: Pt } => {
+    const hit = rayHit(outer, p, d);
+    return hit ? { e: hit.i, p: hit.p } : { e: 0, p: outer[0] };
+  };
+  const cracks = corners.map((p, i) => {
+    const out = -3 * (Math.PI / 4) + (i * Math.PI) / 2;
+    let line: Pt[] = [];
+    let edge = i;
+    for (const lean of [0.12, -0.12, 0.4, -0.4, 0.66, -0.66, 0.785, -0.785]) {
+      const a = out + lean;
+      const end = rim(p, [Math.cos(a), Math.sin(a)]);
+      line = crackLine(p, end.p, s, r, Math.abs(lean) > 0.7 ? 0.15 : 0.7);
+      edge = end.e;
+      if (line.every((q) => plan.keep.every((k) => dRect(q[0], q[1], k) >= 1))) break;
+    }
+    return { line, edge };
+  });
+  return cracks.map((c, i) => {
+    const next = cracks[(i + 1) % 4];
+    const poly = c.line.slice();
+    // Round the casting's edge, through the corners between the two cracks.
+    for (let e = c.edge; e !== next.edge; e = (e + 1) % 4) poly.push(outer[(e + 1) % 4]);
+    return poly.concat(next.line.slice().reverse());
+  });
+}
+
+/** Breaks the wall round the recess into slabs, which cover it once. Yields between cracks. */
 export function* fractureSteps(plan: FracturePlan, r: () => number): Generator<void, Pt[][]> {
-  const { w, h, s } = plan;
+  const { s } = plan;
   // The outer slabs run past the stage, so a slab that shifts never uncovers its edge.
   const m = 60 * s;
-  let slabs: Pt[][] = [
-    [
-      [-m, -m],
-      [w + m, -m],
-      [w + m, h + m],
-      [-m, h + m],
-    ],
-  ];
+  let slabs = ring(plan, m, r);
   const run = (p: Pt, fwd: Pt, back: Pt, least: number): boolean => {
     const k = slabs.findIndex((q) => inside(q, p[0], p[1]));
     if (k < 0) return false;
@@ -259,7 +300,8 @@ export function* fractureSteps(plan: FracturePlan, r: () => number): Generator<v
   for (const e of cutExits(plan.tile)) {
     const back: Pt = [-e.d[0], -e.d[1]];
     // A cut that faces the words turns until it passes them.
-    [0, 0.2, -0.2, 0.45, -0.45, 0.75, -0.75, 1, -1].some((a) => run(e.p, turned(e.d, a), back, least));
+    const p: Pt = [e.p[0] + e.d[0] * 10, e.p[1] + e.d[1] * 10];
+    [0, 0.2, -0.2, 0.45, -0.45, 0.75, -0.75, 1, -1].some((a) => run(p, turned(e.d, a), back, least));
   }
   yield;
   // A star of cracks leaves each main fracture on both sides.

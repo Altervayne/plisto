@@ -8,10 +8,10 @@
  */
 
 // -- Local Imports --
-import { crackLine, fractureSteps, planHubs } from "./fracture";
+import { crackLine, fractureSteps, planHubs, recessOf } from "./fracture";
 import { buildMural } from "./mural";
 import { mixPaints } from "./paints";
-import { poseOf, weigh } from "./slabs";
+import { keepOf, poseOf, weighSteps } from "./slabs";
 import { TAU, dRect, grow, mixRgb, offscreen, rgb, rng, tones } from "../shared/concrete";
 
 // -- Type Imports --
@@ -286,13 +286,13 @@ function hairline(c: Ctx2D, b: Slab, st: WallSpec, r: () => number) {
 /** Builds the broken wall. Yields between steps so no frame carries more than one of them. */
 export function* buildBroken(scratch: Scratch, ctx: Ctx2D, st: WallSpec, cast: OffscreenCanvas, cells: CoverGrid): Generator<void, Wall> {
   const r = rng(st.seed);
-  const keep = st.words.map((q) => grow(q, 9));
+  const keep = keepOf(st.words);
   const hubs = planHubs(st.w, st.h, st.tile, keep, st.corner);
-  const plan = { w: st.w, h: st.h, s: st.s, tile: st.tile, keep, hubs };
+  const plan = { w: st.w, h: st.h, s: st.s, tile: st.tile, hole: recessOf(st.tile, keep), keep, hubs };
   yield;
   const polys = yield* fractureSteps(plan, r);
   yield;
-  const slabs = weigh(polys, plan, keep, r);
+  const slabs = yield* weighSteps(polys, plan, r);
   const thick = 30 * st.s;
   yield;
   const paints = mixPaints(cells);
@@ -363,35 +363,27 @@ export interface Placed {
   m: [number, number, number, number, number, number];
 }
 
-export function place(b: Slab, wall: Wall): Placed {
+export function place(b: Slab, wall: Pick<Wall, "st" | "thick">): Placed {
   const p = poseOf(b, wall.st.s);
   const T = wall.thick;
   const ca = Math.cos(p.a);
   const sa = Math.sin(p.a);
   const z = p.z * T;
-  // Height over the wall is z + gx x + gy y in the turned frame; the view shifts a point by its height.
-  const col = (lx: number, ly: number): Pt => {
-    const x = lx * ca - ly * sa;
-    const y = lx * sa + ly * ca;
-    const h = p.gx * x + p.gy * y;
-    return [x - KX * h, y - KY * h];
-  };
-  const [ax, ay] = col(1, 0);
-  const [bx, by] = col(0, 1);
-  const ox = b.c[0] + p.x - KX * z;
-  const oy = b.c[1] + p.y - KY * z;
+  // The face stays in the wall's plane: its height shows in the shadow it throws, never as a shift over a neighbour.
+  const ox = b.c[0] + p.x;
+  const oy = b.c[1] + p.y;
   const top = b.poly.map((q): Pt => {
     const lx = q[0] - b.c[0];
     const ly = q[1] - b.c[1];
-    return [ox + ax * lx + bx * ly, oy + ay * lx + by * ly];
+    return [ox + ca * lx - sa * ly, oy + sa * lx + ca * ly];
   });
   const fx = KX * T;
   const fy = KY * T;
-  return { b, p, top, foot: top.map((q): Pt => [q[0] + fx, q[1] + fy]), z, m: [ax, ay, bx, by, ox - ax * b.c[0] - bx * b.c[1], oy - ay * b.c[0] - by * b.c[1]] };
+  return { b, p, top, foot: top.map((q): Pt => [q[0] + fx, q[1] + fy]), z, m: [ca, sa, -sa, ca, ox - ca * b.c[0] + sa * b.c[1], oy - sa * b.c[0] - ca * b.c[1]] };
 }
 
-/** Draws one slab: the shadow it throws on its neighbours, its broken sides, its bars and its face. */
-function drawSlab(c: Ctx2D, q: Placed, wall: Wall) {
+/** Draws what of a slab lies under the faces: its shadow, its broken sides and its bars. */
+function drawUnder(c: Ctx2D, q: Placed, wall: Wall) {
   const { st, thick: T, grit } = wall;
   const { b, top, foot, z } = q;
   const { light, s } = st;
@@ -448,6 +440,13 @@ function drawSlab(c: Ctx2D, q: Placed, wall: Wall) {
       }
     }
   }
+}
+
+/** Draws the face of a slab and its rim. */
+function drawFace(c: Ctx2D, q: Placed, wall: Wall) {
+  const { st } = wall;
+  const { b, top } = q;
+  const { light } = st;
   c.save();
   path(c, top);
   c.clip();
@@ -472,12 +471,11 @@ function drawSlab(c: Ctx2D, q: Placed, wall: Wall) {
   c.stroke();
 }
 
-/** Draws the wall as it stands now, the mural first and the slabs from the lowest up. */
+/** Draws the wall as it stands now: the mural, the depth of every slab, then the faces, which never overlap. */
 export function drawBroken(c: Ctx2D, wall: Wall) {
   const { st, thick: T } = wall;
   c.drawImage(wall.mural, 0, 0, st.w, st.h);
   const all = wall.slabs.filter((b) => !b.gone).map((b) => place(b, wall));
-  all.sort((a, b) => a.z - b.z);
   // One flat shadow of the whole wall on the mural, so two slabs never shade it twice.
   for (const [k, a] of [[1.1, st.light ? 0.2 : 0.3], [0.86, st.light ? 0.32 : 0.46]]) {
     c.beginPath();
@@ -488,7 +486,8 @@ export function drawBroken(c: Ctx2D, wall: Wall) {
     c.fillStyle = `rgba(0, 0, 0, ${a})`;
     c.fill("nonzero");
   }
-  for (const q of all) drawSlab(c, q, wall);
+  for (const q of all) drawUnder(c, q, wall);
+  for (const q of all) drawFace(c, q, wall);
 }
 
 /** A point on the rim of a slab as it stands now, for the dust a jolt lets out. */

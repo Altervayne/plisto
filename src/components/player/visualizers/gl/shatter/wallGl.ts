@@ -76,6 +76,7 @@ uniform vec4 uView;
 uniform vec3 uBase;
 uniform float uLight;
 uniform float uCastAlpha;
+uniform float uShade;
 flat in int vKind;
 flat in float vValue;
 in vec2 vScreen;
@@ -84,7 +85,7 @@ out vec4 outColor;
 vec4 ink(vec3 c, float a) { return vec4(c * a, a); }
 void main() {
   if (vKind == 6) outColor = ink(vec3(0.0), uCastAlpha);
-  else if (vKind == ${KIND.penumbra}) outColor = ink(vec3(0.0), mix(0.19, 0.11, uLight));
+  else if (vKind == ${KIND.penumbra}) outColor = ink(vec3(0.0), mix(0.19, 0.11, uLight) * uShade);
   else if (vKind == ${KIND.side}) outColor = vec4(texture(uGrit, vScreen / 220.0).rgb * (1.0 - vValue), 1.0);
   else if (vKind == ${KIND.foot}) outColor = ink(vec3(0.0), 0.3);
   else if (vKind == ${KIND.bar}) {
@@ -340,7 +341,6 @@ export function createWallGl(kit: Kit): WallGl {
     // The wall keeps the theme it was cast in until the new one dissolves in.
     const { light } = wall.st;
     const all: Placed[] = wall.slabs.filter((b) => !b.gone).map((b) => place(b, wall));
-    all.sort((a, b) => a.z - b.z);
     const p = uniforms(SLAB_PROGRAM);
     kit.bindTex(p, "uGrit", 1, m.grit);
     kit.bindTex(p, "uFaces", 0, m.faces);
@@ -356,6 +356,8 @@ export function createWallGl(kit: Kit): WallGl {
       pose.set([Math.max(0, q.z), q.p.lean, q.b.c[0], q.b.c[1], q.top[0][0], q.top[0][1]], 6);
       gl.uniform4fv(at, pose);
     };
+    const shade = kit.uniform(p, "uShade");
+    gl.uniform1f(shade, 1);
     gl.bindVertexArray(m.vao);
     // One flat shadow of the whole wall on the mural: each sample takes it once, however many slabs cover it.
     gl.enable(gl.STENCIL_TEST);
@@ -406,9 +408,26 @@ export function createWallGl(kit: Kit): WallGl {
       gl.drawArrays(gl.TRIANGLES, foot, n);
       gl.stencilFunc(gl.ALWAYS, 0, 0xff);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-      gl.drawArrays(gl.TRIANGLES, foot + n, run.start + run.count - foot - n);
+      // The bars.
+      gl.drawArrays(gl.TRIANGLES, foot + n, run.face - foot - n);
     }
     gl.disable(gl.STENCIL_TEST);
+    // Every face over every side: the faces never overlap, so no slab's depth lies on a neighbour. A slab a shock has
+    // lifted throws a soft shadow on the ones drawn before it, in an order that never changes.
+    for (const q of all) {
+      const run = m.runs.get(q.b);
+      if (!run) continue;
+      set(q);
+      const lift = q.b.z * T;
+      if (lift > 0.8) {
+        gl.uniform1f(shade, Math.min(1, q.b.z * 1.5));
+        pose[6] = lift;
+        gl.uniform4fv(at, pose);
+        gl.drawArrays(gl.TRIANGLES, run.start, run.faces * 4);
+        set(q);
+      }
+      gl.drawArrays(gl.TRIANGLES, run.face, run.start + run.count - run.face);
+    }
   };
 
   return {

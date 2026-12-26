@@ -1,24 +1,26 @@
 /*
- * The weight of the broken wall, framework-free: which slabs have already fallen, how far each of the others rides up
- * over its neighbours as the music opens the wall, and the shock a blow sends through them. The shock leaves the
- * struck point and reaches a slab after the time its distance takes, weaker with distance and with the slab's mass.
+ * The weight of the broken wall, framework-free: which slabs have already fallen, where each of the others goes as the
+ * music opens the wall, and the shock a blow sends through them. The wall opens as one body: every slab is the same
+ * share of the way from its seat to its open place, away from the panel and from the fracture, on a travel that was
+ * fitted so no edge meets another (fit.ts). The shock is one ring leaving the struck point. It reaches a slab after
+ * the time its distance takes, lifts it, and pushes it out from the panel by no more than the room open beside it.
  *
- * The opening reads eased loudness and eased bands only, so under Calm the wall still opens and closes, slowly.
+ * The opening reads eased loudness only, so under Calm the wall still opens and closes, slowly.
  */
 
 // -- Local Imports --
+import { ROOM_STEPS, fitTravel, seatClear } from "./fit";
 import { boxOf, centroid, holds, hubDist, polyArea } from "./fracture";
-import { clamp, ease, meets } from "../shared/concrete";
+import { offsetPoly } from "./wallMesh";
+import { clamp, ease, grow } from "../shared/concrete";
 
 // -- Type Imports --
 import type { Pt } from "./blow";
+import type { Travel } from "./fit";
 import type { FracturePlan } from "./fracture";
-import type { Follower } from "../shared/concrete";
 import type { VisRect } from "../../../../../visRuntime/protocol";
 
-export interface Slab {
-  poly: Pt[];
-  c: Pt;
+export interface Slab extends Travel {
   bb: VisRect;
   // Area against the mean slab.
   m: number;
@@ -26,29 +28,18 @@ export interface Slab {
   gone: boolean;
   // Under words or controls: it never leaves its place.
   held: boolean;
-  // Fully open: the shift, the turn, the slope of the face along x and y, and the height in slab thicknesses.
-  dx: number;
-  dy: number;
-  da: number;
-  gx: number;
-  gy: number;
+  // Outward from the panel.
+  ex: number;
+  ey: number;
+  // How its face leans to the light when fully open, and its height then in slab thicknesses.
+  slope: number;
   up: number;
-  // The loudness it starts to move at, and the band it answers.
-  from: number;
-  band: number;
-  // How far it is open, 0..1, and the heave its band adds.
+  // How far it is open, 0..1, and the eased aim it follows.
   o: number;
-  heave: number;
-  // The jolt: height, slopes and push, each on its own spring.
+  aim: number;
+  // The shock: its height on a spring, and the speed.
   z: number;
   vz: number;
-  tx: number;
-  ty: number;
-  vx: number;
-  vy: number;
-  push: number;
-  px: number;
-  py: number;
 }
 
 export interface Shock {
@@ -61,22 +52,46 @@ export interface Shock {
 /** How fast a shock crosses the wall, in px a second at size 1: slow enough to be seen running. */
 export const SHOCK_SPEED = 1500;
 const SHOCK_MAX = 5;
+// How far apart two travelling slabs end up at the least, over their crack, px at size 1.
+const WIDE = 9;
+// The farthest a shock pushes a slab, px at size 1.
+const PUSH_MAX = 9;
 
 const smooth = (a: number, b: number, v: number) => {
   const k = clamp((v - a) / (b - a), 0, 1);
   return k * k * (3 - 2 * k);
 };
 
-/** Gives every slab its mass and its part in the opening. */
-export function weigh(polys: Pt[][], plan: FracturePlan, words: VisRect[], r: () => number): Slab[] {
-  const { s, hubs } = plan;
+/** A point inside the rect moved to its nearest side. */
+function outOf(q: Pt, [x, y, w, h]: VisRect): Pt {
+  const ways = [q[0] - x, x + w - q[0], q[1] - y, y + h - q[1]];
+  const k = ways.indexOf(Math.min(...ways));
+  if (ways[k] <= 0) return q;
+  return k === 0 ? [x, q[1]] : k === 1 ? [x + w, q[1]] : k === 2 ? [q[0], y] : [q[0], y + h];
+}
+
+/** How wide each side of a crack stands back from its line, px. */
+const inset = (s: number) => Math.max(1, 1.6 * s);
+/** The least two outlines ever stand apart, px. */
+export const clearance = (s: number) => Math.max(1.05, 1.2 * inset(s));
+
+/**
+ * Gives every slab its mass and its part in the opening, and fits the travels so no two slabs meet, nor any slab the
+ * panel's recess. Yields while fitting.
+ */
+export function* weighSteps(polys: Pt[][], plan: FracturePlan, r: () => number): Generator<void, Slab[]> {
+  const { s, hubs, keep, tile, hole } = plan;
   const areas = polys.map(polyArea);
   const mean = areas.reduce((a, b) => a + b, 0) / Math.max(1, areas.length);
-  return polys.map((poly, i) => {
+  const px = tile[0] + tile[2] / 2;
+  const py = tile[1] + tile[3] / 2;
+  const [hx, hy, hw, hh] = hole;
+  const slabs = polys.map((cell, i): Slab => {
+    // A tight corner of the inset can reach back over the recess.
+    const poly = offsetPoly(cell, inset(s)).map((q) => outOf(q, grow(hole, inset(s))));
     const c = centroid(poly);
-    const bb = boxOf(poly);
     const m = clamp(areas[i] / mean, 0.2, 4);
-    const held = holds(poly, words);
+    const held = holds(cell, keep);
     let e = 9;
     let hub = hubs[0];
     for (const g of hubs) {
@@ -86,15 +101,19 @@ export function weigh(polys: Pt[][], plan: FracturePlan, words: VisRect[], r: ()
         hub = g;
       }
     }
-    const gone = !held && !!hub && e < 0.46;
+    const gone = !held && !!hub && e < 0.55;
+    const out = Math.hypot(c[0] - px, c[1] - py) || 1;
     const slab: Slab = {
-      poly, c, bb, m, held, gone,
-      dx: 0, dy: 0, da: 0, gx: 0, gy: 0, up: 0,
-      from: 0.3, band: clamp(Math.round(21 - 15 * Math.sqrt(m) + r() * 5), 0, 23),
-      o: 0, heave: 0, z: 0, vz: 0, tx: 0, ty: 0, vx: 0, vy: 0, push: 0, px: 0, py: 0,
+      poly, c, bb: boxOf(poly), m, held, gone,
+      ex: (c[0] - px) / out, ey: (c[1] - py) / out,
+      dx: 0, dy: 0, da: 0, room: [], slope: 0, up: 0, o: 0, aim: 0, z: 0, vz: 0,
     };
-    if (held || gone || !hub || e > 1.55) return slab;
-    // Away from the fracture, across it first, and down with the slab's own weight.
+    if (held || gone) return slab;
+    // The whole wall spreads from the panel.
+    slab.dx = (c[0] - px) * 0.14;
+    slab.dy = (c[1] - py) * 0.14;
+    if (!hub || e > 1.7) return slab;
+    // Near a fracture it also parts from it, across it first, and sags with its own weight.
     const x = c[0] - hub.x;
     const y = c[1] - hub.y;
     const along = x * hub.ax + y * hub.ay;
@@ -104,31 +123,36 @@ export function weigh(polys: Pt[][], plan: FracturePlan, words: VisRect[], r: ()
     const l = Math.hypot(ux, uy) || 1;
     ux /= l;
     uy /= l;
-    const near = 1 - smooth(0.42, 1.55, e);
-    let far = (26 + 118 * near) * near * s;
-    // A slab stops short of the words, wherever it was heading.
-    for (let k = 0; k < 14; k++) {
-      const b: VisRect = [bb[0] + ux * far - 8, bb[1] + uy * far - 8, bb[2] + 30 * s, bb[3] + 34 * s];
-      if (!words.some((q) => meets(b, q) && !meets(bb, q))) break;
-      far *= 0.72;
-    }
-    // With no room to ride back, a slab at the heart of an opening would hang there alone: it has fallen too.
-    if (e < 0.62 && far < 30 * s) {
-      slab.gone = true;
-      return slab;
-    }
-    slab.dx = ux * far;
-    slab.dy = uy * far;
-    slab.da = (r() - 0.5) * 0.62 * near;
+    const near = 1 - smooth(0.6, 1.7, e);
+    slab.dx += ux * 70 * near * s;
+    slab.dy += uy * 70 * near * s;
+    slab.da = (r() - 0.5) * 0.5 * near;
     // The edge at the opening stands up, the far one stays bedded.
-    const slope = (0.1 + 0.3 * r()) * near;
-    slab.gx = -ux * slope;
-    slab.gy = -uy * slope;
+    slab.slope = -(ux * 0.6 + uy * 0.8) * (0.1 + 0.3 * r()) * near;
     slab.up = (0.2 + 0.85 * near) * (0.8 + 0.4 * r());
-    slab.from = clamp(0.3 + 0.36 * smooth(0.4, 1.3, e) + (r() - 0.5) * 0.12, 0.2, 0.75);
     return slab;
   });
+  const recess: Pt[] = [[hx, hy], [hx + hw, hy], [hx + hw, hy + hh], [hx, hy + hh]];
+  // A slab too thin to survive its own crack has crumbled.
+  for (const b of slabs) if (!b.held && polyArea(b.poly) < 300 * s * s) b.gone = true;
+  const live = slabs.filter((b) => !b.gone);
+  yield* seatClear(live, [recess], clearance(s));
+  for (const b of live) b.bb = boxOf(b.poly);
+  yield* fitTravel(live, [recess], clearance(s), WIDE * s);
+  return slabs;
 }
+
+/** The whole weighing at once. */
+export function weigh(polys: Pt[][], plan: FracturePlan, r: () => number): Slab[] {
+  const job = weighSteps(polys, plan, r);
+  for (;;) {
+    const q = job.next();
+    if (q.done) return q.value;
+  }
+}
+
+/** The rects no crack enters, round the words and the controls. */
+export const keepOf = (words: VisRect[]) => words.map((q) => grow(q, 9));
 
 /** Starts a shock at (x, y). */
 export function sendShock(shocks: Shock[], x: number, y: number, amp: number) {
@@ -145,18 +169,10 @@ export function runShocks(slabs: Slab[], shocks: Shock[], dt: number, s: number)
     w.r += SHOCK_SPEED * s * dt;
     for (const b of slabs) {
       if (b.gone) continue;
-      const dx = b.c[0] - w.x;
-      const dy = b.c[1] - w.y;
-      const d = Math.hypot(dx, dy);
+      const d = Math.hypot(b.c[0] - w.x, b.c[1] - w.y);
       if (d < from || d >= w.r) continue;
-      const k = (w.amp * Math.exp(-d / (900 * s)) * (b.held ? 0.12 : 1)) / Math.pow(b.m, 0.45);
-      const n = d || 1;
-      b.vz += 23 * k;
-      b.vx += (dx / n) * 5.5 * k;
-      b.vy += (dy / n) * 5.5 * k;
-      b.px = dx / n;
-      b.py = dy / n;
-      b.push = Math.min(1.5, b.push + k);
+      const k = (w.amp * Math.exp(-d / (900 * s)) * (b.held ? 0.12 : 1)) / Math.pow(b.m, 0.25);
+      b.vz += 30 * k;
       reached.push({ slab: b, k });
     }
     if (w.r > 2600 * s) shocks.splice(i, 1);
@@ -170,60 +186,54 @@ export function openness(loud: number, progress: number | null | undefined): num
   return clamp(loud * (0.92 + 0.16 * p) + 0.05 * p, 0, 1);
 }
 
-/** Steps every slab toward the opening `open` asks for, and rings its jolt out. `snap` lands it there at once. */
-export function stepSlabs(slabs: Slab[], fol: Pick<Follower, "lev">, open: number, dt: number, snap: boolean) {
+/** Steps every slab toward the opening `open` asks for, and settles its shock. `snap` lands it there at once. */
+export function stepSlabs(slabs: Slab[], open: number, dt: number, snap: boolean) {
+  const aim = smooth(0.2, 0.95, open);
   const n = Math.max(1, Math.ceil(dt * 120));
   const h = dt / n;
+  // Two eases in a row, so the wall starts and stops gently; it closes slower than it opens.
   for (const b of slabs) {
     if (b.gone) continue;
-    const lev = fol.lev[b.band];
-    const aim = smooth(b.from, b.from + 0.4, open) * (0.72 + 0.28 * lev);
-    // Heavy slabs take longer both ways, and all of them come down slower than they go up.
-    const tau = (aim > b.o ? 0.45 : 1.3) * Math.pow(b.m, 0.4);
-    b.o = snap ? aim : b.o + (aim - b.o) * ease(dt, tau);
-    const lift = b.held ? 0 : (0.05 + 0.5 * b.o) * lev * open;
-    b.heave = snap ? lift : b.heave + (lift - b.heave) * ease(dt, 0.12 + 0.1 * b.m);
+    const tau = aim > b.o ? 0.3 : 0.8;
+    b.aim = snap ? aim : b.aim + (aim - b.aim) * ease(dt, tau);
+    b.o = snap ? aim : b.o + (b.aim - b.o) * ease(dt, tau);
     if (snap) {
-      b.z = b.vz = b.tx = b.ty = b.vx = b.vy = b.push = 0;
+      b.z = b.vz = 0;
       continue;
     }
-    const k = 190 / Math.pow(b.m, 0.5);
-    const c = 2 * Math.sqrt(k) * 0.42;
+    // Critically damped: a shock lifts a slab once and sets it down.
     for (let i = 0; i < n; i++) {
-      b.vz += (-k * b.z - c * b.vz) * h;
-      b.vx += (-k * b.tx - c * b.vx) * h;
-      b.vy += (-k * b.ty - c * b.vy) * h;
+      b.vz += (-170 * b.z - 26 * b.vz) * h;
       b.z += b.vz * h;
-      b.tx += b.vx * h;
-      b.ty += b.vy * h;
     }
-    b.push *= Math.exp(-dt / 0.16);
   }
 }
 
 export interface Pose {
-  // The shift in px, the turn, the slopes, and the height of the centre in slab thicknesses.
+  // The shift in px, the turn, and the height in slab thicknesses.
   x: number;
   y: number;
   a: number;
-  gx: number;
-  gy: number;
   z: number;
   // How far the face leans to the light, from the opening alone: a jolt moves a slab and never lights it.
   lean: number;
 }
 
-/** Where a slab stands now: it lifts clear before it slides. */
+/** How far a shock may push this slab as it stands, px: under half the room to its nearest neighbour. */
+export function slack(b: Slab): number {
+  const k = Math.min(ROOM_STEPS - 1, Math.floor(b.o * ROOM_STEPS));
+  return Math.max(0, Math.min(b.room[k] ?? 0, b.room[k + 1] ?? 0) - 1.05) / 2;
+}
+
+/** Where a slab stands now. */
 export function poseOf(b: Slab, s: number): Pose {
-  const rise = smooth(0, 0.45, b.o);
-  const slide = smooth(0.12, 1, b.o);
+  const push = b.held ? 0 : Math.min(slack(b), PUSH_MAX * s) * clamp(b.z * 1.5, 0, 1);
+  const rise = smooth(0, 1, b.o);
   return {
-    x: b.dx * slide + b.px * b.push * 11 * s,
-    y: b.dy * slide + b.py * b.push * 11 * s,
-    a: b.da * slide,
-    gx: b.gx * rise + clamp(b.tx, -0.25, 0.25),
-    gy: b.gy * rise + clamp(b.ty, -0.25, 0.25),
-    z: b.up * rise + b.heave + Math.max(-0.3, b.z),
-    lean: (b.gx * 0.6 + b.gy * 0.8) * rise,
+    x: b.dx * b.o + b.ex * push,
+    y: b.dy * b.o + b.ey * push,
+    a: b.da * b.o,
+    z: b.up * rise + Math.max(0, b.z),
+    lean: b.slope * rise,
   };
 }

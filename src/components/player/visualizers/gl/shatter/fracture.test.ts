@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { boxOf, centroid, cutExits, fracture, holds, hubDist, planHubs, polyArea } from "./fracture";
+import { boxOf, centroid, cutExits, fracture, holds, hubDist, planHubs, polyArea, recessOf } from "./fracture";
 import { inside } from "./blow";
 import { dRect, grow, rng } from "../shared/concrete";
 
@@ -16,18 +16,22 @@ const LAYOUTS: { name: string; tile: VisRect; words: VisRect[]; corner: boolean 
 
 const planOf = (l: (typeof LAYOUTS)[number]) => {
   const keep = l.words.map((q) => grow(q, 9));
-  return { w: 1000, h: 680, s: 1, tile: l.tile, keep, hubs: planHubs(1000, 680, l.tile, keep, l.corner) };
+  return { w: 1000, h: 680, s: 1, tile: l.tile, hole: recessOf(l.tile, keep), keep, hubs: planHubs(1000, 680, l.tile, keep, l.corner) };
 };
 
 describe.each(LAYOUTS)("fracture, $name", (l) => {
   const plan = planOf(l);
   const slabs = fracture(plan, rng(1013));
 
-  it("covers the stage once", () => {
+  it("covers the stage round the recess once", () => {
+    const [hx, hy, hw, hh] = plan.hole;
     for (let y = 7.3; y < 680; y += 31) {
-      for (let x = 5.7; x < 1000; x += 29) expect(slabs.filter((q) => inside(q, x, y)).length).toBe(1);
+      for (let x = 5.7; x < 1000; x += 29) {
+        const under = x > hx && x < hx + hw && y > hy && y < hy + hh;
+        expect(slabs.filter((q) => inside(q, x, y)).length).toBe(under ? 0 : 1);
+      }
     }
-    expect(slabs.reduce((a, q) => a + polyArea(q), 0)).toBeCloseTo(1120 * 800, 0);
+    expect(slabs.reduce((a, q) => a + polyArea(q), 0)).toBeCloseTo(1120 * 800 - hw * hh, 0);
   });
 
   it("breaks into many slabs of mixed size", () => {
