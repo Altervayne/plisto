@@ -223,7 +223,13 @@ pub fn plan_trim<R: Read + Seek>(
                 replace(&mut out, chunk, unit, body)?;
             }
             Body::Id3(id3) if !frame_changes.changes.is_empty() => {
-                out.id3_chunk(chunk.id, &id3.tag, &frame_changes.changes, Some(chunk))?;
+                out.id3_chunk(
+                    chunk.id,
+                    &id3.tag,
+                    &frame_changes.changes,
+                    Some(chunk),
+                    None,
+                )?;
             }
             _ => out.copy(chunk.range.start..chunk.end()),
         }

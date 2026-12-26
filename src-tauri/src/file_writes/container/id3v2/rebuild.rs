@@ -105,6 +105,17 @@ fn emptied(tag: &Tag, changes: &[Change]) -> Option<Vec<Edit>> {
 /// Rebuilds `tag` with `changes` for an output where the tag starts at `out_at`. With no changes
 /// the output is the source tag as it is.
 pub fn rebuild(tag: &Tag, changes: &[Change], out_at: u64) -> Result<Rebuilt, RebuildError> {
+    rebuild_sized(tag, changes, out_at, None)
+}
+
+/// `rebuild` with the body length the tag takes when its frames fit in it, as an undo gives a grown
+/// tag its old size back.
+pub fn rebuild_sized(
+    tag: &Tag,
+    changes: &[Change],
+    out_at: u64,
+    body_len: Option<u64>,
+) -> Result<Rebuilt, RebuildError> {
     if tag.range.is_empty() && changes.is_empty() {
         return Ok(Rebuilt {
             pieces: Vec::new(),
@@ -183,7 +194,7 @@ pub fn rebuild(tag: &Tag, changes: &[Change], out_at: u64) -> Result<Rebuilt, Re
         put(&mut pieces, Piece::Bytes(bytes));
     }
 
-    let room = tag.body_len();
+    let room = body_len.filter(|&n| n >= inner).unwrap_or(tag.body_len());
     let padding = match inner <= room {
         true => room - inner,
         false if tag.has_footer() => 0,

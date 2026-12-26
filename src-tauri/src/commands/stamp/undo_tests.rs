@@ -7,9 +7,10 @@ use crate::file_writes::backups::discard_batch;
 use crate::file_writes::container::flac::Flac;
 use crate::file_writes::container::mp3::Mp3;
 use crate::file_writes::container::pace::Pace;
+use crate::file_writes::container::riff::walk_riff;
 use crate::file_writes::fault::Step;
 use crate::file_writes::recover::{recover_root, sweep_pending};
-use crate::file_writes::stamp::tests::{flac, info, item, m4a_tagged, mp3, text, wav};
+use crate::file_writes::stamp::tests::{chunk, flac, id3, info, item, m4a_tagged, mp3, text, wav};
 use crate::file_writes::verify::Walk;
 use crate::scan::read_tags_detailed;
 use std::fs;
@@ -482,6 +483,7 @@ fn add_comment(path: &std::path::Path) {
     frame.extend_from_slice(&[0, 0]);
     frame.extend(body);
     let edits = StampEdits::Wav(TagChanges {
+        restore: None,
         info: Vec::new(),
         id3: vec![Change {
             id: *b"COMM",
@@ -538,4 +540,182 @@ fn a_file_the_player_holds_is_counted_as_failed_by_a_put_back() {
     let out = rig.put_back(batch, Fault::NONE).unwrap();
     assert_eq!((out.restored, out.changed, out.failed), (0, 0, 1));
     assert_eq!(rig.title("a.flac").as_deref(), Some("New"));
+}
+
+// ---- WAV INFO ----
+
+// Files the track into an album and gives it a title, an artist and `genres`.
+fn file_it(rig: &Rig, name: &str, artist: &str, genres: &[&str]) {
+    let id = rig.id(name);
+    {
+        let mut conn = rig.state.db.lock().unwrap();
+        db::create_album(
+            &mut conn,
+            Some("Album".to_string()),
+            Some("Band".to_string()),
+            Some(2020),
+            None,
+            None,
+            &[id],
+            "album",
+            1,
+        )
+        .unwrap();
+        let ids: Vec<i64> = genres
+            .iter()
+            .map(|g| db::get_or_create_genre(&conn, g, 1).unwrap())
+            .collect();
+        db::set_track_genres(&conn, id, &ids).unwrap();
+    }
+    rig.edit(name, Some("Title"), Some(artist));
+}
+
+// The INFO strings of a WAV, id and value in list order.
+fn info_of(path: &std::path::Path) -> Vec<(String, String)> {
+    let bytes = fs::read(path).unwrap();
+    let (never_yield, never) = (AtomicBool::new(false), || false);
+    let mut pace = Pace::new(&never_yield, &never);
+    let riff = walk_riff(
+        &mut std::io::Cursor::new(&bytes),
+        bytes.len() as u64,
+        &mut pace,
+    )
+    .unwrap();
+    let subs = riff
+        .info()
+        .map(|i| i.subchunks.as_slice())
+        .unwrap_or_default();
+    subs.iter()
+        .map(|sub| {
+            let range = &sub.unit.range;
+            let body = &bytes[range.start as usize + 8..range.end as usize];
+            let text = body.split(|&b| b == 0).next().unwrap_or_default();
+            (
+                String::from_utf8_lossy(&sub.unit.key.id).into_owned(),
+                String::from_utf8_lossy(text).into_owned(),
+            )
+        })
+        .collect()
+}
+
+fn pairs(of: &[(&str, &str)]) -> Vec<(String, String)> {
+    of.iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
+}
+
+// Stamps `file`, checks its INFO list, undoes and compares the bytes.
+fn round_trip(tag: &str, file: Vec<u8>, artist: &str, genres: &[&str], after: &[(&str, &str)]) {
+    let rig = Rig::with_files(tag, &[("a.wav", file.clone())]);
+    file_it(&rig, "a.wav", artist, genres);
+    let batch = rig.stamp(&["a.wav"]);
+    assert_eq!(info_of(&rig.source("a.wav")), pairs(after), "{tag}");
+    assert_eq!(rig.title("a.wav").as_deref(), Some("Title"));
+    let (done, events) = rig.undo(batch, Fault::NONE);
+    done.unwrap();
+    assert_eq!(
+        fs::read(rig.source("a.wav")).unwrap(),
+        file,
+        "{tag} {events:?}"
+    );
+    assert_eq!(rig.staged(), 0);
+}
+
+const ALL_SIX: [(&str, &str); 6] = [
+    ("INAM", "Title"),
+    ("IART", "Singer"),
+    ("IPRD", "Album"),
+    ("ICRD", "2020"),
+    ("ITRK", "1"),
+    ("IGNR", "Pop"),
+];
+
+#[test]
+fn a_bare_wav_gets_every_info_field_and_undo_restores_its_bytes() {
+    let file = wav(&[chunk(b"bext", &[7u8; 603]), chunk(b"cue ", &[0u8; 4])]);
+    round_trip("info_bare", file, "Singer", &["Pop"], &ALL_SIX);
+}
+
+#[test]
+fn an_info_list_holding_an_album_is_completed_beside_a_tight_id3_tag_and_restored() {
+    let tag = id3(3, &[text(3, b"TALB", &["Album"])]);
+    let file = wav(&[info(&[(b"IPRD", "Album")]), chunk(b"id3 ", &tag)]);
+    let after = [2, 0, 1, 3, 4, 5].map(|i| ALL_SIX[i]);
+    round_trip("info_album", file, "Singer", &["Pop"], &after);
+}
+
+#[test]
+fn a_full_info_list_takes_the_library_values_and_is_restored() {
+    let file = wav(&[info(&[
+        (b"INAM", "Old"),
+        (b"IART", "Old"),
+        (b"IPRD", "Old"),
+        (b"ICRD", "1999-01-02"),
+        (b"ITRK", "07"),
+        (b"IGNR", "Old"),
+        (b"ICMT", "kept"),
+    ])]);
+    let after = [
+        ("INAM", "Title"),
+        ("IART", "Singer"),
+        ("IPRD", "Album"),
+        ("ICRD", "2020"),
+        ("ITRK", "01"),
+        ("IGNR", "Pop"),
+        ("ICMT", "kept"),
+    ];
+    round_trip("info_full", file, "Singer", &["Pop"], &after);
+}
+
+#[test]
+fn a_non_ascii_artist_is_left_out_of_info_and_undo_restores_the_bytes() {
+    let after = [0, 2, 3, 4, 5].map(|i| ALL_SIX[i]);
+    round_trip("info_ascii", wav(&[]), "Caf\u{e9}", &["Pop"], &after);
+}
+
+#[test]
+fn several_genres_add_no_info_genre_and_undo_restores_the_bytes() {
+    let after = [0, 1, 2, 3, 4].map(|i| ALL_SIX[i]);
+    round_trip("info_genres", wav(&[]), "Singer", &["Pop", "Rock"], &after);
+}
+
+#[test]
+fn a_write_adding_info_recovers_to_one_whole_file_after_any_step() {
+    let original = wav(&[]);
+    for (n, step) in STEPS_TO_SYNC.into_iter().enumerate() {
+        let rig = Rig::with_files(&format!("info_fault_{n}"), &[("a.wav", original.clone())]);
+        file_it(&rig, "a.wav", "Singer", &["Pop"]);
+        let preview = rig.preview(tracks(&[rig.id("a.wav")]));
+        let (done, _) = rig.run_with(&preview, StampMode::All, Fault::abort_after(step));
+        assert!(done.is_err(), "{step:?}");
+        rig.recover();
+        assert_eq!(fs::read(rig.source("a.wav")).unwrap(), original, "{step:?}");
+        assert_eq!(rig.staged(), 0, "{step:?}");
+    }
+}
+
+#[test]
+fn an_undo_of_added_info_recovers_to_one_whole_file_after_any_step() {
+    let original = wav(&[]);
+    for (n, step) in STEPS_TO_SYNC.into_iter().enumerate() {
+        let rig = Rig::with_files(&format!("info_undo_{n}"), &[("a.wav", original.clone())]);
+        file_it(&rig, "a.wav", "Singer", &["Pop"]);
+        let batch = rig.stamp(&["a.wav"]);
+        let stamped = fs::read(rig.source("a.wav")).unwrap();
+        let (done, _) = rig.undo(batch, Fault::abort_after(step));
+        assert!(done.is_err(), "{step:?}");
+        rig.recover();
+        let now = fs::read(rig.source("a.wav")).unwrap();
+        assert!(now == original || now == stamped, "{step:?}");
+    }
+}
+
+#[test]
+fn putting_back_a_stamp_that_added_info_restores_the_bytes() {
+    let original = wav(&[]);
+    let rig = Rig::with_files("info_put_back", &[("a.wav", original.clone())]);
+    file_it(&rig, "a.wav", "Singer", &["Pop"]);
+    let batch = rig.stamp(&["a.wav"]);
+    assert_eq!(rig.put_back(batch, Fault::NONE).unwrap().restored, 1);
+    assert_eq!(fs::read(rig.source("a.wav")).unwrap(), original);
 }

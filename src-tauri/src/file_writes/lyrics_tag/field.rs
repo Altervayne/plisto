@@ -170,6 +170,7 @@ pub fn edits(fields: &Fields, unit: Option<&LyricsUnit>, text: &str) -> Result<S
                 }),
                 _ => StampEdits::Wav(WavChanges {
                     info: Vec::new(),
+                    restore: None,
                     id3: vec![change],
                 }),
             }

@@ -25,7 +25,7 @@ use crate::db::stamp_diff::clear_stamped_edits;
 use crate::dto::StampChange;
 use crate::file_writes::container::emit::emit;
 use crate::file_writes::container::pace::Pace;
-use crate::file_writes::container::riff::tags::TagsError;
+use crate::file_writes::container::riff::tags::{TagsError, WavShape};
 use crate::file_writes::container::{EditOp, Layout, UnitKey};
 use crate::file_writes::frame::{json, write_framed, WrittenFile};
 use crate::file_writes::names::{backup_name, new_op_id, temp_name};
@@ -66,6 +66,9 @@ pub struct StampWritten {
     pub units: Vec<UnitWritten>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before: Option<ManagedBefore>,
+    /// A WAV's shape before the write, which a unit undo gives back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wav: Option<WavShape>,
 }
 
 /// The managed fields of a file's tags as the scan read them, as stored.
@@ -130,6 +133,7 @@ pub fn stamp_in_place(
     let planned = plan_edits(&mut reader, job.edits, &mut pace).map_err(halt_of)?;
     let (priors, units) = unit_record(&mut reader, &planned)?;
     drop(reader);
+    let wav = planned.wav;
     let before = read_tags_detailed(&file.source).0;
     let managed = ManagedBefore::of(&before);
     let expect = read_back(before, job.changes, job.values);
@@ -158,6 +162,7 @@ pub fn stamp_in_place(
             file: written.clone(),
             units: units.clone(),
             before: Some(managed.clone()),
+            wav,
         };
         json(&UndoDraft {
             track_id: Some(file.track_id),

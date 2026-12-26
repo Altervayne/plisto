@@ -87,11 +87,16 @@ pub fn unstamp(run: &mut WriteRun, file: &TrimFile, undo: &UndoRow) -> Result<Un
         .walk(&mut File::open(&file.source)?, &mut pace)
         .map_err(walk_halt)?;
     let (reverts, changed) = reverts(&layout, &priors, &written.units);
-    let expected = Expected::of(&reverts, &changed, written.before.clone());
     if reverts.is_empty() {
         return Ok(Unstamped::Changed);
     }
-    let edits = edits_of(&file.source, &reverts)?;
+    // The scan reads INFO only in a file with no ID3 tag, so beside one it names no field.
+    let tagged = layout.units.iter().any(|u| u.key.path == ID3_PATH);
+    let expected = Expected::of(&reverts, &changed, written.before.clone(), tagged);
+    let mut edits = edits_of(&file.source, &reverts)?;
+    if let StampEdits::Wav(changes) = &mut edits {
+        changes.restore = written.wav;
+    }
     let planned = plan_edits(&mut File::open(&file.source)?, &edits, &mut pace).map_err(halt_of)?;
     let before = read_tags_detailed(&file.source).0;
 
@@ -198,6 +203,7 @@ impl Expected {
         reverts: &[(UnitKey, Revert)],
         changed: &[UnitKey],
         before: Option<ManagedBefore>,
+        tagged: bool,
     ) -> Self {
         // A row that predates the recorded fields has its units as the only proof.
         if before.is_none() {
@@ -207,9 +213,16 @@ impl Expected {
                 before,
             };
         }
-        let as_read: Vec<Field> = changed.iter().flat_map(fields_of).copied().collect();
+        let read = |key: &UnitKey| !(tagged && key.path == INFO_PATH);
+        let as_read: Vec<Field> = changed
+            .iter()
+            .filter(|k| read(k))
+            .flat_map(fields_of)
+            .copied()
+            .collect();
         let mut named = as_read.clone();
-        named.extend(reverts.iter().flat_map(|(key, _)| fields_of(key)));
+        let reverted = reverts.iter().map(|(key, _)| key).filter(|k| read(k));
+        named.extend(reverted.flat_map(fields_of));
         named.sort_by_key(|f| STAMP_FIELDS.iter().position(|s| s == f));
         named.dedup();
         Expected {
@@ -442,7 +455,11 @@ pub(in crate::file_writes) fn edits_of(
         }
     }
     Ok(match Format::from_source(source) {
-        Some(Format::Wav) => StampEdits::Wav(WavChanges { info, id3 }),
+        Some(Format::Wav) => StampEdits::Wav(WavChanges {
+            info,
+            id3,
+            restore: None,
+        }),
         Some(Format::Flac) => StampEdits::Flac(comments),
         Some(Format::Mp3) => StampEdits::Mp3(Mp3Changes {
             id3,

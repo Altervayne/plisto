@@ -420,6 +420,7 @@ fn no_change_writes_the_file_as_it_is() {
 fn a_title_edit_in_info_only_keeps_every_other_chunk() {
     let rig = Rig::new(wav(true, false));
     let changes = TagChanges {
+        restore: None,
         info: vec![title_info("A new title")],
         id3: Vec::new(),
     };
@@ -440,6 +441,7 @@ fn a_title_edit_in_info_only_keeps_every_other_chunk() {
 fn a_title_edit_in_id3_only_keeps_every_other_chunk() {
     let rig = Rig::new(wav(false, true));
     let changes = TagChanges {
+        restore: None,
         info: Vec::new(),
         id3: vec![title_id3("Other")],
     };
@@ -465,6 +467,7 @@ fn a_title_edit_in_id3_only_keeps_every_other_chunk() {
 fn a_title_edit_in_both_writes_both() {
     let rig = Rig::new(wav(true, true));
     let changes = TagChanges {
+        restore: None,
         info: vec![title_info("Both way")],
         id3: vec![title_id3("Both way")],
     };
@@ -497,6 +500,7 @@ fn a_title_edit_in_both_writes_both() {
 fn a_title_info_cannot_hold_leaves_info_alone() {
     let rig = Rig::new(wav(true, true));
     let changes = TagChanges {
+        restore: None,
         info: vec![title_info("Caf\u{e9}")],
         id3: vec![title_id3("Caf\u{e9}")],
     };
@@ -517,6 +521,7 @@ fn a_title_info_cannot_hold_leaves_info_alone() {
 fn a_file_without_tags_gets_an_info_list_and_an_id3_chunk_at_the_end() {
     let rig = Rig::new(wav(false, false));
     let changes = TagChanges {
+        restore: None,
         info: vec![title_info("Fresh")],
         id3: vec![title_id3("Fresh")],
     };
@@ -545,6 +550,7 @@ fn rf64_is_refused_before_any_temp_exists() {
         let source = rig_dir.path.join("big.wav");
         fs::write(&source, &bytes).unwrap();
         let changes = TagChanges {
+            restore: None,
             info: vec![title_info("x")],
             id3: Vec::new(),
         };
@@ -565,6 +571,7 @@ fn info_and_id3_changes_that_would_renumber_or_are_not_text_are_refused() {
     );
     let rig = Rig::new(riff_of(b"RIFF", &[fmt, twins, data]));
     let remove_first = TagChanges {
+        restore: None,
         info: vec![InfoChange {
             id: *b"ICMT",
             occurrence: 0,
@@ -576,6 +583,7 @@ fn info_and_id3_changes_that_would_renumber_or_are_not_text_are_refused() {
     assert!(matches!(refused, Err(TagsError::Change(d)) if d.contains("renumbers")));
 
     let readd = TagChanges {
+        restore: None,
         info: vec![
             InfoChange {
                 id: *b"ICMT",
@@ -594,6 +602,7 @@ fn info_and_id3_changes_that_would_renumber_or_are_not_text_are_refused() {
     assert!(matches!(refused, Err(TagsError::Change(d)) if d.contains("both removed and added")));
 
     let txxx = TagChanges {
+        restore: None,
         info: Vec::new(),
         id3: vec![Change {
             id: *b"TXXX",
@@ -620,6 +629,7 @@ fn removing_the_last_info_twin_passes_the_verifier() {
     );
     let rig = Rig::new(riff_of(b"RIFF", &[fmt, twins, data]));
     let changes = TagChanges {
+        restore: None,
         info: vec![InfoChange {
             id: *b"ICMT",
             occurrence: 1,
@@ -660,6 +670,7 @@ pub(crate) fn credentialed() -> Vec<u8> {
 fn a_title_edit_drops_the_credential_as_a_removal_and_keeps_every_other_chunk() {
     let rig = Rig::new(credentialed());
     let changes = TagChanges {
+        restore: None,
         info: vec![title_info("Clean")],
         id3: vec![title_id3("Clean")],
     };

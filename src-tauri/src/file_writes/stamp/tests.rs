@@ -61,7 +61,7 @@ fn txxx(major: u8, description: &str, value: &str) -> Vec<u8> {
     )
 }
 
-fn id3(major: u8, frames: &[Vec<u8>]) -> Vec<u8> {
+pub(crate) fn id3(major: u8, frames: &[Vec<u8>]) -> Vec<u8> {
     let inner = frames.concat();
     let padding = 64;
     let mut out = vec![b'I', b'D', b'3', major, 0, 0];
@@ -133,7 +133,7 @@ pub(crate) fn wav(chunks: &[Vec<u8>]) -> Vec<u8> {
     out
 }
 
-fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+pub(crate) fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
     let mut out = id.to_vec();
     out.extend_from_slice(&(body.len() as u32).to_le_bytes());
     out.extend_from_slice(body);
@@ -589,7 +589,35 @@ fn an_info_only_wav_gets_an_id3_tag_seeded_from_info() {
     };
     let ids: Vec<&[u8; 4]> = changes.id3.iter().map(|c| &c.id).collect();
     assert_eq!(ids, vec![b"TIT2", b"TPE1", b"TALB"]);
-    assert!(changes.info.is_empty(), "INFO holds no album key to mirror");
+    let ids: Vec<&[u8; 4]> = changes.info.iter().map(|c| &c.id).collect();
+    assert_eq!(ids, vec![b"IPRD"], "INFO gets the album it lacks");
+}
+
+#[test]
+fn a_wav_whose_id3_matches_is_unchanged_though_info_lacks_the_fields() {
+    let tag = id3(3, &[text(3, b"TIT2", &["Song"])]);
+    let file = wav(&[chunk(b"id3 ", &tag)]);
+    let values = StampValues {
+        title: Some("Song".to_string()),
+        ..StampValues::default()
+    };
+    assert_eq!(diff(file, Format::Wav, &values), Err(FileSkip::Unchanged));
+}
+
+#[test]
+fn an_info_track_under_iprt_is_set_there_and_no_itrk_is_added() {
+    let file = wav(&[info(&[(b"IPRT", "3/12")])]);
+    let values = StampValues {
+        track: Some(4),
+        ..StampValues::default()
+    };
+    let d = diff(file, Format::Wav, &values).unwrap();
+    let StampEdits::Wav(changes) = &d.edits else {
+        panic!("a wav edit");
+    };
+    assert_eq!(changes.info.len(), 1);
+    assert_eq!(&changes.info[0].id, b"IPRT");
+    assert_eq!(changes.info[0].edit, InfoEdit::Text("4/12".to_string()));
 }
 
 // ---- M4A ----

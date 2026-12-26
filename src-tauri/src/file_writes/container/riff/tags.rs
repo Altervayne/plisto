@@ -1,7 +1,7 @@
 /*
  * The WAV tag writer: a plan that edits the LIST/INFO subchunks and the frames of the ID3v2 tag in
  * the `id3 ` chunk, and copies every other chunk as stored. A list or tag the file lacks is added
- * as a new chunk at the end. The RIFF size, the rebuilt chunks' headers and their pad bytes are
+ * as a new chunk at the end, so the audio does not move. The RIFF size, the rebuilt chunks' headers and their pad bytes are
  * recomputed, and a signed content credential, a C2PA chunk or a GEOB frame in the tag, is dropped.
  * INFO is a mirror: a value it cannot hold is left out of it and reported, so the ID3 tag carries
  * it alone.
@@ -11,6 +11,8 @@
 use std::fmt;
 use std::io::{self, Read, Seek, SeekFrom};
 
+use serde::{Deserialize, Serialize};
+
 // -- Local Imports --
 use super::info::{holds, rebuild_info, InfoChange, InfoEdit};
 use super::{
@@ -19,7 +21,7 @@ use super::{
 };
 use super::{LIST_HEADER_LEN, SIZE_FIELD};
 use crate::file_writes::container::id3v2::credential::removals;
-use crate::file_writes::container::id3v2::rebuild::{push, rebuild, Change, RebuildError};
+use crate::file_writes::container::id3v2::rebuild::{push, rebuild_sized, Change, RebuildError};
 use crate::file_writes::container::id3v2::Tag;
 use crate::file_writes::container::pace::{Pace, Paused};
 use crate::file_writes::container::{
@@ -27,11 +29,23 @@ use crate::file_writes::container::{
 };
 use crate::file_writes::verify::WalkError;
 
+/// What an undo needs, beyond the units, to give a file its old bytes back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WavShape {
+    /// Whether the file held a LIST/INFO chunk.
+    pub info_list: bool,
+    /// The body length of the ID3v2 tag, when the file held one.
+    pub id3_len: Option<u64>,
+}
+
 /// The edits of one write: INFO subchunks and ID3v2 frames.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TagChanges {
     pub info: Vec<InfoChange>,
     pub id3: Vec<Change>,
+    /// Set by an undo: an emptied list the write had created is dropped, and a tag the write grew
+    /// takes its old length.
+    pub restore: Option<WavShape>,
 }
 
 /// A planned tag write and the source walk it was planned against.
@@ -41,6 +55,8 @@ pub struct TagPlan {
     pub plan: WritePlan,
     /// The INFO changes left out because INFO cannot hold their value.
     pub left_alone: Vec<InfoChange>,
+    /// The source's shape.
+    pub shape: WavShape,
 }
 
 /// Why a tag write was not planned.
@@ -112,15 +128,26 @@ pub fn plan_tags<R: Read + Seek>(
         id3.extend(removals(reader, &found.tag)?);
     }
 
+    let shape = WavShape {
+        info_list: riff.info().is_some(),
+        id3_len: riff.id3().map(|found| found.tag.body_len()),
+    };
+    let drop_emptied = changes.restore.is_some_and(|s| !s.info_list);
+    let id3_len = changes.restore.and_then(|s| s.id3_len);
+
     let mut out = Out::new();
     for chunk in &riff.chunks {
         match &chunk.body {
             Body::Info(list) if !info.is_empty() => {
                 let rebuilt = rebuild_info(Some(list), &info, out.at)?;
-                out.add(rebuilt.pieces, rebuilt.edits, rebuilt.derived, rebuilt.len);
+                if drop_emptied && rebuilt.len == LIST_HEADER_LEN {
+                    out.edits.extend(rebuilt.edits);
+                } else {
+                    out.add(rebuilt.pieces, rebuilt.edits, rebuilt.derived, rebuilt.len);
+                }
             }
             Body::Id3(found) if !id3.is_empty() => {
-                out.id3_chunk(chunk.id, &found.tag, &id3, Some(chunk))?;
+                out.id3_chunk(chunk.id, &found.tag, &id3, Some(chunk), id3_len)?;
             }
             Body::Unit(unit) if chunk.id == CREDENTIAL => out.remove(unit),
             _ => out.copy(chunk.range.start..chunk.end()),
@@ -131,13 +158,14 @@ pub fn plan_tags<R: Read + Seek>(
         out.add(rebuilt.pieces, rebuilt.edits, rebuilt.derived, rebuilt.len);
     }
     if riff.id3().is_none() && !changes.id3.is_empty() {
-        out.id3_chunk(*b"id3 ", &Tag::fresh(len), &changes.id3, None)?;
+        out.id3_chunk(*b"id3 ", &Tag::fresh(len), &changes.id3, None, None)?;
     }
 
     Ok(TagPlan {
         layout: riff.layout(),
         plan: out.finish(Expect::Tags)?,
         left_alone,
+        shape,
     })
 }
 
@@ -210,9 +238,10 @@ impl Out {
         tag: &Tag,
         changes: &[Change],
         source: Option<&Chunk>,
+        tag_len: Option<u64>,
     ) -> Result<(), TagsError> {
         let start = self.at;
-        let rebuilt = rebuild(tag, changes, start + CHUNK_HEADER_LEN)?;
+        let rebuilt = rebuild_sized(tag, changes, start + CHUNK_HEADER_LEN, tag_len)?;
         // A tag dropped whole takes its chunk with it.
         if rebuilt.len == 0 && !tag.range.is_empty() {
             self.edits.extend(rebuilt.edits);

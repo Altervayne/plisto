@@ -2,8 +2,8 @@
  * The managed fields and where each tag stores them: the keys of ID3v2 frames, Vorbis comments,
  * iTunes items, RIFF INFO subchunks and the ID3v1 fields, how their stored bytes read as values,
  * and the edits that put the library's values into them. A field goes into every key of it the tag
- * holds, so no alias is left disagreeing; a tag holding none gets the field's default key, and a
- * mirror (INFO, ID3v1) gets none. Only the first value of a text field is replaced, since the scan
+ * holds, so no alias is left disagreeing; a tag holding none gets the field's default key, and the
+ * ID3v1 mirror gets none. Only the first value of a text field is replaced, since the scan
  * reads only the first. Track and disc keep their "/total" and their zero padding. Genres compare
  * as a set; a Vorbis comment holds one genre per entry, the other tags a list in one entry.
  *
@@ -30,7 +30,7 @@ use crate::model::RawTags;
 pub(super) use id3::genre_names;
 pub(super) use id3::{id3_edits, id3_store};
 pub(super) use ilst::{ilst_edits, ilst_store};
-pub(super) use mirrors::{info_edits, info_store, v1_edits, v1_store};
+pub(super) use mirrors::{info_fill, info_store, v1_edits, v1_store};
 #[cfg(test)]
 pub(super) use values::renumber;
 pub(super) use values::shown;
@@ -138,11 +138,13 @@ fn field_of(kind: TagKind, key: &str) -> Option<StampField> {
         .map(|&(_, field)| field)
 }
 
-/// The key a tag of `kind` gets a field under when it holds none; None for a mirror and for a
-/// field it has no key for. ID3v2.3 has no TDRC, so its year is TYER.
+/// The key a tag of `kind` gets a field under when it holds none; None for ID3v1 and for a field
+/// the tag has no key for. ID3v2.3 has no TDRC, so its year is TYER. An INFO track is ITRK, the
+/// id taggers read as a track number; IPRT also names a part.
 fn default_key(kind: TagKind, field: StampField) -> Option<&'static str> {
     match (kind, field) {
-        (TagKind::Info | TagKind::V1, _) => None,
+        (TagKind::V1, _) => None,
+        (TagKind::Info, Track) => Some("ITRK"),
         (TagKind::Id3v23, Year) => Some("TYER"),
         _ => keys(kind)
             .iter()
@@ -258,7 +260,7 @@ impl Store {
 
 // ---- Edits ----
 
-/// The edits that put `fields` into the store's tag. With `adds` off, as for a mirror, only keys
+/// The edits that put `fields` into the store's tag. With `adds` off, as for ID3v1, only keys
 /// the tag holds are edited.
 pub(super) fn ops(
     store: &Store,
@@ -301,10 +303,15 @@ fn genre_ops(store: &Store, values: &StampValues, adds: bool, out: &mut Vec<Op>)
     match store.kind {
         // ID3v1 has no list to mirror into beyond a fixed index, which it keeps.
         TagKind::V1 => {}
+        // INFO holds one genre, so several leave it as it is.
         TagKind::Info => {
-            if let ([genre], Some(&i)) = (&managed[..], store.entries_of("IGNR").first()) {
-                if store.entries[i].values.first().map(|v| v.trim()) != Some(genre) {
-                    out.push(Op::Set(i, vec![genre.clone()]));
+            if let [genre] = &managed[..] {
+                match store.entries_of("IGNR").first() {
+                    Some(&i)
+                        if store.entries[i].values.first().map(|v| v.trim()) == Some(genre) => {}
+                    Some(&i) => out.push(Op::Set(i, vec![genre.clone()])),
+                    None if adds => out.push(Op::Add("IGNR", vec![genre.clone()])),
+                    None => {}
                 }
             }
         }

@@ -7,8 +7,9 @@
  * refuses is a `layout` skip before any write is offered.
  *
  * A file whose only tags are mirrors (ID3v1 in an MP3, INFO in a WAV) gets a new ID3v2.3 tag seeded
- * with what the mirror holds, since the scan reads the new tag in its place. The mirrors themselves
- * follow the fields that change, where they can hold the value.
+ * with what the mirror holds, since the scan reads the new tag in its place. ID3v1 follows the
+ * fields that change. INFO, which Windows Explorer reads, gets every library value it can hold, but
+ * only along with a write of changed fields.
  */
 
 // -- Module Declarations --
@@ -38,7 +39,9 @@ use super::container::mp3::{walk_mp3, Mp3};
 use super::container::mp4::ilst::ItemChange;
 use super::container::mp4::{tags as mp4_tags, walk_mp4, Mp4};
 use super::container::pace::{Pace, Paused};
-use super::container::riff::tags::{self as riff_tags, TagChanges as WavChanges, TagsError};
+use super::container::riff::tags::{
+    self as riff_tags, TagChanges as WavChanges, TagsError, WavShape,
+};
 use super::container::riff::{walk_riff, Wav};
 use super::container::vorbis::Change as CommentChange;
 use super::container::{Layout, WritePlan};
@@ -258,6 +261,8 @@ pub struct PlannedTags {
     pub layout: Layout,
     pub plan: WritePlan,
     pub walker: &'static dyn Walk,
+    /// The source's shape, for a WAV.
+    pub wav: Option<WavShape>,
 }
 
 /// Plans `edits` against the file `reader` holds with its format's tag writer. Nothing is written.
@@ -266,9 +271,11 @@ pub fn plan_edits<R: Read + Seek>(
     edits: &StampEdits,
     pace: &mut Pace,
 ) -> Result<PlannedTags, TagsError> {
+    let mut wav = None;
     let (layout, plan, walker): (_, _, &'static dyn Walk) = match edits {
         StampEdits::Wav(c) => {
             let t = riff_tags::plan_tags(reader, c, pace)?;
+            wav = Some(t.shape);
             (t.layout, t.plan, &Wav)
         }
         StampEdits::Flac(c) => {
@@ -288,6 +295,7 @@ pub fn plan_edits<R: Read + Seek>(
         layout,
         plan,
         walker,
+        wav,
     })
 }
 
@@ -408,14 +416,13 @@ fn diff_wav<R: Read + Seek>(
     };
     let tag = riff.id3().map(|found| &found.tag);
     let (changes, genres_kept, id3) = id3_changes(reader, tag, &info, values)?;
-    let fields: Vec<StampField> = changes.iter().map(|c| c.field).collect();
-    let mirrored = fields::ops(&info, &fields, values, false);
     Ok(FileDiff {
         changes,
         genres_kept,
         edits: StampEdits::Wav(WavChanges {
-            info: fields::info_edits(&subs, &mirrored),
+            info: fields::info_fill(&info, &subs, values),
             id3,
+            restore: None,
         }),
     })
 }
