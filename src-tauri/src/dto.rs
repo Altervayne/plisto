@@ -276,6 +276,41 @@ pub struct GenreRemovalImpact {
     pub tracks: i64,
 }
 
+/// One group of a genre merge: the genre kept and the genres folded into it. Mirrors GenreMergeGroup.
+#[derive(Debug, Clone, Deserialize)]
+pub struct GenreMergeGroup {
+    pub target_id: i64,
+    pub source_ids: Vec<i64>,
+}
+
+/// A bulk genre change. Tagged on `kind`. Mirrors GenreChange in types.ts.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum GenreChange {
+    Merge { groups: Vec<GenreMergeGroup> },
+    Remove { genre_ids: Vec<i64> },
+}
+
+/// What a genre change would touch: distinct tracks carrying a genre that goes away, how many genres
+/// go away, and whether a restore point is saved first. Mirrors GenreChangeImpact.
+#[derive(Debug, Clone, Serialize)]
+pub struct GenreChangeImpact {
+    pub tracks: i64,
+    pub genres: i64,
+    pub takes_point: bool,
+}
+
+/// The result of a genre change. `track_ids` are the changed tracks; `landed_ids` holds the kept genre
+/// of each merge group and is empty for a removal. Mirrors GenreChangeOutcome.
+#[derive(Debug, Clone, Serialize)]
+pub struct GenreChangeOutcome {
+    pub tracks: i64,
+    pub genres: i64,
+    pub point_saved: bool,
+    pub track_ids: Vec<i64>,
+    pub landed_ids: Vec<i64>,
+}
+
 /// The stage a running scan is in. `enumerating` while the folder is walked, `reading` while
 /// tags are parsed, `done` on the single terminal emit.
 #[derive(Debug, Clone, Copy, Serialize)]

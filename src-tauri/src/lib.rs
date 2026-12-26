@@ -591,6 +591,8 @@ pub fn run() {
             commands::organize::delete_genre,
             commands::organize::genre_removal_impact,
             commands::organize::merge_genres,
+            commands::genres::preview_genre_change,
+            commands::genres::apply_genre_change,
             commands::organize::set_track_genres,
             commands::organize::add_album_genre,
             commands::organize::remove_album_genre,

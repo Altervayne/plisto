@@ -19,6 +19,7 @@ mod duplicates;
 mod export_ledger;
 pub(crate) mod file_writes;
 mod folder_moves;
+mod genre_changes;
 mod home_pins;
 mod listening;
 mod locate_folder;
@@ -65,6 +66,7 @@ pub use playlist_albums::{
     unpack_album_entry, ALBUM_MEMBER_KEY,
 };
 pub use folder_moves::{folder_moves, FolderMove};
+pub use genre_changes::{apply_genre_change, plan_genre_change};
 pub use home_pins::{
     add_pin_albums, add_pin_tracks, add_playlist_to_pin, create_pin, create_pin_from_playlist,
     delete_pin, list_pins, remove_pin_items, rename_pin, reorder_pin, restore_pin_items,

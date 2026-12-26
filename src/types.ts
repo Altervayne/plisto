@@ -301,10 +301,44 @@ export interface GenreRow {
   track_count: number;
 }
 
-/** The blast radius of deleting a genre: how many distinct tracks lose it. Mirrors GenreRemovalImpact. */
-export interface GenreRemovalImpact {
-  tracks: number;
+/** One group of a genre merge: the genre kept and the genres folded into it. Mirrors GenreMergeGroup. */
+export interface GenreMergeGroup {
+  target_id: number;
+  source_ids: number[];
 }
+
+/** A bulk genre change. Mirrors GenreChange in dto.rs. */
+export type GenreChange =
+  | { kind: "merge"; groups: GenreMergeGroup[] }
+  | { kind: "remove"; genre_ids: number[] };
+
+/**
+ * What a genre change would touch: distinct tracks carrying a genre that goes away, how many genres go
+ * away, and whether a restore point is saved first. Mirrors GenreChangeImpact.
+ */
+export interface GenreChangeImpact {
+  tracks: number;
+  genres: number;
+  takes_point: boolean;
+}
+
+/** The result of a genre change. Mirrors GenreChangeOutcome. */
+export interface GenreChangeOutcome {
+  tracks: number;
+  genres: number;
+  point_saved: boolean;
+  /** The changed tracks. */
+  track_ids: number[];
+  /** The kept genre of each merge group; empty for a removal. */
+  landed_ids: number[];
+}
+
+/**
+ * Why a genre change was refused with nothing changed, as the whole rejection string: `stale` names a
+ * genre that no longer exists, `overlap` names one genre twice, and `noPoint` is a large change whose
+ * restore point could not be saved. Any other string is a failure.
+ */
+export type GenreChangeRefusal = "stale" | "overlap" | "noPoint";
 
 /** The tally of a gone-track purge: rows dropped and albums the sweep emptied. Mirrors PurgeSummary. */
 export interface PurgeSummary {

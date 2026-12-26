@@ -1247,6 +1247,43 @@ mod tests {
     }
 
     #[test]
+    fn a_rescan_of_a_changed_file_brings_no_merged_or_removed_genre_back() {
+        use crate::dto::{GenreChange, GenreMergeGroup};
+        let music = TempDir::new("scan_music");
+        let store = TempDir::new("scan_db");
+        let db_path = store.path.join("plisto.sqlite");
+        let file = music.path.join("a.flac");
+        write_flac_with_genres(&file, &["Hip Hop", "Other"]);
+        scan(&music.path, &db_path);
+
+        let mut conn = db::open_db(&db_path).unwrap();
+        let track: i64 = conn.query_row("SELECT id FROM tracks", [], |r| r.get(0)).unwrap();
+        let [kept, merged, removed] =
+            ["Hip-Hop", "Hip Hop", "Other"].map(|name| db::create_genre(&conn, name, 1).unwrap().id);
+        db::set_track_genres(&conn, track, &[merged, removed]).unwrap();
+        let group = GenreMergeGroup { target_id: kept, source_ids: vec![merged] };
+        let changes = [
+            GenreChange::Merge { groups: vec![group] },
+            GenreChange::Remove { genre_ids: vec![removed] },
+        ];
+
+        // Each file differs in length from the one before, so its stats move.
+        let retagged = [&["Hip Hop", "Other", "Jazz"][..], &["Hip Hop", "Other", "Jazz", "Soul"]];
+        for (change, tags) in changes.iter().zip(retagged) {
+            let plan = db::plan_genre_change(&conn, change).unwrap();
+            db::apply_genre_change(&mut conn, change, &plan).unwrap();
+            let before = db::load_track_genre_ids(&conn).unwrap();
+            let names = db::list_genres(&conn).unwrap().len();
+
+            write_flac_with_genres(&file, tags);
+            assert_eq!(scan(&music.path, &db_path).updated, 1);
+            assert_eq!(db::load_track_genre_ids(&conn).unwrap(), before);
+            assert_eq!(db::list_genres(&conn).unwrap().len(), names);
+        }
+        assert_eq!(db::load_track_genre_ids(&conn).unwrap(), [(track, kept)]);
+    }
+
+    #[test]
     fn a_legacy_row_without_raw_genres_is_re_read_once() {
         let music = TempDir::new("scan_music");
         let store = TempDir::new("scan_db");
