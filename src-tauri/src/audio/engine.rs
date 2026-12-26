@@ -1045,6 +1045,11 @@ impl Engine {
         // A boundary crossed since the last tick is promoted first, so the command acts on the track
         // actually playing.
         self.promote();
+        // A Stop over a sounding preview ends only the preview: the queue is not its to empty.
+        let cmd = match cmd {
+            PlayerCmd::Stop if self.stop_at_frame.is_some() => PlayerCmd::EndPreview,
+            other => other,
+        };
         let Some(cmd) = self.snippet_guard(cmd) else {
             return;
         };
@@ -1117,7 +1122,16 @@ impl Engine {
                 self.record_manual_end();
                 self.wind_down = WindDown::Off;
                 self.stop_playback();
+                self.queue.clear();
+                self.original_order.clear();
+                self.index = 0;
+                self.emit_queue();
                 self.emit(true);
+            }
+            PlayerCmd::EndPreview => {
+                if self.stop_at_frame.is_some() {
+                    self.end_preview();
+                }
             }
             PlayerCmd::Next => {
                 self.record_manual_end();

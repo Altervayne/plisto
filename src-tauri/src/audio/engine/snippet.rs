@@ -90,13 +90,13 @@ impl Engine {
         }
     }
 
-    /// A play, pause or resume becomes a Stop while a snippet sounds.
+    /// A play, pause or resume ends the preview while a snippet sounds.
     pub(super) fn snippet_transport(&self, cmd: PlayerCmd) -> PlayerCmd {
         match cmd {
             PlayerCmd::TogglePlay | PlayerCmd::Pause | PlayerCmd::Resume
                 if self.snippet_sounding() =>
             {
-                PlayerCmd::Stop
+                PlayerCmd::EndPreview
             }
             other => other,
         }
@@ -163,8 +163,9 @@ impl Engine {
     }
 
     /// Routes a command while a track is lent. Snippet and volume commands leave the lend alone; a
-    /// play or resume brings the track back playing and a pause only ends the snippet; a Play or a
-    /// stop take the track over; anything else, a load included, gets the track back paused first.
+    /// play or resume brings the track back playing, while a pause or an end of preview only ends the
+    /// snippet; a Play or a stop take the track over; anything else, a load included, gets the track
+    /// back paused first.
     /// Returns the command when the ordinary path should run it.
     pub(super) fn lent_command(&mut self, cmd: PlayerCmd) -> Option<PlayerCmd> {
         if self.lent.is_none() {
@@ -188,7 +189,7 @@ impl Engine {
                 self.take_back(true);
                 None
             }
-            PlayerCmd::Pause => {
+            PlayerCmd::Pause | PlayerCmd::EndPreview => {
                 self.end_preview();
                 None
             }

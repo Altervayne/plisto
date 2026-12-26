@@ -138,7 +138,7 @@ export function QueueList() {
     }
   };
 
-  // With no stream the queue is the saved session: stopping alone would bring it back at the next launch.
+  // With no stream the queue is the saved session, emptied at once so a quick quit restores nothing.
   const onClearQueue = () => {
     clearSavedResume();
     actions.stop();

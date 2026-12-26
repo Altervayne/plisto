@@ -12,7 +12,7 @@ import { flushLibraryChanges, useOfflineRoots, useRoots, useTrack } from "../../
 import {
   createSpliceChannel,
   keptBackupsList,
-  playerStop,
+  playerEndPreview,
   trimReplace,
   trimReplaceCancel,
   trimReplacePlan,
@@ -254,7 +254,7 @@ export function useTrimReplaceFlow({
   // seated, and the workbench restores it from the start once the file changed.
   const stopPreview = useCallback(async () => {
     const { status } = usePlayerStore.getState();
-    if (status.playing && status.track_id == null) await playerStop();
+    if (status.playing && status.track_id == null) await playerEndPreview();
   }, []);
 
   const run = useCallback(() => {

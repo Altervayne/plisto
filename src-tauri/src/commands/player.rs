@@ -650,6 +650,12 @@ pub fn player_resume(state: State<'_, AppState>) -> Result<(), String> {
 
 /// Stops playback and clears the current track.
 #[tauri::command]
+pub fn player_end_preview(state: State<'_, AppState>) -> Result<(), String> {
+    let _ = state.player.send(PlayerCmd::EndPreview);
+    Ok(())
+}
+
+#[tauri::command]
 pub fn player_stop(state: State<'_, AppState>) -> Result<(), String> {
     let _ = state.player.send(PlayerCmd::Stop);
     Ok(())

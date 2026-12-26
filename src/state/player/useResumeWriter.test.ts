@@ -117,3 +117,22 @@ describe("clearSavedResume", () => {
     expect(written()[written().length - 1]).toEqual(expect.objectContaining({ current_id: 8 }));
   });
 });
+
+describe("resume writer on an emptied queue", () => {
+  const playing = { track_id: 5, playing: true, stream: null };
+
+  it("empties the blob when a stop empties the queue, and keeps it empty", () => {
+    usePlayerStore.setState({ status: { ...usePlayerStore.getState().status, ...playing } });
+    usePlayerStore.setState({ queue: [] });
+    usePlayerStore.setState({ status: { ...usePlayerStore.getState().status, track_id: null, playing: false } });
+    vi.advanceTimersByTime(5000);
+    expect(written()[written().length - 1]).toEqual(expect.objectContaining({ ids: [], current_id: 0 }));
+  });
+
+  it("keeps the blob when the queue plays out", () => {
+    usePlayerStore.setState({ status: { ...usePlayerStore.getState().status, ...playing } });
+    usePlayerStore.setState({ status: { ...usePlayerStore.getState().status, track_id: null, playing: false } });
+    vi.advanceTimersByTime(5000);
+    for (const blob of written()) expect(blob.ids).toEqual([3, 5, 8]);
+  });
+});

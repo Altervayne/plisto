@@ -2,8 +2,9 @@
  * Which tracks the player holds open or is about to open: the seated track, paused or not, and the one
  * that sounds next. The gapless path opens the next file before the current one ends, so a write skips
  * both. While a stream is seated, `track_id` is the stream's own id and the parked library track is
- * the one that comes back when it ends. During a workbench preview `track_id` is None, but the queue
- * still names the track the workbench reopens on close, so that track and its next stay protected.
+ * the one that comes back when it ends. During a workbench preview `track_id` is None but sound plays,
+ * and the queue names the track the workbench reopens on close, so that track and its next stay
+ * protected. With nothing seated and nothing sounding, no file is in use.
  */
 
 // -- Local Imports --
@@ -15,8 +16,8 @@ pub fn in_use(status: &PlayerStatus, queue: &QueueMirror) -> Vec<i64> {
         (Some(seated), Some(stream)) => (seated, stream.parked.map(|p| p.track_id)),
         (Some(seated), None) => (seated, next_in_queue(status, queue)),
         (None, _) => match queue.ids.get(status.queue_index) {
-            Some(&queued) => (queued, next_in_queue(status, queue)),
-            None => return Vec::new(),
+            Some(&queued) if status.playing => (queued, next_in_queue(status, queue)),
+            _ => return Vec::new(),
         },
     };
     let mut ids = vec![current];
@@ -109,14 +110,23 @@ mod tests {
     fn a_workbench_preview_holds_the_queued_track_and_its_next() {
         let q = queue(&[10, 20, 30]);
         assert_eq!(
-            in_use(&status(None, 1, RepeatMode::Off, false), &q),
+            in_use(&status(None, 1, RepeatMode::Off, true), &q),
             [20, 30]
         );
         assert_eq!(
-            in_use(&status(None, 2, RepeatMode::All, false), &q),
+            in_use(&status(None, 2, RepeatMode::All, true), &q),
             [30, 10]
         );
-        assert_eq!(in_use(&status(None, 2, RepeatMode::Off, false), &q), [30]);
+        assert_eq!(in_use(&status(None, 2, RepeatMode::Off, true), &q), [30]);
+    }
+
+    #[test]
+    fn a_queue_played_to_its_end_holds_nothing() {
+        let q = queue(&[10, 20, 30]);
+        for repeat in [RepeatMode::Off, RepeatMode::All] {
+            assert!(in_use(&status(None, 2, repeat, false), &q).is_empty());
+            assert!(in_use(&status(None, 0, repeat, false), &q).is_empty());
+        }
     }
 
     #[test]

@@ -2506,3 +2506,7 @@ mod listen;
 
 // Wind-down: the rest row, its ease and the stop at its end.
 mod wind_down;
+
+// What Stop empties, and what ending a preview keeps.
+#[path = "tests/stop.rs"]
+mod stop;

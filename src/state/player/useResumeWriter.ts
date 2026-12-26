@@ -1,9 +1,10 @@
 /*
  * Persists the resume blob as playback moves. A track change, a pause, or a change of the parked track
  * or its cleared flag while a stream is seated writes at once; otherwise a write follows at most every
- * WRITE_DELAY_MS, so a playing position is never far behind. A stop or a queue end writes nothing and
- * never clears the blob, an ad-hoc track never writes, and a stream is never saved: the parked slot is.
- * Only `clearSavedResume` empties the blob, at once, and holds off every other write until a new track plays.
+ * WRITE_DELAY_MS, so a playing position is never far behind. A queue end writes nothing and keeps the
+ * blob, an ad-hoc track never writes, and a stream is never saved: the parked slot is. A queue emptied
+ * with no stream, by a Stop from any surface or by the last row removed, empties the blob at once, as
+ * `clearSavedResume` does, and holds off every other write until a new track plays.
  *
  * It subscribes to the store imperatively: a hook read of `status` would re-render the shell on every
  * position tick.
@@ -71,6 +72,10 @@ export function startResumeWriter(): () => void {
     const now = state.status;
     const was = prev.status;
     if (held && now.track_id != null && now.track_id !== was.track_id) held = false;
+    if (prev.queue.length > 0 && state.queue.length === 0 && now.stream == null) {
+      clearActive?.();
+      return;
+    }
     const parkedChanged =
       now.stream?.parked?.track_id !== was.stream?.parked?.track_id ||
       now.stream?.parked_cleared !== was.stream?.parked_cleared;

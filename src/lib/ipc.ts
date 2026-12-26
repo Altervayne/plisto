@@ -1303,6 +1303,10 @@ export function playerResume(): Promise<void> {
 }
 
 /** Stops playback and clears the queue. */
+export function playerEndPreview(): Promise<void> {
+  return invoke("player_end_preview");
+}
+
 export function playerStop(): Promise<void> {
   return invoke("player_stop");
 }

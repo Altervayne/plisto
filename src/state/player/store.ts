@@ -39,6 +39,7 @@ import {
   playerSetShuffle,
   playerSetVolume,
   playerStop,
+  playerEndPreview,
   playerToggle,
 } from "../../lib/ipc";
 
@@ -129,6 +130,8 @@ interface PlayerActions {
   pause: () => void;
   resume: () => void;
   stop: () => void;
+  /** Ends a sounding preview and leaves the queue. A no-op with none sounding. */
+  endPreview: () => void;
   next: () => void;
   prev: () => void;
   jump: (index: number) => void;
@@ -292,6 +295,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
     pause: () => void playerPause().catch(() => {}),
     resume: () => void playerResume().catch(() => {}),
     stop: () => void playerStop().catch(() => {}),
+    endPreview: () => void playerEndPreview().catch(() => {}),
     next: () => void playerNext().catch(() => {}),
     prev: () => void playerPrev().catch(() => {}),
     jump: (index) => void playerJump(index).catch(() => {}),

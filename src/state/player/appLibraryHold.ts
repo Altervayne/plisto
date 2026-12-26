@@ -19,7 +19,7 @@ export const appLibraryHold = createLibraryHold({
     };
   },
   pause: () => usePlayerStore.getState().actions.pause(),
-  stop: () => usePlayerStore.getState().actions.stop(),
+  stopPreview: () => usePlayerStore.getState().actions.endPreview(),
   restore: (positionSecs, play) => {
     void playerRestoreLibrary(positionSecs, play);
   },

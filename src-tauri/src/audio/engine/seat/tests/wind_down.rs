@@ -221,6 +221,21 @@ fn a_seek_into_the_fade_window_starts_the_shape_at_its_gain() {
 }
 
 #[test]
+fn a_stop_at_rest_empties_the_queue() {
+    let mut r = rig();
+    let queue = r.filed(&[1]);
+    r.handle(PlayerCmd::Play { queue, index: 0 });
+    r.handle(PlayerCmd::WindDown(true));
+    r.handle(PlayerCmd::Seek(9.5));
+    r.play_out();
+    assert_eq!(r.wind_down(), Some(WindDownStatus::Rested));
+
+    r.handle(PlayerCmd::Stop);
+    assert_eq!(r.wind_down(), None);
+    assert!(r.queue_ids().is_empty());
+}
+
+#[test]
 fn the_next_play_starts_at_unity() {
     let mut r = rig();
     let queue = r.filed(&[1]);

@@ -254,7 +254,7 @@ fn the_track_seated_but_not_sounding_is_trimmed() {
         track_id: None,
         ..PlayerStatus::default()
     };
-    // Paused on the track, then with its seat cleared by a stopped preview.
+    // Paused on the track, then with the seat cleared and the queue kept.
     for (n, seated) in [true, false].into_iter().enumerate() {
         let lib = Lib::new(&format!("cmd_seated_{n}"));
         let id = lib.f.track_id;

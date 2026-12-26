@@ -14,7 +14,7 @@ export type HoldSurface = "trackEditor" | "lyrics";
 export interface PlayerPort {
   read: () => { playing: boolean; trackId: number | null; positionSecs: number; startSeq: number };
   pause: () => void;
-  stop: () => void;
+  stopPreview: () => void;
   /** Reseats the library's loaded track at `positionSecs`, playing when `play`. */
   restore: (positionSecs: number, play: boolean) => void;
 }
@@ -119,7 +119,7 @@ export function createLibraryHold(port: PlayerPort): LibraryHold {
       if (holder !== surface) return;
       const now = port.read();
       const preview = now.playing && now.trackId == null;
-      if (preview) port.stop();
+      if (preview) port.stopPreview();
       holder = null;
       // A library track started since the capture: newer playback wins. The start count, not `playing`,
       // decides, since the pause sent on entering may not have been reported yet.

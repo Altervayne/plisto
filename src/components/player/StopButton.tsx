@@ -11,7 +11,7 @@ import { usePlayerActions } from "../../state/player/store";
 import { useT } from "../../i18n";
 
 /**
- * The full-stop control: stops playback and clears the now-playing. The engine drops the current track,
+ * The full-stop control: stops playback and empties the queue. The engine drops the current track,
  * so every now-playing surface - the mini, the tray block, the pop-out widget - empties at once. A thin
  * IconButton, self-wired to the stop action, so it drops in wherever a stop belongs.
  */

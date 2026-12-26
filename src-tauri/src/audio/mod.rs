@@ -230,7 +230,11 @@ pub enum PlayerCmd {
     TogglePlay,
     Pause,
     Resume,
+    // Ends the playback session: the queue is emptied. Over a sounding preview it is `EndPreview`; with
+    // a stream seated it ends the stream and the parked queue stays.
     Stop,
+    // Ends a sounding preview or snippet and leaves the queue and cursor. Ignored with none sounding.
+    EndPreview,
     Next,
     Prev,
     // Jumps the cursor straight to the queue slot at this index, like a click in the up-next list.
@@ -270,12 +274,12 @@ pub enum PlayerCmd {
         envelope: Option<Envelope>,
         expect_seq: Option<u64>,
     },
-    // Stops a sounding snippet as Stop does, only while the start count is still `expect_seq`.
+    // Ends a sounding snippet as EndPreview does, only while the start count is still `expect_seq`.
     // Anything else, a library track or a preview without an envelope included, is left alone.
     PreviewStop {
         expect_seq: u64,
     },
-    // Fades a sounding snippet to silence over `ms`, then stops it as Stop does. Anything else,
+    // Fades a sounding snippet to silence over `ms`, then ends it. Anything else,
     // a preview without an envelope included, is left alone.
     PreviewFade {
         ms: u32,

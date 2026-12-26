@@ -1,6 +1,6 @@
 /*
  * The Track Editor's preview and restore with a stream in play. The editor pauses what plays on
- * entry, auditions previews on the sink, stops a sounding preview with the ordinary `Stop`, and sends
+ * entry, auditions previews on the sink, stops a sounding preview with `EndPreview`, and sends
  * `RestoreLibrary { secs, playing }` with the values it read on entry when it leaves. A restore carries
  * no id: with an item seated it only resumes a paused item when `playing` says so and never pauses
  * one; after an item ended it brings the parked track back paused where the engine parked it. Only
@@ -56,13 +56,6 @@ impl Engine {
             seat.carried = position.unwrap_or(seat.carried);
         }
         self.set_phase(StreamPhase::Paused);
-        self.emit(true);
-    }
-
-    /// Stops a sounding preview with an item seated. The item stays as it was.
-    pub(super) fn stop_preview(&mut self) {
-        self.stop_playback();
-        self.preview_ended();
         self.emit(true);
     }
 

@@ -68,7 +68,7 @@ export interface LyricsTransport {
 export function useLyricsTransport(trackId: number, path: string | null, fileSecs: number): LyricsTransport {
   const status = usePlayerStatus();
   const held = useLyricsHeld();
-  const { toggle: togglePlayer, stop: stopPlayer, pause, seek } = usePlayerActions();
+  const { toggle: togglePlayer, endPreview: stopPlayer, pause, seek } = usePlayerActions();
   const source: TransportSource = held == null && status.track_id === trackId ? "main" : "preview";
   const sounding = source === "main" ? status.playing : status.playing && status.track_id == null;
   const durationSecs = source === "main" ? status.duration_secs : fileSecs;

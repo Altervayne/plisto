@@ -321,6 +321,10 @@ fn the_feed_sees_the_lent_track_paused_and_hears_a_stop() {
         .all(|e| (e.state.position_secs - 4.0).abs() < SLACK));
     assert!(events.iter().all(|e| e.state.sample_rate == RATE));
 
+    // A Stop over the snippet only ends it: the track is back, paused, with nothing new to say.
+    r.handle(PlayerCmd::Stop);
+    r.shows_paused_at_four(start_seq(&r));
+    assert!(feed_events(&feed.events).is_empty());
     r.handle(PlayerCmd::Stop);
     assert_eq!(
         feed_events(&feed.events),
@@ -365,25 +369,18 @@ fn a_load_during_a_snippet_that_fails_leaves_the_track_paused() {
 }
 
 #[test]
-fn a_track_that_will_not_reopen_leaves_a_stopped_queue_like_a_stop() {
-    let mut runs = Vec::new();
-    for with_snippet in [false, true] {
-        let mut r = rig();
-        r.paused_at_four();
-        if with_snippet {
-            r.snippet_between(1.0, 1.5);
-            std::fs::remove_file(r.dir.path.join("t1.wav")).expect("removes the file");
-            r.play_out_snippet();
-        } else {
-            r.handle(PlayerCmd::Stop);
-        }
-        let status = r.status();
-        assert_eq!(status.track_id, None);
-        assert_eq!((status.queue_index, status.queue_len), (0, 2));
-        let more = vec![r.track(5)];
-        r.handle(PlayerCmd::Enqueue(more));
-        let status = r.status();
-        runs.push((status.track_id, status.playing, status.queue_len));
-    }
-    assert_eq!(runs[0], runs[1]);
+fn a_track_that_will_not_reopen_leaves_a_stopped_queue() {
+    let mut r = rig();
+    r.paused_at_four();
+    r.snippet_between(1.0, 1.5);
+    std::fs::remove_file(r.dir.path.join("t1.wav")).expect("removes the file");
+    r.play_out_snippet();
+    let status = r.status();
+    assert_eq!(status.track_id, None);
+    assert_eq!((status.queue_index, status.queue_len), (0, 2));
+    let more = vec![r.track(5)];
+    r.handle(PlayerCmd::Enqueue(more));
+    let status = r.status();
+    assert!(status.playing);
+    assert_eq!(status.queue_len, 3);
 }

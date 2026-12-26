@@ -205,7 +205,17 @@ describe("inUseIds", () => {
 
   it("reads the queue cursor as current during a preview, and nothing past the queue", () => {
     expect(inUseIds(status({ playing: true, track_id: null, queue_index: 1 }), [8, 7, 9])).toEqual([7, 9]);
-    expect(inUseIds(status({ track_id: null, queue_index: 3 }), [8, 7])).toEqual([]);
+    expect(inUseIds(status({ playing: true, track_id: null, queue_index: 3 }), [8, 7])).toEqual([]);
+  });
+
+  it("holds nothing with nothing seated and nothing sounding", () => {
+    const rested = (queue_index: number) => status({ playing: false, track_id: null, queue_index, repeat: "all" });
+    expect(inUseIds(rested(0), [8, 7, 9])).toEqual([]);
+    // A queue played to its end.
+    expect(inUseIds(rested(2), [8, 7, 9])).toEqual([]);
+    expect(trackInUse(rested(2), [8, 7, 9], 8)).toBe(false);
+    // Stopped or cleared.
+    expect(inUseIds(rested(0), [])).toEqual([]);
   });
 });
 

@@ -700,6 +700,7 @@ pub fn run() {
             commands::player::player_pause,
             commands::player::player_resume,
             commands::player::player_stop,
+            commands::player::player_end_preview,
             commands::player::player_next,
             commands::player::player_prev,
             commands::player::player_jump,

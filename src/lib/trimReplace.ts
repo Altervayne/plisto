@@ -3,7 +3,8 @@
  * caller hands in the switch, the track, the roots and the player's queue, so the rules test without a
  * store. Only the formats in the backend's trim table are written in place. In use mirrors the back end: the seated track and the one the
  * player opens next, except the track open in the editor while the library is not sounding it - the
- * editor pauses it on entry, and a paused track may be replaced.
+ * editor pauses it on entry, and a paused track may be replaced. With nothing seated and nothing
+ * sounding, no track is in use.
  */
 
 // -- Utils Imports --
@@ -195,8 +196,8 @@ type InUseStatus = Pick<PlayerStatus, "playing" | "track_id" | "queue_index" | "
 
 /**
  * The track ids the player holds open or opens next, the current one first; the back end's rule. While a
- * stream is seated its parked library track is next; during a preview the queue cursor is current. A
- * next equal to the current is not listed twice.
+ * stream is seated its parked library track is next; during a sounding preview the queue cursor is
+ * current. A next equal to the current is not listed twice.
  */
 export function inUseIds(status: InUseStatus, queue: number[]): number[] {
   let current: number;
@@ -208,7 +209,7 @@ export function inUseIds(status: InUseStatus, queue: number[]): number[] {
     current = status.track_id;
     next = nextInQueue(status, queue);
   } else {
-    if (status.queue_index >= queue.length) return [];
+    if (!status.playing || status.queue_index >= queue.length) return [];
     current = queue[status.queue_index];
     next = nextInQueue(status, queue);
   }

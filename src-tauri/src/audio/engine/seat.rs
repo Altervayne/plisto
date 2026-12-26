@@ -250,6 +250,7 @@ impl Engine {
                 | PlayerCmd::PlayAt { .. }
                 | PlayerCmd::Jump(_)
                 | PlayerCmd::Load { .. }
+                | PlayerCmd::Stop
         ) {
             self.seating.library = None;
         }
@@ -263,6 +264,7 @@ impl Engine {
                 | PlayerCmd::Pause
                 | PlayerCmd::Resume
                 | PlayerCmd::Seek(_)
+                | PlayerCmd::Stop
         ) {
             self.seating.after_item = None;
         }
@@ -302,10 +304,6 @@ impl Engine {
             }
             PlayerCmd::Resume => {
                 self.stream_pause(false);
-                None
-            }
-            PlayerCmd::Stop if previewing => {
-                self.stop_preview();
                 None
             }
             PlayerCmd::Stop => {

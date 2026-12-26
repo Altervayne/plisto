@@ -18,7 +18,7 @@ export function usePreviewToggle(
   durationSecs: number,
 ): { sounding: boolean; toggle: () => void; stop: () => void } {
   const status = usePlayerStatus();
-  const { stop } = usePlayerActions();
+  const { endPreview: stop } = usePlayerActions();
   const sounding = status.playing && status.track_id == null;
 
   const toggle = useCallback(() => {

@@ -12,7 +12,7 @@ function player(start: { playing: boolean; trackId: number | null; positionSecs:
     pause: vi.fn(() => {
       state.playing = false;
     }),
-    stop: vi.fn(() => {
+    stopPreview: vi.fn(() => {
       state.playing = false;
     }),
     restore: vi.fn(),
@@ -50,7 +50,7 @@ describe("createLibraryHold", () => {
     hold.enter("trackEditor");
     Object.assign(state, { playing: true, trackId: null });
     hold.leave("trackEditor");
-    expect(port.stop).toHaveBeenCalledTimes(1);
+    expect(port.stopPreview).toHaveBeenCalledTimes(1);
   });
 
   it("holds the restore while a write is in flight, then runs it", async () => {
@@ -173,7 +173,7 @@ describe("createLibraryHold", () => {
     hold.forget("lyrics");
     Object.assign(state, { playing: true, trackId: null });
     hold.leave("lyrics");
-    expect(port.stop).toHaveBeenCalledTimes(1);
+    expect(port.stopPreview).toHaveBeenCalledTimes(1);
     expect(port.restore).not.toHaveBeenCalled();
   });
 
@@ -187,7 +187,7 @@ describe("createLibraryHold", () => {
     expect(port.restore).not.toHaveBeenCalled();
     Object.assign(state, { playing: true, trackId: null });
     hold.leave("lyrics");
-    expect(port.stop).toHaveBeenCalledTimes(1);
+    expect(port.stopPreview).toHaveBeenCalledTimes(1);
     expect(port.restore).toHaveBeenCalledWith(30, true);
   });
 
@@ -197,7 +197,7 @@ describe("createLibraryHold", () => {
     hold.enter("lyrics");
     Object.assign(state, { playing: true, trackId: null, positionSecs: 4 });
     hold.leave("lyrics");
-    expect(port.stop).toHaveBeenCalledTimes(1);
+    expect(port.stopPreview).toHaveBeenCalledTimes(1);
     expect(port.restore).toHaveBeenCalledTimes(1);
     expect(port.restore).toHaveBeenCalledWith(30, true);
   });
@@ -245,7 +245,7 @@ describe("createLibraryHold", () => {
     Object.assign(state, { playing: true, trackId: 9, positionSecs: 1, startSeq: 1 });
     hold.leave("lyrics");
     expect(port.restore).not.toHaveBeenCalled();
-    expect(port.stop).not.toHaveBeenCalled();
+    expect(port.stopPreview).not.toHaveBeenCalled();
   });
 
   it("restores when the pause sent on entering was not reported before leaving", () => {

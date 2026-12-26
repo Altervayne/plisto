@@ -472,10 +472,9 @@ fn check_writable(state: &AppState, file: &TrimFile, copy_bytes: i64) -> Result<
     Ok(())
 }
 
-// Whether the player holds the track open to sound it now or next. While nothing plays, the track
-// the cursor rests on, paused there or with its seat cleared by a stopped preview, is the one the
-// editor has open, and the swap leaves a paused handle reading the original. A playing preview of
-// it is refused like playback.
+// Whether the player holds the track open to sound it now or next. The paused current track is the
+// one the editor has open, and the swap leaves a paused handle reading the original. A playing
+// preview of it is refused like playback.
 fn sounding(state: &AppState, track_id: i64) -> bool {
     let status = state
         .player_status
