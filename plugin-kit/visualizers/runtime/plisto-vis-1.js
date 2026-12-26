@@ -1873,7 +1873,11 @@ ${settings}
       kit.dispose();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
-    return { fit, render, still, dispose };
+    const building = () => {
+      const candidate2 = current2?.candidate;
+      return candidate2?.building?.() ?? false;
+    };
+    return { fit, render, still, building, dispose };
   }
   const STILL_POLL_MS = 50;
   const STILL_REFUSED = "a still is only drawn before the first tick";

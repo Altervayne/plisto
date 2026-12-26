@@ -313,6 +313,8 @@ function analogFrame(st) {
     const b = stageBox(st);
     return { ...b, cx: (b.x0 + b.x1) / 2 };
 }
+const unmasked = (st) => (st.geo.mask ? { ...st, geo: { ...st.geo, mask: null } } : st);
+const wideFrame = (st) => analogFrame(unmasked(st));
 function blocked(st, pad = 14) {
     const g = st.geo;
     const out = quietRects(g);
@@ -709,10 +711,11 @@ function boxSpot(st, F, s, slipY, bx, bw) {
 }
 function layRoll(stage) {
     const st = rollStage(stage);
-    const F = analogFrame(st);
+    const H = analogFrame(st);
+    const F = wideFrame(st);
     const A = st.geo.cover;
-    const s = clamp(Math.min(F.w, F.floor) / 700, 0.6, 1.3);
-    const pw = Math.min(F.w - 60 * s, Math.max(A[2] * 1.7, 400 * s));
+    const s = clamp(Math.min(H.w, H.floor) / 700, 0.6, 1.3);
+    const pw = Math.min(H.w - 60 * s, Math.max(A[2] * 1.7, 400 * s));
     const px = clamp(A[0] + A[2] / 2 - pw / 2, F.x0 + 30 * s, F.x1 - 30 * s - pw);
     const keyH = 62 * s;
     const keyY = F.floor - 30 - keyH;
@@ -905,21 +908,27 @@ function drawPaper(c, st, L, m, t, ink, words) {
         if (sustainAt(m, r))
             c.fillRect(px + pw * 0.035, y - row / 2 + 0.3, pw * 0.055, row - 0.6);
     }
+    c.save();
+    c.beginPath();
+    c.rect(px, topY, pw, span);
+    c.clip();
     c.strokeStyle = rgba(mix(shadeBy(ink[0], -0.25), [190, 40, 30], 0.35), 0.9);
     c.lineWidth = 1.6 * s;
+    c.lineJoin = "round";
     c.beginPath();
-    for (let q = 0; q < rows; q += 2) {
-        const r = rNow - q;
-        if (r < 0)
-            break;
-        const y = barY - (m.off - r * row);
+    const newest = rNow - 1;
+    for (let r = newest - (((newest % 2) + 2) % 2), n = 0; r >= 0 && n < rows; r -= 2, n += 2) {
+        const y = barY - (m.off - r * row) - row / 2;
         const x = px + pw * 0.885 + (m.expr[ringIndex(r)] - 0.5) * pw * 0.08;
-        if (q)
+        if (n === 0) {
+            c.moveTo(x, barY);
             c.lineTo(x, y);
+        }
         else
-            c.moveTo(x, y);
+            c.lineTo(x, y);
     }
     c.stroke();
+    c.restore();
     if (words.length) {
         c.fillStyle = rgba(shadeBy(ink[1], -0.55), 0.8);
         c.font = `italic ${Math.round(12 * s)}px Georgia, serif`;
@@ -1108,7 +1117,7 @@ function createPianoRoll(kit) {
                 const lay = L;
                 plates.over = sheet(st, plates.over, (c) => {
                     drawBox(c, st, lay, ink, f.cover);
-                    analogFinish(c, rollStage(st), 0.74);
+                    analogFinish(c, unmasked(rollStage(st)), 0.74);
                 });
             }
             if (f.words !== wordsOf) {

@@ -313,6 +313,8 @@ function analogFrame(st) {
     const b = stageBox(st);
     return { ...b, cx: (b.x0 + b.x1) / 2 };
 }
+const unmasked = (st) => (st.geo.mask ? { ...st, geo: { ...st.geo, mask: null } } : st);
+const wideFrame = (st) => analogFrame(unmasked(st));
 function blocked(st, pad = 14) {
     const g = st.geo;
     const out = quietRects(g);
@@ -772,6 +774,8 @@ function drawTraces(c, st, L, p, cols) {
     const { top, bot, pxa, pxb, dir, penX } = L;
     const span = pxb - pxa;
     c.lineCap = "round";
+    const newest = Math.floor(p.off) - 1;
+    const top0 = newest - (((newest % 2) + 2) % 2);
     c.save();
     c.beginPath();
     c.rect(pxa, top - 20, span, bot - top + 40);
@@ -780,33 +784,32 @@ function drawTraces(c, st, L, p, cols) {
         const yc = laneY(L, k);
         const base = shadeBy(cols[k], st.light ? -0.3 : -0.2);
         const fresh = shadeBy(cols[k], 0.15);
-        let px0 = 0;
-        let py0 = 0;
-        for (let g = 0; g < span; g += 2) {
-            const idx = Math.floor(p.off - g) - 1;
-            if (idx < 0 || g > HISTORY - 2)
+        const [tx0, tdy] = tipOf(L, k, p.at[k]);
+        let px0 = tx0;
+        let py0 = yc - tdy;
+        for (let idx = top0; idx >= 0; idx -= 2) {
+            const dist = p.off - idx - 1;
+            if (dist >= span || dist > HISTORY - 2)
                 break;
             const i = idx % HISTORY;
             const [x0, dy] = tipOf(L, k, p.hist[k][i]);
-            const x = x0 + dir * g;
+            const x = x0 + dir * dist;
             const y = yc - dy;
-            if (g > 0) {
-                const wdt = clamp(2.3 - p.speed[k][i] * 0.14, 0.6, 2.3);
-                const wet = Math.max(0, 1 - g / 90);
-                c.strokeStyle = rgba(mix(base, fresh, wet * 0.6), 0.55 + 0.4 * (wdt / 2.3));
-                c.lineWidth = wdt + wet * 0.6;
+            const wdt = clamp(2.3 - p.speed[k][i] * 0.14, 0.6, 2.3);
+            const wet = Math.max(0, 1 - dist / 90);
+            c.strokeStyle = rgba(mix(base, fresh, wet * 0.6), 0.55 + 0.4 * (wdt / 2.3));
+            c.lineWidth = wdt + wet * 0.6;
+            c.beginPath();
+            c.moveTo(px0, py0);
+            c.lineTo(x, y);
+            c.stroke();
+            if (wet > 0.05) {
+                c.strokeStyle = `rgba(255,255,255,${0.35 * wet})`;
+                c.lineWidth = 0.6;
                 c.beginPath();
-                c.moveTo(px0, py0);
-                c.lineTo(x, y);
+                c.moveTo(px0, py0 - 0.5);
+                c.lineTo(x, y - 0.5);
                 c.stroke();
-                if (wet > 0.05) {
-                    c.strokeStyle = `rgba(255,255,255,${0.35 * wet})`;
-                    c.lineWidth = 0.6;
-                    c.beginPath();
-                    c.moveTo(px0, py0 - 0.5);
-                    c.lineTo(x, y - 0.5);
-                    c.stroke();
-                }
             }
             px0 = x;
             py0 = y;
@@ -815,16 +818,17 @@ function drawTraces(c, st, L, p, cols) {
     c.strokeStyle = st.light ? "rgba(40,40,60,0.85)" : "rgba(30,30,44,0.9)";
     c.lineWidth = 1.2;
     c.beginPath();
-    for (let g = 0; g < span; g += 2) {
-        const idx = Math.floor(p.off - g) - 1;
-        if (idx < 0)
+    for (let idx = top0, first = true; idx >= 0; idx -= 2) {
+        const dist = p.off - idx - 1;
+        if (dist >= span)
             break;
-        const x = penX + dir * (g + 40);
+        const x = penX + dir * (dist + 40);
         const y = top + 12 - p.hist[LANES][idx % HISTORY] * 8;
-        if (g)
-            c.lineTo(x, y);
-        else
+        if (first)
             c.moveTo(x, y);
+        else
+            c.lineTo(x, y);
+        first = false;
     }
     c.stroke();
     c.restore();

@@ -313,6 +313,8 @@ function analogFrame(st) {
     const b = stageBox(st);
     return { ...b, cx: (b.x0 + b.x1) / 2 };
 }
+const unmasked = (st) => (st.geo.mask ? { ...st, geo: { ...st.geo, mask: null } } : st);
+const wideFrame = (st) => analogFrame(unmasked(st));
 function blocked(st, pad = 14) {
     const g = st.geo;
     const out = quietRects(g);
@@ -883,7 +885,7 @@ function drawPencil(c, st, bx, by, ch, lean, rot, shell) {
     c.translate(bx, by);
     c.rotate(lean);
     for (let k = 0; k < 6; k++) {
-        const e0 = rot + (k * Math.PI) / 3;
+        const e0 = -rot + (k * Math.PI) / 3;
         const e1 = e0 + Math.PI / 3;
         const m = e0 + Math.PI / 6;
         if (Math.cos(m) <= 0.02)

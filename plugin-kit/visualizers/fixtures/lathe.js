@@ -313,6 +313,8 @@ function analogFrame(st) {
     const b = stageBox(st);
     return { ...b, cx: (b.x0 + b.x1) / 2 };
 }
+const unmasked = (st) => (st.geo.mask ? { ...st, geo: { ...st.geo, mask: null } } : st);
+const wideFrame = (st) => analogFrame(unmasked(st));
 function blocked(st, pad = 14) {
     const g = st.geo;
     const out = quietRects(g);
@@ -631,6 +633,15 @@ function drawCarriage(c, scratch, st, P, D, m, ink) {
         c.lineTo(196 + Math.cos(a) * 16, -82 + Math.sin(a) * 16);
         c.stroke();
     }
+    if (m.cutLevel > 0.005) {
+        const a = -2.4 + m.cutLevel * 3.6;
+        c.strokeStyle = "rgba(220,60,40,0.95)";
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.moveTo(196, -82);
+        c.lineTo(196 + Math.cos(a) * 15, -82 + Math.sin(a) * 15);
+        c.stroke();
+    }
     c.strokeStyle = "rgba(200,120,60,0.9)";
     c.lineWidth = 1;
     c.beginPath();
@@ -639,7 +650,7 @@ function drawCarriage(c, scratch, st, P, D, m, ink) {
     c.moveTo(30, 10);
     c.quadraticCurveTo(10, 16, 1, 2);
     c.stroke();
-    lampGlow(c, st, 0, 0, 16, heat(0.55), 0.5);
+    lampGlow(c, st, 0, 0, 16 + 14 * m.cutLevel, heat(0.55 + 0.3 * m.cutLevel), 0.5 + 0.35 * m.cutLevel);
     c.fillStyle = "rgba(255,214,170,1)";
     c.beginPath();
     c.arc(0, 0, 2.2, 0, TAU);
@@ -699,7 +710,7 @@ function drawCarriage(c, scratch, st, P, D, m, ink) {
     for (let k = 1; k <= 48; k++) {
         const u = k / 48;
         const a = u * 22 + m.curl;
-        const w = Math.sin(a) * 7 * (1 - u) + whip * 16 * Math.sin(u * Math.PI);
+        const w = Math.sin(a) * 7 * (1 + 0.9 * m.cutLevel) * (1 - u) + whip * 16 * Math.sin(u * Math.PI);
         c.lineTo(nx * u - Math.sin(a * 0.5) * 6 * (1 - u) + w * 0.4, ny * u + w + Math.cos(a) * 3 * (1 - u));
     }
     c.stroke();
@@ -708,6 +719,16 @@ function drawCarriage(c, scratch, st, P, D, m, ink) {
 const CUT_BUCKETS = 900;
 const UNCUT = 0.3;
 const STEP = 1 / 60;
+const TAU_C = Math.PI * 2;
+const DRIVE_HZ = 90;
+const DRIVE_N = 512;
+const CARRIER = [2.6, 5.4, 9.5];
+const WEIGHT = [1, 0.62, 0.42];
+const WAKE_SPEED = 230;
+const WAKE_N = 220;
+const WAKE_STEP = 4;
+const ATTACK = 0.03;
+const RELEASE = 0.16;
 const createLatheMotion = () => ({
     cut: new Float32Array(CUT_BUCKETS),
     seen: new Uint8Array(CUT_BUCKETS),
@@ -719,6 +740,14 @@ const createLatheMotion = () => ({
     kickV: 0,
     lamp: 0.4,
     curl: 0,
+    drive: [0, 0, 0],
+    cutLevel: 0,
+    history: new Float32Array(DRIVE_N * 3),
+    head: 0,
+    clock: 0,
+    acc: 0,
+    wake: new Float32Array(WAKE_N),
+    wakeAmp: 0,
     trackSeq: -1,
     seeded: false,
 });
@@ -732,6 +761,60 @@ function clear(m) {
     m.kick = 0;
     m.kickV = 0;
     m.curl = 0;
+    m.drive = [0, 0, 0];
+    m.cutLevel = 0;
+    m.history.fill(0);
+    m.head = 0;
+    m.clock = 0;
+    m.acc = 0;
+    m.wake.fill(0);
+    m.wakeAmp = 0;
+}
+function groups(b) {
+    const lo = (band(b, 0) + band(b, 2) + band(b, 4)) / 3;
+    const mid = (band(b, 7) + band(b, 10) + band(b, 13)) / 3;
+    const hi = (band(b, 16) + band(b, 19) + band(b, 22)) / 3;
+    return [lo, mid, clamp(hi * 1.5, 0, 1)];
+}
+function stepDrive(m, f) {
+    const g = f.playing ? groups(analogBands(f.sig)) : [0, 0, 0];
+    for (let i = 0; i < 3; i++)
+        m.drive[i] += (g[i] - m.drive[i]) * ease(f.dt, g[i] > m.drive[i] ? ATTACK : RELEASE);
+    m.cutLevel = clamp((m.drive[0] * WEIGHT[0] + m.drive[1] * WEIGHT[1] + m.drive[2] * WEIGHT[2]) / 1.4, 0, 1);
+    m.clock += f.dt;
+    m.acc += f.dt;
+    const h = 1 / DRIVE_HZ;
+    while (m.acc >= h) {
+        m.acc -= h;
+        m.head = (m.head + 1) % DRIVE_N;
+        for (let i = 0; i < 3; i++)
+            m.history[m.head * 3 + i] = m.drive[i];
+    }
+}
+function readWake(m, s, live) {
+    if (!live || m.clock <= 0) {
+        m.wake.fill(0);
+        m.wakeAmp = 0;
+        return;
+    }
+    const speed = WAKE_SPEED * s;
+    let peak = 0;
+    for (let i = 0; i < WAKE_N; i++) {
+        const age = (i * WAKE_STEP * s) / speed;
+        const back = age * DRIVE_HZ;
+        const k0 = Math.floor(back);
+        const fr = back - k0;
+        const t = m.clock - age;
+        let w = 0;
+        for (let g = 0; g < 3; g++) {
+            const a = m.history[((m.head - k0 + DRIVE_N * 2) % DRIVE_N) * 3 + g];
+            const b = m.history[((m.head - k0 - 1 + DRIVE_N * 2) % DRIVE_N) * 3 + g];
+            w += (a + (b - a) * fr) * WEIGHT[g] * Math.sin(TAU_C * CARRIER[g] * t + g * 2.1);
+        }
+        m.wake[i] = clamp(w / 1.4, -1, 1);
+        peak = Math.max(peak, Math.abs(m.wake[i]));
+    }
+    m.wakeAmp = peak;
 }
 function stepLathe(m, f) {
     const { sig, dt } = f;
@@ -750,6 +833,8 @@ function stepLathe(m, f) {
     }
     if (live)
         m.curl += dt * 7;
+    if (sig.drive > 0 && !f.still)
+        stepDrive(m, f);
     const n = Math.max(1, Math.ceil(dt / STEP - 1e-9));
     const h = dt / n;
     for (let i = 0; i < n; i++) {
@@ -799,10 +884,10 @@ function tileBesideWords(g) {
 function latheStops(st) {
     return blocked(tileBesideWords(st.geo) ? { ...st, geo: { ...st.geo, place: "corner" } } : st, 8);
 }
-function findPose(st, F = analogFrame(st)) {
+function findPose(st, F = analogFrame(st), W = F) {
     const block = latheStops(st);
     const s0 = Math.min(F.w, F.floor) / 720;
-    let best = { px: F.x0 + F.w * 0.3, py: F.floor * 0.5, th: 0, s: s0 };
+    let best = { px: F.x0 + F.w * 0.3, py: F.floor * 0.5, th: 0, s: s0, wd: 1 };
     let bestN = Infinity;
     for (const s of [s0, s0 * 0.8, s0 * 0.64, s0 * 0.52, s0 * 0.44]) {
         for (let gx = 0.12; gx <= 0.88; gx += 0.04) {
@@ -821,24 +906,40 @@ function findPose(st, F = analogFrame(st)) {
                             const y = py + (uy * d + ux * w) * s;
                             if (inside(x, y, block))
                                 n += d < 150 ? 4 : 0.6;
-                            else if (x < F.x0 + 36 || x > F.x1 - 36 || y < 10 || y > F.floor - 30)
+                            else if (x < W.x0 + 36 || x > W.x1 - 36 || y < 10 || y > F.floor - 30)
                                 n += d < 150 ? 14 : 2;
                         }
                     }
                     if (n < bestN) {
                         bestN = n;
-                        best = { px, py, th, s };
+                        best = { px, py, th, s, wd: 1 };
                     }
                 }
             }
         }
     }
+    best.wd = wakeSide(best, block, W);
     return best;
+}
+function wakeSide(P, block, W) {
+    const run = (sign) => {
+        const tx = -Math.sin(P.th) * sign;
+        const ty = Math.cos(P.th) * sign;
+        let d = 0;
+        for (; d < 400; d += 10) {
+            const x = P.px + tx * d * P.s;
+            const y = P.py + ty * d * P.s;
+            if (inside(x, y, block) || x < W.x0 || x > W.x1 || y < 0)
+                break;
+        }
+        return d;
+    };
+    return run(1) >= run(-1) ? 1 : -1;
 }
 function discAt(F, P, p, kick) {
     const R = 2.4 * Math.max(F.w, F.floor);
     const rIn = R * 0.38;
-    const rc = R - (R - rIn) * p - kick * 2.5 * P.s;
+    const rc = R - (R - rIn) * p - kick * 4 * P.s;
     return { R, rc, cx: P.px - Math.cos(P.th) * rc, cy: P.py - Math.sin(P.th) * rc };
 }
 function bucketAt(R, r, n) {
@@ -867,6 +968,51 @@ function stageSpan(cx, cy, w, h) {
         hi = Math.max(hi, d);
     }
     return [mid + lo, mid + hi];
+}
+const WAKE_FIELD = 420;
+const WAKE_SWING = 9;
+const TRACE_GAIN = 1.9;
+function wakeGroove(c, cx, cy, rr, a0, a1, th0, wd, wake, swing, s, bare = false) {
+    const start = Math.min(a1, Math.max(a0, th0));
+    const lim = wd > 0 ? a1 : a0;
+    let n = 1;
+    while (n < WAKE_N && (wd > 0 ? start + (n * WAKE_STEP * s) / rr < lim : start - (n * WAKE_STEP * s) / rr > lim))
+        n++;
+    const at = (i) => {
+        const th = start + (wd * i * WAKE_STEP * s) / rr;
+        const u = i / WAKE_N;
+        const rise = Math.min(1, i / 4);
+        const rad = rr + wake[i] * swing * rise * rise * (1 - u) * (1 - u);
+        return [cx + Math.cos(th) * rad, cy + Math.sin(th) * rad];
+    };
+    const far = start + (wd * (n - 1) * WAKE_STEP * s) / rr;
+    c.beginPath();
+    if (wd > 0) {
+        if (!bare)
+            c.arc(cx, cy, rr, a0, start);
+        for (let i = 1; i < n; i++) {
+            const [x, y] = at(i);
+            if (bare && i === 1)
+                c.moveTo(x, y);
+            else
+                c.lineTo(x, y);
+        }
+        if (!bare)
+            c.arc(cx, cy, rr, far, a1);
+    }
+    else {
+        if (!bare)
+            c.arc(cx, cy, rr, a0, far);
+        for (let i = n - 1; i >= 1; i--) {
+            const [x, y] = at(i);
+            if (bare && i === n - 1)
+                c.moveTo(x, y);
+            else
+                c.lineTo(x, y);
+        }
+        if (!bare)
+            c.arc(cx, cy, rr, start, a1);
+    }
 }
 function tubes(c, F) {
     for (const o of [0, 1]) {
@@ -938,22 +1084,41 @@ function drawDisc(c, scratch, st, F, P, D, m, ink) {
     c.filter = "none";
     c.restore();
     const [a0, a1] = stageSpan(cx, cy, st.w, st.h);
+    const wakeOn = m.wakeAmp > 0.02 && a1 - a0 < TAU - 0.01;
+    const th0 = P.th + TAU * Math.round(((a0 + a1) / 2 - P.th) / TAU);
+    const field = WAKE_FIELD * s;
     let r = rc + 1.4 * s;
     while (r < R - 1) {
         const v = ringPitch(m, bucketAt(R, r, CUT_BUCKETS));
         const gap = (1.5 + v * 3.2) * s;
         const g = 120 + v * 110;
+        const near = wakeOn && r - rc < field;
+        const swing = near ? (1 - (r - rc) / field) ** 1.2 * WAKE_SWING * s : 0;
         c.strokeStyle = `rgba(${g},${g},${g + 8},${0.1 + v * 0.24})`;
         c.lineWidth = Math.max(0.6, 0.55 * gap);
-        c.beginPath();
-        c.arc(cx, cy, r + gap / 2, a0, a1);
+        if (near)
+            wakeGroove(c, cx, cy, r + gap / 2, a0, a1, th0, P.wd, m.wake, swing, s);
+        else {
+            c.beginPath();
+            c.arc(cx, cy, r + gap / 2, a0, a1);
+        }
         c.stroke();
         c.strokeStyle = "rgba(0,0,0,0.55)";
         c.lineWidth = 0.6;
-        c.beginPath();
-        c.arc(cx, cy, r, a0, a1);
+        if (near)
+            wakeGroove(c, cx, cy, r, a0, a1, th0, P.wd, m.wake, swing, s);
+        else {
+            c.beginPath();
+            c.arc(cx, cy, r, a0, a1);
+        }
         c.stroke();
         r += gap;
+    }
+    if (wakeOn) {
+        c.strokeStyle = `rgba(255,238,205,${0.3 + 0.5 * m.cutLevel})`;
+        c.lineWidth = Math.max(1, 1.5 * s);
+        wakeGroove(c, cx, cy, rc + 2 * s, a0, a1, th0, P.wd, m.wake, WAKE_SWING * TRACE_GAIN * s, s, true);
+        c.stroke();
     }
     const [lx, ly] = lampSpot(P);
     const lampK = 0.35 + 0.65 * m.lamp;
@@ -1057,7 +1222,7 @@ function createLathe(kit) {
         c.setTransform(1, 0, 0, 1, 0, 0);
         c.clearRect(0, 0, w, h);
         c.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
-        analogFinish(c, st, 0.74);
+        analogFinish(c, unmasked(st), 0.74);
         return cv;
     };
     return {
@@ -1072,14 +1237,16 @@ function createLathe(kit) {
             const st = mockStage(kit, f);
             if (st.w < 2 || st.h < 2)
                 return;
-            const F = analogFrame(st);
+            const H = analogFrame(st);
+            const F = wideFrame(st);
             const want = lineKey(st);
             if (!P || !rest || want !== key) {
                 key = want;
-                P = findPose(st, F);
+                P = findPose(st, H, F);
                 rest = restSheet(st);
             }
             stepLathe(motion, f);
+            readWake(motion, P.s, f.sig.drive > 0 && !f.still);
             const p = f.progress == null ? UNKNOWN_PROGRESS : trackProgress(f);
             const D = discAt(F, P, p, motion.kick);
             const k = bucketAt(D.R, D.rc, CUT_BUCKETS);

@@ -186,17 +186,17 @@ function createPicture(layer, secs = PICTURE_FADE) {
                 fade = 1;
             return s === "first" || s === "rebuild";
         },
-        over(dt) {
+        over(dt, wait = false) {
             if (!ghost || (fade <= 0 && !hold))
                 return;
             const { ctx, canvas } = layer;
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.globalCompositeOperation = "source-over";
-            ctx.globalAlpha = hold ? 1 : fade * fade * (3 - 2 * fade);
+            ctx.globalAlpha = hold || wait ? 1 : fade * fade * (3 - 2 * fade);
             ctx.drawImage(ghost, 0, 0, canvas.width, canvas.height);
             ctx.restore();
-            if (!hold)
+            if (!hold && !wait)
                 fade = Math.max(0, fade - dt / secs);
         },
         dispose() {

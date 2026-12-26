@@ -2075,6 +2075,7 @@ function createParts(x, st, sim) {
 const TERRACE_KEEP = 0.94;
 const TITLE_PAD = 16;
 const KEEP_PAD = 9;
+const CLEAR_CAP = 40;
 const edgeMargin = (W, H) => Math.max(14, Math.min(W, H) * 0.028);
 function titleBlock(rects) {
     const cx = rects.cover[0] + rects.cover[2] / 2;
@@ -2106,9 +2107,30 @@ function placed(b, f) {
         f.y0 + b[3] * f.U,
     ];
 }
-function fitWith(rects, hb, ko, W, H, m, away, pull) {
+const inside = (a, b) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+const outermost = (list) => list.filter((a, i) => !list.some((b, j) => j !== i && inside(a, b) && (j < i || !inside(b, a))));
+const blocks = (p, y0) => p.dx < 0 && p.k1 - (y0 + p.foot) < 0 && y0 + p.top - p.k3 < 0;
+function blocker(near, y0) {
+    for (const p of near)
+        if (blocks(p, y0))
+            return p;
+    return null;
+}
+function fitWith(...args) {
+    return finish(scan(...args));
+}
+function finish(job) {
+    let step = job.next();
+    while (!step.done)
+        step = job.next();
+    return step.value;
+}
+function* scan(rects, hb, ko, W, H, m, away, pull) {
     let best = null;
     let uTop = 0;
+    const near = [];
+    const feet = outermost(rects);
+    const keeps = outermost(ko);
     for (let U = (H - 2 * m) / (hb[3] - hb[1]); U > 14; U *= 0.975) {
         if (best && (pull === null || U < uTop * 0.88))
             break;
@@ -2122,30 +2144,19 @@ function fitWith(rects, hb, ko, W, H, m, away, pull) {
             if (fx1 < fx0 || y01 < y00)
                 continue;
             for (let fx = fx0; fx <= fx1; fx += 4) {
-                for (let y0 = y00; y0 <= y01; y0 += 4) {
-                    let clear = 1e9;
-                    let ok = true;
-                    for (const b of rects) {
-                        const bx0 = fx + Math.min(mx * b[0], mx * b[2]) * U;
-                        const bx1 = fx + Math.max(mx * b[0], mx * b[2]) * U;
-                        const by0 = y0 + b[1] * U;
-                        const by1 = y0 + b[3] * U;
-                        for (const k of ko) {
-                            const d = Math.max(k[0] - bx1, bx0 - k[2], k[1] - by1, by0 - k[3]);
-                            if (d < 0) {
-                                ok = false;
-                                break;
-                            }
-                            if (d < clear)
-                                clear = d;
-                        }
-                        if (!ok)
-                            break;
+                near.length = 0;
+                for (const b of feet) {
+                    const bx0 = fx + Math.min(mx * b[0], mx * b[2]) * U;
+                    const bx1 = fx + Math.max(mx * b[0], mx * b[2]) * U;
+                    for (const k of keeps) {
+                        const dx = Math.max(k[0] - bx1, bx0 - k[2]);
+                        if (dx < CLEAR_CAP)
+                            near.push({ dx, top: b[1] * U, foot: b[3] * U, k1: k[1], k3: k[3] });
                     }
-                    if (!ok)
-                        continue;
-                    let score = Math.min(clear, 40) + ((y0 + hb[3] * U) / H) * 30;
-                    const cx = fx + (mx * (hb[0] + hb[2]) * U) / 2;
+                }
+                const cx = fx + (mx * (hb[0] + hb[2]) * U) / 2;
+                const scoreOf = (y0, clear) => {
+                    let score = Math.min(clear, CLEAR_CAP) + ((y0 + hb[3] * U) / H) * 30;
                     if (away !== null)
                         score += (Math.abs(cx - away) / W) * 6;
                     if (pull !== null) {
@@ -2153,15 +2164,37 @@ function fitWith(rects, hb, ko, W, H, m, away, pull) {
                             uTop = U;
                         score += (U / uTop) * 40 - (Math.abs(cx - pull) / W) * 120;
                     }
-                    if (!best || score > best.score)
-                        best = { U, fx, y0, mx, score };
+                    return score;
+                };
+                let y0 = y00;
+                while (y0 <= y01) {
+                    const hit = blocker(near, y0);
+                    if (hit) {
+                        do
+                            y0 += 4;
+                        while (y0 <= y01 && blocks(hit, y0));
+                        continue;
+                    }
+                    if (!best || scoreOf(y0, CLEAR_CAP) > best.score) {
+                        let clear = CLEAR_CAP;
+                        for (const p of near)
+                            clear = Math.min(clear, Math.max(p.dx, p.k1 - (y0 + p.foot), y0 + p.top - p.k3));
+                        const score = scoreOf(y0, clear);
+                        if (!best || score > best.score)
+                            best = { U, fx, y0, mx, score };
+                    }
+                    y0 += 4;
                 }
+                yield;
             }
         }
     }
     return best;
 }
 function placeStructure(rects, plainFoot, garden) {
+    return finish(placing(rects, plainFoot, garden));
+}
+function* placing(rects, plainFoot, garden) {
     const W = rects.width;
     const H = rects.height;
     const m = edgeMargin(W, H);
@@ -2170,9 +2203,9 @@ function placeStructure(rects, plainFoot, garden) {
     const away = corner && rects.tile ? rects.tile[0] + rects.tile[2] / 2 : null;
     const pull = corner ? rects.cover[0] + rects.cover[2] / 2 : null;
     const hb = unionOf(plainFoot);
-    const plain = fitWith(plainFoot, hb, ko, W, H, m, away, pull);
+    const plain = yield* scan(plainFoot, hb, ko, W, H, m, away, pull);
     const all = plainFoot.concat(garden);
-    const withT = fitWith(all, unionOf(garden, hb), ko, W, H, m, away, pull);
+    const withT = yield* scan(all, unionOf(garden, hb), ko, W, H, m, away, pull);
     if (withT && plain && withT.U >= plain.U * TERRACE_KEEP)
         return { U: withT.U, fx: withT.fx, y0: withT.y0, mx: withT.mx, terrace: true };
     if (plain)
@@ -2924,6 +2957,8 @@ function createSurroundings(x, env) {
 }
 const GLIDE = 0.3;
 const REACH = 4;
+const FIT_BUDGET = 16;
+const APPEAR = 0.25;
 const PERPETUAL_AQUEDUCT_PROGRAMS = [CANVAS_LAYER_PROGRAM];
 function createPerpetualAqueduct(kit) {
     const layer = createCanvasLayer(kit);
@@ -2938,6 +2973,8 @@ function createPerpetualAqueduct(kit) {
     let fitKey = "";
     let fit = null;
     let lay = null;
+    let search = null;
+    let shown = 1;
     return {
         mode: "image",
         bloom: 0,
@@ -2945,6 +2982,7 @@ function createPerpetualAqueduct(kit) {
         inkGain: 1,
         trail: null,
         vignette: 0,
+        building: () => !fit,
         draw(f) {
             layer.begin();
             const { dpr } = kit.size;
@@ -2958,9 +2996,26 @@ function createPerpetualAqueduct(kit) {
             const loud = clamp(s.loudness);
             step(s, dt, f.playing, lay?.terrace ?? false);
             const key = JSON.stringify([W, Hh, rects.place, rects.cover, rects.tile, rects.hush, rects.keepOut]);
-            if (key !== fitKey || !fit) {
+            if (key !== fitKey) {
                 fitKey = key;
-                fit = placeStructure(rects, st.RECTS, st.TRECTS);
+                search = placing(rects, st.RECTS, st.TRECTS);
+            }
+            if (search) {
+                const until = f.still ? Infinity : performance.now() + FIT_BUDGET;
+                let next = search.next();
+                while (!next.done && performance.now() < until)
+                    next = search.next();
+                if (next.done) {
+                    fit = next.value;
+                    search = null;
+                }
+            }
+            if (!fit) {
+                shown = 0;
+                x.setTransform(1, 0, 0, 1, 0, 0);
+                x.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
+                layer.present();
+                return;
             }
             if (!lay || lay.ambient !== f.ambient)
                 lay = { ...fit, ambient: f.ambient };
@@ -3040,6 +3095,11 @@ function createPerpetualAqueduct(kit) {
             g.addColorStop(1, col(mix([0, 0, 0], [70, 76, 90], L), 0.36 - 0.22 * L));
             x.fillStyle = g;
             x.fillRect(0, 0, W, Hh);
+            if (shown < 1) {
+                shown = Math.min(1, shown + dt / APPEAR);
+                x.fillStyle = col([f.ground[0] * 255, f.ground[1] * 255, f.ground[2] * 255], 1 - shown);
+                x.fillRect(0, 0, W, Hh);
+            }
             layer.present();
         },
         dispose() {

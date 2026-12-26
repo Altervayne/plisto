@@ -414,17 +414,17 @@ function createPicture(layer, secs = PICTURE_FADE) {
                 fade = 1;
             return s === "first" || s === "rebuild";
         },
-        over(dt) {
+        over(dt, wait = false) {
             if (!ghost || (fade <= 0 && !hold))
                 return;
             const { ctx, canvas } = layer;
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.globalCompositeOperation = "source-over";
-            ctx.globalAlpha = hold ? 1 : fade * fade * (3 - 2 * fade);
+            ctx.globalAlpha = hold || wait ? 1 : fade * fade * (3 - 2 * fade);
             ctx.drawImage(ghost, 0, 0, canvas.width, canvas.height);
             ctx.restore();
-            if (!hold)
+            if (!hold && !wait)
                 fade = Math.max(0, fade - dt / secs);
         },
         dispose() {
@@ -539,29 +539,9 @@ function createReserve(scratch) {
 const YARNS = 14;
 const TH = [0.125, 0.625, 0.875, 0.375];
 const clampInt = (v, hi) => (v < 0 ? 0 : v > hi ? hi : v);
-function readCartoon(g, lt, big) {
-    const N = g.cols;
-    const rows = g.rows;
-    const n = N * rows;
-    const px = g.rgb;
-    const yarn = [[px[0], px[1], px[2]]];
-    while (yarn.length < YARNS) {
-        let far = 0;
-        let at = 0;
-        for (let i = 0; i < n; i += 5) {
-            let m = 1e12;
-            for (const y of yarn)
-                m = Math.min(m, (px[i * 3] - y[0]) ** 2 + (px[i * 3 + 1] - y[1]) ** 2 + (px[i * 3 + 2] - y[2]) ** 2);
-            if (m > far) {
-                far = m;
-                at = i;
-            }
-        }
-        yarn.push([px[at * 3], px[at * 3 + 1], px[at * 3 + 2]]);
-    }
-    let na = 0;
-    let nb = 0;
-    const near = (r, gg, b) => {
+function nearest(yarn) {
+    const out = { a: 0, b: 0 };
+    return (r, gg, b) => {
         let a = 0;
         let da = 1e12;
         let bb = 0;
@@ -580,13 +560,34 @@ function readCartoon(g, lt, big) {
                 db = d;
             }
         }
-        na = a;
-        nb = bb;
+        out.a = a;
+        out.b = bb;
+        return out;
     };
+}
+function cutYarns(g) {
+    const n = g.cols * g.rows;
+    const px = g.rgb;
+    const yarn = [[px[0], px[1], px[2]]];
+    while (yarn.length < YARNS) {
+        let far = 0;
+        let at = 0;
+        for (let i = 0; i < n; i += 5) {
+            let m = 1e12;
+            for (const y of yarn)
+                m = Math.min(m, (px[i * 3] - y[0]) ** 2 + (px[i * 3 + 1] - y[1]) ** 2 + (px[i * 3 + 2] - y[2]) ** 2);
+            if (m > far) {
+                far = m;
+                at = i;
+            }
+        }
+        yarn.push([px[at * 3], px[at * 3 + 1], px[at * 3 + 2]]);
+    }
+    const near = nearest(yarn);
     for (let it = 0; it < 9; it++) {
         const sum = new Float64Array(YARNS * 4);
         for (let i = 0; i < n; i += 2) {
-            near(px[i * 3], px[i * 3 + 1], px[i * 3 + 2]);
+            const na = near(px[i * 3], px[i * 3 + 1], px[i * 3 + 2]).a;
             sum[na * 4] += px[i * 3];
             sum[na * 4 + 1] += px[i * 3 + 1];
             sum[na * 4 + 2] += px[i * 3 + 2];
@@ -598,6 +599,14 @@ function readCartoon(g, lt, big) {
                 yarn[k] = [sum[k * 4] / c, sum[k * 4 + 1] / c, sum[k * 4 + 2] / c];
         }
     }
+    return yarn;
+}
+function readCartoon(g, lt, big, yarn = cutYarns(g)) {
+    const N = g.cols;
+    const rows = g.rows;
+    const n = N * rows;
+    const px = g.rgb;
+    const near = nearest(yarn);
     const LG = big.cols;
     const ink = [0, 0, 0];
     const gr = [0, 0, 0];
@@ -620,8 +629,7 @@ function readCartoon(g, lt, big) {
         }
         const take = on >= 2 ? ink : gr;
         const cnt = on >= 2 ? on : 6 - on;
-        near(take[0] / cnt, take[1] / cnt, take[2] / cnt);
-        return na;
+        return near(take[0] / cnt, take[1] / cnt, take[2] / cnt).a;
     };
     const pick = new Uint8Array(n);
     const lum = new Float32Array(n);
@@ -634,9 +642,7 @@ function readCartoon(g, lt, big) {
             const p0 = px[k * 3];
             const p1 = px[k * 3 + 1];
             const p2 = px[k * 3 + 2];
-            near(p0, p1, p2);
-            const a = na;
-            const b = nb;
+            const { a, b } = near(p0, p1, p2);
             const A = yarn[a];
             const B = yarn[b];
             const ab0 = B[0] - A[0];
@@ -750,10 +756,1074 @@ function silk(x, cl, lm, r, palette, rnd) {
     x.fill();
     x.restore();
 }
+const YARN = { ground: 0, tone: 1, outline: 2, main: 3, mainDeep: 4, second: 5, secondDeep: 6, accent: 7, wool: 8, third: 9 };
+const YARN_COUNT = 10;
+const LOTS = 4;
+const lin = (v) => {
+    const s = v / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+};
+const gam = (v) => {
+    const c = v <= 0 ? 0 : v >= 1 ? 1 : v;
+    return 255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+};
+function toLch(r, g, b) {
+    const R = lin(r);
+    const G = lin(g);
+    const B = lin(b);
+    const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+    const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+    const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+    const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+    const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(a, bb), Math.atan2(bb, a)];
+}
+function fromLch([L, C, h]) {
+    const a = C * Math.cos(h);
+    const b = C * Math.sin(h);
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [
+        gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+        gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+        gam(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s),
+    ];
+}
+function hueGap(a, b) {
+    const d = Math.abs(a - b) % (Math.PI * 2);
+    return d > Math.PI ? Math.PI * 2 - d : d;
+}
+function sectors(g) {
+    const n = g.cols * g.rows;
+    const acc = Array.from({ length: 24 }, () => [0, 0, 0, 0, 0]);
+    const order = Array.from({ length: n }, (_, k) => k).sort((a, b) => g.lum[a] - g.lum[b]);
+    const mean = (from, to) => {
+        const s = [0, 0, 0];
+        for (let i = from; i < to; i++)
+            for (let m = 0; m < 3; m++)
+                s[m] += g.rgb[order[i] * 3 + m];
+        const c = Math.max(1, to - from);
+        return toLch(s[0] / c, s[1] / c, s[2] / c);
+    };
+    for (let k = 0; k < n; k++) {
+        const [L, C, h] = toLch(g.rgb[k * 3], g.rgb[k * 3 + 1], g.rgb[k * 3 + 2]);
+        if (C < 0.022 || L < 0.12)
+            continue;
+        const s = acc[Math.floor((((h / (Math.PI * 2)) % 1) + 1) * 24) % 24];
+        const w = C;
+        s[0] += w;
+        s[1] += w * L;
+        s[2] += w * C;
+        s[3] += w * Math.cos(h);
+        s[4] += w * Math.sin(h);
+    }
+    const hues = acc
+        .filter((s) => s[0] > 0)
+        .map((s) => ({ share: s[0] / n, c: [s[1] / s[0], s[2] / s[0], Math.atan2(s[4], s[3])] }))
+        .filter((p) => p.share > 0.00012);
+    const tail = Math.max(1, Math.floor(n * 0.06));
+    return { hues, dark: mean(0, tail), light: mean(n - tail, n) };
+}
+const clampTo = (v, a, b) => Math.min(b, Math.max(a, v));
+function dyeYarns(g, dark) {
+    const { hues, dark: deep, light } = sectors(g);
+    hues.sort((a, b) => b.share - a.share);
+    const grey = hues.length === 0;
+    const main = grey ? [0.5, 0.012, light[2]] : hues[0].c;
+    const picked = [main];
+    const next = () => {
+        let best = 0;
+        let out = null;
+        for (const p of hues) {
+            const away = Math.min(...picked.map((q) => hueGap(q[2], p.c[2])));
+            if (away < 0.42)
+                continue;
+            const v = p.share ** 0.35 * away ** 0.8 * (0.03 + p.c[1]);
+            if (v > best) {
+                best = v;
+                out = p.c;
+            }
+        }
+        if (out)
+            picked.push(out);
+        return out;
+    };
+    const second = next();
+    const accent = next();
+    const third = next();
+    const wool = [0, clampTo(light[1], 0.012, 0.04), light[1] > 0.012 ? light[2] : 1.35];
+    const dye = (c, L, lo, hi, alt) => {
+        const s = c ?? alt;
+        return [L, grey ? 0.012 : clampTo(s[1] * 1.12, lo, hi), s[2]];
+    };
+    const shy = [0, 0.045, main[2]];
+    const brown = [0, 0.045, 1.05];
+    const gild = ([L, C, h]) => {
+        const k = clampTo(1 - Math.abs(h - 1.75) / 0.7, 0, 1);
+        return [L + 0.17 * k, C * (1 + 0.15 * k), h - 0.38 * k];
+    };
+    const m = gild(dye(main, 0.47, 0.085, 0.16, main));
+    const s = gild(dye(second, second ? 0.5 : 0.62, second ? 0.085 : 0.04, 0.16, shy));
+    const a = dye(accent ?? second, 0.69, 0.1, 0.16, [0, 0.09, main[2]]);
+    const t = dye(third, third ? 0.57 : 0.44, third ? 0.07 : 0.03, 0.13, brown);
+    const gh = deep[1] > 0.012 ? deep[2] : main[2];
+    const gc = grey ? 0.006 : 0.026;
+    return dark
+        ? [
+            [0.2, gc, gh],
+            [0.268, gc * 1.5, gh],
+            [0.145, gc * 0.8, gh],
+            m,
+            [m[0] - 0.14, m[1] * 0.8, m[2]],
+            s,
+            [s[0] - 0.15, s[1] * 0.8, s[2]],
+            a,
+            [0.8, wool[1], wool[2]],
+            t,
+        ]
+        : [
+            [0.9, wool[1] * 0.6, wool[2]],
+            [0.835, wool[1] * 0.9, wool[2]],
+            [0.33, m[1] * 0.5, m[2]],
+            [0.53, m[1], m[2]],
+            [0.42, m[1] * 0.9, m[2]],
+            [second ? 0.57 : 0.68, s[1], s[2]],
+            [second ? 0.45 : 0.55, s[1] * 0.9, s[2]],
+            [0.72, a[1], a[2]],
+            [0.95, wool[1] * 0.5, wool[2]],
+            [0.64, t[1], t[2]],
+        ];
+}
+function dyeLots(yarns) {
+    const out = new Float32Array(yarns.length * LOTS * 3);
+    const lift = [-0.095, -0.04, 0.012, 0.07];
+    const rich = [0.72, 0.9, 1.05, 1.18];
+    yarns.forEach(([L, C, h], y) => {
+        for (let t = 0; t < LOTS; t++) {
+            const flat = y <= YARN.outline;
+            out.set(fromLch(flat ? [L, C, h] : [L + lift[t] * (y === YARN.wool ? 0.8 : 1), C * rich[t], h]), (y * LOTS + t) * 3);
+        }
+    });
+    return out;
+}
+const HOOK = ["####", "#..#", "...#", "####"];
+const ESS = ["#####.....", "#...#.....", "###.#.....", "....#.....", "....##....", ".....#....", ".....#.###", ".....#...#", ".....#####"];
+const HORNS = [
+    "####.....####",
+    "#..#..#..#..#",
+    "#.##.###.##.#",
+    "#....#o#....#",
+    "######o######",
+    "....#ooo#....",
+    "######o######",
+    "#....#o#....#",
+    "#.##.###.##.#",
+    "#..#..#..#..#",
+    "####.....####",
+];
+const STAR = ["...#.#...", "..##.##..", ".########", "##.#o#.##", "..#ooo#..", "##.#o#.##", "########.", "..##.##..", "...#.#..."];
+const PIP = ["..#..", ".#o#.", "#ooo#", ".#o#.", "..#.."];
+const { ground, tone, outline, main, mainDeep, second, secondDeep, accent, wool, third } = YARN;
+function makeDraft(plan) {
+    const { ends: N, passes: P, bold } = plan;
+    const yarn = new Uint8Array(N * P).fill(ground);
+    const band = new Uint8Array(N * P);
+    const slit = new Uint8Array(N * P);
+    const wrap = (r) => ((r % P) + P) % P;
+    let lo = 0;
+    let hi = N;
+    const put = (q, r, y, b) => {
+        if (q < lo || q >= hi)
+            return;
+        const o = wrap(r) * N + q;
+        yarn[o] = y;
+        band[o] = b;
+    };
+    const at = (q, r) => yarn[wrap(r) * N + q];
+    const stamp = (bits, cx, cy, y, heart, b, flipX = false, flipY = false, k = 1) => {
+        const w = bits[0].length;
+        const h = bits.length;
+        const x0 = Math.round(cx - (w * k - 1) / 2);
+        const y0 = Math.round(cy - (h * k - 1) / 2);
+        for (let j = 0; j < h * k; j++) {
+            const jj = Math.floor(j / k);
+            const row = bits[flipY ? jj : h - 1 - jj];
+            for (let i = 0; i < w * k; i++) {
+                const ii = Math.floor(i / k);
+                const ch = row[flipX ? w - 1 - ii : ii];
+                if (ch === "#")
+                    put(x0 + i, y0 + j, y, b);
+                else if (ch === "o")
+                    put(x0 + i, y0 + j, heart, b);
+            }
+        }
+    };
+    const medallion = (cx, cy, hw, hh, flat, sx, sy, rings) => {
+        for (let r = Math.ceil(cy - hh); r <= cy + hh; r++) {
+            const v = Math.max(0, Math.floor(Math.abs(r - cy) / sy) * sy - flat) / Math.max(1, hh - flat);
+            for (let q = Math.ceil(cx - hw); q <= cx + hw; q++) {
+                const d = (Math.floor(Math.abs(q - cx) / sx) * sx) / hw + v;
+                if (d >= 1)
+                    continue;
+                let ring = rings[0];
+                for (const g of rings)
+                    if (d < g.to)
+                        ring = g;
+                put(q, r, ring.yarn, ring.band);
+            }
+        }
+    };
+    const hooks = (cx, cy, hw, hh, flat, every, y, b, k) => {
+        const reach = (HOOK[0].length * k) / 2;
+        for (let v = every / 2; v < hh - 2; v += every) {
+            const edge = Math.round(v <= flat ? hw : hw * (1 - (v - flat) / (hh - flat)));
+            for (const sx of [-1, 1])
+                for (const sy of [-1, 1])
+                    stamp(HOOK, cx + sx * (edge + reach - 0.5), cy + sy * v, y, y, b, sx < 0, sy < 0, k);
+        }
+    };
+    const solid = (x, w, y, b) => {
+        for (let r = 0; r < P; r++)
+            for (let i = 0; i < w; i++)
+                put(x + i, r, y, b);
+    };
+    const barber = (x, w, dir, y0, y1, b) => {
+        for (let r = 0; r < P; r++)
+            for (let i = 0; i < w; i++)
+                put(x + i, r, (((i * dir + r) % 8) + 8) % 8 < 4 ? y0 : y1, b);
+    };
+    const comb = (x, w, dir, y, back, b) => {
+        for (let r = 0; r < P; r++) {
+            for (let i = 0; i < w; i++) {
+                const from = dir > 0 ? i : w - 1 - i;
+                put(x + i, r, from < 2 || r % 4 < 2 ? y : back, b);
+            }
+        }
+    };
+    const peaks = (x, w, dir, y, y2, back, b) => {
+        const span = w * 2;
+        for (let r = 0; r < P; r++) {
+            const v = Math.floor(Math.abs((r % span) - w + 0.5));
+            for (let i = 0; i < w; i++) {
+                const from = dir > 0 ? i : w - 1 - i;
+                const h = w - 1 - v - from;
+                put(x + i, r, h < 0 ? back : h < 2 ? y : y2, b);
+            }
+        }
+    };
+    const running = (x, w, dir, b) => {
+        const block = 12;
+        const mid = x + w / 2;
+        for (let r = 0; r < P; r++) {
+            const odd = Math.floor(r / block) % 2;
+            const line = r % block === 0;
+            for (let i = 0; i < w; i++)
+                put(x + i, r, line ? outline : odd ? secondDeep : mainDeep, b + odd * 2);
+        }
+        for (let k = 0; k * block < P; k++)
+            stamp(ESS, mid, k * block + block / 2 + 0.5, k % 2 ? accent : wool, wool, b + (k % 2) * 2, dir < 0);
+    };
+    const border = (side, room) => {
+        let used = 0;
+        const lay = (w, draw) => {
+            draw(side > 0 ? used : N - used - w);
+            used += w;
+        };
+        lay(2, (x) => solid(x, 2, outline, 20));
+        lay(4, (x) => barber(x, 4, side, wool, main, 21));
+        lay(1, (x) => solid(x, 1, outline, 20));
+        if (room > 44) {
+            lay(12, (x) => running(x, 12, side, 16));
+            lay(1, (x) => solid(x, 1, outline, 20));
+        }
+        if (room > 34)
+            lay(5, (x) => comb(x, 5, side, accent, secondDeep, 19));
+        if (room > 60)
+            lay(8, (x) => peaks(x, 8, side, bold, main, ground, 14));
+        return used;
+    };
+    const turn = (k) => k % 2 === 0
+        ? [
+            { to: 1, yarn: outline, band: 2 },
+            { to: 0.96, yarn: main, band: 2 },
+            { to: 0.8, yarn: wool, band: 9 },
+            { to: 0.75, yarn: outline, band: 4 },
+            { to: 0.71, yarn: second, band: 5 },
+            { to: 0.54, yarn: accent, band: 11 },
+            { to: 0.49, yarn: mainDeep, band: 7 },
+            { to: 0.34, yarn: outline, band: 7 },
+        ]
+        : [
+            { to: 1, yarn: outline, band: 3 },
+            { to: 0.96, yarn: second, band: 3 },
+            { to: 0.8, yarn: accent, band: 10 },
+            { to: 0.75, yarn: outline, band: 4 },
+            { to: 0.71, yarn: main, band: 6 },
+            { to: 0.54, yarn: wool, band: 12 },
+            { to: 0.49, yarn: secondDeep, band: 8 },
+            { to: 0.34, yarn: outline, band: 8 },
+        ];
+    const field = (a, b, cx) => {
+        const w = b - a;
+        if (w < 8)
+            return;
+        lo = a;
+        hi = b;
+        const big = w > 84;
+        const count = big ? 2 : Math.max(2, 2 * Math.round(P / (w * 1.45) / 2));
+        const half = P / count;
+        const hook = big ? 2 : 1;
+        const hw = Math.min(Math.max(cx - a, b - cx), half * 1.5) - HOOK[0].length * hook * 0.75;
+        const hh = Math.floor(half / 2) - (big ? 1 : 2);
+        const flat = big ? 0 : Math.max(0, Math.round(hh - hw * 1.05));
+        for (let r = 0, n = 0; r < P; r += 6, n++) {
+            for (let q = Math.round(cx) - 120 + (n % 2) * 6; q < b; q += 12)
+                stamp(PIP, q, r + 3, (n >> 1) % 2 ? mainDeep : secondDeep, tone, 13);
+        }
+        for (let k = 0; k < count; k++) {
+            const cy = Math.round(plan.centre + k * half);
+            const gap = cy + half / 2;
+            const gw = Math.round(hw * (big ? 0.62 : 0.72));
+            const gh = Math.round(hh * (big ? 0.62 : 0.66));
+            for (const x of [a - 1, b]) {
+                medallion(x, gap, gw, gh, 0, big ? 3 : 2, 2, [
+                    { to: 1, yarn: outline, band: 15 },
+                    { to: 0.93, yarn: k % 2 ? main : third, band: 15 },
+                    { to: 0.66, yarn: outline, band: 13 },
+                    { to: 0.6, yarn: k % 2 ? wool : accent, band: 17 },
+                    { to: 0.46, yarn: k % 2 ? secondDeep : mainDeep, band: 13 },
+                ]);
+            }
+        }
+        for (let n = 0; n < count; n++) {
+            const k = n % 2;
+            const cy = Math.round(plan.centre + n * half);
+            hooks(cx, cy, hw, hh, flat, big ? 12 : 8, k ? accent : bold, 12, hook);
+            medallion(cx, cy, hw, hh, flat, big ? 3 : 2, 2, turn(k));
+            const r1 = Math.round(hw * 0.62);
+            const r2 = Math.round(hw * 0.31);
+            const up = Math.round(hh * 0.31);
+            if (big) {
+                for (const sx of [-1, 1]) {
+                    stamp(STAR, cx + sx * r1, cy, k ? wool : outline, k ? outline : wool, 10);
+                    for (const sy of [-1, 1])
+                        stamp(PIP, cx + sx * r2, cy + sy * up, k ? wool : outline, k ? outline : accent, 10);
+                }
+                stamp(HORNS, cx, cy, k ? accent : wool, k ? main : second, 9);
+            }
+            else if (hw >= 9) {
+                for (const v of flat > 4 ? [-1, 0, 1] : [0])
+                    stamp(v ? PIP : STAR, cx, cy + v * Math.max(9, flat * 0.75), v ? second : k ? accent : wool, v ? accent : main, 9);
+            }
+        }
+        lo = 0;
+        hi = N;
+    };
+    const quiet = (a, b) => {
+        lo = a;
+        hi = b;
+        for (let r = 0; r < P; r++)
+            for (let q = a; q < b; q++)
+                put(q, r, ground, 0);
+        const cx = (a + b - 1) / 2;
+        const hw = (b - a) / 2;
+        const half = P / 2;
+        for (let k = 0; k < 2; k++) {
+            const cy = plan.centre + k * half;
+            medallion(cx, cy, hw, half / 2, 0, 3, 2, [
+                { to: 1, yarn: tone, band: 0 },
+                { to: 0.9, yarn: ground, band: 0 },
+                { to: 0.8, yarn: tone, band: 0 },
+                { to: 0.62, yarn: ground, band: 0 },
+                { to: 0.56, yarn: tone, band: 0 },
+                { to: 0.38, yarn: ground, band: 0 },
+            ]);
+            stamp(HORNS, cx, cy, tone, tone, 0);
+            stamp(STAR, a + 6, cy + half / 2, tone, tone, 0);
+            stamp(STAR, b - 6, cy + half / 2, tone, tone, 0);
+        }
+        lo = 0;
+        hi = N;
+    };
+    const spans = plan.calm
+        ? [
+            [0, plan.calm[0]],
+            [plan.calm[1], N],
+        ]
+        : [[0, N]];
+    for (const [a, b] of spans) {
+        const w = b - a;
+        if (w < 8)
+            continue;
+        const both = a === 0 && b === N;
+        const room = both ? N / 2 : w;
+        const left = a === 0 ? a + border(1, room) : a;
+        const right = b === N ? b - border(-1, room) : b;
+        const cx = plan.axis > a + w * 0.2 && plan.axis < b - w * 0.2 ? plan.axis : (left + right - 1) / 2;
+        field(left, right, cx);
+    }
+    if (plan.calm) {
+        const [a, b] = plan.calm;
+        quiet(a, b);
+        const edge = b - a > 40 ? 6 : 3;
+        if (a > 0)
+            comb(a, edge, 1, main, ground, 6);
+        if (b < N)
+            comb(b - edge, edge, -1, main, ground, 6);
+        if (a > 0)
+            solid(a - 1, 1, outline, 6);
+        if (b < N)
+            solid(b, 1, outline, 6);
+    }
+    for (let r = 0; r < P; r++) {
+        for (let q = 1; q < N; q++) {
+            const meet = at(q, r) !== at(q - 1, r);
+            if (meet && (at(q, r + 1) !== at(q - 1, r + 1) || at(q, r - 1) !== at(q - 1, r - 1)))
+                slit[r * N + q] = 1;
+        }
+    }
+    return { ends: N, passes: P, yarn, band, slit };
+}
+const isPatch = (geo) => geo.place === "corner" || geo.tile[2] < 200;
+const span = (rects) => [Math.min(...rects.map((r) => r[0])), Math.max(...rects.map((r) => r[0] + r[2]))];
+function planKilim(s) {
+    const { geo, dpr } = s;
+    const w = Math.round(s.w * dpr);
+    const h = Math.round(s.h * dpr);
+    const end = Math.max(3, Math.round(Math.min(9, Math.max(4, 5 * Math.sqrt(s.w / 1000))) * dpr));
+    const row = Math.max(1, Math.round(end * 0.28));
+    const rows = Math.max(2, Math.round((end * 1.2) / row));
+    const ends = Math.ceil(w / end);
+    const x0 = -Math.floor((ends * end - w) / 2);
+    const { tile, cover } = geo;
+    const corner = isPatch(geo);
+    const foot = tile[1] + tile[3];
+    const head = geo.hush.filter((r) => corner && r[1] < foot);
+    const words = geo.hush.filter((r) => !head.includes(r) && r[2] > 1);
+    let calm = null;
+    if (words.length) {
+        let [a, b] = span(words);
+        a -= 22;
+        b += 22;
+        if (!corner && a < tile[0] + tile[2] && b > tile[0]) {
+            a = Math.min(a, tile[0] - 38);
+            b = Math.max(b, tile[0] + tile[2] + 38);
+        }
+        const q = (x) => Math.round((x * dpr - x0) / end);
+        calm = [Math.max(Math.round(ends * 0.12), q(a)), Math.min(Math.round(ends * 0.88), q(b))];
+    }
+    const anchored = !corner || Math.abs(cover[0] - tile[0]) > 1;
+    const ax = anchored ? cover[0] + cover[2] / 2 : s.w / 2;
+    const top = corner ? Math.max(foot, ...head.map((r) => r[1] + r[3])) + 34 : s.h * 0.085;
+    const below = words.length && words.every((r) => r[1] >= foot);
+    const start = below ? Math.min(s.h * 0.62, Math.min(...words.map((r) => r[1])) - 30) : s.h * 0.62;
+    const beam = geo.floor == null ? s.h - 60 : Math.min(s.h - 24, geo.floor - 16);
+    const plain = new Uint16Array(ends);
+    for (const r of head) {
+        const a = ((r[0] - 10) * dpr - x0) / end;
+        const b = ((r[0] + r[2] + 10) * dpr - x0) / end;
+        for (let q = Math.max(0, Math.floor(a - 9)); q < Math.min(ends, b + 9); q++) {
+            const out = Math.max(0, a - q, q - b) / 9;
+            const ragged = ((q * 7919) % 23) / 23;
+            plain[q] = Math.max(plain[q], Math.round((r[1] + r[3] + 8 + ragged * 22) * (1 - out * (0.45 + 0.5 * ragged)) * dpr));
+        }
+    }
+    const widest = calm ? Math.max(calm[0], ends - calm[1]) : ends;
+    const passes = widest > 84 ? 192 : widest > 60 ? 96 : 72;
+    const under = Math.ceil((s.h - beam) * dpr * 0.6) + row * rows;
+    const cy = corner ? (top + s.h * 0.95) / 2 : tile[1] + tile[3] / 2;
+    const centre = Math.round((h + under - cy * dpr) / (row * rows));
+    return {
+        w,
+        h,
+        end,
+        row,
+        rows,
+        x0,
+        start: Math.round(start * dpr),
+        top: Math.round(top * dpr),
+        beam: Math.round(beam * dpr),
+        under,
+        plain,
+        draft: { bold: s.light ? YARN.mainDeep : YARN.wool, ends, passes, centre, axis: Math.round((ax * dpr - x0) / end - 0.5), calm },
+    };
+}
+const PLY = 6;
+function threadTable(end, row) {
+    const h = row * 2;
+    const bead = new Float32Array(end * h);
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < end; x++) {
+            const nx = ((x + 0.5) / end) * 2 - 1;
+            const ny = ((y + 0.5) / h) * 2 - 1;
+            const round = Math.sqrt(1 - nx * nx * 0.8) * (1 - 0.46 * Math.abs(ny) ** 2.4);
+            const light = 0.2 * (-nx * 0.45 - ny * 0.8);
+            const ply = 0.045 * Math.sin(((x + y * 1.7) / Math.max(2, end * 0.42)) * Math.PI);
+            bead[y * end + x] = Math.max(0.3, round * 1.06 + light + ply);
+        }
+    }
+    const tall = PLY * Math.max(1, Math.round(end / 5));
+    const warp = new Float32Array(end * tall);
+    const wide = Math.max(1, end * 0.27);
+    for (let y = 0; y < tall; y++) {
+        for (let x = 0; x < end; x++) {
+            const d = (x + 0.5 - end / 2) / wide;
+            if (Math.abs(d) >= 1)
+                continue;
+            const ply = ((x / wide + (y / tall) * 2) % 1) * 0.3;
+            warp[y * end + x] = Math.max(0.35, Math.sqrt(1 - d * d * 0.7) - d * 0.16 - ply + 0.16);
+        }
+    }
+    return { end, row, bead, warp };
+}
+const hash$threads = (a, b) => {
+    let h = Math.imul(a, 374761393) + Math.imul(b, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+function paintRow(out, w, x0, r, rows, d, t, ink, lotOf, bright, bare) {
+    const { end, row } = t;
+    const N = d.ends;
+    const P = d.passes;
+    const tall = t.warp.length / end;
+    for (let q = 0; q < N; q++) {
+        const b = bare ? r : r - ((r + q) & 1);
+        const pass = Math.floor(b / rows);
+        const o = (((pass % P) + P) % P) * N + q;
+        const y = d.yarn[o];
+        const lot = bare ? 1 : Math.min(LOTS - 1, lotOf(pass, d.band[o]) + bright(b));
+        const c = (y * LOTS + lot) * 3;
+        let cr = ink.lots[c];
+        let cg = ink.lots[c + 1];
+        let cb = ink.lots[c + 2];
+        const hank = 0.93 + 0.13 * hash$threads(pass >> 1, y + 11) + 0.07 * (hash$threads(q, b) - 0.5);
+        const left = x0 + q * end;
+        const slit = d.slit[o] === 1 && y > YARN.tone;
+        if (bare) {
+            const k = y <= YARN.tone ? ink.ink * 0.3 : ink.ink;
+            const back = q & 1 ? 0.84 : 1;
+            cr = (ink.wool[0] + (cr - ink.wool[0]) * k) * back;
+            cg = (ink.wool[1] + (cg - ink.wool[1]) * k) * back;
+            cb = (ink.wool[2] + (cb - ink.wool[2]) * k) * back;
+        }
+        for (let j = 0; j < row; j++) {
+            const ty = bare ? ((((-r * row + j) % tall) + tall) % tall) * end : ((b === r ? row : 0) + j) * end;
+            const line = j * w;
+            for (let i = 0; i < end; i++) {
+                const x = left + i;
+                if (x < 0 || x >= w)
+                    continue;
+                const p = (line + x) * 4;
+                let s = bare ? t.warp[ty + i] : t.bead[ty + i] * hank;
+                if (bare && s === 0) {
+                    out[p] = ink.gap[0];
+                    out[p + 1] = ink.gap[1];
+                    out[p + 2] = ink.gap[2];
+                    out[p + 3] = 255;
+                    continue;
+                }
+                if (slit && !bare && i === 0)
+                    s *= 0.42;
+                out[p] = cr * s;
+                out[p + 1] = cg * s;
+                out[p + 2] = cb * s;
+                out[p + 3] = 255;
+            }
+        }
+    }
+}
+const mod = (a, n) => ((a % n) + n) % n;
+function context(cv) {
+    const c = cv.getContext("2d");
+    if (!c)
+        throw new Error("2d context unavailable");
+    return c;
+}
+function drawReed(cv, plan, wood, dpr) {
+    const c = context(cv);
+    const bar = Math.round(8 * dpr);
+    const { end, x0, w } = plan;
+    for (let x = x0; x < w; x += end) {
+        c.fillStyle = css(shade(wood, 0.18), 0.85);
+        c.fillRect(x, bar - 1, Math.max(1, Math.round(end * 0.22)), cv.height - bar);
+    }
+    const g = c.createLinearGradient(0, 0, 0, bar);
+    g.addColorStop(0, css(shade(wood, 0.34)));
+    g.addColorStop(0.3, css(wood));
+    g.addColorStop(1, css(shade(wood, -0.5)));
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, bar);
+    const r = rng(31);
+    for (let i = 0; i < w / (26 * dpr); i++) {
+        c.fillStyle = css(shade(wood, r() < 0.5 ? -0.35 : 0.2), 0.4);
+        c.fillRect(r() * w, Math.round(r() * bar * 0.8), (20 + r() * 90) * dpr, Math.max(1, Math.round(dpr * 0.7)));
+    }
+}
+function rawWarp(scratch, c, wool) {
+    const { plan, table, strip } = c;
+    const N = plan.draft.ends;
+    const blank = { ends: N, passes: 1, yarn: new Uint8Array(N), band: new Uint8Array(N), slit: new Uint8Array(N) };
+    const ink = { ...c.ink, ink: 0, wool };
+    const n = table.warp.length / plan.end;
+    const cv = scratch(plan.w, n * plan.row);
+    const x = context(cv);
+    for (let r = 0; r < n; r++) {
+        paintRow(strip.data, plan.w, plan.x0, -r, plan.rows, blank, table, ink, () => 0, () => 0, true);
+        x.putImageData(strip, 0, r * plan.row);
+    }
+    return x.createPattern(cv, "repeat");
+}
+function barePatch(scratch, c, dark) {
+    const { plan } = c;
+    const tall = Math.max(...plan.plain);
+    if (tall < 1)
+        return null;
+    const cv = scratch(plan.w, tall);
+    const x = context(cv);
+    const warp = rawWarp(scratch, c, dark ? shade(c.ink.wool, -0.22) : c.ink.wool);
+    if (!warp)
+        return null;
+    x.fillStyle = warp;
+    x.fillRect(0, 0, plan.w, tall);
+    for (let q = 0; q < plan.draft.ends; q++)
+        x.clearRect(plan.x0 + q * plan.end, plan.plain[q], plan.end, tall);
+    return cv;
+}
+function drawApron(scratch, c, yarns) {
+    const { plan, table, strip, ink } = c;
+    const N = plan.draft.ends;
+    const deep = plan.h - plan.beam;
+    const cv = scratch(plan.w, deep);
+    const x = context(cv);
+    const count = Math.ceil(deep / plan.row);
+    const passes = Math.ceil(count / plan.rows) + 2;
+    const yarn = new Uint8Array(N * passes);
+    const top = Math.floor((count - 1) / plan.rows) + 1;
+    for (let p = 0; p < passes; p++) {
+        for (let q = 0; q < N; q++) {
+            const v = top - p;
+            const u = Math.abs((q % 12) - 5.5);
+            yarn[p * N + q] = v < 1 ? YARN.outline : v < 2 ? YARN.main : v < 2 + (6 - u) / 1.5 ? YARN.tone : YARN.ground;
+        }
+    }
+    const d = { ends: N, passes, yarn, band: new Uint8Array(N * passes), slit: new Uint8Array(N * passes) };
+    for (let i = 0; i < count; i++) {
+        paintRow(strip.data, plan.w, plan.x0, count - 1 - i + plan.rows, plan.rows, d, table, ink, () => 2, () => 0, false);
+        x.putImageData(strip, 0, i * plan.row);
+    }
+    const g = x.createLinearGradient(0, 0, 0, deep);
+    const [L, C, h] = yarns[YARN.tone];
+    g.addColorStop(0, css(fromLch([0.97, C, h]), 0.25));
+    g.addColorStop(0.25, css(fromLch([L, C, h]), 0));
+    g.addColorStop(1, css(fromLch([L - 0.12, C, h]), 0.35));
+    x.fillStyle = g;
+    x.fillRect(0, Math.round(plan.row * plan.rows * 2), plan.w, deep);
+    return cv;
+}
+function drawBobbins(x, c, draft, packed, swing, fell, dpr, dark) {
+    const { plan, lots } = c;
+    const o = mod(Math.floor((packed - 1) / plan.rows), draft.passes) * draft.ends;
+    for (const b of c.bobbins) {
+        const y = draft.yarn[o + b.q];
+        if (y > YARN.outline) {
+            const k = (y * LOTS + 3) * 3;
+            b.col = [lots[k], lots[k + 1], lots[k + 2]];
+        }
+        if (!b.col)
+            continue;
+        const px = plan.x0 + (b.q + 0.5) * plan.end;
+        const a = clamp(swing, -0.5, 0.5) * (0.7 + 0.3 * Math.sin(b.phase)) + Math.sin(b.phase) * 0.03;
+        x.save();
+        x.translate(px, fell);
+        x.rotate(a);
+        x.scale(dpr * 1.2, dpr * 1.2);
+        const L = b.len;
+        x.strokeStyle = css([0, 0, 0], dark ? 0.55 : 0.3);
+        x.lineWidth = 1.6;
+        x.beginPath();
+        x.moveTo(2, 0);
+        x.lineTo(2.5, L);
+        x.stroke();
+        x.strokeStyle = css(shade(b.col, 0.2));
+        x.lineWidth = 1.3;
+        x.beginPath();
+        x.moveTo(0, -1);
+        x.lineTo(0, L);
+        x.stroke();
+        x.fillStyle = css([0, 0, 0], dark ? 0.5 : 0.25);
+        x.beginPath();
+        x.ellipse(3, L + 13, 6.4, 13, 0, 0, TAU);
+        x.fill();
+        for (const [yy, hh] of [
+            [L + 6.5, 7.5],
+            [L + 19, 8],
+        ]) {
+            x.fillStyle = css(shade(b.col, -0.3));
+            x.beginPath();
+            x.ellipse(0, yy, 6, hh, 0, 0, TAU);
+            x.fill();
+            for (let i = -2; i <= 2; i++) {
+                x.strokeStyle = css(shade(b.col, i === -1 ? 0.35 : i < 1 ? 0.1 : -0.1));
+                x.lineWidth = 1.5;
+                x.beginPath();
+                x.ellipse(i * 0.9, yy, Math.abs(i) * 1.8 + 0.6, hh - 0.6, 0, i < 0 ? Math.PI / 2 : -Math.PI / 2, i < 0 ? TAU * 0.75 : Math.PI / 2);
+                x.stroke();
+            }
+        }
+        x.fillStyle = css(shade(b.col, 0.3));
+        for (let i = 0; i < 3; i++)
+            x.fillRect(-3.6, L + 10.4 + i * 1.8, 7.2, 1.2);
+        x.restore();
+    }
+}
+const LOOSE = 12;
+const LOT_PASSES = 4;
+const LOT_RING = 128;
+const BANDS = 24;
+const FILL = 420000;
+function createKilim(scratch) {
+    let cl = null;
+    let strung = false;
+    let dyed = [];
+    const lotRing = new Uint8Array(LOT_RING * BANDS);
+    const env = new Float32Array(BANDS);
+    const st = { rows: 0, packed: 0, loose: 0, inked: 0, lotAt: -1, gap: 1, packing: false, strike: 0, hit: false, swing: 0, spin: 0, side: 1, target: 0 };
+    let brightRows = new Set();
+    let rnd = rng(1);
+    const lotOf = (pass, band) => lotRing[mod(Math.floor(pass / LOT_PASSES), LOT_RING) * BANDS + band];
+    const bright = (r) => (brightRows.has(r) ? 2 : 0);
+    const chooseLots = (r, loud, bands) => {
+        const block = Math.floor(r / (cl.plan.rows * LOT_PASSES));
+        while (st.lotAt < block) {
+            st.lotAt++;
+            for (let b = 0; b < BANDS; b++) {
+                const v = bands ? loud * 1.9 + env[b] * 1.9 - 0.55 : loud * 3.2;
+                lotRing[mod(st.lotAt, LOT_RING) * BANDS + b] = clamp(Math.round(v + (rnd() - 0.5) * 0.9), 0, LOTS - 1);
+            }
+        }
+    };
+    const paint = (c, r, bare) => {
+        if (c.draft)
+            paintRow(c.strip.data, c.plan.w, c.plan.x0, r, c.plan.rows, c.draft, c.table, c.ink, lotOf, bright, bare);
+    };
+    const toRing = (c, r, bare) => {
+        paint(c, r, bare);
+        c.rx.putImageData(c.strip, 0, (c.cap - 1 - mod(r, c.cap)) * c.plan.row);
+    };
+    const bottom = (c) => c.plan.h + c.plan.under;
+    const wound = (c) => Math.max(0, Math.round(st.rows * c.plan.row - (bottom(c) - c.plan.top)));
+    const rowsTo = (c, y) => Math.floor((bottom(c) - y) / c.plan.row);
+    const blit = (x, c, y0, n, dy = y0) => {
+        const { w, row } = c.plan;
+        const H = c.cap * row;
+        let left = n;
+        let y = mod(y0 - bottom(c) - wound(c), H);
+        let to = dy;
+        while (left > 0) {
+            const take = Math.min(left, H - y);
+            x.drawImage(c.ring, 0, y, w, take, 0, to, w, take);
+            left -= take;
+            to += take;
+            y = 0;
+        }
+    };
+    const drawBeam = (x, c, dpr) => {
+        const { w, h, beam } = c.plan;
+        if (c.apron) {
+            const g = x.createLinearGradient(0, beam - 9 * dpr, 0, beam);
+            g.addColorStop(0, "rgba(20, 16, 12, 0)");
+            g.addColorStop(1, "rgba(20, 16, 12, 0.38)");
+            x.fillStyle = g;
+            x.fillRect(0, beam - 9 * dpr, w, 9 * dpr);
+            x.drawImage(c.apron, 0, beam);
+            return;
+        }
+        const deep = h - beam;
+        const R = deep * 1.06;
+        const step = Math.max(1, Math.round(dpr));
+        for (let y = 0; y < deep; y += step) {
+            const src = beam + Math.round(R * Math.asin(Math.min(1, y / R)));
+            blit(x, c, Math.min(src, h + c.plan.under - step), step, beam + y);
+        }
+        const g = x.createLinearGradient(0, beam - deep * 0.3, 0, h);
+        const tone = shade(c.ink.gap, -0.35);
+        for (let i = 0; i <= 8; i++) {
+            const u = i / 8;
+            g.addColorStop(u, css(tone, 0.12 * u + 0.74 * (1 - Math.sqrt(1 - 0.96 * u * u))));
+        }
+        x.fillStyle = g;
+        x.fillRect(0, beam - deep * 0.3, w, h);
+    };
+    const silkFloat = (c, r, weight) => {
+        const { draft, plan } = c;
+        if (!draft)
+            return;
+        const N = draft.ends;
+        const o = mod(Math.floor(r / plan.rows), draft.passes) * N;
+        const calm = plan.draft.calm;
+        let best = 0;
+        let at = -1;
+        let len = 0;
+        for (let q = 0, a = 0; q <= N; q++) {
+            if (q < N && draft.yarn[o + q] === draft.yarn[o + a])
+                continue;
+            const y = draft.yarn[o + a];
+            const inside = calm && a >= calm[0] - 1 && a < calm[1];
+            const v = y > YARN.outline && !inside ? Math.min(26, q - a) * (0.5 + rnd()) : 0;
+            if (v > best) {
+                best = v;
+                at = a;
+                len = q - a;
+            }
+            a = q;
+        }
+        if (at < 0 || len < 3)
+            return;
+        const run = Math.min(len - 1, Math.round(10 + 16 * weight));
+        const from = at + Math.floor((len - run) * rnd());
+        const y = draft.yarn[o + at];
+        const k = (y * LOTS + LOTS - 1) * 3;
+        const col = mix([c.lots[k], c.lots[k + 1], c.lots[k + 2]], [255, 248, 232], y === YARN.wool ? 0.5 : 0.22);
+        const { end, row, x0 } = plan;
+        const x = x0 + from * end;
+        const w = run * end;
+        const h = Math.max(row * 2, Math.round(end * 0.62));
+        const top = mod(-(r + 1), c.cap) * row;
+        const s = c.rx;
+        s.fillStyle = "rgba(0, 0, 0, 0.5)";
+        s.beginPath();
+        s.roundRect(x + 1, top + row * 0.6, w, h, h / 2);
+        s.fill();
+        const g = s.createLinearGradient(0, top, 0, top + h);
+        g.addColorStop(0, css(shade(col, 0.4)));
+        g.addColorStop(0.5, css(col));
+        g.addColorStop(1, css(shade(col, -0.3)));
+        s.fillStyle = g;
+        s.beginPath();
+        s.roundRect(x, top, w, h, h / 2);
+        s.fill();
+    };
+    const bed = (c) => {
+        while (st.loose > 0) {
+            toRing(c, st.packed, false);
+            brightRows.delete(st.packed - c.plan.rows * 4);
+            st.packed++;
+            st.loose--;
+        }
+    };
+    return {
+        start(s, g, wood, seed, still) {
+            const plan = planKilim(s);
+            const dark = s.light === 0;
+            const yarns = dyeYarns(g, dark);
+            const lots = dyeLots(yarns);
+            const { w, h, row, rows, end } = plan;
+            const same = cl && cl.plan.w === w && cl.plan.h === h && cl.plan.row === row;
+            const cap = Math.ceil((h + plan.under) / row) + rows * 8;
+            const ring = same && cl ? cl.ring : scratch(w, cap * row);
+            const open = same && cl ? cl.open : scratch(w, LOOSE * row);
+            const reed = scratch(w, Math.round(19 * s.dpr));
+            drawReed(reed, plan, wood, s.dpr);
+            rnd = rng(seed);
+            const hue = yarns[YARN.wool];
+            cl = {
+                plan,
+                draft: null,
+                table: threadTable(end, row),
+                ink: {
+                    lots,
+                    wool: fromLch(dark ? [0.4, hue[1] * 0.6, hue[2]] : [0.87, hue[1] * 0.8, hue[2]]),
+                    gap: fromLch(dark ? [0.155, yarns[0][1] * 0.8, yarns[0][2]] : [0.7, hue[1], hue[2]]),
+                    ink: dark ? 0.62 : 0.6,
+                },
+                lots,
+                ring,
+                rx: context(ring),
+                cap,
+                open,
+                ox: context(open),
+                strip: new ImageData(w, row),
+                reed,
+                plain: null,
+                raw: null,
+                apron: null,
+                bobbins: [],
+            };
+            strung = true;
+            cl.raw = rawWarp(scratch, cl, cl.ink.wool);
+            cl.plain = barePatch(scratch, cl, dark);
+            dyed = yarns;
+            cl.rx.clearRect(0, 0, w, cap * row);
+            const n = Math.round(s.w / 82);
+            for (let i = 0; i < n; i++) {
+                const q = Math.round(((i + 0.25 + rnd() * 0.5) / n) * plan.draft.ends);
+                const calm = plan.draft.calm;
+                if (calm && q > calm[0] - 3 && q < calm[1] + 3)
+                    continue;
+                cl.bobbins.push({ q, len: 16 + rnd() * 34, phase: rnd() * 6.28, col: null });
+            }
+            brightRows = new Set();
+            const fell = still ? plan.top + (plan.start - plan.top) * 0.4 : plan.start;
+            Object.assign(st, { rows: rowsTo(cl, fell), target: rowsTo(cl, fell), packed: 0, loose: 0, inked: 0, lotAt: -1, gap: 1, packing: false, strike: 0, hit: false, swing: 0, spin: 0, side: 1 });
+            st.inked = st.target;
+            const blocks = Math.ceil(st.target / (rows * LOT_PASSES)) + 1;
+            while (st.lotAt < blocks) {
+                st.lotAt++;
+                for (let b = 0; b < BANDS; b++)
+                    lotRing[mod(st.lotAt, LOT_RING) * BANDS + b] = clamp(Math.round(1.1 + Math.sin(st.lotAt * 0.9 + b * 0.35) * 0.9 + (rnd() - 0.5)), 0, LOTS - 1);
+            }
+        },
+        lay(all, light) {
+            const c = cl;
+            if (!c)
+                return false;
+            const { plan } = c;
+            const fresh = !c.draft;
+            if (fresh) {
+                c.draft = makeDraft(plan.draft);
+                c.apron = light ? drawApron(scratch, c, dyed) : null;
+            }
+            const top = rowsTo(c, 0) + 2;
+            if (fresh && !all)
+                return false;
+            let left = all ? Infinity : Math.ceil(FILL / (plan.w * plan.row));
+            while (st.packed < st.target && left-- > 0)
+                toRing(c, st.packed++, false);
+            while (st.packed >= st.target && st.inked < top && left-- > 0)
+                toRing(c, st.inked++, true);
+            return st.inked >= top;
+        },
+        step(f) {
+            const c = cl;
+            if (!c)
+                return;
+            const { plan } = c;
+            const { sig } = f;
+            const on = f.playing && !f.still && sig.drive > 0;
+            const ahead = rowsTo(c, 0) + Math.ceil(wound(c) / plan.row) + 2;
+            while (st.inked < ahead)
+                toRing(c, st.inked++, true);
+            for (let b = 0; b < BANDS; b++)
+                env[b] += ((sig.bands[b] ?? 0) - env[b]) * ease(f.dt, 0.35);
+            if (f.playing && !f.still) {
+                st.rows += f.dt * (plan.h / plan.row / 108) * (0.32 + 1.15 * sig.loudness + (on ? 0.35 * sig.mid : 0));
+            }
+            const strike = on && sig.beat > 0;
+            if (strike) {
+                st.packing = true;
+                st.hit = true;
+                st.spin += (0.9 + sig.beatWeight) * st.side;
+                st.side = -st.side;
+            }
+            const due = Math.floor(st.rows);
+            while (!st.packing && st.packed + st.loose < due) {
+                const r = st.packed + st.loose;
+                chooseLots(r, sig.loudness, on);
+                if (!on) {
+                    if (st.loose) {
+                        bed(c);
+                        continue;
+                    }
+                    toRing(c, r, false);
+                    st.packed++;
+                    continue;
+                }
+                if (st.loose >= LOOSE) {
+                    st.packing = true;
+                    break;
+                }
+                paint(c, r, false);
+                c.ox.putImageData(c.strip, 0, st.loose * plan.row);
+                st.loose++;
+            }
+            if (st.packing) {
+                st.gap -= f.dt / 0.075;
+                if (st.gap <= 0 || !on) {
+                    const any = st.loose > 0;
+                    bed(c);
+                    if (st.hit && any) {
+                        silkFloat(c, st.packed - 1, clamp(sig.beatWeight));
+                        for (let i = 0; i < plan.rows; i++)
+                            brightRows.add(st.packed + i);
+                    }
+                    st.hit = false;
+                    st.packing = false;
+                    st.gap = 0;
+                }
+            }
+            else
+                st.gap = Math.min(1, st.gap + f.dt / 0.22);
+            st.strike = st.packing && st.hit ? Math.min(1, st.strike + f.dt / 0.06) : st.strike * Math.exp(-f.dt / 0.16);
+            st.spin += (-st.swing * 42 - st.spin * 3.2) * f.dt;
+            st.swing += st.spin * f.dt;
+            if (!on) {
+                st.swing *= Math.exp(-f.dt / 0.5);
+                st.spin *= Math.exp(-f.dt / 0.3);
+            }
+        },
+        draw(x, s) {
+            const c = cl;
+            if (!c || !strung) {
+                x.fillStyle = css(s.ground);
+                x.fillRect(0, 0, s.w * s.dpr, s.h * s.dpr);
+                return;
+            }
+            const { plan } = c;
+            const { w, h, row, end, x0 } = plan;
+            const dark = s.light === 0;
+            const { dpr } = s;
+            x.imageSmoothingEnabled = false;
+            if (st.inked < rowsTo(c, 0) + 2 && c.raw) {
+                c.raw.setTransform(new DOMMatrix([1, 0, 0, 1, 0, bottom(c) - row]));
+                x.fillStyle = c.raw;
+            }
+            else
+                x.fillStyle = css(s.ground);
+            x.fillRect(0, 0, w, h);
+            blit(x, c, 0, plan.beam);
+            if (c.plain)
+                x.drawImage(c.plain, 0, 0);
+            const fell = bottom(c) + wound(c) - st.packed * row;
+            const g = st.gap;
+            const bow = 14;
+            const lift = (q, k) => {
+                const u = (q % bow) / bow;
+                return Math.round(g * ((k + 1) * row * 0.9 + Math.sin(u * Math.PI) * end * (0.35 + k * 0.1)));
+            };
+            const across = Math.max(1, Math.round(bow / 7));
+            for (let q = 0; q < plan.draft.ends; q += across) {
+                const sx = Math.max(0, x0 + q * end);
+                const sw = Math.min(w, x0 + (q + across) * end) - sx;
+                for (let k = 0; k < st.loose; k++)
+                    x.drawImage(c.open, sx, k * row, sw, row, sx, fell - (k + 1) * row - lift(q, k), sw, row);
+            }
+            const edge = fell - st.loose * row - (st.loose ? Math.round(g * (st.loose * row * 0.9 + end * 0.4)) : 0);
+            x.fillStyle = css([0, 0, 0], dark ? 0.4 : 0.2);
+            x.fillRect(0, edge - Math.round(2 * dpr), w, Math.round(2 * dpr));
+            const rest = Math.round(42 * dpr);
+            const by = Math.round(edge - c.reed.height - rest * (1 - st.strike));
+            x.fillStyle = css([0, 0, 0], dark ? 0.35 : 0.14);
+            x.fillRect(0, by + Math.round(8 * dpr), w, Math.round(4 * dpr));
+            x.drawImage(c.reed, 0, by);
+            if (c.draft && st.packed >= st.target)
+                drawBobbins(x, c, c.draft, st.packed, st.swing, fell, dpr, dark);
+            if (c.draft)
+                drawBeam(x, c, dpr);
+            x.imageSmoothingEnabled = true;
+        },
+        clear() {
+            strung = false;
+        },
+        dispose() {
+            cl = null;
+        },
+    };
+}
 const woodOf = (dark) => (dark ? [92, 70, 52] : [150, 112, 78]);
-function drawUprights(c, lm, wood, corner) {
+function drawUprights(c, lm, wood) {
     const { hm } = lm;
-    const gap = corner ? 6 : 9;
+    const gap = 9;
     for (const sx of [hm.x - gap, hm.x + hm.w + gap]) {
         const g = c.createLinearGradient(sx - 4, 0, sx + 4, 0);
         g.addColorStop(0, css(shade(wood, 0.3)));
@@ -768,6 +1838,27 @@ function drawUprights(c, lm, wood, corner) {
         c.arc(sx, hm.y + hm.h - 5, 1.6, 0, TAU);
         c.fill();
     }
+}
+function drawPatch(c, hm, dark) {
+    const m = 7;
+    c.fillStyle = css(dark ? [58, 53, 47] : [214, 204, 184]);
+    c.beginPath();
+    c.roundRect(hm.x - m, hm.y - m, hm.w + 2 * m, hm.h + 2 * m, hm.rad * 0.5);
+    c.fill();
+    c.save();
+    c.lineCap = "round";
+    for (const [dy, a] of [
+        [0.9, 0],
+        [0, 1],
+    ]) {
+        c.strokeStyle = a ? css(dark ? [226, 214, 186] : [92, 74, 58]) : "rgba(0, 0, 0, 0.45)";
+        c.lineWidth = 1.6;
+        c.setLineDash([5, 4.2]);
+        c.beginPath();
+        c.roundRect(hm.x - 3.6, hm.y - 3.6 + dy, hm.w + 7.2, hm.h + 7.2, hm.rad * 0.7);
+        c.stroke();
+    }
+    c.restore();
 }
 function drawWarp(c, lm, ends, art, fell, dark) {
     const { hm, P } = lm;
@@ -807,12 +1898,12 @@ const WOVEN_PROGRAMS = [CANVAS_LAYER_PROGRAM];
 const WOVEN_SEED = 5;
 const ART = 512;
 const START_WOVEN = 0.34;
+const PICKS = 4;
 function createWoven(kit) {
     const layer = createCanvasLayer(kit);
     const ctx = layer.ctx;
     const pic = createPicture(layer);
-    const weave = grain(layer.scratch, "weave", 9);
-    const reserve = createReserve(layer.scratch);
+    const kilim = createKilim(layer.scratch);
     const none = {};
     let coverKey = null;
     let coverTag = "";
@@ -820,7 +1911,11 @@ function createWoven(kit) {
     const cartoons = new Map();
     let cloth = null;
     let lx = null;
-    let wovenFrom = null;
+    let bytes = null;
+    let jobs = [];
+    let stringUp = null;
+    let laid = false;
+    let turn = 0;
     const st = { rows: 0, drawn: 0, pack: 0, rnd: rng(WOVEN_SEED) };
     return {
         mode: "image",
@@ -839,61 +1934,113 @@ function createWoven(kit) {
             const rects = keep(s);
             const due = pic.due(paintKey(s, f, rects), f.still);
             layer.begin();
+            const wood = woodOf(dark);
             const hm = home(s.geo);
+            const corner = isPatch(s.geo);
             const N = hm.w < 200 ? 46 : 104;
             const P = hm.w / N;
             const R = Math.max(8, Math.round(hm.h / (P * 1.3)));
             const lm = { hm, P, ph: hm.h / R };
-            const src = coverSource(f.cover, none, s.palette, (n) => readCover(layer.scratch, f.cover, n, s.palette));
-            if (!art || src.key !== coverKey || src.tag !== coverTag) {
+            const src = coverSource(f.cover, none, s.palette, (n) => (n === ART && bytes ? bytes : readCover(layer.scratch, f.cover, n, s.palette)));
+            const fresh = due || !cloth || !lx;
+            if (fresh && (!art || src.key !== coverKey || src.tag !== coverTag)) {
                 coverKey = src.key;
                 coverTag = src.tag;
                 cartoons.clear();
                 art = layer.scratch(ART, ART);
-                art.getContext("2d")?.putImageData(new ImageData(readCover(layer.scratch, f.cover, ART, s.palette), ART, ART), 0, 0);
+                bytes = readCover(layer.scratch, f.cover, ART, s.palette);
+                const px = new ImageData(ART, ART);
+                px.data.set(bytes);
+                art.getContext("2d")?.putImageData(px, 0, 0);
             }
+            if (!art)
+                return;
             const ck = `${N}x${R}`;
-            let loom = cartoons.get(ck);
-            if (!loom) {
-                const cl = readCartoon(grid(src, N, R), letters(src), grid(src, 256, 256));
-                loom = { cl, styles: yarnStyles(cl) };
-                cartoons.set(ck, loom);
-            }
-            const { cl, styles } = loom;
-            if (due || !cloth || !lx || wovenFrom !== cl) {
+            if (fresh) {
                 [cloth, lx] = surface(layer.scratch, W, H, dpr, cloth);
                 st.rnd = rng(seedOf(f.trackSeq, WOVEN_SEED));
                 st.rows = R * START_WOVEN;
                 st.drawn = 0;
                 st.pack = 0;
-                wovenFrom = cl;
+                const seed = st.rnd() * 1e9;
+                kilim.clear();
+                stringUp = () => kilim.start(s, grid(src, 96, 96), wood, seed, f.still);
+                laid = false;
+                turn = 0;
+                let yarn;
+                jobs = cartoons.has(ck)
+                    ? []
+                    : [
+                        () => grid(src, ART, ART),
+                        () => {
+                            grid(src, 256, 256);
+                            grid(src, N, R);
+                        },
+                        () => letters(src),
+                        () => {
+                            yarn = cutYarns(grid(src, N, R));
+                        },
+                        () => {
+                            const cl = readCartoon(grid(src, N, R), letters(src), grid(src, 256, 256), yarn);
+                            cartoons.set(ck, { cl, styles: yarnStyles(cl) });
+                            bytes = null;
+                        },
+                    ];
             }
+            if (f.still) {
+                stringUp?.();
+                stringUp = null;
+                for (const job of jobs)
+                    job();
+                jobs = [];
+                laid = kilim.lay(true, !dark);
+            }
+            else if (!fresh) {
+                if (stringUp) {
+                    stringUp();
+                    stringUp = null;
+                }
+                else if (jobs.length && (laid || turn++ % 2))
+                    jobs.shift()?.();
+                else if (!laid)
+                    laid = kilim.lay(false, !dark);
+            }
+            const loom = cartoons.get(ck);
+            const ready = loom !== undefined && lx !== null && st.drawn >= Math.floor(st.rows);
             const on = f.playing && sig.drive > 0;
-            if (f.playing && !f.still && st.rows < R) {
+            if (ready && f.playing && !f.still && st.rows < R) {
                 st.rows = Math.min(R, st.rows + f.dt * (R / 100) * (0.35 + 0.9 * sig.loudness + (on ? 0.3 * sig.mid : 0)));
             }
-            while (st.drawn < Math.floor(st.rows))
-                weaveRow(lx, cl, styles, lm, st.drawn++);
-            if (on && sig.beat > 0 && st.drawn > 0 && st.drawn < R) {
-                silk(lx, cl, lm, st.drawn - 1, s.palette, st.rnd);
+            if (loom && lx) {
+                const last = f.still ? R : st.drawn + PICKS;
+                while (st.drawn < Math.min(last, Math.floor(st.rows)))
+                    weaveRow(lx, loom.cl, loom.styles, lm, st.drawn++);
+            }
+            if (ready && loom && lx && on && sig.beat > 0 && st.drawn < R) {
+                silk(lx, loom.cl, lm, st.drawn - 1, s.palette, st.rnd);
                 st.pack = 1;
             }
             st.pack *= Math.exp(-f.dt / 0.12);
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            if (laid)
+                kilim.step(f);
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.globalCompositeOperation = "source-over";
             ctx.globalAlpha = 1;
-            ctx.fillStyle = css(s.ground);
-            ctx.fillRect(0, 0, W, H);
-            weave(ctx, W, H, dark ? 0.05 : 0.08);
-            const wood = woodOf(dark);
+            kilim.draw(ctx, s);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             shadow(ctx, hm, !dark, 0.6);
-            drawUprights(ctx, lm, wood, s.geo.place === "corner");
-            const fell = hm.y + hm.h - st.rows * lm.ph;
+            if (corner)
+                drawPatch(ctx, hm, dark);
+            else
+                drawUprights(ctx, lm, wood);
+            const fell = hm.y + hm.h - (ready ? st.rows : st.drawn) * lm.ph;
             drawWarp(ctx, lm, N, art, fell, dark);
             ctx.translate(0, st.pack * lm.ph * 0.4);
-            ctx.drawImage(cloth, 0, 0, W, H);
+            if (cloth)
+                ctx.drawImage(cloth, 0, 0, W, H);
             ctx.restore();
-            if (st.drawn < R) {
+            if (ready && st.drawn < R) {
+                const { cl, styles } = loom;
                 const r = st.drawn;
                 const upto = Math.floor((st.rows - Math.floor(st.rows)) * N);
                 ctx.save();
@@ -903,7 +2050,6 @@ function createWoven(kit) {
                 ctx.restore();
                 drawShuttle(ctx, lm, N, r, upto, fell, wood);
             }
-            reserve(ctx, rects.filter((q) => q.kind === "text" || q.kind === "control"), s.ground, W, H, dpr, 0.75, 0.5);
             pic.over(f.dt);
             layer.present();
         },
@@ -911,8 +2057,12 @@ function createWoven(kit) {
             cloth = null;
             lx = null;
             art = null;
+            bytes = null;
+            jobs = [];
+            stringUp = null;
             cartoons.clear();
             pic.dispose();
+            kilim.dispose();
             layer.dispose();
         },
     };

@@ -313,6 +313,8 @@ function analogFrame(st) {
     const b = stageBox(st);
     return { ...b, cx: (b.x0 + b.x1) / 2 };
 }
+const unmasked = (st) => (st.geo.mask ? { ...st, geo: { ...st.geo, mask: null } } : st);
+const wideFrame = (st) => analogFrame(unmasked(st));
 function blocked(st, pad = 14) {
     const g = st.geo;
     const out = quietRects(g);

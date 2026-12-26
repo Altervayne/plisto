@@ -236,17 +236,17 @@ function createPicture(layer, secs = PICTURE_FADE) {
                 fade = 1;
             return s === "first" || s === "rebuild";
         },
-        over(dt) {
+        over(dt, wait = false) {
             if (!ghost || (fade <= 0 && !hold))
                 return;
             const { ctx, canvas } = layer;
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.globalCompositeOperation = "source-over";
-            ctx.globalAlpha = hold ? 1 : fade * fade * (3 - 2 * fade);
+            ctx.globalAlpha = hold || wait ? 1 : fade * fade * (3 - 2 * fade);
             ctx.drawImage(ghost, 0, 0, canvas.width, canvas.height);
             ctx.restore();
-            if (!hold)
+            if (!hold && !wait)
                 fade = Math.max(0, fade - dt / secs);
         },
         dispose() {
@@ -358,6 +358,128 @@ function createReserve(scratch) {
         c.drawImage(cached, 0, 0, w, h);
     };
 }
+const XS = 256;
+const YS = 2048;
+function createLattice() {
+    const kept = new Float64Array(XS * YS).fill(-1);
+    const cached = (x, y) => {
+        if (x < 0 || y < 0 || x >= XS || y >= YS)
+            return hash(x, y);
+        const i = y * XS + x;
+        const v = kept[i];
+        return v >= 0 ? v : (kept[i] = hash(x, y));
+    };
+    const noise = (x, y = 0) => {
+        const xi = Math.floor(x);
+        const yi = Math.floor(y);
+        const fx = x - xi;
+        const fy = y - yi;
+        const u = fx * fx * (3 - 2 * fx);
+        const v = fy * fy * (3 - 2 * fy);
+        return lerp(lerp(cached(xi, yi), cached(xi + 1, yi), u), lerp(cached(xi, yi + 1), cached(xi + 1, yi + 1), u), v);
+    };
+    return { hash: cached, noise };
+}
+function createStripRaster(scratch) {
+    let across = true;
+    let ratio = 1;
+    let left = 0;
+    let top = 0;
+    let nu = 0;
+    let nv = 0;
+    let all = new Float32Array(0);
+    let col = new Float32Array(0);
+    let lo = 0;
+    let hi = 0;
+    let cv = null;
+    return {
+        open(a, u0, u1, v0, v1, dpr) {
+            across = a;
+            ratio = dpr;
+            left = Math.floor(u0 * dpr);
+            top = Math.floor(v0 * dpr);
+            nu = Math.ceil(u1 * dpr) - left;
+            nv = Math.ceil(v1 * dpr) - top;
+            if (all.length < nu * nv * 4)
+                all = new Float32Array(nu * nv * 4);
+            else
+                all.fill(0, 0, nu * nv * 4);
+            if (col.length < nv * 4)
+                col = new Float32Array(nv * 4);
+            else
+                col.fill(0);
+            lo = nv;
+            hi = 0;
+        },
+        cell(v, h, rgb, alpha) {
+            const a = v * ratio - top;
+            const b = a + h * ratio;
+            const from = Math.max(0, Math.floor(a));
+            const to = Math.min(nv, Math.ceil(b));
+            for (let y = from; y < to; y++) {
+                const s = alpha * (Math.min(b, y + 1) - Math.max(a, y));
+                const k = 1 - s;
+                const o = y * 4;
+                col[o] = col[o] * k + rgb[0] * s;
+                col[o + 1] = col[o + 1] * k + rgb[1] * s;
+                col[o + 2] = col[o + 2] * k + rgb[2] * s;
+                col[o + 3] = col[o + 3] * k + s;
+            }
+            if (from < lo)
+                lo = from;
+            if (to > hi)
+                hi = to;
+        },
+        step(u, w) {
+            const a = u * ratio - left;
+            const b = a + w * ratio;
+            const to = Math.min(nu, Math.ceil(b));
+            for (let x = Math.max(0, Math.floor(a)); x < to; x++) {
+                const cover = Math.min(b, x + 1) - Math.max(a, x);
+                for (let y = lo; y < hi; y++) {
+                    const s = y * 4;
+                    const alpha = col[s + 3] * cover;
+                    if (alpha <= 0)
+                        continue;
+                    const k = 1 - alpha;
+                    const o = (across ? y * nu + x : x * nv + y) * 4;
+                    all[o] = all[o] * k + col[s] * cover;
+                    all[o + 1] = all[o + 1] * k + col[s + 1] * cover;
+                    all[o + 2] = all[o + 2] * k + col[s + 2] * cover;
+                    all[o + 3] = all[o + 3] * k + alpha;
+                }
+            }
+            if (hi > lo)
+                col.fill(0, lo * 4, hi * 4);
+            lo = nv;
+            hi = 0;
+        },
+        draw(c) {
+            const w = across ? nu : nv;
+            const h = across ? nv : nu;
+            if (!cv || cv.width < w || cv.height < h)
+                cv = scratch(Math.max(w, cv?.width ?? 0), Math.max(h, cv?.height ?? 0));
+            const x = cv.getContext("2d");
+            if (!x)
+                return;
+            const img = x.createImageData(w, h);
+            const d = img.data;
+            for (let o = 0; o < d.length; o += 4) {
+                const alpha = all[o + 3];
+                if (alpha <= 0)
+                    continue;
+                d[o] = all[o] / alpha;
+                d[o + 1] = all[o + 1] / alpha;
+                d[o + 2] = all[o + 2] / alpha;
+                d[o + 3] = alpha * 255;
+            }
+            x.putImageData(img, 0, 0);
+            const ox = (across ? left : top) / ratio;
+            const oy = (across ? top : left) / ratio;
+            c.drawImage(cv, 0, 0, w, h, ox, oy, w / ratio, h / ratio);
+        },
+    };
+}
 const PULL_AREA = 0.18;
 const TRACK = 1.7;
 const STRIDE = 3;
@@ -376,6 +498,10 @@ function createBlade(scratch) {
     let tubes = [];
     let dark = false;
     let count = 0;
+    let ratio = 1;
+    let waiting = [];
+    const { noise, hash } = createLattice();
+    const raster = createStripRaster(scratch);
     let onCpu = false;
     const cpuScratch = (w, h) => {
         const cv = scratch(w, h);
@@ -383,7 +509,7 @@ function createBlade(scratch) {
         return cv;
     };
     const strip = (c, p, m0, c0, m1, c1) => (p.across ? c.fillRect(m0, c0, m1, c1) : c.fillRect(c0, m0, c1, m1));
-    function pull(c, p, dt) {
+    function pull(c, p, dt, into) {
         const n = Math.max(2, Math.round(p.len / TRACK));
         const total = Math.abs(p.end - p.from);
         let left = p.speed * dt * (1.5 - Math.abs(p.x - p.from) / total);
@@ -411,12 +537,18 @@ function createBlade(scratch) {
                     continue;
                 const k = clamp((noise(j * 0.028 + xm * 0.0012, p.seed * 5) - 0.3) * 2.4);
                 const col = shade(mix(p.A, p.B, k * k * (3 - 2 * k)), (hash(j, p.seed | 0) - 0.5) * 0.16 - (edge ? 0.1 : 0));
-                c.fillStyle = css(col, Math.min(1, wet * wet));
-                strip(c, p, x0, p.cross0 + j * TRACK, step + 0.6, TRACK + 0.5);
+                if (into)
+                    into.cell(p.cross0 + j * TRACK, TRACK + 0.5, [Math.round(col[0]), Math.round(col[1]), Math.round(col[2])], Math.min(1, wet * wet));
+                else {
+                    c.fillStyle = css(col, Math.min(1, wet * wet));
+                    strip(c, p, x0, p.cross0 + j * TRACK, step + 0.6, TRACK + 0.5);
+                }
             }
+            into?.step(x0, step + 0.6);
             p.x += p.dir * step;
             left -= step;
             if (Math.abs(p.end - p.x) < 0.5) {
+                into?.draw(c);
                 c.fillStyle = css(shade(mix(p.A, p.B, 0.5), -0.25), 0.8);
                 for (let j = 0; j < n; j++)
                     if (noise(j * 0.09, p.seed + 3) < 0.5)
@@ -436,12 +568,30 @@ function createBlade(scratch) {
         c.restore();
         return on;
     }
+    function rest() {
+        const c = px;
+        const p = waiting[0];
+        if (!c || !p)
+            return false;
+        if (p.fresh) {
+            const n = Math.max(2, Math.round(p.len / TRACK));
+            raster.open(p.across, Math.min(p.from, p.end), Math.max(p.from, p.end) + 0.6, p.cross0, p.cross0 + n * TRACK + 0.5, ratio);
+        }
+        c.save();
+        tiltTo(c, p, W, H);
+        const on = pull(c, p, 0.05, raster);
+        c.restore();
+        if (!on)
+            waiting.shift();
+        return !on;
+    }
     const B = {
         paint: null,
         pulls: [],
-        restart(st, f, rects, resting = REST_PULLS) {
+        restart(st, f, resting = REST_PULLS) {
             W = st.w;
             H = st.h;
+            ratio = st.dpr;
             const [cv, c] = surface(f.still ? cpuScratch : scratch, W, H, st.dpr, f.still === onCpu ? B.paint : null);
             onCpu = f.still;
             B.paint = cv;
@@ -451,13 +601,23 @@ function createBlade(scratch) {
             r = rng(seedOf(f.trackSeq, SQUEEGEE_SEED));
             B.pulls = [];
             count = 0;
+            waiting = [];
             for (let i = 0; i < resting; i++) {
-                const p = B.start(i < 5 ? 0.9 : 0.25 + 0.6 * r(), 0.3 + 0.5 * r(), r(), "rest");
+                waiting.push(B.start(i < 5 ? 0.9 : 0.25 + 0.6 * r(), 0.3 + 0.5 * r(), r(), "rest"));
                 B.pulls.pop();
-                while (dragOne(p, 0.05)) {
-                }
             }
-            B.tape(rects);
+        },
+        lay(rects, budget) {
+            if (!waiting.length)
+                return true;
+            const until = performance.now() + budget;
+            let landed = false;
+            do
+                landed = rest() || landed;
+            while (waiting.length && performance.now() < until);
+            if (landed)
+                B.tape(rects);
+            return !waiting.length;
         },
         start(w, loud, lean, kind) {
             const narrow = kind === "scrape";
@@ -587,8 +747,10 @@ function drawSteel(c, pulls, W, H) {
         c.restore();
     }
 }
+const LAY_BUDGET = 16;
 const SQUEEGEE_PROGRAMS = [CANVAS_LAYER_PROGRAM];
 function createSqueegee(kit) {
+    let stands = false;
     const layer = createCanvasLayer(kit);
     const ctx = layer.ctx;
     const pic = createPicture(layer);
@@ -602,6 +764,7 @@ function createSqueegee(kit) {
         inkGain: 1,
         trail: null,
         vignette: 0,
+        building: () => !stands,
         draw(f) {
             const st = mockStage(kit, f);
             const { w: W, h: H, dpr } = st;
@@ -611,10 +774,12 @@ function createSqueegee(kit) {
             const due = pic.due(paintKey(st, f, rects), f.still);
             layer.begin();
             if (due || !blade.paint) {
-                blade.restart(st, f, rects);
+                blade.restart(st, f);
                 hand.reset();
             }
-            if (f.playing) {
+            const laid = blade.lay(rects, f.still ? Infinity : LAY_BUDGET);
+            stands || (stands = laid);
+            if (laid && f.playing) {
                 for (const o of hand.step(f.sig, f.dt, blade.pulls.length))
                     blade.start(o.w, o.loud, o.lean, o.kind);
                 blade.drag(f.dt);
@@ -630,7 +795,7 @@ function createSqueegee(kit) {
                 ctx.drawImage(blade.paint, 0, 0, W, H);
             weave(ctx, W, H, 0.06);
             drawSteel(ctx, blade.pulls, W, H);
-            pic.over(f.dt);
+            pic.over(f.dt, !laid);
             layer.present();
         },
         dispose() {

@@ -2,7 +2,7 @@
   "api": 1,
   "looks": {
     "alla-prima": {
-      "fixture": "faa56f3022a4053d6a3b91b6e1d9970a44b03a2f9b69707d60820725fb054a88",
+      "fixture": "54594b2b9aa650e61974f87e163d415077ac4cb988761d1c3166be85eb397260",
       "rows": {
         "light player": "b9347b8c291d5376311b207f92ba46f5855ca14235474b81c5a3d1d0fbc74fea",
         "light ambient": "bbf68f5a221bc69f108d21497017b48e261e98929128bada21d5803ab436e4ca",
@@ -40,19 +40,19 @@
     "cantilever": {
       "fixture": "3fd99e111b875e7079403b84e093e11de6d7fc52c5eb81a902e3d1a795d158df",
       "rows": {
-        "light player": "95df90e951b2fd9e97e1d6f362b4d1a8985e304b932b706f7287c8d781d24d94",
+        "light player": "85883bd019857c12a58b77725338c302473196a91b97e9fd230787a319462801",
         "light ambient": "d5751dbddb2b5e95c367295153ea372000dd784d5cab38adad90673d03982344",
-        "dark player": "cbcd614bd60a006824705fecbb899c29d31066b80f15ef6ab7d5e7deda29418e",
+        "dark player": "1b371ea02d49bf042cdb43a555e4ba10c8d679c794eaa6e50f4ed8b5eab1c727",
         "dark ambient": "1d0689edf50f9468ccf68fd8207c1005684b32def0194416524f66eb3fa99a87"
       }
     },
     "chart-recorder": {
-      "fixture": "28ec440bd3d4c58a77dff92c9deac327521118d932e96d52072dea7475a04e39",
+      "fixture": "7974023797a47a60fc3877e7bef42a24ac990a1c0d111be34cdd1648fca32e10",
       "rows": {
-        "light player": "877290463a792360991e05165a67dbc933bbf274f3de4b5d2c8f5be9cc2b77f1",
-        "light ambient": "71e20f8d08aab0e7d0180b8ac39b298c2ca6681560db29b8a52a38d8f1c664fd",
-        "dark player": "040be35fd3613eb293f141b77ef92e754009904cc1b9bd8fe359bb1e5781ae6d",
-        "dark ambient": "faac3f15eaac43806b94047b33927c1ad9df09815976133ad0243c0cb8fc36c5"
+        "light player": "1688d9cf1f21aa5268f0045fefbba66ec0ec276d38c73a2adcc2ec8c2d400219",
+        "light ambient": "58273feca6a0e86c5c041c4d9264a3dde1477b389758fb9440bc0b51063d04f0",
+        "dark player": "8f94fe40e3bd2466a6f966d5868909bac8cb13aaa194de1c323ec5c894cd6cb7",
+        "dark ambient": "7e44a4fc25beb9e8eb8de4863f54e18b9a55af8dbed7eb5247226cb7206f5cd3"
       }
     },
     "circuit-board": {
@@ -65,25 +65,25 @@
       }
     },
     "cover-kaleidoscope": {
-      "fixture": "ded8b944574f14e64b662bdecb8a2234d262cacf47202902b9e7617066951208",
+      "fixture": "b6ad6d453498d711c3552a99747fdeb6b6a4bf9c6ee1994479c78705a5aa3fc4",
       "rows": {
-        "light player": "743e1e9ea004dd586482251cf9765ad6531883ea166304af6ea8082943980a3c",
-        "light ambient": "a9545338891eb8d674b0e197cf268c651a200f21ce2bd97f6400edc27bdc23a0",
-        "dark player": "c8f51958ca26ab2e2193ddebc65364fc3ff099390b776214817fd5b6eaf09358",
-        "dark ambient": "49398e08921058265552bf87361a5c16cd08a77d1653708c74a108cd43e0c10f"
+        "light player": "86283b468044a1f848e7e003c4d6c52eef830f0f786649ae8b3466ed1e87110d",
+        "light ambient": "21dead7431fe1b834d35db742afbccff9445af48cd4af09c683c80788f07eeae",
+        "dark player": "ed581de453e55bca1c7bccedc72b2e1b7330ad46f4ccc166a28385e421691362",
+        "dark ambient": "8bad422935e380f94b3900e0a96d7574dae4781da3e760fa049d382946ae6e23"
       }
     },
     "cover-relief": {
-      "fixture": "ee0d18f3c5df6b62a5e5bb9e999ca849c73abbefbc9d1a8b8e5f963ec0b7e72f",
+      "fixture": "fed7afd86bbe2857888dc706e848012aaa3a543add4778a18026bc24312768d8",
       "rows": {
-        "light player": "2b143f6a527004fe4bf27fc7fa4997fc5c5b1543003e758eae8ac3073079aafa",
-        "light ambient": "329bdc364309823c8e2a7c7e3e6d104b779090e4e35ae48aa048575ebc59dd35",
-        "dark player": "36d87d95bd2a970bf843534937af016fad601f6f8aba3b39293450e19347514f",
-        "dark ambient": "2887f74586c5a26d4f6415d4a08ac67c6b86c4d6b072ac68e834bd5ef9a1a27c"
+        "light player": "72fbc18c6959c1c6cc6f8eecb17256003d16c14432d1af4b11ac56de0f490d41",
+        "light ambient": "7e961ae38e24d2731aad3b76b0cc2b68384ee20a88ed8b9a89991c16a1e64107",
+        "dark player": "efae67824ec6e4793cdaa92a6d7f2268b2a8d8f6ad0f94fb4bc5bd3cc86ae41a",
+        "dark ambient": "d2de4b0a3826a5e7a98ed500dcf357fa79595b9855faa86ffa66f3a86d663cb6"
       }
     },
     "cutouts": {
-      "fixture": "0edcb80199c3751072a917d3abf5d22d95f48e6ff7e81bd0bc7fa1d5ba3ccabe",
+      "fixture": "bae4afc1e2a235f3411de32278f03bc3649d6db6599bfb44389df6a27bd610ad",
       "rows": {
         "light player": "642fcd723c59502c8f0c5432e633d540b106f390b296aa649b50b1c85fbef90c",
         "light ambient": "ae468b4bfa2022843bc7aa43a63368e786f5316a530e5185436fcffcb184401e",
@@ -110,7 +110,7 @@
       }
     },
     "desk": {
-      "fixture": "6af9901ef49f8b0c831e3d133dcd2eb974f739dc9eccf54b76a1c9d48658b01f",
+      "fixture": "8951298ef9344a60a63f056b4725dedc86b407a178ef2e517cd97cd3008b4749",
       "rows": {
         "light player": "951e972de8c91a6397ac0b9562b0bccf57b4994b77eb374b5c6cef53614812a1",
         "light ambient": "cad0c2869a23c06cc587766b2576ad8c777bb41719932d369904e81dd9265369",
@@ -146,7 +146,7 @@
       }
     },
     "drip": {
-      "fixture": "e816bdf425f0157ab39bd31455ff6094782ae874667981b48bb326032480d9c7",
+      "fixture": "778a373e3b05493f1957ad6f74d1358548948da3b4d83640884709a2590c6e1a",
       "rows": {
         "light player": "bf42a3e1196409ebbc0d31132080f8a59102d4cb6483dcf7c50d818838134499",
         "light ambient": "16bebd38a6e9b50d4b57d2d4f541786d28f745945f9e3b88b947fdad56f5fa52",
@@ -155,12 +155,12 @@
       }
     },
     "droste-cover": {
-      "fixture": "915a974c45d461a87d4844924897a3afb9ac38145d212f0c236c0189cd94641d",
+      "fixture": "98188e86e7b2ca830382650da2b001dc9a850c075b41d14d576a368cef7fa879",
       "rows": {
-        "light player": "24665a7398d1f2241dad04337b53fff503a0264a95eaafd4e3b7b30fdfc4f38d",
-        "light ambient": "def9a541b19b5297596f3ee99f01c6c25dca809201b54db0681f85ac05931a46",
-        "dark player": "5b2f9a217a524c0c99907a888dea4991fb0316ee22ee3778a4a4bd5622fedf0d",
-        "dark ambient": "7c4f590d5b1b679a36152c893ac5d9b315b0a3f08b91868bdd9bab4d5efffb0a"
+        "light player": "a76d8ccfa0997dc2d08f20b038932bb23aaa5c1d4e301b42a68bc0ae084a3fc9",
+        "light ambient": "3f461ab5e887dba483670a93afcec307ab51675bce5eee3a2e80ed5f0fc02e68",
+        "dark player": "4d916d7fdab98607f5e580fbc2578332e3210a7cdd406ff22b6e899336647e15",
+        "dark ambient": "882fc086cf3c81de758c686f7ba12648163214f1915c6641931d620e0ef40aaa"
       }
     },
     "endless-stair": {
@@ -274,10 +274,10 @@
     "interchange": {
       "fixture": "6dfc80e11c7c230f07bce7524ec031bdb929662ce2e4a451e1cd75fe06fc431c",
       "rows": {
-        "light player": "dc2c35013468f741b19fb8f888558496a64cf9b7c43db9124d8f45862d0a9fce",
-        "light ambient": "94124e9e1476f1fb6b6f309aea8d8a9f149b33151602016fcb6ed3cd06dbd5c0",
-        "dark player": "5eaaf5bd75f959154b5644ccb54d71bf66b0ad7dc861677aee2aba891b437f6c",
-        "dark ambient": "5a9d31d6b69a1e20786f58a013596289a8777d430f226f152ceb311d1dc8584f"
+        "light player": "71ae85ba5ef7e4d223d168541799c1b4a8825f02007c5eb1932e71ba7709912d",
+        "light ambient": "7f0eb45c2c9c6abcc31da729b3265c92eb72bb6e62fe85d03b3b4782d62e550c",
+        "dark player": "6a557037d07e3f7bb330460899248be68d3eb897edfce9534cc3f5a9acd22b58",
+        "dark ambient": "d2ebce698c3c9a851b552be947f2f5621ede2dd6e904f99c2a4995310c8382b2"
       }
     },
     "lake": {
@@ -299,11 +299,11 @@
       }
     },
     "lathe": {
-      "fixture": "24e535f4a2d51a3b411509453726f6338095516751675311832fc7151bfa28e1",
+      "fixture": "c5ecbb9ad5cf2c2496ea0ca238335788761be4ad46066ac2cfeb86a18f8031b1",
       "rows": {
-        "light player": "6b00d03d5ee3043dc6ff506758e981ca32f0ac6527885fd80e2521667530ea97",
+        "light player": "51559ea5599b2638ff7cffef963e71748124c1f890eb96c82c831575bdd1319e",
         "light ambient": "be5629b701c6efcbef3cc5070cc2eda9898840830e26b86c82343d3488a3d4d7",
-        "dark player": "4a9690f8a33c845fa540c574797d87e7605883b6733494c11bb8f17157241fcf",
+        "dark player": "d10bdfd926a97f7c38f9317b24279436b0b5a8554485f8dc30ada40c053adbb7",
         "dark ambient": "dea577f5f14d820c1e01ae63c8ffaf5b4e42b1882c037411a77561b2cf33a368"
       }
     },
@@ -337,9 +337,9 @@
     "light-cannons": {
       "fixture": "ce44d339b6564da9eccf7bbfe6d9933a734129d62126daff59a1745acc5b4718",
       "rows": {
-        "light player": "f45e081b4d57eaf588ac96d6dca141715839b409025ec5db541829f2befc5f24",
+        "light player": "1f0f86ffbe7aadfb26cbf08872f617979fc0de8705f371b92ee6317104fbef74",
         "light ambient": "999ba1ac95a11d5b96ad1f9805c8f22315f6be31f5ebd5b67b8169a3ff1be6fa",
-        "dark player": "ec337c67c53cd7a6b75cd533613ec946c5969b79fdf15546c7e53c0a164e8442",
+        "dark player": "09f4272172b32143d41896d1c43921ed2d7ceeacb2bb8cf32f8e6f54fd43a61c",
         "dark ambient": "89e995175507c8391aa94f3f7be82e74ba6b70a1601a04b4710749102d5b83b7"
       }
     },
@@ -373,10 +373,10 @@
     "marquee": {
       "fixture": "97fdcefd8138e9aed994783506159d1e3805969e594a6888b6ee997f7f1f5009",
       "rows": {
-        "light player": "c41903dc2e9011fa750fb60e62e712acd6dd68d94a7c93b360ed6d612dccd5e5",
-        "light ambient": "33ab2beaafb7992440114b0197b943fd8e5c6f8721d93236356b61ff8ef8c85f",
-        "dark player": "a80633d6e0efa945a06920e8afa4fce62650bf674d0ddbc07de3f354d2107e8e",
-        "dark ambient": "190476d4c2068f64371138bf61c0d9d9eceec86f963c536b9c6a43e53313cff6"
+        "light player": "32cbf5db46b29bb5305b81bf763015086e1016c85e9d22ea12322b61c12bd7b0",
+        "light ambient": "e2f97aafa9d6f4bf83364e1a7eb7e6e6a16063c37492a3c873ee457ed64636bd",
+        "dark player": "7314f1c5036472cfb3ece43cc8a4828ce843b77044bf96800849147eccaae99f",
+        "dark ambient": "f1c788aa01a93dd14921ac4899b2d7270346ba1dbaf4c0d1362c68cc84266080"
       }
     },
     "mercury": {
@@ -416,21 +416,21 @@
       }
     },
     "mosaic": {
-      "fixture": "086ce1b94d258ee1f0db59df431bc7b506a53189501051b0d9a63972ac20c870",
+      "fixture": "d956f3f38ffd5a74de32cf0fca77f3f7dd44c02ee4f5e8cfd5cbdb9289fb629b",
       "rows": {
-        "light player": "3a32af6e88965cc6310519765bb72cf1ca953e8097558c359af3c1821bccf0db",
-        "light ambient": "a5534e4ec18652f9b3265607780648fdbdeed64c630d4273fc6faa71afe3711a",
-        "dark player": "fea406ae377f67d29f9cc7f2142040aada0c7b952cab74281738e9a239fc171f",
-        "dark ambient": "715a709eb3a09295d4463ec0959efe0ccb1512fc1e6dc54c77c177ebb56c5853"
+        "light player": "1682af33ca67ffc6fdc7a991425cf6a1a3994d03364bba272beba25c788c3ad1",
+        "light ambient": "d91a7771e2fbcb2b7d98e67595735678d76a694f4b8150fef0d11450714e651d",
+        "dark player": "2749f0ef35437efff734a2cface58f56aad2f8ac5986756815346d6dfead4fd3",
+        "dark ambient": "d12d6c3f8cfdabdf1fa1669afba1023e9aa4502b0aab20061c2aa24f89a76303"
       }
     },
     "music-box": {
       "fixture": "4794dd62145712c20a9dfaa4010c6871053f3e1cec715f751ff69ef9a860804b",
       "rows": {
-        "light player": "2e128bfc49064281120233886494acb4aa69c8d600e0d244251bfc37f3a44f71",
-        "light ambient": "f0871d876f81e3fd07c5909964ac28b6c35e8d100640b7fa0571f7c9821e2889",
-        "dark player": "9930d193b6d3fc095ca0e90818e32ddf0ccb3a6342b197fb8a52496d142cd212",
-        "dark ambient": "f02a3326dd366c12180f4d9477aa48ad423e912be3b2c3582580a67daf3bdda6"
+        "light player": "24d1825a6ca605bed15ee20cb2283acca6308857d1aa0d1b8d1356bb7acb135c",
+        "light ambient": "bb51a4d643cf43f376007e225ea575df170f6fed98b7a263dc083acd8da2be82",
+        "dark player": "5ee39b4bd0ccd6814a6ece63a054672e051319d4b414835d080acc757fa70493",
+        "dark ambient": "4aab2d2af43bb584262d18ff6ef8a9ee75f7c643a43870553ec8cc15112f6268"
       }
     },
     "nebula": {
@@ -452,7 +452,7 @@
       }
     },
     "nixie": {
-      "fixture": "3b0e45f200fab941ea12de55564cc0ce35eade228f6396f034a86dc6de025669",
+      "fixture": "c866c4bd9f909bded7f37d06ebe994160b15184afa0b0756b7977bd244032149",
       "rows": {
         "light player": "7c408273a7cbaa7424a10338edbee4cc2abf1bd39f69ee3049725526124b5b29",
         "light ambient": "38b1fc58c676c5e3ab77455d78b4d5529447be7cdf1b1282a065daf8e58a724f",
@@ -463,9 +463,9 @@
     "oculus": {
       "fixture": "e865e02eb0f1e363612a678a0cefb582aedcfe83b15fa3cb31ce8273304148e0",
       "rows": {
-        "light player": "92a47f469db5552462ace907d5b42d5a0a083c15014f8605b5a3731e6493385e",
+        "light player": "df70fa93f5cb8aa41bed7d00c6b00698260464db9c731fefd4ae7051586e0649",
         "light ambient": "5a5a7b59b8db1ce8b2cf68a7d4dcd491e1a8c502498d0696383f257f312d4531",
-        "dark player": "480d975b72a7fb1a1ffbbedad9693f7424f245f25a122689c69f8ad729ec1132",
+        "dark player": "7cf03435f5d0d5ffec8d29be1fc3713c5c49757be0e0da34a71775a7a1d6feca",
         "dark ambient": "acf40ea8a53e20f571d35e099b0e1705a4b0202eaae05a1fb699d54be5e9a980"
       }
     },
@@ -497,7 +497,7 @@
       }
     },
     "palette": {
-      "fixture": "850ee5dede2250e204b210e7617464208a9044ce9945eef315bda1708bd31082",
+      "fixture": "b5e33edfa21ee01f945929bdfda38b4a924b68df1fecc08719c4b1c0ca861b31",
       "rows": {
         "light player": "53ee05eec62578f72e389fbacc54af4286c7d6e42cc59792e2ec85c957cb7198",
         "light ambient": "cb9e69f9fbee316f737904c360e1680e9089bfec618527143ec774baeec9b091",
@@ -515,7 +515,7 @@
       }
     },
     "perpetual-aqueduct": {
-      "fixture": "73d4268381bb454b93a673a4eec1240ce3e6220d174556889eda5640a1574b56",
+      "fixture": "ad4c4745c4845b87eeb12d9ea8493e0808a70a9c78ca6c4f4f887a02d65799e7",
       "rows": {
         "light player": "53050d665d24a7fefeae83612bc3a3d301a23e76906c87519c7477ae19b43d89",
         "light ambient": "2b74c037ffe1d82ebbdea9e7cfff4cee59faae9118153aed82d83b7cdcd325b5",
@@ -533,21 +533,21 @@
       }
     },
     "piano-roll": {
-      "fixture": "024a493f7bc76bd6a3037401fc4b4663124c13ab7aeff5ce5b044bcf5393d978",
+      "fixture": "882d820cabe75c5cb0796747b4248ba1aec44771a7b667e0480b1d12c2ad96cb",
       "rows": {
-        "light player": "382ffb6762faaa8861123034ff9c0d6cbabf875f5e394c4b5c6fedb28b6e9fb2",
-        "light ambient": "b070a5bb6bee0b8a2a1566e64fa90b2a9ffaa7bf9a09d116db58ef150420e811",
-        "dark player": "f9ec797d3035a7798d8eb1dcff66b5d167af78eba9880e5791614bfb360ea4ce",
-        "dark ambient": "6729208bea36ae847d5de85af263c437f8b1fe3d9813420217550ee1de9ee78d"
+        "light player": "b0fe16a02efeb6524f191447faa71518eb911c67afac7002acdbcad3b3dec51f",
+        "light ambient": "675eb102e37a12795323fb6cabd5bf77e753160b1d481d04d835bb85df372a11",
+        "dark player": "7f52ad9f68cc09071df66c4025c05bd9521ef0adf0e0b5439ae3a70249a34802",
+        "dark ambient": "6ef1a8d18b0410768c82dadac8463f4f747f6529cc138698d864781e2bef5e0b"
       }
     },
     "pixel-sort": {
-      "fixture": "bdc479cf6249f06c02afa8a49cd698790177749bf895ee6efcd441db3e347b43",
+      "fixture": "8634c6b74bda0347b384bd2cc287b4c05bc716b46f5aec1a7ee66923ee9310ba",
       "rows": {
-        "light player": "5e1befed9739ac5e366c226e6af4cc7c4ffce6f2e44f1fbb778f171dc105b627",
-        "light ambient": "f0c42fb93d2b548f0477ffc5b454b4246e8645ebdc0bd567551b71b5ffb0461d",
-        "dark player": "36453f07435d6796060ead3ee4313c3533fdfa9e67fabbb855616eb44bd03f18",
-        "dark ambient": "02cb8ecc1f56a38fb1a4a2cfa358a809578b1a85bd518d66b1c8dcaaf89f2274"
+        "light player": "3b15301f7084bf459c3da1e9a73542a1e15df3ffeb4aeaa3316d72efb87902ec",
+        "light ambient": "648b727a76b6ae82a5cfcccfc2dd01a26189027305f47751e5de7c570a71b176",
+        "dark player": "a942c702dd2ad2a256146f87002f8a7a0da42bd2ee209c78e2ac1c058dcbe2b7",
+        "dark ambient": "3d51ac210a84d2e259c3f19e777067ed8ea4ef7bdb0e11e275a9adfd659ed253"
       }
     },
     "pond": {
@@ -616,19 +616,19 @@
     "shadow-plan": {
       "fixture": "89b2ed38b92a4a186df43616bbe43971632b55ca594853a4d14313bab5b787b5",
       "rows": {
-        "light player": "f86e245d8143e7f9c7fdeaf002eb7be5854b80d8d2b23b2c984db9ed37cbf7b2",
+        "light player": "f112aae688bf359252875153142f21815410aa3f8464a14bc298788db3e76277",
         "light ambient": "f76cf122ef9b9581c2d71ed275906251c79585b9995696a8f8bbb6032fd6c772",
-        "dark player": "c6fb619dc25a99f93a45686f83c0b2e7be9274c06c73173415897fd6486d4e74",
+        "dark player": "db4302b72594acd3bfe90bb95af7d146ae413b05f864d7ee47072f8fa9a4c219",
         "dark ambient": "6f2777829b39581f6ccc9edaa233f0ae1a52c1623613d20f4c120830192f75aa"
       }
     },
     "shatter": {
-      "fixture": "5f7bbc5e285d99dfd37179e2a0b39724953895c775b03f0c146fcdaf8ac3ac8f",
+      "fixture": "b2f0273cb4f3f5c3d26e35df4fefef785c56fe829707030d1271372ad05532d1",
       "rows": {
-        "light player": "a458660aafe25545c1a67f0c00e565d224271c06c22ab459645a7d2b535f97c4",
-        "light ambient": "4b0793af914ba303f66b09aa150caebcdeb3ca24f9cdd452054410fcb33fe3c0",
-        "dark player": "5ec3eb5de1834d9d6c5efbf9d2efc3af38b568eabe7395b58026e66864c7f089",
-        "dark ambient": "bc1bda1941863222461c48504e58372016429a7e8496d547bc2f63ddf96b5815"
+        "light player": "b8093240bc82c5d9bc0a7ec653b7f100267f5970f5f4c6a0661c63e33ae81d39",
+        "light ambient": "e6f5f2d970103ae9639db14297ea018979d0360cfb6c6872b66c388a07c88611",
+        "dark player": "6f819ba2f89f9e74a60830176d13ca8f235f746fe400a58b3c47e36eac9bb570",
+        "dark ambient": "b91cc3758479964b846a79b5d9b4fa12ad4d7447d456166acc559c3a03b50b10"
       }
     },
     "silk": {
@@ -641,12 +641,12 @@
       }
     },
     "slit-scan": {
-      "fixture": "7e3d91e7ed5bf47a3e5b7d97da48df3c8bee045c624b8d6058ec97cab9079ba4",
+      "fixture": "61d78654fcb81fb5f2930ad54e0fe261d390e749d03dce3496335be1d94ae9b2",
       "rows": {
-        "light player": "3c8e454f435be3429e72671c9c2fef3b0ec320f3105ff7ea6198d74548336063",
-        "light ambient": "9c3904ed1a8fbc82a3463d76f9caac326517bcfe9d8f14faf3d3b1064e0b94b3",
-        "dark player": "ec5a3b5b9691f94dede16d088244511b3ed999d90db5d2b9b32c49651eb7d035",
-        "dark ambient": "23d6202c78bdbdeee167f699d9378cbe1cd8b65994fd80ab79ae2d77916c3970"
+        "light player": "bea0294b6ee3fb0aa1cbe024f0ca05d9b4032c9f6105a6ac3320bc6621e476de",
+        "light ambient": "560742ab9bf2e094f8a716327bed262bf63d22ed04992929b84bb5e645d5ca01",
+        "dark player": "8066576447e450228440a6fba9501b29449e85f1ac07f351e32757f894cd0b55",
+        "dark ambient": "8ee0d4178a405d6cd2e0e8a2b33438061380bdfa7224f0a4af6edf816d709ce7"
       }
     },
     "snowfall": {
@@ -677,7 +677,7 @@
       }
     },
     "spill": {
-      "fixture": "fd53c9cb9c6e051f81c6190dfc3f2f3e8a7f76e8b1715f1160617b9244cf0a2c",
+      "fixture": "2fae8d7d84d7fc996b44c7673cc2ac61244e41c07ffbf4b2c448fca48108314a",
       "rows": {
         "light player": "91a7a554da8a64efecf2540009335ce60ac085142a4c71874dea5772fa163452",
         "light ambient": "dd5f1a34629f477abdba34d7c8ac287028dfbb678caf147d13d4bbf54c12cbd3",
@@ -695,7 +695,7 @@
       }
     },
     "spring-reverb": {
-      "fixture": "315eaebad47d74dde7f0d5a27e9b1356d60ed039b03311f79d01b17d0b39e3ce",
+      "fixture": "0e88e40ff79eaedec29e90d34a2fb4bdeac3b5c503ee891000bd9ab5816f238e",
       "rows": {
         "light player": "80c3b9e3b640d21ddb5bf06d0433170def1a67efdc75485523df6924febee63b",
         "light ambient": "02e4c03f9d77f145465f6dadabfae25ef0361c8365b96bbcee64cf1bb6a463c2",
@@ -704,12 +704,12 @@
       }
     },
     "squeegee": {
-      "fixture": "bae45e6b0a08f3357e7d7b50d38028cde589807843a9fb67716beb8b7d5a688c",
+      "fixture": "45439157ff8a56ac219f31f0af7f79c9881909c196d7016aee36af5165212f42",
       "rows": {
-        "light player": "3626e8802ef86a9644405779eeb2131699c0f8891dec3142447f34a776e4f190",
-        "light ambient": "64d9353e80cfb53b13ea77400c6310dac8c984da965c2829922f7990a174ff05",
-        "dark player": "c786a42be63a7018e9a966cee0c1ba05bafb06674849ff71ec42ace21f8a884f",
-        "dark ambient": "2cb655dfa01e6dd52c119d4ec42ce91e636fc4762a9c5e2dacd8778a9e6c6ad1"
+        "light player": "03e9ef2373a23fe0473344522a55a1274161e5f742d7428f63c58e4d438151d0",
+        "light ambient": "bb52d6def9332d2ac23c2bf389e184505109768faf1de907e57c65bc817bc18c",
+        "dark player": "64cfcf4f952a41b759a2d6341996cc1be928d4236e4821e8fdfcf24fa603543f",
+        "dark ambient": "a1cab296602477ae56fdd7408c674c2f48bfd403ec1d02e33f36514061c1e631"
       }
     },
     "station": {
@@ -722,12 +722,12 @@
       }
     },
     "stencil": {
-      "fixture": "0319e381accb41b53f2d518b581d863d82991702e5a89dbe2c3bb34c2d16741a",
+      "fixture": "84a7b480821d68637f3b1ce0e441957df993055eca70acdfefd454f3b2c60d7d",
       "rows": {
-        "light player": "66b059baa25ee9bb2223198277e2f73cf8f18be4c5127054538daca990303d7b",
-        "light ambient": "875c1f2fdc51e93b1e3edb82b73b395f17d399f3cae95a108725d269d26d547a",
-        "dark player": "7bbac89e6f53d859f31e3b9143eabc33158b75d727373919d013af35f171cb2e",
-        "dark ambient": "c53075103bb6316ccf8391e19b11f80752add748d13703ee0490dce3c792f64a"
+        "light player": "76033beb9a4c38adea01a30567ff5fa2ccbb2e580599254ead14cd749fc4ccbb",
+        "light ambient": "3dc52f665371c9039e2e9aa8a4525d1261927b50603e3b7f96f3410035b2495d",
+        "dark player": "8f693878b4e4f3d3981b1a233f1d6bfb27821e1e0dad408a0f6a067b5d9bb3a9",
+        "dark ambient": "50afae51503578b64f2d28d33d394a471afab570565807177b71e944a0301e8d"
       }
     },
     "terrain": {
@@ -742,7 +742,7 @@
     "three-gravities": {
       "fixture": "cdfdfa06f3fd7bea4dd10a4d1df98b7962c3a4f222a23dff1d41b16cfe008e87",
       "rows": {
-        "light player": "0daedcbc62b49d27e4cd3d08890d9a740c0b48ccc194c0e06b062034961c0652",
+        "light player": "d6c8b4ede62fadadb186580546cb57f895efa4259046ac37d1dae83b553040c0",
         "light ambient": "00e7fb2aa03ae9b9019f82c7d4e80877d4e968c67034c60678f4cc79780f784c",
         "dark player": "2b7c5a10bcc88644a407f2f59c5e4d394d824f9269bdf5f7a4aea2a384c8d33a",
         "dark ambient": "b845ae00657b7332a5471cfaf644cb0f15ee16cc051afe87c76302a59a34cb9e"
@@ -776,7 +776,7 @@
       }
     },
     "train": {
-      "fixture": "cc5d8d3bc25f529afc7f3058ec576f4aca8f0587bf99f2cd95ed76cadccfe130",
+      "fixture": "867dfaae9e198e8cdf3afedda5637c21fb22e4d64a90ab01505822139358a50a",
       "rows": {
         "light player": "b4d83b3ff4609908de5fdf1a09ee9756c916ab60ec81b4c7f93940f24ffaf104",
         "light ambient": "f60e9709a6c97f7dbbc31bc7b83351a91b59c6dd64ffa8b95536696f835b91b8",
@@ -787,14 +787,14 @@
     "voxel-drop": {
       "fixture": "18337ebba01ab26dfc13e4e7cda0be6e7c24ad0ecf06672406be759d7643e31e",
       "rows": {
-        "light player": "ca8b3b52d9d2630f5eaf99c4343bcf0007e6b0ae1daf3a7e1a9ae71ac549cf67",
-        "light ambient": "cf5665e1d00b5c47887eaa041d1533afb1ed6c7fa047630640c37841f43d17a5",
-        "dark player": "f8446ab7f8b1643f2e19350e75f7f341de098737f561733845d2fca8e6fea735",
-        "dark ambient": "a138592956012d33908ad924e38a0a6e59489253aa3803d43de5228d2f7a56ae"
+        "light player": "6ae05e8d1f2d57eff30e3e12837c7fa30c1fe40744c991b7ad5bd0dfa7863da8",
+        "light ambient": "2fedc49956c5daec0c716477997b110634e008578db8a1bf557ccd00274d245a",
+        "dark player": "dc5578ed48f66c67e04f8ee33b883a174697af84eedec4e8f483d38c60a419f0",
+        "dark ambient": "193468f0accf3934b2c8afd2b43159df11849df1acdf1136b6d9ad974677316a"
       }
     },
     "vu-meter": {
-      "fixture": "9dddb47aed877813d58af2ed6ce9034465ac0414a728d329e5e04a9b88c3eca2",
+      "fixture": "7493960b5204de05364ae97c73a8445457df57bb816d3ab838dc79f5b72151d2",
       "rows": {
         "light player": "a1a087635c376888ad8e329050293695fdae6e667581626c4e2fc0a118962842",
         "light ambient": "80793151f0ba3a53e1daac71ace0d520f4b3478c51f1a83e8394e1d404457394",
@@ -821,12 +821,12 @@
       }
     },
     "woven": {
-      "fixture": "5a52c8146c586fb76f1082ecdec23d4935cf14a4b33f91949576b7f0b10600e2",
+      "fixture": "ff9dd51589033b2e0197cd30abde52f7c4bdf5f6708fb8dfac330ea367cde1f7",
       "rows": {
-        "light player": "7d0903d0abb9e09e08a0235ef5b83adee027b3759880336f8ffde0b68b15bbcf",
-        "light ambient": "1eae8fa505fd01afd5181d2b242cf70fca6990e8655a6b2d61d389d8875addfb",
-        "dark player": "bdf6af929a9c097879bae82aaa572bbce72e2d3d2f5f42837dde158d415cd494",
-        "dark ambient": "85d378c1c1976122087f137b4dc1394a7c1f789140197f8934bd64c79120285c"
+        "light player": "c31474fb4a78c6a7767bbbc752fb5645a052eb6892c29ad52ee7201631639d1f",
+        "light ambient": "c862540f95413783baa36a7a6e558b99acdc22dc31a217c3482efe3cc93009a4",
+        "dark player": "256cd66c2ec9bf096ceecc3961a6f93571275102dd6b0a3e5590bcaf9a14b980",
+        "dark ambient": "6c2d5e99f6ac1553e02da6a18126909e85dcd3b271f70fec419e0b1a4e489567"
       }
     }
   }
