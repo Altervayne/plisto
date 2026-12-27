@@ -66,6 +66,9 @@ fn bad_headers_are_refused() {
         parse_headers(|n| map.get(n).map(String::as_str)).is_ok(),
         "a cover that draws no title sends an empty one"
     );
+    map.remove(TITLE_HEADER);
+    let (meta, _) = parse_headers(|n| map.get(n).map(String::as_str)).unwrap();
+    assert_eq!(meta.title, "");
 }
 
 #[test]

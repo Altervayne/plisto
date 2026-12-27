@@ -36,7 +36,8 @@ const MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
 const ID_HEADER: &str = "x-library-id";
 /// Base64 of the seed's UTF-8.
 const SEED_HEADER: &str = "x-seed";
-/// Base64 of the drawn title's UTF-8, empty when the cover draws no title.
+/// Base64 of the drawn title's UTF-8, empty when the cover draws no title. The webview can drop an empty
+/// header, so a missing one means no title too.
 const TITLE_HEADER: &str = "x-title";
 const VERSION_HEADER: &str = "x-version";
 /// The byte length of each JPEG in the body, comma-separated, in `BODY_EDGES` order.
@@ -180,7 +181,10 @@ fn parse_headers<'a>(
     if seed.is_empty() {
         return Err("missing seed".to_string());
     }
-    let title = text(TITLE_HEADER)?;
+    let title = match header(TITLE_HEADER) {
+        Some(_) => text(TITLE_HEADER)?,
+        None => String::new(),
+    };
     let draw_version = header(VERSION_HEADER)
         .and_then(|v| v.parse::<i64>().ok())
         .filter(|v| *v >= 1)
