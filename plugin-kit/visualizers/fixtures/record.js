@@ -2,6 +2,8 @@
 (() => {
 const { createCoverTexture, clamp01, COZY_PRELUDE, setFluid, FS_VS } = plistoVis;
 const SPIN_RATE = 33.3333 / 60;
+const SPIN_RATE_CALM = 6 / 60;
+const SPIN_TAU = 1.2;
 const ARM_START = 0.965;
 const ARM_END = 0.65;
 const ARM_TAU_FAR = 0.8;
@@ -13,6 +15,9 @@ function armTarget(progress) {
     if (progress == null)
         return ARM_START;
     return ARM_START + (ARM_END - ARM_START) * clamp01(progress);
+}
+function spinRate(drive) {
+    return drive > 0 ? SPIN_RATE : SPIN_RATE_CALM;
 }
 const FS = `${COZY_PRELUDE}
 uniform float uSpin;     // record angle, radians
@@ -180,6 +185,7 @@ const RECORD_PROGRAMS = [RECORD_PROGRAM];
 function createRecord(kit) {
     const art = createCoverTexture(kit.gl);
     let spin = 0;
+    let rate = SPIN_RATE;
     let arm = ARM_START;
     let lift = 0;
     let started = false;
@@ -194,12 +200,15 @@ function createRecord(kit) {
             if (!f.cover)
                 return;
             art.sync(f.cover);
-            spin += f.dt * SPIN_RATE * 2 * Math.PI;
+            const turn = spinRate(f.sig.drive);
             const target = armTarget(f.progress);
             if (!started) {
                 started = true;
                 arm = target;
+                rate = turn;
             }
+            rate += (turn - rate) * (1 - Math.exp(-f.dt / SPIN_TAU));
+            spin += f.dt * rate * 2 * Math.PI;
             const gap = Math.abs(target - arm);
             arm += (target - arm) * (1 - Math.exp(-f.dt / (gap > ARM_FAR ? ARM_TAU_FAR : ARM_TAU_NEAR)));
             lift += ((gap > LIFT_GAP ? 1 : 0) - lift) * (1 - Math.exp(-f.dt / LIFT_TAU));

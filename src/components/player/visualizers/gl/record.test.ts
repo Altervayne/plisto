@@ -2,7 +2,15 @@
 import { describe, expect, it } from "vitest";
 
 // -- Unit Imports --
-import { armTarget } from "./record";
+import { armTarget, spinRate } from "./record";
+
+describe("spinRate", () => {
+  it("turns at 33 1/3 rpm, and once in ten seconds under Calm", () => {
+    expect(spinRate(1) * 60).toBeCloseTo(33.3333, 3);
+    expect(spinRate(1.6)).toBe(spinRate(1));
+    expect(1 / spinRate(0)).toBeCloseTo(10, 6);
+  });
+});
 
 describe("armTarget", () => {
   it("rests at the lead-in at the start and for unknown progress", () => {

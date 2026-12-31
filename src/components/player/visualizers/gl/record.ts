@@ -5,7 +5,7 @@
  * travels from the lead-in to the run-out as the track plays, lifting clear when it has to jump.
  *
  * The eased level sets how strongly the grooves catch the light. The bass envelope only nudges where the
- * lobes sit and makes the arm tremble (position). The turn is a fixed 33 1/3 rpm.
+ * lobes sit and makes the arm tremble (position). The turn is 33 1/3 rpm, or a slow 6 rpm under Calm.
  *
  * Photosensitivity: brightness follows only the eased level (uRms); beats and the bass envelope move
  * things without changing their luminance.
@@ -20,8 +20,11 @@ import { FS_VS } from "./shaders";
 // -- Type Imports --
 import type { Candidate, Frame, Kit, ProgramSource } from "./kit";
 
-// Revolutions per second at 33 1/3 rpm.
+// Revolutions per second at 33 1/3 rpm, and under Calm.
 const SPIN_RATE = 33.3333 / 60;
+const SPIN_RATE_CALM = 6 / 60;
+// The time constant in seconds of a change between the two.
+const SPIN_TAU = 1.2;
 // The stylus radius as a share of the record: the lead-in groove and the run-out groove.
 const ARM_START = 0.965;
 const ARM_END = 0.65;
@@ -37,6 +40,11 @@ const LIFT_TAU = 0.5;
 export function armTarget(progress: number | null | undefined): number {
   if (progress == null) return ARM_START;
   return ARM_START + (ARM_END - ARM_START) * clamp01(progress);
+}
+
+/** The turn in revolutions per second for a reactivity drive; Calm is a drive of 0. */
+export function spinRate(drive: number): number {
+  return drive > 0 ? SPIN_RATE : SPIN_RATE_CALM;
 }
 
 const FS = `${COZY_PRELUDE}
@@ -209,6 +217,7 @@ export const RECORD_PROGRAMS: readonly ProgramSource[] = [RECORD_PROGRAM];
 export function createRecord(kit: Kit): Candidate {
   const art = createCoverTexture(kit.gl);
   let spin = 0;
+  let rate = SPIN_RATE;
   let arm = ARM_START;
   let lift = 0;
   let started = false;
@@ -223,12 +232,15 @@ export function createRecord(kit: Kit): Candidate {
     draw(f: Frame) {
       if (!f.cover) return;
       art.sync(f.cover);
-      spin += f.dt * SPIN_RATE * 2 * Math.PI;
+      const turn = spinRate(f.sig.drive);
       const target = armTarget(f.progress);
       if (!started) {
         started = true;
         arm = target;
+        rate = turn;
       }
+      rate += (turn - rate) * (1 - Math.exp(-f.dt / SPIN_TAU));
+      spin += f.dt * rate * 2 * Math.PI;
       const gap = Math.abs(target - arm);
       arm += (target - arm) * (1 - Math.exp(-f.dt / (gap > ARM_FAR ? ARM_TAU_FAR : ARM_TAU_NEAR)));
       lift += ((gap > LIFT_GAP ? 1 : 0) - lift) * (1 - Math.exp(-f.dt / LIFT_TAU));
