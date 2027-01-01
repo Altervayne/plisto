@@ -36,30 +36,55 @@
   justify-content: center;
 }
 
-/* Undo/redo and the persist-error line sit above the content, aligned to its rhythm. Positioned so the
- * Collection switch can centre on the whole strip. */
+/* Undo/redo and the persist-error line sit above the content, aligned to its rhythm. Equal side columns
+ * centre the Collection switch on the strip; with too little room it slides right of Undo and Redo. */
 .controls {
-  position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  column-gap: 12px;
   padding: 0 30px 10px 20px;
 }
 
 .history {
+  grid-column: 1;
   display: flex;
   align-items: center;
   gap: 2px;
 }
 
+.historyIcon {
+  display: none;
+}
+
 /* A quiet warn line for a failed persist, pushed to the trailing edge with its dismiss control. */
 .error {
+  grid-column: 3;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
   color: var(--warn-text);
   font-size: 12.5px;
+}
+
+/* The side column is too short for a sentence here, so the line takes its own row. */
+@media (max-width: 1400px) {
+  .error {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* Icons stand in for the words, which would not fit beside the Collection switch. */
+@media (max-width: 1000px) {
+  .historyIcon {
+    display: block;
+  }
+
+  .historyLabel {
+    display: none;
+  }
 }
 
 /* The mode content and the floating action bar share the region, parted by space, never a divider.

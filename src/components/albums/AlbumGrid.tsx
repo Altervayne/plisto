@@ -371,18 +371,20 @@ export function AlbumGrid({
     <>
       <div className={styles.wall} onKeyDown={handleKeyDown}>
         <div className={styles.toolbar}>
-          <SegmentedControl
-            segments={[
-              { value: "created", label: t((d) => d.albums.dateCreated) },
-              { value: "updated", label: t((d) => d.albums.dateUpdated) },
-            ]}
-            value={dateField}
-            onChange={setDateField}
-            label={t((d) => d.albums.dateField)}
-          />
-          <DateRangePicker value={range} onChange={setRange} />
+          <div className={styles.toolbarDates}>
+            <SegmentedControl
+              segments={[
+                { value: "created", label: t((d) => d.albums.dateCreated) },
+                { value: "updated", label: t((d) => d.albums.dateUpdated) },
+              ]}
+              value={dateField}
+              onChange={setDateField}
+              label={t((d) => d.albums.dateField)}
+            />
+            <DateRangePicker value={range} onChange={setRange} />
+          </div>
           {organize ? (
-            <div className={styles.toolbarEnd}>
+            <div>
               {single ? null : <SameNamedChip />}
               <QuietButton onClick={handleSelectAll} disabled={visible.length === 0}>
                 {allVisibleSelected ? t((d) => d.albums.deselectAll) : t((d) => d.albums.selectAll)}

@@ -3,7 +3,7 @@ import { Fragment, useCallback, useState } from "react";
 import type { CSSProperties } from "react";
 
 // -- Icon Imports --
-import { ListPlus } from "lucide-react";
+import { ListPlus, Redo2, Undo2 } from "lucide-react";
 
 // -- Component Imports --
 import { Sidebar } from "./Sidebar";
@@ -389,14 +389,16 @@ export function AppShell({
                   disabled={!canUndo}
                   aria-label={t((d) => d.common.undo)}
                 >
-                  {t((d) => d.common.undo)}
+                  <Undo2 className={styles.historyIcon} size={16} strokeWidth={1.8} aria-hidden="true" />
+                  <span className={styles.historyLabel}>{t((d) => d.common.undo)}</span>
                 </QuietButton>
                 <QuietButton
                   onClick={() => redo()}
                   disabled={!canRedo}
                   aria-label={t((d) => d.common.redo)}
                 >
-                  {t((d) => d.common.redo)}
+                  <Redo2 className={styles.historyIcon} size={16} strokeWidth={1.8} aria-hidden="true" />
+                  <span className={styles.historyLabel}>{t((d) => d.common.redo)}</span>
                 </QuietButton>
               </div>
               {error ? (
