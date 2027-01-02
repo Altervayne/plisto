@@ -100,7 +100,7 @@ describe("batchLine and batchName", () => {
   });
 
   it("falls back to the date the batch was written when it has no label", () => {
-    const [group] = groupKept([backup({ batchLabel: null, keptAt: Date.UTC(2026, 11, 4, 12) })]);
+    const [group] = groupKept([backup({ batchLabel: null, keptAt: Date.UTC(new Date().getFullYear(), 11, 4, 12) })]);
     if (group.kind !== "batch") throw new Error("expected a batch");
     expect(batchName(t, group.batch, "en")).toBe("Tags written 4 Dec");
   });
