@@ -11,6 +11,7 @@ import { waitWord } from "../player/streamWords";
 import { Transport } from "../player/Transport";
 
 // -- Hook Imports --
+import { useSatelliteDrawn } from "./useSatelliteDrawn";
 import { useTrackCover } from "../tracks/useTrackCover";
 import { useTrackDisplay } from "../player/useTrackDisplay";
 import { listenAutoCoversReady } from "../covers/library/autoCoverEpoch";
@@ -54,6 +55,7 @@ export function TrayStatus() {
     void loadPreferences();
   }, [loadPreferences]);
   useApplyTheme();
+  useSatelliteDrawn();
 
   // The main window draws automatic covers; this one only rereads when one lands.
   useEffect(() => listenAutoCoversReady(), []);

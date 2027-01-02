@@ -1,7 +1,7 @@
 /*
  * The system tray: a menu (Show Plisto, Quit) on right-click, and a small status popup toggled by
- * left-click. The popup is the "tray" window declared in tauri.conf.json - seated near the tray and
- * hidden when it loses focus, so it behaves like a native popover. A short guard on the last hide
+ * left-click. The popup is the "tray" window of satellites.rs - seated near the tray and hidden when it
+ * loses focus, so it behaves like a native popover. A short guard on the last hide
  * keeps a left-click that just dismissed the popup from immediately reopening it, since the click
  * itself steals focus from the popup and hides it first.
  */
@@ -12,9 +12,10 @@ use std::time::{Duration, Instant};
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 use crate::db;
+use crate::satellites::POPUP;
 use crate::state::AppState;
 use crate::window_fit::{fit_into_work_area, Rect};
 
@@ -92,25 +93,24 @@ pub fn stamp_hidden(app: &AppHandle) {
     }
 }
 
-/// Toggles the popup on a tray left-click: hides it when visible or just dismissed, else seats it
-/// near the tray and shows it focused.
+/// Toggles the popup on a tray left-click: hides it when visible or just dismissed, else opens it.
 fn toggle_popup(app: &AppHandle) {
-    let Some(window) = app.get_webview_window("tray") else {
-        return;
-    };
-    let visible = window.is_visible().unwrap_or(false);
     let just_dismissed = app
         .try_state::<TrayState>()
         .and_then(|s| s.hidden_at.lock().ok().and_then(|g| *g))
         .map(|t| t.elapsed() < REOPEN_GUARD)
         .unwrap_or(false);
 
-    if visible || just_dismissed {
-        let _ = window.hide();
+    if POPUP.is_visible(app) || just_dismissed {
+        POPUP.put_away(app);
         stamp_hidden(app);
         return;
     }
+    POPUP.open(app);
+}
 
+/// Seats the popup near the tray and shows it focused.
+pub fn present_popup(app: &AppHandle, window: &WebviewWindow) {
     // Grow the popup to fit the now-playing block when a track is loaded, else sit at the base
     // status height. Best-effort: a failed read or resize just leaves the last size. `set_size`
     // works despite `resizable: false`, and `position_popup` reads `outer_size()` after, so the
@@ -126,7 +126,7 @@ fn toggle_popup(app: &AppHandle) {
     };
     let _ = window.set_size(LogicalSize::new(POPUP_WIDTH, height));
 
-    position_popup(app, &window);
+    position_popup(app, window);
     let _ = window.show();
     let _ = window.set_focus();
 }
@@ -155,12 +155,30 @@ fn position_popup(app: &AppHandle, window: &WebviewWindow) {
 /// The pop-out now-playing widget's edge margin, in logical pixels, matching the popup's.
 const WIDGET_MARGIN: f64 = 12.0;
 
+/// Seats the pop-out now-playing widget and shows it. Never focuses it - the widget floats over every app
+/// without stealing the foreground.
+pub fn present_now_playing(app: &AppHandle, window: &WebviewWindow) {
+    round_corners(window);
+    seat_now_playing(app, window);
+    let _ = window.show();
+    // Re-assert topmost on every show: the config flag is not reliably re-applied to a window created
+    // hidden, so without this the widget can surface behind other windows.
+    let _ = window.set_always_on_top(true);
+    // Push the current snapshot straight to the shown widget, so it names the track and arms its
+    // transport at once even if it missed the events that fired while it was hidden.
+    if let Some(state) = app.try_state::<AppState>() {
+        if let Ok(status) = state.player_status.lock() {
+            let _ = window.emit("player:status", status.clone());
+        }
+    }
+}
+
 /// Seats the pop-out now-playing widget before it shows: the remembered position pulled fully inside
 /// the work area it lands on, else the top-right of the primary monitor - a distinct corner from the
 /// tray popup's bottom-right. A remembered seat that overlaps no work area (a since-unplugged display,
 /// or an old drag that left it off-screen) is dropped for the default corner. Physical pixels
 /// throughout. Best-effort: a failed read or place just leaves the last seat.
-pub fn seat_now_playing(app: &AppHandle, window: &WebviewWindow) {
+fn seat_now_playing(app: &AppHandle, window: &WebviewWindow) {
     if let (Some(pos), Ok(size)) = (remembered_widget_pos(app), window.outer_size()) {
         if let Some(fitted) = fit_widget(app, pos, size) {
             let _ = window.set_position(fitted);
@@ -268,7 +286,7 @@ fn seat_widget_top_right(app: &AppHandle, window: &WebviewWindow) {
 /// windows-0.58 - the same raw handle, distinct crate-version types, so the pointer is rewrapped for
 /// the call. Best-effort: a failed set just leaves square corners.
 #[cfg(windows)]
-pub fn round_corners(window: &WebviewWindow) {
+fn round_corners(window: &WebviewWindow) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Dwm::{
         DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
@@ -290,4 +308,4 @@ pub fn round_corners(window: &WebviewWindow) {
 
 /// Off Windows there is no DWM corner attribute, so rounding is left to the platform's own chrome.
 #[cfg(not(windows))]
-pub fn round_corners(_window: &WebviewWindow) {}
+fn round_corners(_window: &WebviewWindow) {}

@@ -11,7 +11,7 @@
  */
 
 // -- Library Imports --
-use tauri::{Config, Url};
+use tauri::{AppHandle, Config, Url, WebviewWindow, WebviewWindowBuilder};
 
 // What wry passes when a window sets no browser args of its own: the mini menu, the PDF mini menu
 // and SmartScreen off, and autoplay without a gesture (wry's `autoplay` attribute defaults to true
@@ -64,6 +64,19 @@ fn apply_for(config: &mut Config, dev: bool) {
     for window in &mut config.app.windows {
         window.additional_browser_args = Some(args.clone());
     }
+}
+
+/// Builds a window declared in tauri.conf.json but not created at start. The running config already
+/// carries the guarded args. Not on the main thread: building a webview there deadlocks on Windows.
+pub fn build_window(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == label)
+        .ok_or(tauri::Error::WindowNotFound)?;
+    WebviewWindowBuilder::from_config(app, config)?.build()
 }
 
 #[cfg(test)]

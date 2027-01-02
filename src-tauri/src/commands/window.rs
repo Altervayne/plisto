@@ -12,6 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 // -- Local Imports --
 use crate::scan_lock::user_scan_running;
+use crate::satellites::WIDGET;
 use crate::state::AppState;
 
 /// No unsaved Track Editor edit.
@@ -134,44 +135,27 @@ pub fn confirm_quit(app: AppHandle, state: State<'_, AppState>) {
 }
 
 /// Toggles the pop-out now-playing widget from the mini-player or the tray block: hides it when
-/// visible, else seats it and shows it. Never focuses it - the widget floats over every app without
-/// stealing the foreground.
+/// visible, else opens it.
 #[tauri::command]
 pub fn toggle_now_playing_widget(app: AppHandle) {
-    let Some(window) = app.get_webview_window("nowplaying") else {
-        return;
-    };
-    if window.is_visible().unwrap_or(false) {
-        let _ = window.hide();
+    if WIDGET.is_visible(&app) {
+        WIDGET.put_away(&app);
     } else {
-        crate::tray::seat_now_playing(&app, &window);
-        let _ = window.show();
-        // Re-assert topmost on every show: the config flag is not reliably re-applied to a window
-        // created hidden, so without this the widget can surface behind other windows.
-        let _ = window.set_always_on_top(true);
-        // Push the current snapshot straight to the freshly-shown widget, so it names the track and
-        // arms its transport at once even if it missed the events that fired while it was hidden.
-        if let Some(state) = app.try_state::<AppState>() {
-            if let Ok(status) = state.player_status.lock() {
-                let _ = window.emit("player:status", status.clone());
-            }
-        }
+        WIDGET.open(&app);
     }
 }
 
 /// Hides the pop-out now-playing widget, driven by its own close button.
 #[tauri::command]
 pub fn hide_now_playing_widget(app: AppHandle) {
-    if let Some(window) = app.get_webview_window("nowplaying") {
-        let _ = window.hide();
-    }
+    WIDGET.put_away(&app);
 }
 
 /// Pulls the pop-out now-playing widget fully inside a monitor's work area once a drag settles, and
 /// remembers where it ends up. Safe to call repeatedly: a widget already inside is left alone.
 #[tauri::command]
 pub fn settle_now_playing_widget(app: AppHandle) {
-    if let Some(window) = app.get_webview_window("nowplaying") {
+    if let Some(window) = WIDGET.window(&app) {
         crate::tray::settle_now_playing(&app, &window);
     }
 }

@@ -24,6 +24,7 @@
       },
       {
         "label": "tray",
+        "create": false,
         "url": "index.html?window=tray",
         "title": "Plisto",
         "width": 300,
@@ -37,6 +38,7 @@
       },
       {
         "label": "nowplaying",
+        "create": false,
         "url": "index.html?window=nowplaying",
         "title": "Plisto",
         "width": 372,

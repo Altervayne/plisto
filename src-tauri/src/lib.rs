@@ -25,6 +25,7 @@ mod proc;
 mod profile;
 mod relocate;
 mod resolve;
+mod satellites;
 mod scan;
 mod scan_lock;
 mod smtc;
@@ -145,18 +146,17 @@ pub fn run() {
                     let _ = window.hide();
                     main_view::follow(app);
                 } else {
-                    // Never let the raw close through: the tray and pop-out windows keep the process
-                    // alive, so destroying main alone would strand a headless process. Route through
-                    // the guard, which confirms a running job or else exits.
+                    // Never let the raw close through: a small window still open would keep a process with
+                    // no main window alive. Route through the guard, which confirms a running job or
+                    // else exits.
                     api.prevent_close();
                     commands::window::guarded_quit(app);
                 }
             }
-            // The pop-out widget's close (a native X or its own close button routing through hide)
-            // hides rather than destroys, so re-summoning it later reuses the same window.
+            // The pop-out widget's native close puts it away like its own close button.
             WindowEvent::CloseRequested { api, .. } if window.label() == "nowplaying" => {
                 api.prevent_close();
-                let _ = window.hide();
+                satellites::WIDGET.put_away(window.app_handle());
             }
             // Minimizing and restoring both arrive as a resize.
             WindowEvent::Resized(_) if window.label() == "main" => {
@@ -181,7 +181,7 @@ pub fn run() {
             }
             // The popup dismisses itself when it loses focus, like a native popover.
             WindowEvent::Focused(false) if window.label() == "tray" => {
-                let _ = window.hide();
+                satellites::POPUP.put_away(window.app_handle());
                 tray::stamp_hidden(window.app_handle());
             }
             _ => {}
@@ -469,12 +469,6 @@ pub fn run() {
             app.manage(TrayState::default());
             tray::build_tray(app.handle())?;
 
-            // Round the opaque pop-out widget's corners through DWM so it reads as a card, not a
-            // square. Runs once at setup; a no-op off Windows.
-            if let Some(widget) = app.get_webview_window("nowplaying") {
-                tray::round_corners(&widget);
-            }
-
             // Bind the OS media controls to the main window and start their coordinator, once state
             // and the window exist. Best-effort: a failure here leaves the app running without the
             // now-playing card. A no-op off Windows.
@@ -686,6 +680,7 @@ pub fn run() {
             commands::window::toggle_now_playing_widget,
             commands::window::hide_now_playing_widget,
             commands::window::settle_now_playing_widget,
+            satellites::satellite_drawn,
             commands::player::player_play_tracks,
             commands::player::player_play_tracks_at,
             commands::player::player_load,

@@ -21,6 +21,7 @@ import { nextRepeat } from "./sequenceState";
 import { waitWord } from "./streamWords";
 
 // -- Hook Imports --
+import { useSatelliteDrawn } from "../tray/useSatelliteDrawn";
 import { useTrackCover } from "../tracks/useTrackCover";
 import { useTrackDisplay } from "./useTrackDisplay";
 import { useWidgetFavourite } from "./useWidgetFavourite";
@@ -76,6 +77,7 @@ export function NowPlayingWidget() {
   usePlayerSync();
   useSpectrumSync();
   useSettlePosition();
+  useSatelliteDrawn();
 
   return trackId == null ? <IdleCard /> : <WidgetBody trackId={trackId} />;
 }

@@ -497,6 +497,11 @@ export function hideNowPlayingWidget(): Promise<void> {
   return invoke("hide_now_playing_widget");
 }
 
+/** Tells Rust this small window's page is drawn, so the window can show. */
+export function satelliteDrawn(): Promise<void> {
+  return invoke("satellite_drawn");
+}
+
 /** Pulls the pop-out now-playing widget back inside a monitor's work area and remembers its seat. */
 export function settleNowPlayingWidget(): Promise<void> {
   return invoke("settle_now_playing_widget");
