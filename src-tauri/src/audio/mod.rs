@@ -475,7 +475,7 @@ pub enum PlayerNotice {
 
 /// The app-global playback snapshot: what the engine is doing right now. Written every engine tick
 /// and mirrored into shared state, so `get_player_status` reads it without waiting on an event.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PlayerStatus {
     pub playing: bool,
     pub track_id: Option<i64>,

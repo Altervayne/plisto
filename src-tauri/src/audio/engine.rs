@@ -189,6 +189,8 @@ struct Engine {
     queue_mirror: Arc<Mutex<QueueMirror>>,
     app: AppEvents,
     throttle: ProgressThrottle,
+    // The last status emitted, which a periodic tick compares against.
+    last_emitted: Option<PlayerStatus>,
     // The user's output choice: None follows the system default, Some(name) pins that device.
     device_pref: Option<String>,
     // The name of the device the stream is actually bound to, for the status snapshot and the poll.
@@ -252,14 +254,19 @@ impl Engine {
 
     /// Mirrors the snapshot into shared state every tick (so `get_player_status` never waits on an
     /// event), then emits the `player:status` event through the throttle. `forced` marks a real
-    /// state change: it emits now and resets the interval; the periodic position tick passes false.
+    /// state change: it emits now and resets the interval. The periodic position tick passes false and
+    /// emits only a status that differs from the last one sent, so an idle or paused player is silent.
     fn emit(&mut self, forced: bool) {
         let snap = self.snapshot();
         if let Ok(mut guard) = self.status.lock() {
             *guard = snap.clone();
         }
+        if !forced && self.last_emitted.as_ref() == Some(&snap) {
+            return;
+        }
         if self.throttle.should_emit(now_ms(), forced) {
             let _ = self.app.emit("player:status", &snap);
+            self.last_emitted = Some(snap);
         }
     }
 
@@ -1518,6 +1525,7 @@ fn run(
         queue_mirror,
         app: AppEvents::of(app),
         throttle: ProgressThrottle::new(200),
+        last_emitted: None,
         device_pref: None,
         bound_device,
         last_default_name,

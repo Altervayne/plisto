@@ -479,16 +479,18 @@ export function usePlayerSync(): void {
     let alive = true;
     const unlisteners: Array<() => void> = [];
     const queueGuard = createSeedGuard();
+    const statusGuard = createSeedGuard();
 
     // Pull the current snapshot and queue, on mount and on each return to visible: a satellite window is
     // created hidden and can miss events fired while hidden, so it re-seeds when shown.
     const seed = () => {
+      // An event that lands before its reply is newer than it: the reply is dropped.
+      const latest = statusGuard.begin();
       void getPlayerStatus()
         .then((s) => {
-          if (alive) setStatus(s);
+          if (alive && latest()) setStatus(s);
         })
         .catch(() => {});
-      // A queue event that lands before this reply is newer than it: the reply is dropped.
       const current = queueGuard.begin();
       void getPlayerQueueState()
         .then((state) => {
@@ -510,7 +512,10 @@ export function usePlayerSync(): void {
 
     const subscribe = async () => {
       unlisteners.push(
-        await listen<PlayerStatus>("player:status", (e) => setStatus(e.payload)),
+        await listen<PlayerStatus>("player:status", (e) => {
+          statusGuard.event();
+          setStatus(e.payload);
+        }),
       );
       unlisteners.push(
         await listen<QueueState>("player:queue_state", (e) => {
@@ -526,6 +531,8 @@ export function usePlayerSync(): void {
       unlisteners.push(
         await listen<StreamEndNotice>("player:stream_end", (e) => setStreamEnd(e.payload)),
       );
+      // The engine reports only changes, so one sent before the listeners stood is read back here.
+      if (alive) seed();
     };
     void subscribe().catch(() => {});
 

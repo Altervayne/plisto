@@ -167,6 +167,7 @@ fn rig() -> Rig {
         queue_mirror: Arc::default(),
         app: AppEvents::Log(Arc::clone(&log)),
         throttle: ProgressThrottle::new(200),
+        last_emitted: None,
         // Pinned, so the tick never polls the system default and rebuilds a real device.
         device_pref: Some("test output".into()),
         bound_device: None,
@@ -2510,3 +2511,6 @@ mod wind_down;
 // What Stop empties, and what ending a preview keeps.
 #[path = "tests/stop.rs"]
 mod stop;
+
+// The periodic status: silent while nothing changes.
+mod status;

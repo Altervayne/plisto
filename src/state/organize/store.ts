@@ -975,14 +975,28 @@ export const useTrackGenres = (trackId: number): GenreRow[] =>
     }),
   );
 
+// Every album's members in album order, built once per membership list. The selector below runs for
+// every mounted card on every store change, so none of them may walk the whole membership.
+let memberIndex: { membership: AlbumTrackRow[]; byAlbum: Map<number, AlbumTrackRow[]> } | null = null;
+const NO_MEMBERS: AlbumTrackRow[] = [];
+
+/** One album's members in album order. The list is shared: never change it in place. */
+export function albumMembers(membership: AlbumTrackRow[], albumId: number): AlbumTrackRow[] {
+  if (memberIndex?.membership !== membership) {
+    const byAlbum = new Map<number, AlbumTrackRow[]>();
+    for (const row of membership) {
+      const rows = byAlbum.get(row.album_id);
+      if (rows) rows.push(row);
+      else byAlbum.set(row.album_id, [row]);
+    }
+    for (const rows of byAlbum.values()) rows.sort(compareMemberOrder);
+    memberIndex = { membership, byAlbum };
+  }
+  return memberIndex.byAlbum.get(albumId) ?? NO_MEMBERS;
+}
+
 export const useAlbumTracks = (albumId: number): AlbumTrackRow[] =>
-  useOrganizeStore(
-    useShallow((s) =>
-      s.org.membership
-        .filter((r) => r.album_id === albumId)
-        .sort(compareMemberOrder),
-    ),
-  );
+  useOrganizeStore(useShallow((s) => albumMembers(s.org.membership, albumId)));
 
 export const useSelection = (): Set<number> => useOrganizeStore((s) => s.selection);
 export const useCanUndo = (): boolean => useOrganizeStore((s) => s.past.length > 0);

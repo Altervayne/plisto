@@ -187,6 +187,15 @@ mod win {
                 let _ = stream_tx.send(Input::Stream(stream));
             }
         });
+        // The engine reports only changes, so the state it is already in is read once.
+        if let Some(state) = app.try_state::<AppState>() {
+            if let Ok(status) = state.player_status.lock() {
+                let _ = tx.send(Input::Status {
+                    track_id: status.track_id,
+                    playing: status.playing,
+                });
+            }
+        }
         app.listen(crate::commands::auto_covers::READY_EVENT, move |_| {
             let _ = tx.send(Input::CoverReady);
         });

@@ -7,7 +7,6 @@
 
 // -- Library Imports --
 import { create } from "zustand";
-import { useMemo } from "react";
 
 // -- Local Imports --
 import {
@@ -851,14 +850,22 @@ const NO_ROOTS: number[] = [];
 /** Whether a blocking scan is running; a quiet one never locks the folder actions. */
 export const useBlockingScan = (): boolean => useAppStore((s) => blockingRun(s.scan));
 
-/**
- * The roots to flag offline: unreachable by the sync's latest report, or skipped by the last summary.
- * Built here from two stable references, so the fresh list never destabilizes a subscription.
- */
+// The offline list of the last two inputs seen. Every caller gets the same array, which the gone
+// grouping keys on: a list per component would make each one regroup the library.
+let offlineMemo: { states: RootWatchState[]; lastSummary: number[]; ids: number[] } | null = null;
+
+function offlineIds(states: RootWatchState[], lastSummary: number[]): number[] {
+  if (offlineMemo?.states !== states || offlineMemo.lastSummary !== lastSummary) {
+    offlineMemo = { states, lastSummary, ids: offlineRootIds(states, lastSummary) };
+  }
+  return offlineMemo.ids;
+}
+
+/** The roots to flag offline: unreachable by the sync's latest report, or skipped by the last summary. */
 export const useOfflineRoots = (): number[] => {
   const states = useAppStore((s) => s.rootStates);
   const lastSummary = useAppStore((s) => s.scan.summary?.offline_roots ?? NO_ROOTS);
-  return useMemo(() => offlineRootIds(states, lastSummary), [states, lastSummary]);
+  return offlineIds(states, lastSummary);
 };
 
 /** Whether the last quiet scan, or the reload after it, failed. */
