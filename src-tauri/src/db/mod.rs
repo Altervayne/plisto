@@ -2705,7 +2705,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 31);
+        assert_eq!(version, 32);
 
         for table in [
             "tracks",
@@ -2804,7 +2804,7 @@ mod tests {
         let version: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 31);
+        assert_eq!(version, 32);
     }
 
     #[test]
@@ -4854,8 +4854,7 @@ mod tests {
     fn get_rediscover_rows_reads_plays_through_the_track_index() {
         let conn = open_in_memory().unwrap();
         let plan = rediscover_plan(&conn);
-        assert!(plan.contains("idx_plays_track_at"), "plan: {plan}");
-        assert!(!plan.contains("SCAN plays |") && !plan.ends_with("SCAN plays"), "plan: {plan}");
+        assert!(plan.contains("COVERING INDEX idx_plays_track_at"), "plan: {plan}");
     }
 
     #[test]

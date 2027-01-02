@@ -14,7 +14,7 @@ use std::time::Instant;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 // The latest schema version. user_version below this triggers the migrations up to it.
-const LATEST_VERSION: i64 = 31;
+const LATEST_VERSION: i64 = 32;
 
 // Version 1: the sole `tracks` table plus a single-row `meta` holding the active workspace.
 // No tag-column indexes; UNIQUE(source_path) is the only one and doubles as the upsert key.
@@ -738,6 +738,13 @@ CREATE TABLE album_notes (
 ) WITHOUT ROWID;
 ";
 
+// Version 32: `idx_plays_track_at` gains `completed`, so the per-track play counts read the index alone.
+// An index swap only; every row is untouched.
+const MIGRATION_V32: &str = "
+DROP INDEX IF EXISTS idx_plays_track_at;
+CREATE INDEX idx_plays_track_at ON plays(track_id, played_at, completed);
+";
+
 // The whole-database copy written beside the file before a schema bump.
 const PRE_MIGRATION_BACKUP: &str = "plisto.pre-migration-backup.sqlite";
 
@@ -806,6 +813,7 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<MigrationReport> {
             28 => migrate_v29(conn)?,
             29 => migrate_v30(conn)?,
             30 => migrate_v31(conn)?,
+            31 => migrate_v32(conn)?,
             _ => unreachable!("no migration defined for user_version {version}"),
         }
         version += 1;
@@ -969,6 +977,15 @@ fn migrate_v31(conn: &Connection) -> rusqlite::Result<()> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     tx.execute_batch(MIGRATION_V31)?;
     tx.pragma_update(None, "user_version", 31)?;
+    tx.commit()
+}
+
+/// Swaps the plays index in one transaction, so a failed step leaves the v31 schema whole and the version
+/// unbumped.
+fn migrate_v32(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(MIGRATION_V32)?;
+    tx.pragma_update(None, "user_version", 32)?;
     tx.commit()
 }
 
@@ -3230,6 +3247,33 @@ mod tests {
 
         assert_eq!(user_version(&conn), 30);
         assert_eq!(v30_dump(&conn), before);
+    }
+
+    /// The v32 step widens the plays index of a v31 database and keeps every play.
+    #[test]
+    fn v32_widens_the_plays_index() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        conn.execute_batch(
+            "DROP INDEX idx_plays_track_at;
+             CREATE INDEX idx_plays_track_at ON plays(track_id, played_at);",
+        )
+        .unwrap();
+        insert_track(&conn, 1, None);
+        conn.execute_batch(
+            "INSERT INTO plays (track_id, played_at, completed) VALUES (1, 100, 1), (1, 200, 0);",
+        )
+        .unwrap();
+        conn.pragma_update(None, "user_version", 31).unwrap();
+
+        let report = migrate(&conn).unwrap();
+
+        assert_eq!((report.from, report.to), (31, LATEST_VERSION));
+        assert_eq!(
+            count(&conn, "SELECT COUNT(*) FROM pragma_index_info('idx_plays_track_at')"),
+            3
+        );
+        assert_eq!(count(&conn, "SELECT SUM(completed) * 1000 + SUM(played_at) FROM plays"), 1300);
     }
 
     /// A file-backed library behind the latest version gets a copy beside it holding the old rows.
