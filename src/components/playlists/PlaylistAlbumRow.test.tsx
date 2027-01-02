@@ -63,7 +63,7 @@ const render = (
   o: {
     ready?: boolean;
     playerEnabled?: boolean;
-    defaultOpen?: boolean;
+    open?: boolean;
     on?: Partial<
       Pick<
         ComponentProps<typeof PlaylistAlbumRow>,
@@ -78,7 +78,8 @@ const render = (
       displayNo={2}
       ready={o.ready ?? true}
       playerEnabled={o.playerEnabled ?? true}
-      defaultOpen={o.defaultOpen}
+      open={o.open ?? false}
+      onToggle={noop}
       onPlayFrom={noop}
       onPlayNext={noop}
       onAddToQueue={noop}
@@ -126,11 +127,11 @@ describe("PlaylistAlbumRow", () => {
     const loading = expandPlaylist([], [entryRow(2, 1, 5, true)], groupMembers([track(50, 1, "A")]), {
       orgReady: false,
     }).entries[0] as AlbumEntry;
-    expect(render(loading, { ready: false, defaultOpen: true })).not.toContain('data-open=""');
+    expect(render(loading, { ready: false, open: true })).not.toContain('data-open=""');
   });
 
   it("unfolds into its members in album order inside the one wrapper", () => {
-    const html = render(entryOf(true), { defaultOpen: true });
+    const html = render(entryOf(true), { open: true });
     expect(html).toContain('data-open=""');
     expect(html.indexOf("Static Over the Pier")).toBeLessThan(html.indexOf("Salt on the Wire"));
     // The panel sits inside the entry wrapper: one surface with the head row.
@@ -141,7 +142,7 @@ describe("PlaylistAlbumRow", () => {
   it("tags a missing member and counts it on the head", () => {
     const html = render(
       entryOf(true, [track(50, 1, "Static Over the Pier"), track(51, 2, "Salt on the Wire", true)]),
-      { defaultOpen: true },
+      { open: true },
     );
     expect(html).toContain("File missing");
     expect(html).toContain("1 missing");

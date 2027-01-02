@@ -898,13 +898,23 @@ export const useTracks = (): TrackRow[] => useAppStore((s) => s.tracks);
 /** How many tracks the library indexes; a re-render follows the count, not every row change. */
 export const useTrackCount = (): number => useAppStore((s) => s.tracks.length);
 
+// The rows by id, indexed once per row array for every subscriber that reads one track.
+const indexed = new WeakMap<TrackRow[], Map<number, TrackRow>>();
+
+/** The track with this id, without a walk of the library. */
+export function trackById(tracks: TrackRow[], id: number): TrackRow | undefined {
+  let byId = indexed.get(tracks);
+  if (!byId) indexed.set(tracks, (byId = new Map(tracks.map((row) => [row.id, row]))));
+  return byId.get(id);
+}
+
 /**
  * The live row for one track id, or undefined when it is gone. Returns the stored row reference
  * itself, so a subscriber re-renders only when that row is patched - the detail peek reads through
  * this to see its own optimistic edits, rather than the stale snapshot held at select time.
  */
 export const useTrack = (id: number): TrackRow | undefined =>
-  useAppStore((s) => s.tracks.find((r) => r.id === id));
+  useAppStore((s) => trackById(s.tracks, id));
 
 export const useLibrarySort = (): GridSort => useAppStore((s) => s.librarySort);
 export const useLibrarySearch = (): string => useAppStore((s) => s.librarySearch);

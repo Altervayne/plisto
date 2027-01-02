@@ -1,5 +1,5 @@
 // -- Framework Imports --
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
 // -- Component Imports --
@@ -53,6 +53,7 @@ export function PlaylistView({
   const { width, containerRef, resizer } = useDrawerResize();
   const playlists = usePlaylists();
   const tracks = usePlaylistTracks(playlistId);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const [openSlotId, setOpenSlotId] = useState<number | null>(null);
 
   // Moving to another playlist drops any open peek: the slot need not exist in the new one.
@@ -91,13 +92,14 @@ export function PlaylistView({
         {status !== "ready" ? (
           <ProjectionPending state={status} />
         ) : (
-          <ScrollArea className={styles.main} contentClassName={styles.mainInner}>
+          <ScrollArea className={styles.main} contentClassName={styles.mainInner} viewportRef={scrollRef}>
             {playlist ? (
               <PlaylistHeader playlist={playlist} onDeleted={onBack} />
             ) : null}
             <div className={styles.tracks}>
               <PlaylistTrackList
                 playlistId={playlistId}
+                scrollRef={scrollRef}
                 onOpenSlot={setOpenSlotId}
                 openSlotId={openSlotId}
                 onOpenAlbum={onOpenAlbum}

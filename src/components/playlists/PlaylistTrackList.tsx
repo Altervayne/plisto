@@ -1,5 +1,6 @@
 // -- Framework Imports --
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { RefObject } from "react";
 
 // -- Library Imports --
 import {
@@ -21,6 +22,7 @@ import {
 import { ListEnd, ListStart, Play, X } from "lucide-react";
 
 // -- Component Imports --
+import { PlaylistRows } from "./PlaylistRows";
 import { PlaylistTrackRow } from "./PlaylistTrackRow";
 import { PlaylistAlbumRow } from "./PlaylistAlbumRow";
 import { reportPlaylistFailure } from "./reportPlaylistFailure";
@@ -57,6 +59,11 @@ import { useT } from "../../i18n";
 // -- Style Imports --
 import styles from "./PlaylistTrackList.module.css";
 
+// How long a new row stays marked, past its fade-in.
+const ARRIVE_MS = 400;
+
+const NONE: ReadonlySet<number> = new Set();
+
 /**
  * The playlist's rows as one flat sortable list, track slots and album entries together, keyed by slot id
  * - a repeated track carries a distinct slot, so each copy reorders and removes on its own, and an album
@@ -65,14 +72,18 @@ import styles from "./PlaylistTrackList.module.css";
  * row's index in the expansion, so an album entry's members are in the queue before and after it. Passing
  * `onOpenSlot` puts the track rows in browse mode: a row click opens the track peek, and `openSlotId`
  * marks the peeked one. An album row unfolds instead; the peek is for tracks only.
+ * Only the rows near the view are mounted, so what must outlive a row's scroll (which albums are unfolded,
+ * which rows are new) is held here.
  */
 export function PlaylistTrackList({
   playlistId,
+  scrollRef,
   onOpenSlot,
   openSlotId,
   onOpenAlbum,
 }: {
   playlistId: number;
+  scrollRef: RefObject<HTMLDivElement | null>;
   onOpenSlot: (slotId: number) => void;
   openSlotId: number | null;
   onOpenAlbum: (albumId: number) => void;
@@ -104,6 +115,30 @@ export function PlaylistTrackList({
   );
 
   const slotIds = useMemo(() => entries.map((entry) => entry.id), [entries]);
+
+  const [draggedId, setDraggedId] = useState<number | null>(null);
+  const [unfolded, setUnfolded] = useState<ReadonlySet<number>>(NONE);
+  const toggle = (slotId: number) =>
+    setUnfolded((was) => {
+      const next = new Set(was);
+      if (!next.delete(slotId)) next.add(slotId);
+      return next;
+    });
+
+  // The slots the last change brought in, every one of them on the first render.
+  const [listed, setListed] = useState<{ ids: number[]; arrived: ReadonlySet<number> }>(() => ({
+    ids: slotIds,
+    arrived: new Set(slotIds),
+  }));
+  if (listed.ids !== slotIds) {
+    const before = new Set(listed.ids);
+    setListed({ ids: slotIds, arrived: new Set(slotIds.filter((id) => !before.has(id))) });
+  }
+  useEffect(() => {
+    if (listed.arrived.size === 0) return;
+    const timer = window.setTimeout(() => setListed((was) => ({ ...was, arrived: NONE })), ARRIVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [listed.arrived]);
 
   if (entries.length === 0) {
     return <p className={styles.empty}>{t((d) => d.playlists.noTracks)}</p>;
@@ -164,6 +199,7 @@ export function PlaylistTrackList({
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
+    setDraggedId(null);
     // A drop outside any target, or back onto the source, leaves the order untouched.
     if (!over || over.id === active.id) return;
     const movedId = Number(active.id);
@@ -178,17 +214,22 @@ export function PlaylistTrackList({
       // Resolve drops against live row geometry, never a drag-start snapshot: an optimistic reorder
       // renumbers and remounts the rows mid-interaction.
       measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+      onDragStart={({ active }) => setDraggedId(Number(active.id))}
       onDragEnd={onDragEnd}
+      onDragCancel={() => setDraggedId(null)}
     >
       <SortableContext items={slotIds} strategy={verticalListSortingStrategy}>
-        <div className={styles.list}>
-          {entries.map((entry, i) =>
+        <PlaylistRows
+          entries={entries}
+          scrollRef={scrollRef}
+          draggedId={draggedId}
+          renderRow={(entry, i) =>
             entry.kind === "track" ? (
               <PlaylistTrackRow
-                key={entry.id}
                 slot={entry.slot}
                 displayNo={i + 1}
                 peeked={entry.id === openSlotId}
+                arriving={listed.arrived.has(entry.id)}
                 onOpen={() => onOpenSlot(entry.id)}
                 onRemove={() => void removeSlots([entry.id]).catch(reportPlaylistFailure)}
                 onPlay={
@@ -198,9 +239,11 @@ export function PlaylistTrackList({
               />
             ) : (
               <PlaylistAlbumRow
-                key={entry.id}
                 entry={entry}
                 displayNo={i + 1}
+                open={unfolded.has(entry.id)}
+                onToggle={() => toggle(entry.id)}
+                arriving={listed.arrived.has(entry.id)}
                 ready={ready}
                 playerEnabled={playerEnabled}
                 onPlayFrom={(member) => play(queueIds, entry.first + member, source, blocks)}
@@ -225,9 +268,9 @@ export function PlaylistTrackList({
                 }}
                 onRemove={() => void removeSlots([entry.id]).catch(reportPlaylistFailure)}
               />
-            ),
-          )}
-        </div>
+            )
+          }
+        />
       </SortableContext>
     </DndContext>
   );

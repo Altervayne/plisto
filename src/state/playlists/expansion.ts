@@ -17,6 +17,16 @@ import { expandPlaylist, expansionSeconds, groupMembers } from "../../components
 
 // -- Type Imports --
 import type { PlaylistEntry, PlaylistExpansion } from "../../components/playlists/playlistExpand";
+import type { AlbumTrackRow } from "../../types";
+
+// The members by album, grouped once per membership for every list and count that reads them.
+const grouped = new WeakMap<AlbumTrackRow[], Map<number, AlbumTrackRow[]>>();
+
+function membersByAlbum(membership: AlbumTrackRow[]): Map<number, AlbumTrackRow[]> {
+  let members = grouped.get(membership);
+  if (!members) grouped.set(membership, (members = groupMembers(membership)));
+  return members;
+}
 
 /** One playlist expanded over the live rows, memoized on the rows it reads. */
 export function usePlaylistExpansion(playlistId: number): PlaylistExpansion {
@@ -24,10 +34,9 @@ export function usePlaylistExpansion(playlistId: number): PlaylistExpansion {
   const entries = usePlaylistAlbumEntries(playlistId);
   const membership = useMembership();
   const orgReady = useOrgReady();
-  const members = useMemo(() => groupMembers(membership), [membership]);
   return useMemo(
-    () => expandPlaylist(slots, entries, members, { orgReady }),
-    [slots, entries, members, orgReady],
+    () => expandPlaylist(slots, entries, membersByAlbum(membership), { orgReady }),
+    [slots, entries, membership, orgReady],
   );
 }
 

@@ -1,7 +1,14 @@
-/* The slot list stacks rows with a hairline of space; each row owns its own grid. */
+/* A spacer as tall as every row; the mounted ones are placed inside it. The virtualizer holds the scroll
+ * when a row above the view changes height, so the browser's own anchoring stays out of it. */
 .list {
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  overflow-anchor: none;
+}
+
+.slot {
+  position: absolute;
+  left: 0;
+  width: 100%;
 }
 
 .empty {

@@ -43,6 +43,7 @@ export function PlaylistTrackRow({
   slot,
   displayNo,
   peeked,
+  arriving = false,
   onOpen,
   onRemove,
   onPlay,
@@ -51,6 +52,8 @@ export function PlaylistTrackRow({
   slot: PlaylistTrackRowData;
   displayNo: number;
   peeked: boolean;
+  /** New to the list: fades in. */
+  arriving?: boolean;
   onOpen: () => void;
   onRemove: () => void;
   onPlay?: () => void;
@@ -100,6 +103,7 @@ export function PlaylistTrackRow({
       data-rating-host=""
       data-dragging={isDragging ? "" : undefined}
       data-peeked={peeked ? "" : undefined}
+      data-arriving={arriving ? "" : undefined}
       onContextMenu={buildMenu ? menu.onContextMenu : undefined}
       onKeyDown={ratingKeys}
     >

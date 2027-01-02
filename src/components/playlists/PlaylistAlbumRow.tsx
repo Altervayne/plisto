@@ -1,5 +1,4 @@
 // -- Framework Imports --
-import { useState } from "react";
 import type { KeyboardEvent } from "react";
 
 // -- Library Imports --
@@ -57,7 +56,8 @@ import styles from "./PlaylistAlbumRow.module.css";
  *
  * Until the album projection loads (`ready` false) the members are unknown: the row reads as loading and
  * its play and unfold stay inert, never an empty album. `onPlayFrom` takes a member index and starts the
- * playlist there; the other callbacks act on the whole entry. `defaultOpen` starts the entry unfolded.
+ * playlist there; the other callbacks act on the whole entry. The list owns `open`, so an entry
+ * the scroll takes away comes back as it was.
  */
 export function PlaylistAlbumRow({
   entry,
@@ -71,7 +71,9 @@ export function PlaylistAlbumRow({
   onSetKeep,
   onUnpack,
   onRemove,
-  defaultOpen = false,
+  open,
+  onToggle,
+  arriving = false,
 }: {
   entry: AlbumEntry;
   displayNo: number;
@@ -84,13 +86,15 @@ export function PlaylistAlbumRow({
   onSetKeep: (keep: boolean) => void;
   onUnpack: () => void;
   onRemove: () => void;
-  defaultOpen?: boolean;
+  open: boolean;
+  onToggle: () => void;
+  /** New to the list: fades in. */
+  arriving?: boolean;
 }) {
   const t = useT();
   const menu = useContextMenu();
   const album = useAlbum(entry.entry.album_id);
   const { src } = useAlbumCover(entry.entry.album_id, "thumb");
-  const [open, setOpen] = useState(defaultOpen);
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: entry.id,
@@ -121,7 +125,7 @@ export function PlaylistAlbumRow({
       : null;
 
   const toggle = () => {
-    if (ready) setOpen((was) => !was);
+    if (ready) onToggle();
   };
   const onHeadKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
@@ -208,6 +212,7 @@ export function PlaylistAlbumRow({
       className={styles.entry}
       data-open={unfolded ? "" : undefined}
       data-dragging={isDragging ? "" : undefined}
+      data-arriving={arriving ? "" : undefined}
       onContextMenu={menu.onContextMenu}
     >
       <div

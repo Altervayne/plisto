@@ -6,10 +6,13 @@
 .entry {
   position: relative;
   border-radius: var(--r-sm);
+}
+
+/* Only an entry new to the list fades and rises, never one the scroll brings in. */
+.entry[data-arriving] {
   animation: row-in var(--dur-fast) var(--ease-cover);
 }
 
-/* Like a slot row, an entry appears only from a user mutation, so a plain mount fade-and-rise is safe. */
 @keyframes row-in {
   from {
     opacity: 0;

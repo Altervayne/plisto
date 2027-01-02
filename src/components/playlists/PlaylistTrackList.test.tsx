@@ -121,7 +121,7 @@ const members = groupMembers([memberRow(5, 50, 1, 1), memberRow(5, 51, 1, 2)]);
 const render = () => {
   h.rows = [];
   return renderToStaticMarkup(
-    <PlaylistTrackList playlistId={1} onOpenSlot={() => {}} openSlotId={null} onOpenAlbum={() => {}} />,
+    <PlaylistTrackList playlistId={1} scrollRef={{ current: null }} onOpenSlot={() => {}} openSlotId={null} onOpenAlbum={() => {}} />,
   );
 };
 
