@@ -5,6 +5,7 @@
  */
 
 // -- Library Imports --
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 // -- Type Imports --
@@ -40,6 +41,15 @@ export async function setWindowFullscreen(on: boolean): Promise<void> {
     await appWindow()?.setFullscreen(on);
   } catch {
     // Outside the shell or without the permission, the stage still covers the webview.
+  }
+}
+
+/** Colours the window behind the page, seen while the page is hidden or not drawn yet. */
+export async function setWindowGround(color: string): Promise<void> {
+  try {
+    await getCurrentWebviewWindow().setBackgroundColor(color);
+  } catch {
+    // Outside the shell the page has no window behind it.
   }
 }
 

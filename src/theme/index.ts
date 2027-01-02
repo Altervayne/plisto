@@ -11,6 +11,9 @@ import { useEffect } from "react";
 // -- State Imports --
 import { PREF_KEYS, usePreference, useSetPreference } from "../state/preferences/store";
 
+// -- Local Imports --
+import { setWindowGround } from "../lib/appWindow";
+
 /** The theme options: an explicit light or dark stamp, or system to follow prefers-color-scheme. */
 export type ThemeChoice = "system" | "light" | "dark";
 
@@ -48,6 +51,18 @@ export function isDarkTheme(): boolean {
   if (stamp === "dark") return true;
   if (stamp === "light") return false;
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+/** Keeps the window behind the page on the theme's ground, so a page coming back never flashes white. */
+export function useWindowGround(): void {
+  useEffect(() => {
+    const paint = () => {
+      const ground = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      if (ground) void setWindowGround(ground);
+    };
+    paint();
+    return subscribeTheme(paint);
+  }, []);
 }
 
 /** Subscribes to changes of the effective theme: the stamp or the system scheme. Returns the unsubscribe. */

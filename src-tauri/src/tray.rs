@@ -75,6 +75,7 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 /// menu, the popup button command and any close-to-tray reversal.
 pub fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        crate::main_view::wake_for_show(app);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();

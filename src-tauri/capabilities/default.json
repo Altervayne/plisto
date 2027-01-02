@@ -26,6 +26,8 @@
     "core:window:allow-set-focus",
     "core:window:allow-unminimize",
     "core:window:allow-set-fullscreen",
+    "core:window:allow-set-background-color",
+    "core:webview:allow-set-webview-background-color",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

@@ -22,7 +22,7 @@ import { useStartupUpdateCheck } from "./hooks/useStartupUpdateCheck";
 import { startAutoCoverService } from "./components/covers/library/autoCoverService";
 
 // -- Theme Imports --
-import { useApplyTheme } from "./theme";
+import { useApplyTheme, useWindowGround } from "./theme";
 
 // -- Style Imports --
 import styles from "./App.module.css";
@@ -44,6 +44,7 @@ function App() {
 
   // Stamp the document root from the theme pref on every screen, not just inside the shell.
   useApplyTheme();
+  useWindowGround();
 
   // Notify on a finished or failed export while the window is hidden to tray.
   useExportNotifications();

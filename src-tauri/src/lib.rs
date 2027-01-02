@@ -15,6 +15,7 @@ mod intake;
 mod library_sync;
 mod loudness;
 mod lyrics;
+mod main_view;
 mod model;
 mod normalize;
 mod paths;
@@ -107,11 +108,7 @@ pub fn run() {
         // whole burst plays as one queue instead of the last file replacing the rest. A bare relaunch
         // carries no file, so it only surfaces the window.
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            if let Some(main) = app.get_webview_window("main") {
-                let _ = main.show();
-                let _ = main.unminimize();
-                let _ = main.set_focus();
-            }
+            tray::show_main_window(app);
             intake::push(app, startup::audio_paths_from_argv(&argv));
         }));
     }
@@ -135,8 +132,8 @@ pub fn run() {
         })
         .on_window_event(|window, event| match event {
             // The main window's close (the X, native or the custom titlebar's JS close()) follows the
-            // close-behavior pref: hide to tray and keep running behind the icon, or quit. Minimize is
-            // left to its normal behavior. The tray popup's own close is never intercepted.
+            // close-behavior pref: hide to tray and keep running behind the icon, or quit. The tray
+            // popup's own close is never intercepted.
             WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
                 let app = window.app_handle();
                 let close_to_tray = app
@@ -146,6 +143,7 @@ pub fn run() {
                 if close_to_tray {
                     api.prevent_close();
                     let _ = window.hide();
+                    main_view::follow(app);
                 } else {
                     // Never let the raw close through: the tray and pop-out windows keep the process
                     // alive, so destroying main alone would strand a headless process. Route through
@@ -160,8 +158,13 @@ pub fn run() {
                 api.prevent_close();
                 let _ = window.hide();
             }
+            // Minimizing and restoring both arrive as a resize.
+            WindowEvent::Resized(_) if window.label() == "main" => {
+                main_view::follow(window.app_handle());
+            }
             // A main window coming back into focus is the cue to poll roots that cannot be watched.
             WindowEvent::Focused(true) if window.label() == "main" => {
+                main_view::follow(window.app_handle());
                 if let Some(state) = window.app_handle().try_state::<AppState>() {
                     let _ = state.library_sync.send(SyncCmd::Focus);
                 }
