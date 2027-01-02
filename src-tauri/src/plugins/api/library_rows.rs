@@ -17,7 +17,7 @@ use super::cursor::{
     after_clause, finish_page, follows, key_from, order_clause, Cursor, Key, PageArgs,
 };
 pub use crate::db::ALBUM_MEMBER_KEY;
-use crate::db::{expanded_queue, playlist_expanded, resolved_stars, SINGLE_KIND};
+use crate::db::{expanded_queue, json_ids, playlist_expanded, resolved_stars, SINGLE_KIND};
 use crate::resolve::{
     effective_album_fields, effective_artist, effective_title, AlbumFields, Filing,
 };
@@ -175,10 +175,6 @@ fn playlist_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PluginPlaylist> 
     })
 }
 
-fn placeholders(count: usize) -> String {
-    vec!["?"; count].join(", ")
-}
-
 /// Fills each track's genres, in position order.
 fn attach_genres(conn: &Connection, tracks: &mut [PluginTrack]) -> rusqlite::Result<()> {
     let ids: Vec<i64> = tracks
@@ -190,14 +186,12 @@ fn attach_genres(conn: &Connection, tracks: &mut [PluginTrack]) -> rusqlite::Res
     if ids.is_empty() {
         return Ok(());
     }
-    let sql = format!(
+    let mut stmt = conn.prepare(
         "SELECT tg.track_id, g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id \
-         WHERE tg.track_id IN ({}) ORDER BY tg.track_id, tg.position",
-        placeholders(ids.len())
-    );
-    let mut stmt = conn.prepare(&sql)?;
+         WHERE tg.track_id IN (SELECT value FROM json_each(?1)) ORDER BY tg.track_id, tg.position",
+    )?;
     let mut by_track: HashMap<i64, Vec<String>> = HashMap::new();
-    for row in stmt.query_map(params_from_iter(ids.iter()), |r| {
+    for row in stmt.query_map(params![json_ids(&ids)], |r| {
         Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
     })? {
         let (id, name) = row?;
@@ -285,12 +279,12 @@ pub fn tracks_by_id(conn: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<Plug
         return Ok(Vec::new());
     }
     let sql = format!(
-        "SELECT {TRACK_COLUMNS} FROM tracks t {TRACK_JOINS} WHERE {PRESENT} AND t.id IN ({})",
-        placeholders(ids.len())
+        "SELECT {TRACK_COLUMNS} FROM tracks t {TRACK_JOINS} \
+         WHERE {PRESENT} AND t.id IN (SELECT value FROM json_each(?1))"
     );
     let mut stmt = conn.prepare(&sql)?;
     let found: HashMap<i64, PluginTrack> = stmt
-        .query_map(params_from_iter(ids.iter()), track_from_row)?
+        .query_map(params![json_ids(ids)], track_from_row)?
         .map(|row| row.map(|t| (t.id, t)))
         .collect::<rusqlite::Result<_>>()?;
     let mut tracks: Vec<PluginTrack> = ids.iter().filter_map(|id| found.get(id).cloned()).collect();
@@ -463,12 +457,12 @@ pub fn present_ids(conn: &Connection, ids: &[i64]) -> rusqlite::Result<HashSet<i
         return Ok(HashSet::new());
     }
     let sql = format!(
-        "SELECT t.id FROM tracks t WHERE {PRESENT} AND t.id IN ({})",
-        placeholders(ids.len())
+        "SELECT t.id FROM tracks t \
+         WHERE {PRESENT} AND t.id IN (SELECT value FROM json_each(?1))"
     );
     let mut stmt = conn.prepare(&sql)?;
     let found = stmt
-        .query_map(params_from_iter(ids.iter()), |r| r.get(0))?
+        .query_map(params![json_ids(ids)], |r| r.get(0))?
         .collect::<rusqlite::Result<HashSet<i64>>>()?;
     Ok(found)
 }
@@ -535,6 +529,15 @@ mod tests {
             .into_iter()
             .map(|t| (t.id, t))
             .collect()
+    }
+
+    #[test]
+    fn more_ids_than_one_statement_binds_are_read() {
+        let mut conn = db::open_in_memory().unwrap();
+        let filed = filed_library(&mut conn);
+        let ids: Vec<i64> = (1..=40_000).collect();
+        assert_eq!(present_ids(&conn, &ids).unwrap().len(), filed.len());
+        assert_eq!(tracks_by_id(&conn, &ids).unwrap().len(), filed.len());
     }
 
     #[test]

@@ -8,9 +8,10 @@
 // -- Library Imports --
 use std::collections::HashMap;
 
-use rusqlite::{params_from_iter, Connection};
+use rusqlite::{params, Connection};
 
 // -- Local Imports --
+use super::json_ids;
 use crate::audio::{album_gain_db, track_gain_db, AlbumMember, AlbumSlot, GainInputs};
 
 /// One resolved queue row. `album_gain_db` is None when the row has no filed album or the album is
@@ -39,7 +40,6 @@ pub fn load_queue_tracks(conn: &Connection, track_ids: &[i64]) -> rusqlite::Resu
     if track_ids.is_empty() {
         return Ok(Vec::new());
     }
-    let placeholders = vec!["?"; track_ids.len()].join(", ");
     let sql = format!(
         "SELECT t.id, COALESCE(t.display_path, t.source_path), lower(t.ext), t.rg_track_gain,
                 t.rg_track_peak, CASE WHEN {STAMPED} THEN t.loudness_lufs END,
@@ -48,11 +48,11 @@ pub fn load_queue_tracks(conn: &Connection, track_ids: &[i64]) -> rusqlite::Resu
          FROM tracks t
          LEFT JOIN album_tracks at ON at.track_id = t.id
          LEFT JOIN albums a ON a.id = at.album_id
-         WHERE t.id IN ({placeholders})"
+         WHERE t.id IN (SELECT value FROM json_each(?1))"
     );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt
-        .query_map(params_from_iter(track_ids.iter()), |r| {
+        .query_map(params![json_ids(track_ids)], |r| {
             let row = (r.get::<_, i64>(0)?, r.get::<_, String>(1)?, inputs(r, 2)?);
             let album = (r.get::<_, Option<i64>>(7)?, r.get(8)?, r.get(9)?);
             Ok((row, album))
@@ -109,7 +109,6 @@ fn load_albums(conn: &Connection, album_ids: &[i64]) -> rusqlite::Result<HashMap
     if album_ids.is_empty() {
         return Ok(albums);
     }
-    let placeholders = vec!["?"; album_ids.len()].join(", ");
     let sql = format!(
         "SELECT at.album_id, at.track_id, lower(t.ext), t.rg_track_gain, t.rg_track_peak,
                 CASE WHEN {STAMPED} THEN t.loudness_lufs END,
@@ -118,12 +117,12 @@ fn load_albums(conn: &Connection, album_ids: &[i64]) -> rusqlite::Result<HashMap
          FROM album_tracks at
          JOIN tracks t ON t.id = at.track_id
          LEFT JOIN track_edits te ON te.track_id = at.track_id
-         WHERE at.album_id IN ({placeholders})
+         WHERE at.album_id IN (SELECT value FROM json_each(?1))
          ORDER BY at.album_id, COALESCE(te.disc_no, t.raw_disc_no, 1), COALESCE(at.track_no, 0),
                   at.track_id"
     );
     let mut stmt = conn.prepare(&sql)?;
-    let mut rows = stmt.query(params_from_iter(album_ids.iter()))?;
+    let mut rows = stmt.query(params![json_ids(album_ids)])?;
     while let Some(r) = rows.next()? {
         let album = albums.entry(r.get(0)?).or_insert_with(|| Album {
             rank: HashMap::new(),

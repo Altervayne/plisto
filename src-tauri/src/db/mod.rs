@@ -38,6 +38,8 @@ mod tag_albums;
 mod visualizer_defaults;
 pub(crate) mod year_review;
 #[cfg(test)]
+mod long_ids_tests;
+#[cfg(test)]
 mod year_review_tests;
 
 pub use album_genres::{replay_album_genres, save_album_genres};
@@ -136,6 +138,11 @@ pub fn open_in_memory() -> rusqlite::Result<Connection> {
 
 /// How long a write waits on another connection's lock before it fails.
 const BUSY_TIMEOUT: Duration = Duration::from_millis(5000);
+
+/// Ids as one JSON parameter: a list of tracks can pass SQLite's limit on bound variables.
+pub(crate) fn json_ids(ids: &[i64]) -> String {
+    serde_json::json!(ids).to_string()
+}
 
 /// WAL so a reader and the scan writer do not block each other; NORMAL sync as the safe pair
 /// for WAL; foreign keys on; a busy timeout so a brief lock retries instead of erroring.
@@ -797,12 +804,12 @@ pub fn remove_missing_tracks(
             albums_emptied: 0,
         });
     }
-    let placeholders = vec!["?"; track_ids.len()].join(", ");
-    let sql = format!(
-        "DELETE FROM tracks WHERE id IN ({placeholders}) AND missing_at IS NOT NULL"
-    );
     let tx = conn.transaction()?;
-    let removed = tx.execute(&sql, rusqlite::params_from_iter(track_ids.iter()))? as i64;
+    let removed = tx.execute(
+        "DELETE FROM tracks
+         WHERE id IN (SELECT value FROM json_each(?1)) AND missing_at IS NOT NULL",
+        params![json_ids(track_ids)],
+    )? as i64;
     let albums_emptied = delete_emptied_albums(&tx)? as i64;
     tx.commit()?;
     Ok(PurgeSummary {
@@ -1110,16 +1117,12 @@ pub fn load_track_genre_ids_for(
     if track_ids.is_empty() {
         return Ok(Vec::new());
     }
-    let placeholders = vec!["?"; track_ids.len()].join(", ");
-    let sql = format!(
-        "SELECT track_id, genre_id FROM track_genres WHERE track_id IN ({placeholders}) \
-         ORDER BY track_id, position"
-    );
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare(
+        "SELECT track_id, genre_id FROM track_genres
+         WHERE track_id IN (SELECT value FROM json_each(?1)) ORDER BY track_id, position",
+    )?;
     let rows = stmt
-        .query_map(rusqlite::params_from_iter(track_ids.iter()), |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })?
+        .query_map(params![json_ids(track_ids)], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
 }
@@ -1374,15 +1377,12 @@ pub fn load_track_export_paths(
     if track_ids.is_empty() {
         return Ok(Vec::new());
     }
-    let placeholders = vec!["?"; track_ids.len()].join(", ");
-    let sql = format!(
-        "SELECT id, COALESCE(display_path, source_path) FROM tracks WHERE id IN ({placeholders})"
-    );
-    let mut stmt = conn.prepare(&sql)?;
+    let mut stmt = conn.prepare(
+        "SELECT id, COALESCE(display_path, source_path) FROM tracks
+         WHERE id IN (SELECT value FROM json_each(?1))",
+    )?;
     let rows = stmt
-        .query_map(rusqlite::params_from_iter(track_ids.iter()), |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })?
+        .query_map(params![json_ids(track_ids)], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
 }
@@ -2367,18 +2367,17 @@ pub fn remove_playlist_slots(conn: &mut Connection, slot_ids: &[i64]) -> rusqlit
     if slot_ids.is_empty() {
         return Ok(());
     }
-    let placeholders = vec!["?"; slot_ids.len()].join(", ");
+    let ids = json_ids(slot_ids);
     let tx = conn.transaction()?;
     tx.execute(
-        &format!(
-            "UPDATE playlists SET updated_at = strftime('%s', 'now')
-             WHERE id IN (SELECT DISTINCT playlist_id FROM playlist_tracks WHERE id IN ({placeholders}))"
-        ),
-        rusqlite::params_from_iter(slot_ids.iter()),
+        "UPDATE playlists SET updated_at = strftime('%s', 'now')
+         WHERE id IN (SELECT DISTINCT playlist_id FROM playlist_tracks
+                      WHERE id IN (SELECT value FROM json_each(?1)))",
+        params![ids],
     )?;
     tx.execute(
-        &format!("DELETE FROM playlist_tracks WHERE id IN ({placeholders})"),
-        rusqlite::params_from_iter(slot_ids.iter()),
+        "DELETE FROM playlist_tracks WHERE id IN (SELECT value FROM json_each(?1))",
+        params![ids],
     )?;
     tx.commit()
 }

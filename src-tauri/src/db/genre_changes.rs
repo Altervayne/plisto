@@ -10,6 +10,7 @@ use std::collections::HashSet;
 use rusqlite::{params, Connection};
 
 // -- Local Imports --
+use super::json_ids;
 use crate::dto::{GenreChange, GenreChangeImpact, GenreMergeGroup};
 
 /// From this many distinct tracks, a restore point is saved before the change.
@@ -143,11 +144,6 @@ fn place_target(conn: &Connection, group: &GenreMergeGroup) -> rusqlite::Result<
         params![group.target_id, json_ids(&ids)],
     )?;
     Ok(())
-}
-
-// Ids as one JSON parameter: a list of tracks can pass SQLite's limit on bound variables.
-fn json_ids(ids: &[i64]) -> String {
-    serde_json::json!(ids).to_string()
 }
 
 #[cfg(test)]
