@@ -864,6 +864,15 @@ export function logBootRead(
   return invoke<void>("log_boot_read", { read, outcome, attempt, elapsedMs, error });
 }
 
+/** Appends one line for a cover change that failed to the boot log. */
+export function logCoverFailure(
+  target: CoverTarget["kind"],
+  action: "preview" | "file" | "library" | "ownArt" | "clear",
+  error: string,
+): Promise<void> {
+  return invoke<void>("log_cover_failure", { target, action, error });
+}
+
 /** The whole genre vocabulary, each entry with its usage count. */
 export function listGenres(): Promise<GenreRow[]> {
   return invoke<GenreRow[]>("list_genres");

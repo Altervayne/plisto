@@ -652,6 +652,7 @@ pub fn run() {
             commands::scan_issues::scan_issues_clear,
             commands::scan_issues::scan_issues_open_log,
             commands::diagnostics::log_boot_read,
+            commands::diagnostics::log_cover_failure,
             commands::relocate::relink_candidates,
             commands::relocate::preview_relocate,
             commands::relocate::relocate_root,

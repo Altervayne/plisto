@@ -7,6 +7,7 @@ import { Tooltip } from "../common/Tooltip";
 // -- State Imports --
 import { openCoverPicker } from "../../state/covers/pickerStore";
 import { applyClear, applyLibrary, applyOwnArt } from "../../state/covers/coverApply";
+import { logged } from "../../state/covers/coverFailure";
 
 // -- Utils Imports --
 import { coverTargetOf } from "./coverTargets";
@@ -86,11 +87,13 @@ export function CoverProvenance({
               <Tooltip key={action} label={keepTip}>
                 {link(t((d) => d.coverLibrary.prov.keep), () =>
                   run(() =>
-                    applyLibrary(
-                      coverTarget,
-                      view.libraryId ?? "",
-                      { seed: coverSeed(target.kind, target.id), title: target.title, untitled: t((d) => d.albums.untitled) },
-                      target.kind === "single" || target.kind === "track" ? target.kind : "album",
+                    logged(coverTarget, "library", () =>
+                      applyLibrary(
+                        coverTarget,
+                        view.libraryId ?? "",
+                        { seed: coverSeed(target.kind, target.id), title: target.title, untitled: t((d) => d.albums.untitled) },
+                        target.kind === "single" || target.kind === "track" ? target.kind : "album",
+                      ),
                     ),
                   ),
                 )}
@@ -99,10 +102,12 @@ export function CoverProvenance({
           case "change":
             return link(t((d) => d.coverLibrary.prov.change), () => openCoverPicker(target));
           case "clear":
-            return link(t((d) => d.coverLibrary.prov.clear), () => run(() => applyClear(coverTarget)));
+            return link(t((d) => d.coverLibrary.prov.clear), () =>
+              run(() => logged(coverTarget, "clear", () => applyClear(coverTarget))),
+            );
           case "showArt":
             return link(t((d) => d.coverLibrary.prov.showArt), () =>
-              run(() => applyOwnArt(coverTarget).then(() => {})),
+              run(() => logged(coverTarget, "ownArt", () => applyOwnArt(coverTarget)).then(() => {})),
             );
         }
       })}

@@ -1,7 +1,7 @@
 /*
  * The plain-text `boot.log` in the app data folder: a start line per launch and one line per startup
  * read that failed, timed out, arrived late or recovered, so a report of an empty library comes with
- * evidence. Rotates into a single `.old` beside it. Best-effort: a write failure is dropped.
+ * evidence. Migrations, restore points and failed cover changes write here too. Rotates into a single `.old` beside it. Best-effort: a write failure is dropped.
  */
 
 // -- Library Imports --
@@ -60,6 +60,13 @@ impl BootLog {
     /// Writes one restore point line for `reason`.
     pub fn log_point(&self, reason: &str, event: &PointLine) {
         write_line(&self.dir, &point_line(now_ms(), reason, event));
+    }
+
+    /// Writes one line for a cover change that failed: what it was for and which step.
+    pub fn log_cover_failure(&self, target: &str, action: &str, error: &str) {
+        let fields = [("action", action.to_string())];
+        let line = event_line(now_ms(), "COVER", target, "failed", &fields, Some(error));
+        write_line(&self.dir, &line);
     }
 
     /// Writes one line for a restore from the point file `file`.
@@ -532,6 +539,15 @@ mod tests {
             point_line(7, "daily", &pruned),
             "7 POINT daily pruned removed=1 kept=7\n"
         );
+    }
+
+    #[test]
+    fn a_cover_failure_is_appended() {
+        let dir = temp_dir("boot_log_cover");
+        BootLog::new(dir.clone()).log_cover_failure("playlist", "library", "no\nroom");
+        let text = fs::read_to_string(dir.join("boot.log")).unwrap();
+        assert!(text.ends_with(" COVER playlist failed action=library | no room\n"), "{text}");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

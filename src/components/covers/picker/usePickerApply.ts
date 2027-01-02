@@ -14,6 +14,7 @@ import { imageThumb } from "../../../lib/ipc";
 // -- State Imports --
 import { usePickerStore } from "../../../state/covers/pickerStore";
 import { applyClear, applyFile, applyLibrary, applyOwnArt } from "../../../state/covers/coverApply";
+import { logged, reportCoverFailure } from "../../../state/covers/coverFailure";
 
 // -- Utils Imports --
 import { pickImageFile } from "../../../lib/dialog";
@@ -81,7 +82,10 @@ export function usePickerApply(
 
   const preview = useCallback(
     async (path: string) => {
-      const ref = await imageThumb(path, "detail").catch(() => null);
+      const ref = await imageThumb(path, "detail").catch((e) => {
+        reportCoverFailure(target, "preview", e);
+        return null;
+      });
       if (!ref) {
         setFailed(true);
         return;
@@ -90,7 +94,7 @@ export function usePickerApply(
       setFile({ path, src: toSrc(ref.path), width: ref.width, height: ref.height });
       onFile("own-file");
     },
-    [onFile],
+    [onFile, target],
   );
 
   const chooseFile = useCallback(() => {
@@ -122,12 +126,12 @@ export function usePickerApply(
     (id: string) => {
       if (id === "own-art") {
         if (artCurrent) close();
-        else run(() => applyOwnArt(target));
+        else run(() => logged(target, "ownArt", () => applyOwnArt(target)));
       } else if (id === "own-file") {
-        if (file) run(() => applyFile(target, file.path));
+        if (file) run(() => logged(target, "file", () => applyFile(target, file.path)));
       } else {
         run(async () => {
-          await applyLibrary(target, id, draw);
+          await logged(target, "library", () => applyLibrary(target, id, draw));
           rememberRecent(id);
         });
       }
@@ -138,8 +142,8 @@ export function usePickerApply(
   const secondary = useMemo<PickerApply["secondary"]>(() => {
     if (state?.source !== "library") return null;
     return hasOwnArt(state)
-      ? { kind: "showArt", run: () => run(() => applyOwnArt(target)) }
-      : { kind: "clear", run: () => run(() => applyClear(target)) };
+      ? { kind: "showArt", run: () => run(() => logged(target, "ownArt", () => applyOwnArt(target))) }
+      : { kind: "clear", run: () => run(() => logged(target, "clear", () => applyClear(target))) };
   }, [state, run, target]);
 
   return {
