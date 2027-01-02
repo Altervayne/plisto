@@ -27,7 +27,7 @@
  * brightness a motion signal at its cap adds; holdBands=1 holds the bands in every run, for the beat's share alone) and calm (the Calm rule, on the raw framebuffer). steps and
  * flash take from=<s> and for=<s>, the song seconds read (default: the drop from 34 s, for 10 s), and
  * react=calm|balanced|lively (default lively). track=<name> plays a dumped real track
- * (.ai/lab-tracks/<name>.json) in place of the song: from and for then read track seconds, and the animated
+ * (.atlas/lab-tracks/<name>.json) in place of the song: from and for then read track seconds, and the animated
  * view (anim=1) plays it from its start. fine=1 marks a scene= module as drawing from the 128-band spectrum,
  * which the registry cannot say for it. bench takes ref=<kind> to time the kinds under the song's drop with
  * the track playing, as a ratio to that kind. In the animated view, the n key bumps the frame's trackSeq, as a

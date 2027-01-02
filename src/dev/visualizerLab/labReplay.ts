@@ -2,7 +2,7 @@
  * Real tracks for the lab: replays a dump of the engine's own analysis (the audio module's dump test)
  * through the app's signal follower. Frames are held between engine ticks the way spectrum.ts holds
  * them, and the follower reads each new tick as a new emit, so the signal is what the app feeds a scene.
- * Dumps live in .ai/lab-tracks/ and are served by the dev server; they never ship.
+ * Dumps live in .atlas/lab-tracks/ and are served by the dev server; they never ship.
  */
 
 // -- State Imports --
@@ -38,11 +38,11 @@ export interface LoadedTrack {
   dump: TrackDump;
 }
 
-/** Loads `.ai/lab-tracks/<name>.json` from the dev server. A missing or malformed dump is an error. */
+/** Loads `.atlas/lab-tracks/<name>.json` from the dev server. A missing or malformed dump is an error. */
 export async function loadTrack(name: string): Promise<LoadedTrack> {
   if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`track= must be a dump name such as 01-dancing-plague, got "${name}"`);
-  const res = await fetch(`/.ai/lab-tracks/${name}.json`);
-  const missing = `no dump named "${name}" in .ai/lab-tracks/; run the audio dump test to write it`;
+  const res = await fetch(`/.atlas/lab-tracks/${name}.json`);
+  const missing = `no dump named "${name}" in .atlas/lab-tracks/; run the audio dump test to write it`;
   if (!res.ok) throw new Error(missing);
   let dump: TrackDump;
   try {
