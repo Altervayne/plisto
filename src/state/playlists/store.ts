@@ -229,7 +229,6 @@ export const usePlaylistAlbumEntries = (playlistId: number): PlaylistAlbumEntryR
   );
 };
 
-export const useLoadPlaylists = () =>usePlaylistsStore((s) => s.load);
 export const useCreatePlaylist = () => usePlaylistsStore((s) => s.create);
 export const useRenamePlaylist = () => usePlaylistsStore((s) => s.rename);
 export const useRemovePlaylist = () => usePlaylistsStore((s) => s.remove);
