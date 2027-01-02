@@ -1,6 +1,6 @@
 // -- Framework Imports --
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 // -- Icon Imports --
 import { ArrowRight } from "lucide-react";
@@ -14,7 +14,7 @@ import { ScrollArea } from "../common/ScrollArea/ScrollArea";
 import { SegmentedControl } from "../common/SegmentedControl";
 import { DateRangePicker } from "../common/DateRangePicker/DateRangePicker";
 import { AlbumDeleteConfirm } from "./AlbumDeleteConfirm";
-import { AlbumCard } from "./AlbumCard";
+import { AlbumWall } from "./AlbumWall";
 import { AlbumExportDialog } from "./AlbumExportDialog";
 import { PlaylistPicker } from "../playlists/PlaylistPicker";
 import { PinPicker } from "../home/pinned/PinPicker";
@@ -39,7 +39,6 @@ import { useWriteGate } from "../organize/useWriteGate";
 
 // -- Utils Imports --
 import { planLanding } from "./handoffLanding";
-import { measureColumns, nextAlbumIndex } from "./albumWallNav";
 import { albumsInPlaylists, pickedAlbumIds } from "./albumPlaylists";
 
 // -- Type Imports --
@@ -60,11 +59,8 @@ const LAND_MS = 1600;
 const EXIT_MS = 120;
 
 /**
- * The album grid: a wall of fixed-width cards that wraps to the content width, on the bespoke scroll
- * surface. One flex row that wraps, so opening the detail drawer beside the grid drops a column as the
- * space narrows - the cards never resize and each keeps its identity across the reflow, so its cover
- * holds. Covers load lazily and each card is memoized, so an unrelated re-render never touches the whole
- * wall. With no cards it shows the quiet on-ramp pointing at Files; the singles wall reuses this layout.
+ * The album grid: a windowed wall of fixed-width cards (AlbumWall) on the bespoke scroll surface, under
+ * the date filter and select-all. With no cards it shows the quiet on-ramp pointing at Files; the singles wall reuses this layout.
  * The multi-select and its floating export bar live here - a modified click (ctrl/cmd toggle, shift
  * range) picks cards, and the bar hands the picked ids to the selection export modal. Player mode drops
  * all of it. A hand-off from the Collection lands here by album id: scrolled to the middle, then opened
@@ -89,6 +85,7 @@ export function AlbumGrid({
 }) {
   const t = useT();
   const organize = useOrganizeEnabled();
+  const scrollRef = useRef<HTMLDivElement | null>(null);
 
   // The view filter: which stamp to test and the range to keep. Both live here, so the two walls reset
   // them on their own remount, the same way the multi-selection resets. An empty range shows everything.
@@ -203,57 +200,6 @@ export function AlbumGrid({
     [selected.size],
   );
 
-  // The wall is one tab stop: the active card holds tabIndex 0. A focus anywhere on a card, click
-  // included, makes it active; the index clamps when the list shrinks.
-  const gridRef = useRef<HTMLDivElement>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const active = Math.min(activeIndex, Math.max(0, visible.length - 1));
-
-  const handleGridFocus = useCallback(
-    (event: FocusEvent<HTMLDivElement>) => {
-      const id = (event.target as HTMLElement).dataset.albumId;
-      if (id == null) return;
-      const index = visible.findIndex((a) => a.id === Number(id));
-      if (index >= 0) setActiveIndex(index);
-    },
-    [visible],
-  );
-
-  // Arrows, Home and End move between cards; Space picks while organizing and otherwise opens, like
-  // Enter. Only the card itself counts, so keys inside its context menu pass through.
-  const handleGridKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
-      const grid = gridRef.current;
-      const target = event.target as HTMLElement;
-      if (!grid || target.dataset.albumId == null) return;
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.key === " " && organize) {
-        event.preventDefault();
-        handleToggleSelect(Number(target.dataset.albumId), { meta: false, shift: false });
-        return;
-      }
-      if (event.shiftKey) return;
-      const next = nextAlbumIndex(active, visible.length, measureColumns(grid), event.key);
-      if (next == null) return;
-      event.preventDefault();
-      const card = grid.children[next] as HTMLElement | undefined;
-      if (!card) return;
-      card.focus({ preventScroll: true });
-      card.scrollIntoView({ block: "nearest" });
-    },
-    [active, organize, visible.length, handleToggleSelect],
-  );
-
-  // A click is the native activation of Space on keyup; when Space picks, the keyup must not also open.
-  const handleGridKeyUp = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === " " && organize && (event.target as HTMLElement).dataset.albumId != null) {
-        event.preventDefault();
-      }
-    },
-    [organize],
-  );
-
   // The member track ids behind the current pick, for the bar's add-to-playlist. Read imperatively at
   // click time off the store rather than subscribed, so ordinary membership edits (a drawer rename, a
   // reorder) don't re-render the whole wall when no add-to-playlist is even in flight.
@@ -335,19 +281,6 @@ export function AlbumGrid({
     setLandedId(plan.albumId);
   }, [handoff, albums, visible, organize, clearHandoff, handleOpen]);
 
-  // Centers the landed card, and again whenever the cards reflow while it is marked: the drawer mounts a
-  // beat after the open and narrows the wall, which changes the grid's height under the first scroll.
-  useEffect(() => {
-    const grid = gridRef.current;
-    if (landedId == null || !grid) return;
-    const center = () =>
-      grid.querySelector(`[data-album-id="${landedId}"]`)?.scrollIntoView({ block: "center" });
-    center();
-    const observer = new ResizeObserver(center);
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, [landedId]);
-
   useEffect(() => {
     if (landedId == null) return;
     const timer = window.setTimeout(() => setLandedId(null), LAND_MS);
@@ -398,31 +331,20 @@ export function AlbumGrid({
             <EmptyState tone="idle" title={t((d) => d.albums.noDateMatch)} line="" />
           </div>
         ) : (
-          <ScrollArea className={styles.scroll} contentClassName={styles.canvas}>
-            <div
-              className={styles.grid}
-              ref={gridRef}
-              onFocus={handleGridFocus}
-              onKeyDown={handleGridKeyDown}
-              onKeyUp={handleGridKeyUp}
-            >
-              {visible.map((album, index) => (
-                <AlbumCard
-                  key={album.id}
-                  album={album}
-                  tabIndex={index === active ? 0 : -1}
-                  selected={album.id === selectedAlbumId}
-                  checked={selected.has(album.id)}
-                  landed={album.id === landedId}
-                  selecting={selected.size > 0}
-                  onOpen={handleOpen}
-                  onOpenFull={onOpenFull}
-                  onToggleSelect={handleToggleSelect}
-                  onExport={handleExport}
-                  onAddToPlaylist={setPlaylistTarget}
-                />
-              ))}
-            </div>
+          <ScrollArea className={styles.scroll} contentClassName={styles.canvas} viewportRef={scrollRef}>
+            <AlbumWall
+              albums={visible}
+              scrollRef={scrollRef}
+              selectedAlbumId={selectedAlbumId}
+              selected={selected}
+              landedId={landedId}
+              organize={organize}
+              onOpen={handleOpen}
+              onOpenFull={onOpenFull}
+              onToggleSelect={handleToggleSelect}
+              onExport={handleExport}
+              onAddToPlaylist={setPlaylistTarget}
+            />
           </ScrollArea>
         )}
       </div>

@@ -1,6 +1,6 @@
 /*
- * Arrow-key navigation over the album wall: a row-major grid of cards where the column count is
- * measured from the layout. Moves never wrap past the first or last card.
+ * Arrow-key navigation over the album wall: a row-major grid of cards. Moves never wrap past the
+ * first or last card.
  */
 
 /**
@@ -28,16 +28,4 @@ export function nextAlbumIndex(current: number, count: number, cols: number, key
     default:
       return null;
   }
-}
-
-/** How many cards sit on the first row: the children sharing the first child's top edge. */
-export function measureColumns(grid: HTMLElement): number {
-  const first = grid.firstElementChild as HTMLElement | null;
-  if (!first) return 1;
-  let cols = 0;
-  for (const child of Array.from(grid.children) as HTMLElement[]) {
-    if (child.offsetTop !== first.offsetTop) break;
-    cols += 1;
-  }
-  return Math.max(1, cols);
 }

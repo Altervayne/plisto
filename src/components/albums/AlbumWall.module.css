@@ -1,0 +1,13 @@
+/*
+ * The windowed cards: each one is placed inside a spacer as tall as the whole wall. The component holds
+ * the scroll through a reflow, so the browser's own anchoring stays out of it.
+ */
+.grid {
+  position: relative;
+  width: 100%;
+  overflow-anchor: none;
+}
+
+.cell {
+  position: absolute;
+}
